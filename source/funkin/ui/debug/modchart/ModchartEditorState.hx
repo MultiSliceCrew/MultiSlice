@@ -124,9 +124,7 @@ class ModchartEditorState extends UIState
   {
     FlxG.sound.music?.stop();
 
-    final previewWidth:Int = FlxG.width - PANEL_WIDTH;
-
-    camPreview = new FunkinCamera('modchartPreview', 0, 0, previewWidth, FlxG.height, previewWidth / FlxG.width);
+    camPreview = new FunkinCamera('modchartPreview');
     camPreview.bgColor = 0xFF161622;
     camUI = new FunkinCamera('modchartUI');
     camUI.bgColor.alpha = 0;
@@ -134,7 +132,7 @@ class ModchartEditorState extends UIState
     FlxG.cameras.reset(camPreview);
     FlxG.cameras.add(camUI, false);
     FlxG.cameras.setDefaultDrawTarget(camPreview, true);
-    camPreview.focusOn(FlxPoint.weak(FlxG.width / 2, FlxG.height / 2));
+    fitPreviewCamera();
 
     previewBackground = new FlxSprite(-FlxG.width, -FlxG.height).makeGraphic(1, 1, 0xFF161622);
     previewBackground.setGraphicSize(FlxG.width * 3, FlxG.height * 3);
@@ -149,10 +147,8 @@ class ModchartEditorState extends UIState
 
     root.cameras = [camUI];
     root.scrollFactor.set();
-    root.width = FlxG.width;
-    root.height = FlxG.height;
 
-    buildPanel(previewWidth);
+    buildPanel();
 
     manager = new ModchartManager(data, null, null);
     buildStrumlines(NoteStyleRegistry.instance.fetchDefault(), 1.0);
@@ -161,22 +157,34 @@ class ModchartEditorState extends UIState
     selectEvent(data.events.length > 0 ? 0 : -1);
 
     #if FEATURE_TOUCH_CONTROLS
-    addBackButton(previewWidth - 230, FlxG.height - 200, FlxColor.WHITE, exitEditor, 0.5);
+    addBackButton(FlxG.width - 230, FlxG.height - 200, FlxColor.WHITE, exitEditor, 0.5);
     #end
 
     Cursor.show();
     setStatus('Ready. Load a song or edit with the demo notes.');
   }
 
-  function buildPanel(previewWidth:Int):Void
+  function fitPreviewCamera():Void
+  {
+    final width:Float = FlxG.width;
+    final height:Float = FlxG.height;
+    final zoom:Float = (width - PANEL_WIDTH) / width;
+    camPreview.zoom = zoom;
+    camPreview.scroll.x = -PANEL_WIDTH / zoom - width / 2 + width / (2 * zoom);
+    camPreview.scroll.y = 0;
+  }
+
+  function buildPanel():Void
   {
     final scroll:ScrollView = new ScrollView();
-    scroll.left = previewWidth;
-    scroll.top = 0;
     scroll.width = PANEL_WIDTH;
     scroll.height = FlxG.height;
     scroll.percentContentWidth = 100;
-    root.addComponent(scroll);
+    scroll.cameras = [camUI];
+    scroll.scrollFactor.set();
+    add(scroll);
+    scroll.x = 0;
+    scroll.y = 0;
 
     final panel:VBox = new VBox();
     panel.percentWidth = 100;

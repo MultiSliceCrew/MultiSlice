@@ -97,6 +97,7 @@ class Save implements ConsoleClass implements ISerializable
   public function new(?data:RawSaveData)
   {
     this.data = data ??= Save.getDefaultData();
+    repairData(this.data);
     // Build macro will inject SaveProperty initialization here automatically
 
     // Make sure the version number is up to date before we flush.
@@ -1248,13 +1249,46 @@ class Save implements ConsoleClass implements ISerializable
 
   public static final MULTISLICE_SAVE_FILE:String = 'multislice.save';
 
+  public static function repairData(data:Dynamic):Void
+  {
+    if (data == null) return;
+    try
+    {
+      if (data.scores == null) data.scores = {levels: new Map<String, Dynamic>(), songs: new Map<String, Dynamic>()};
+      data.scores.levels = toScoreMap(data.scores.levels);
+      data.scores.songs = toScoreMap(data.scores.songs);
+      if (data.mods != null) data.mods.modOptions = toStringMap(data.mods.modOptions);
+    }
+    catch (e:Dynamic) {}
+  }
+
+  static function toScoreMap(value:Dynamic):Map<String, Dynamic>
+  {
+    final result:Map<String, Dynamic> = toStringMap(value);
+    for (key in result.keys()) result.set(key, toStringMap(result.get(key)));
+    return result;
+  }
+
+  static function toStringMap(value:Dynamic):Map<String, Dynamic>
+  {
+    if (value != null && Std.isOfType(value, haxe.ds.StringMap)) return cast value;
+    final result:Map<String, Dynamic> = new Map<String, Dynamic>();
+    if (value == null || Std.isOfType(value, String) || Std.isOfType(value, Float) || Std.isOfType(value, Bool)) return result;
+    for (field in Reflect.fields(value)) result.set(field, Reflect.field(value, field));
+    return result;
+  }
+
   static final MULTISLICE_SAVE_HEADER:String = 'MULTISLICE_SAVE';
 
   public function exportMultiSliceSave():String
   {
-    final payload:String = haxe.crypto.Base64.encode(haxe.io.Bytes.ofString(serialize(false)));
+    final serializer:haxe.Serializer = new haxe.Serializer();
+    serializer.useCache = true;
+    serializer.serialize(data);
+    final payload:String = haxe.crypto.Base64.encode(haxe.io.Bytes.ofString(serializer.toString()));
     return haxe.Json.stringify({
       format: MULTISLICE_SAVE_HEADER,
+      encoding: 'haxe',
       engine: Constants.VERSION,
       saveVersion: Std.string(Save.SAVE_DATA_VERSION),
       date: Date.now().toString(),
@@ -1273,8 +1307,10 @@ class Save implements ConsoleClass implements ISerializable
       final payload:Null<String> = file.data;
       if (payload == null) return null;
       if (file.checksum != null && file.checksum != haxe.crypto.Sha256.encode(payload)) return null;
-      final data:Dynamic = haxe.Json.parse(haxe.crypto.Base64.decode(payload).toString());
+      final decoded:String = haxe.crypto.Base64.decode(payload).toString();
+      final data:Dynamic = file.encoding == 'haxe' ? haxe.Unserializer.run(decoded) : haxe.Json.parse(decoded);
       if (data == null || data.version == null) return null;
+      repairData(data);
       return data;
     }
     catch (e:Dynamic)
