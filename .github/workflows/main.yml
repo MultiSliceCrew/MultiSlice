@@ -1,4 +1,4 @@
-name: Mobile Build
+name: Build
 
 on:
   push:
@@ -6,10 +6,89 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: mobile-${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
+      HXCPP_CACHE_MB: 4096
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.7
+
+      - name: Setup haxelib
+        run: |
+          haxelib --never --global install haxelib 4.1.0
+          haxelib --global set haxelib 4.1.0
+          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
+          haxelib --never newrepo
+
+      - name: Restore haxelib cache
+        id: cache-haxelib
+        uses: actions/cache@v4
+        with:
+          path: .haxelib
+          key: haxelib-windows-${{ hashFiles('hmm.json') }}
+
+      - name: Install dependencies
+        if: steps.cache-haxelib.outputs.cache-hit != 'true'
+        run: |
+          git config --global advice.detachedHead false
+          haxelib --global run hmm install -q
+          cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
+
+      - name: Restore hxcpp cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HXCPP_COMPILE_CACHE }}
+          key: hxcpp-windows-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            hxcpp-windows-${{ github.ref_name }}-
+            hxcpp-windows-
+
+      - name: Restore Lime ndll cache
+        id: cache-lime
+        uses: actions/cache@v4
+        with:
+          path: .haxelib/lime/git/ndll/Windows64
+          key: lime-ndll-windows-${{ hashFiles('hmm.json') }}
+
+      - name: Rebuild Lime for Windows
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        run: haxelib run lime rebuild windows -64 -release -nocffi
+
+      - name: Populate .env
+        run: |
+          touch .env
+          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
+          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+
+      - name: Build
+        run: haxelib run lime build windows -release -64 -DGITHUB_BUILD
+        timeout-minutes: 120
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSlice-Windows
+          path: export/release/windows/bin
+          if-no-files-found: error
+
   android:
     name: Android
     runs-on: ubuntu-latest
@@ -160,7 +239,7 @@ jobs:
         run: |
           pip install --quiet --break-system-packages pillow numpy pyoxipng || pip install --quiet pillow numpy pyoxipng
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          python3 tools/optimize_assets.py assets --spritemaps --trim --repack --audio --audio-quality 5 --json --video --remove-junk --report optimize-report.json --no-cache --store ~/asset-store --prune
+          python3 tools/optimize_assets.py assets --spritemaps --trim --repack --audio --audio-quality 8 --json --video --remove-junk --report optimize-report.json --no-cache --store ~/asset-store --prune
 
       - name: Save Asset Cache
         if: steps.cache-assets.outputs.cache-hit != 'true'

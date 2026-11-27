@@ -1189,6 +1189,8 @@ class Project extends HXProject
     setHaxedef("funkin_script", SCRIPT_VERSION);
     setHaxedef("funkin_script_min", SCRIPT_VERSION_MIN);
 
+    setHaxedef("APP_PACKAGE_NAME", PACKAGE_NAME);
+
     // Enable OpenFL's error handler. Required for the crash logger.
     setHaxedef("openfl-enable-handle-error");
 
