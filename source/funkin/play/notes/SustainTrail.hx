@@ -21,6 +21,8 @@ import funkin.play.notes.notestyle.NoteStyle;
  */
 class SustainTrail extends funkin.graphics.FunkinSprite
 {
+  public var modchartX:Float = 0;
+
   /**
    * The triangles corresponding to the hold, followed by the endcap.
    * `top left, top right, bottom left`

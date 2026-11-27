@@ -550,6 +550,8 @@ class Strumline extends FlxSpriteGroup
       note.x = getXPos(DIRECTIONS[i]) + this.strumlineNotes.x;
       note.x += INITIAL_OFFSET;
       note.y = this.strumlineNotes.y;
+      note.modchartX = 0;
+      note.modchartY = 0;
       noteStyle.applyStrumlineOffsets(note);
     }
   }
@@ -1392,6 +1394,7 @@ class Strumline extends FlxSpriteGroup
       noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
       noteSprite.x -= (noteSprite.width - Strumline.STRUMLINE_SIZE) / 2; // Center it
       noteSprite.x -= NUDGE;
+      noteSprite.modchartX = 0;
       noteSprite.y = -9999;
 
       noteSprite.graphic.destroyOnNoUse = false;
@@ -1437,6 +1440,7 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
       holdNoteSprite.x += STRUMLINE_SIZE / 2;
       holdNoteSprite.x -= holdNoteSprite.width / 2;
+      holdNoteSprite.modchartX = 0;
       holdNoteSprite.y = -9999;
 
       holdNoteSprite.graphic.destroyOnNoUse = false;

@@ -146,6 +146,7 @@ class Save implements ConsoleClass implements ISerializable
         naughtyness: true,
         downscroll: false,
         middlescroll: false,
+        modcharts: true,
         flashingLights: true,
         zoomCamera: true,
         debugDisplay: #if mobile 'Simple' #else 'Off' #end,
@@ -1566,6 +1567,8 @@ typedef SaveDataOptions =
   var downscroll:Bool;
 
   var ?middlescroll:Bool;
+
+  var ?modcharts:Bool;
 
   /**
    * If disabled, flashing lights in the main menu and other areas will be less intense.

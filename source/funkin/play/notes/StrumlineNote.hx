@@ -10,6 +10,14 @@ import funkin.play.notes.NoteSprite;
  */
 class StrumlineNote extends FunkinSprite
 {
+  public var modchartX:Float = 0;
+
+  public var modchartY:Float = 0;
+
+  public var modchartBaseScaleX:Float = Math.NaN;
+
+  public var modchartBaseScaleY:Float = Math.NaN;
+
   /**
    * Whether this strumline note is on the player's side or the opponent's side.
    */

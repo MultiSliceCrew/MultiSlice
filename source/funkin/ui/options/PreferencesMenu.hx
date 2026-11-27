@@ -125,6 +125,10 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.middlescroll = value;
     }, Preferences.middlescroll);
+    createPrefItemCheckbox('Modcharts', 'When enabled, songs with a modchart move and transform the notes.', function(value:Bool):Void
+    {
+      Preferences.modcharts = value;
+    }, Preferences.modcharts);
     createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
     {
       Preferences.strumlineBackgroundOpacity = value;

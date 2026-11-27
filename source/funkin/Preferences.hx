@@ -129,6 +129,21 @@ class Preferences
     return value;
   }
 
+  public static var modcharts(get, set):Bool;
+
+  static function get_modcharts():Bool
+  {
+    return Save?.instance?.options?.modcharts ?? true;
+  }
+
+  static function set_modcharts(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.modcharts = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var middlescroll(get, set):Bool;
 
   static function get_middlescroll():Bool

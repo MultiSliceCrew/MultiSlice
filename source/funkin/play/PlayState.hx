@@ -48,6 +48,8 @@ import funkin.play.notes.NoteSprite;
 import funkin.play.notes.NoteVibrationsHandler;
 import funkin.play.notes.ScrollVelocityTimeline;
 import funkin.play.notes.Strumline;
+import funkin.play.modchart.ModchartData;
+import funkin.play.modchart.ModchartManager;
 import funkin.play.notes.SustainTrail;
 import funkin.play.notes.notekind.NoteKind;
 import funkin.play.notes.notekind.NoteKindManager;
@@ -594,6 +596,8 @@ class PlayState extends MusicBeatSubState
    */
   public var playerStrumline:Strumline;
 
+  public var modchart:Null<ModchartManager> = null;
+
   /**
    * The sprite group containing opponent's strumline notes.
    */
@@ -1043,6 +1047,7 @@ class PlayState extends MusicBeatSubState
     }
 
     initStrumlines();
+    initModchart();
     initPopups();
 
     #if FEATURE_TOUCH_CONTROLS
@@ -1239,6 +1244,8 @@ class PlayState extends MusicBeatSubState
     if (criticalFailure) return;
 
     super.update(elapsed);
+
+    if (modchart != null) modchart.update(Conductor.instance.currentBeatTime);
 
     updateHealthBar();
     updateScoreText();
@@ -2515,6 +2522,15 @@ class PlayState extends MusicBeatSubState
 
     playerStrumline.fadeInArrows();
     opponentStrumline.fadeInArrows();
+  }
+
+  function initModchart():Void
+  {
+    modchart = null;
+    if (!Preferences.modcharts || currentSong == null) return;
+    final data = ModchartData.load(currentSong.id, currentVariation);
+    if (data == null || data.events.length == 0) return;
+    modchart = new ModchartManager(data, opponentStrumline, playerStrumline);
   }
 
   function applyMiddlescroll():Void

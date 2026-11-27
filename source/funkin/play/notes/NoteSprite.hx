@@ -119,6 +119,8 @@ class NoteSprite extends FunkinSprite
    */
   public var scoreable:Bool = true;
 
+  public var modchartX:Float = 0;
+
   /**
    * Whether this note is a hold note.
    * This is true if the length is greater than 0.
