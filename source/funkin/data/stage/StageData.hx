@@ -46,6 +46,9 @@ class StageData implements ISerializable
   @:default('shared') @:optional
   public var directory:Null<String>;
 
+  @:optional
+  public var models:Null<Array<StageDataModel>>;
+
   public function new()
   {
     this.version = StageRegistry.STAGE_DATA_VERSION;
@@ -255,6 +258,37 @@ typedef StageDataProp =
    */
   @:optional
   var atlasSettings:TextureAtlasData;
+
+  @:optional
+  var rotation3D:Null<Array<Float>>;
+
+  @:optional
+  var depth:Null<Float>;
+};
+
+typedef StageDataModel =
+{
+  @:optional
+  var name:String;
+
+  var assetPath:String;
+
+  var position:Array<Float>;
+
+  @:optional
+  var depth:Null<Float>;
+
+  @:optional
+  var rotation:Null<Array<Float>>;
+
+  @:optional
+  var scale:Null<Array<Float>>;
+
+  @:optional @:default(0)
+  var zIndex:Int;
+
+  @:optional @:default(true)
+  var visible:Bool;
 };
 
 typedef TextureAtlasData =

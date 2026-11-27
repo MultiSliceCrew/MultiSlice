@@ -354,6 +354,13 @@ class Project extends HXProject
   static final FEATURE_FUNKVIS:FeatureFlag = "FEATURE_FUNKVIS";
 
   /**
+   * `-DFEATURE_FOXLITE`
+   * If this flag is enabled, the game will include the Foxlite 3D renderer.
+   * This enables 3D models, perspective sprites and 3D cameras in stages and scripts.
+   */
+  static final FEATURE_FOXLITE:FeatureFlag = "FEATURE_FOXLITE";
+
+  /**
    * `-DFEATURE_GHOST_TAPPING`
    * If this flag is enabled, misses will not be counted when it is not the player's turn.
    * Misses are still counted when the player has notes to hit.
@@ -1011,6 +1018,8 @@ class Project extends HXProject
 
     // Should be true on all builds.
     FEATURE_FUNKVIS.apply(this, true);
+
+    FEATURE_FOXLITE.apply(this, isCPP());
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
     FEATURE_NATIVE_CRASH_HANDLER.apply(this, isDesktop() && isCPP());
@@ -1299,6 +1308,11 @@ class Project extends HXProject
     if (isMobile())
     {
       addHaxeMacro("include('funkin.util.mobile')");
+    }
+
+    if (FEATURE_FOXLITE.isEnabled(this))
+    {
+      addHaxeMacro("include('foxlite', true, ['foxlite.flixel.FoxDirectionalSound'])");
     }
 
     if (FEATURE_HAXEUI.isEnabled(this))
@@ -1645,6 +1659,11 @@ class Project extends HXProject
     if (FEATURE_NEWGROUNDS.isEnabled(this))
     {
       addHaxelib('newgrounds'); // Newgrounds API
+    }
+
+    if (FEATURE_FOXLITE.isEnabled(this))
+    {
+      addHaxelib('foxlite'); // 3D renderer
     }
 
     if (FEATURE_FUNKVIS.isEnabled(this))

@@ -51,9 +51,13 @@ class StageDataHandler
         angle: data.angle,
         blend: data.blend,
         color: data.assetPath.startsWith("#") ? "#FFFFFF" : data.color,
-        atlasSettings: data.atlasSettings
+        atlasSettings: data.atlasSettings,
+        rotation3D: funkin.play.stage.Stage3D.isNonZero(data.rotation3D) ? data.rotation3D : null,
+        depth: data.depth != null && data.depth != 0 ? data.depth : null
       });
     }
+
+    if (state.models3D.length > 0) endData.models = [for (model in state.models3D) funkin.ui.debug.stageeditor.StageEditor3DPanel.copyModel(model)];
 
     // step 1 phase 2: character data
     endData.characters.bf.zIndex = state.charGroups[CharacterType.BF].zIndex;
@@ -197,15 +201,20 @@ class StageDataHandler
         flipY: objData.flipY,
         startingAnimation: objData.startingAnimation,
         neededFiles: assets,
-        atlasSettings: objData.atlasSettings
+        atlasSettings: objData.atlasSettings,
+        rotation3D: objData.rotation3D,
+        depth: objData.depth
       });
 
       state.add(spr);
     }
 
+    state.models3D = [for (model in stageData.models ?? []) funkin.ui.debug.stageeditor.StageEditor3DPanel.copyModel(model)];
+
     state.updateArray();
     state.sortAssets();
     state.updateMarkerPos();
+    state.rebuild3DPreview();
   }
 
   static function loadCharDatas(state:StageEditorState, data:StageData)
@@ -309,14 +318,18 @@ class StageDataHandler
         flipY: objData.flipY,
         startingAnimation: objData.startingAnimation,
         neededFiles: neededFiles,
-        atlasSettings: objData.atlasSettings
+        atlasSettings: objData.atlasSettings,
+        rotation3D: objData.rotation3D,
+        depth: objData.depth
       });
 
       state.add(spr);
       state.updateArray();
     }
 
+    state.models3D = [for (model in data.models ?? []) funkin.ui.debug.stageeditor.StageEditor3DPanel.copyModel(model)];
     state.updateMarkerPos();
+    state.rebuild3DPreview();
   }
 
   public static function loadDummyData(state:StageEditorState)

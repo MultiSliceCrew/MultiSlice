@@ -1,0 +1,333 @@
+package funkin.play.stage;
+
+import flixel.tweens.FlxEase.EaseFunction;
+import flixel.tweens.FlxTween;
+import funkin.data.stage.StageData.StageDataModel;
+import funkin.data.stage.StageData.StageDataProp;
+
+class Stage3DCamera
+{
+  public var x:Float = 0;
+
+  public var y:Float = 0;
+
+  public var z:Float = 0;
+
+  public var pitch:Float = 0;
+
+  public var yaw:Float = 0;
+
+  public var roll:Float = 0;
+
+  public var fov:Float = Stage3D.DEFAULT_FOV;
+
+  public function new() {}
+
+  public function reset():Void
+  {
+    x = 0;
+    y = 0;
+    z = 0;
+    pitch = 0;
+    yaw = 0;
+    roll = 0;
+    fov = Stage3D.DEFAULT_FOV;
+  }
+}
+
+#if FEATURE_FOXLITE
+class Stage3DLayer
+{
+  public var zIndex(default, null):Int;
+
+  public var scene(default, null):foxlite.FoxScene;
+
+  public var camera(default, null):foxlite.FoxCamera;
+
+  public function new(zIndex:Int)
+  {
+    this.zIndex = zIndex;
+    scene = new foxlite.FoxScene(FlxG.width, FlxG.height);
+    scene.zIndex = zIndex;
+    scene.antialiasing = true;
+    camera = new foxlite.FoxCamera(0, 0, 0, 0x00000000);
+    camera.near = 0.05;
+    camera.far = 5000;
+    scene.foxCameras.push(camera);
+  }
+}
+
+typedef Stage3DSprite =
+{
+  var prop:flixel.FlxSprite;
+  var hideSource:Bool;
+  var sprite:foxlite.flixel.FoxFlxSprite;
+  var depth:Float;
+  var rotation:Array<Float>;
+}
+#end
+
+class Stage3D
+{
+  public static final PIXELS_PER_UNIT:Float = 100;
+
+  public static final DEFAULT_FOV:Float = 90;
+
+  public static var current(default, null):Null<Stage3D> = null;
+
+  public final cameraState:Stage3DCamera = new Stage3DCamera();
+
+  public var stageId(default, null):String;
+
+  var addSprite:flixel.FlxSprite->Void;
+
+  var removeSprite:flixel.FlxSprite->Void;
+
+  var cameraTween:Null<FlxTween> = null;
+
+  #if FEATURE_FOXLITE
+  var layers:Map<Int, Stage3DLayer> = [];
+
+  var sprites:Array<Stage3DSprite> = [];
+
+  public var models(default, null):Map<String, foxlite.FoxObject> = [];
+  #end
+
+  public function new(stageId:String, addSprite:flixel.FlxSprite->Void, removeSprite:flixel.FlxSprite->Void)
+  {
+    this.stageId = stageId;
+    this.addSprite = addSprite;
+    this.removeSprite = removeSprite;
+    current = this;
+  }
+
+  public static function isSupported():Bool
+  {
+    #if FEATURE_FOXLITE
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  public function hasContent():Bool
+  {
+    #if FEATURE_FOXLITE
+    return layers.keys().hasNext();
+    #else
+    return false;
+    #end
+  }
+
+  public function tweenCamera(values:Dynamic, duration:Float, ?ease:EaseFunction):Void
+  {
+    cameraTween?.cancel();
+    cameraTween = null;
+    if (duration <= 0)
+    {
+      for (field in Reflect.fields(values))
+      {
+        Reflect.setProperty(cameraState, field, Reflect.field(values, field));
+      }
+      return;
+    }
+    cameraTween = FlxTween.tween(cameraState, values, duration, {ease: ease});
+  }
+
+  public function resetCamera():Void
+  {
+    cameraTween?.cancel();
+    cameraTween = null;
+    cameraState.reset();
+  }
+
+  public static function needsPerspective(data:StageDataProp):Bool
+  {
+    if (data.depth != null && data.depth != 0) return true;
+    return isNonZero(data.rotation3D);
+  }
+
+  public static function isNonZero(values:Null<Array<Float>>):Bool
+  {
+    if (values == null) return false;
+    for (value in values)
+    {
+      if (value != 0) return true;
+    }
+    return false;
+  }
+
+  public static function resolveModelPath(path:String, stageId:String):String
+  {
+    if (lime.utils.Assets.exists('assets/$path')) return path;
+    final relative:String = 'gameplay/stages/$stageId/$path';
+    if (lime.utils.Assets.exists('assets/$relative')) return relative;
+    return path;
+  }
+
+  #if FEATURE_FOXLITE
+  function getLayer(zIndex:Int):Stage3DLayer
+  {
+    var layer:Null<Stage3DLayer> = layers.get(zIndex);
+    if (layer != null) return layer;
+    final created:Stage3DLayer = new Stage3DLayer(zIndex);
+    created.scene.onPreDraw.add(() -> syncLayer(created));
+    layers.set(zIndex, created);
+    addSprite(created.scene);
+    return created;
+  }
+
+  public function addModel(data:StageDataModel):Null<foxlite.FoxObject>
+  {
+    if (data.visible == false) return null;
+    final path:String = resolveModelPath(data.assetPath, stageId);
+    final extension:String = haxe.io.Path.extension(path).toLowerCase();
+    var root:Null<foxlite.FoxObject> = null;
+    try
+    {
+      switch (extension)
+      {
+        case 'glb':
+          root = foxlite.loaders.FoxGLTFLoader.loadBinary(path)?.scenes[0];
+        case 'gltf':
+          root = foxlite.loaders.FoxGLTFLoader.load(path)?.scenes[0];
+        case 'obj':
+          final model:foxlite.FoxModel = new foxlite.FoxModel();
+          if (model.loadOBJ(path) != null) root = model;
+        case 'json':
+          final model:foxlite.FoxModel = new foxlite.FoxModel();
+          if (model.loadJSON(path) != null) root = model;
+        default:
+      }
+    }
+    catch (e:Dynamic)
+    {
+      root = null;
+    }
+    if (root == null) return null;
+
+    applyModelTransform(root, data);
+    getLayer(data.zIndex).scene.add(root);
+    models.set(data.name ?? data.assetPath, root);
+    return root;
+  }
+
+  public static function applyModelTransform(root:foxlite.FoxObject, data:StageDataModel):Void
+  {
+    final position:Array<Float> = data.position ?? [0, 0];
+    root.setPosition((position[0] ?? 0) / PIXELS_PER_UNIT, -(position[1] ?? 0) / PIXELS_PER_UNIT, -(data.depth ?? 0) / PIXELS_PER_UNIT);
+    final rotation:Array<Float> = data.rotation ?? [0, 0, 0];
+    root.setAngle(rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0);
+    final scale:Array<Float> = data.scale ?? [1, 1, 1];
+    root.setScale(scale[0] ?? 1, scale[1] ?? scale[0] ?? 1, scale[2] ?? scale[0] ?? 1);
+  }
+
+  public function getModel(name:String):Null<foxlite.FoxObject>
+  {
+    return models.get(name);
+  }
+
+  public function addPerspectiveProp(prop:flixel.FlxSprite, data:StageDataProp):Void
+  {
+    addPerspectiveSprite(prop, data.rotation3D ?? [0, 0, 0], data.depth ?? 0, data.zIndex, true);
+  }
+
+  public function addPerspectiveSprite(prop:flixel.FlxSprite, rotation:Array<Float>, depth:Float, zIndex:Int, hideSource:Bool):Void
+  {
+    if (prop == null || prop.pixels == null) return;
+    final sprite:foxlite.flixel.FoxFlxSprite = new foxlite.flixel.FoxFlxSprite(prop, null, 1 / PIXELS_PER_UNIT);
+    sprite.flipX = prop.flipX;
+    sprite.flipY = prop.flipY;
+    final entry:Stage3DSprite = {
+      prop: prop,
+      hideSource: hideSource,
+      sprite: sprite,
+      depth: depth,
+      rotation: rotation.copy()
+    };
+    sprites.push(entry);
+    if (hideSource) prop.visible = false;
+    getLayer(zIndex).scene.add(sprite);
+    updatePerspectiveSprite(entry);
+  }
+
+  public function setPropRotation(prop:flixel.FlxSprite, x:Float, y:Float, z:Float):Void
+  {
+    for (entry in sprites)
+    {
+      if (entry.prop != prop) continue;
+      entry.rotation = [x, y, z];
+      updatePerspectiveSprite(entry);
+    }
+  }
+
+  public function setPropDepth(prop:flixel.FlxSprite, depth:Float):Void
+  {
+    for (entry in sprites)
+    {
+      if (entry.prop != prop) continue;
+      entry.depth = depth;
+      updatePerspectiveSprite(entry);
+    }
+  }
+
+  function updatePerspectiveSprite(entry:Stage3DSprite):Void
+  {
+    final prop:flixel.FlxSprite = entry.prop;
+    final centerX:Float = prop.x + prop.width / 2;
+    final centerY:Float = prop.y + prop.height / 2;
+    entry.sprite.setPosition(centerX / PIXELS_PER_UNIT, -centerY / PIXELS_PER_UNIT, -entry.depth / PIXELS_PER_UNIT);
+    entry.sprite.setAngle(entry.rotation[0] ?? 0, entry.rotation[1] ?? 0, (entry.rotation[2] ?? 0) - prop.angle);
+  }
+
+  function syncLayer(layer:Stage3DLayer):Void
+  {
+    final view:Null<flixel.FlxCamera> = layer.scene.camera;
+    if (view == null) return;
+
+    for (entry in sprites) updatePerspectiveSprite(entry);
+
+    layer.scene.scrollFactor.set(1, 1);
+    layer.scene.setGraphicSize(view.viewWidth, view.viewHeight);
+    layer.scene.updateHitbox();
+    layer.scene.setPosition(view.viewX, view.viewY);
+
+    final fov:Float = Math.max(1, Math.min(170, cameraState.fov));
+    final halfTan:Float = Math.tan(fov * Math.PI / 360);
+    final distance:Float = (view.viewHeight / 2) / halfTan / PIXELS_PER_UNIT;
+    final centerX:Float = view.viewX + view.viewWidth / 2;
+    final centerY:Float = view.viewY + view.viewHeight / 2;
+
+    final camera:foxlite.FoxCamera = layer.camera;
+    camera.fov = fov;
+    camera.setPosition((centerX + cameraState.x) / PIXELS_PER_UNIT, -(centerY + cameraState.y) / PIXELS_PER_UNIT, distance + cameraState.z / PIXELS_PER_UNIT);
+    camera.setAngle(cameraState.pitch, cameraState.yaw, cameraState.roll);
+    camera.update(0);
+  }
+  #end
+
+  public function destroy():Void
+  {
+    cameraTween?.cancel();
+    cameraTween = null;
+    #if FEATURE_FOXLITE
+    for (entry in sprites)
+    {
+      if (entry.prop != null && entry.hideSource) entry.prop.visible = true;
+    }
+    sprites = [];
+    for (layer in layers)
+    {
+      try
+      {
+        removeSprite(layer.scene);
+        layer.scene.destroy();
+      }
+      catch (e:Dynamic) {}
+    }
+    layers.clear();
+    models.clear();
+    #end
+    if (current == this) current = null;
+  }
+}

@@ -37,6 +37,12 @@ class AddEventMenu
       submenu: 'Camera'
     },
     {
+      kind: 'Camera3D',
+      label: '3D Camera',
+      icon: null,
+      submenu: 'Camera'
+    },
+    {
       kind: 'PlayAnimation',
       label: 'Play Animation',
       icon: 'playanim_event.png',

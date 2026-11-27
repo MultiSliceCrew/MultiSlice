@@ -67,6 +67,7 @@ class CameraEditorPropertiesPanelHandler
     registerContainer('ZoomCamera', ZoomCameraContainer);
     registerContainer('PlayAnimation', PlayAnimationContainer);
     registerContainer('CustomEvent', CustomEventContainer);
+    registerContainer('Camera3D', SharedPropertiesContainer);
     registerContainer(SHARED_KIND, SharedPropertiesContainer);
   }
 

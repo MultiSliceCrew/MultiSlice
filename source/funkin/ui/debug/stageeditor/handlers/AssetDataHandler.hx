@@ -43,7 +43,9 @@ class AssetDataHandler
       flipY: obj.flipY,
       blend: obj.blend == null ? "" : Std.string(obj.blend),
       color: obj.color.toWebString(),
-      neededFiles: obj.usedFiles.clone()
+      neededFiles: obj.usedFiles.clone(),
+      rotation3D: obj.rotation3D.copy(),
+      depth: obj.depth
     }
 
     if (obj.usedFiles.length > 0)
@@ -156,6 +158,8 @@ class AssetDataHandler
     object.scrollFactor.set(data.scroll[0], data.scroll[1]);
     object.startingAnimation = data.startingAnimation ?? "";
     object.angle = data.angle;
+    object.rotation3D = (data.rotation3D ?? [0, 0, 0]).copy();
+    object.depth = data.depth ?? 0;
     object.blend = blendFromString(data.blend);
     if (!data.assetPath.startsWith("#")) object.color = FlxColor.fromString(data.color);
 

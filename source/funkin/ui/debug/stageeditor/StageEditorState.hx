@@ -179,6 +179,12 @@ class StageEditorState extends UIState
   public var stageZoom:Float = 1.0;
   public var stageName:String = 'Unnamed';
   public var stageFolder:String = 'shared';
+  public var models3D:Array<funkin.data.stage.StageData.StageDataModel> = [];
+  public var show3DPreview:Bool = true;
+  public var preview3D:Null<funkin.play.stage.Stage3D> = null;
+
+  var panel3D:Null<StageEditor3DPanel> = null;
+  var menubarItemWindow3D:Null<MenuCheckBox> = null;
   public var autoSaveTimer:FlxTimer = new FlxTimer();
   public var saved(default, set):Bool = true;
   public var currentFile(default, set):String = '';
@@ -597,6 +603,7 @@ class StageEditorState extends UIState
 
   override public function update(elapsed:Float):Void
   {
+    panel3D?.syncSelection();
     // Save the stage if exiting through the F4 keybind, as it moves you to the Main Menu.
     if (FlxG.keys.justPressed.F4)
     {
@@ -1321,6 +1328,12 @@ class StageEditorState extends UIState
     menubarItemWindowCharacter.onChange = function(_) toggleDialog(StageEditorDialogType.CHARACTER, menubarItemWindowCharacter.selected);
     menubarItemWindowStage.onChange = function(_) toggleDialog(StageEditorDialogType.STAGE, menubarItemWindowStage.selected);
 
+    final item3D:MenuCheckBox = new MenuCheckBox();
+    item3D.text = '3D';
+    item3D.onChange = function(_) toggle3DPanel(item3D.selected);
+    menubarMenuWindow.addComponent(item3D);
+    menubarItemWindow3D = item3D;
+
     menubarItemThemeLight.onClick = function(_)
     {
       Save.instance.stageEditorTheme.value = StageEditorTheme.Light;
@@ -1765,9 +1778,82 @@ class StageEditorState extends UIState
     Save.system.flush();
   }
 
+  public function rebuild3DPreview():Void
+  {
+    if (preview3D != null)
+    {
+      preview3D.destroy();
+      preview3D = null;
+    }
+    #if FEATURE_FOXLITE
+    if (!show3DPreview) return;
+    final preview:funkin.play.stage.Stage3D = new funkin.play.stage.Stage3D(stageName.toLowerCase(), function(sprite:FlxSprite):Void
+    {
+      sprite.cameras = [camGame];
+      add(sprite);
+    }, function(sprite:FlxSprite):Void
+    {
+      remove(sprite, true);
+    });
+    for (obj in spriteArray)
+    {
+      if (obj.depth != 0 || funkin.play.stage.Stage3D.isNonZero(obj.rotation3D))
+      {
+        preview.addPerspectiveSprite(obj, obj.rotation3D, obj.depth, obj.zIndex, false);
+      }
+    }
+    for (model in models3D) preview.addModel(model);
+    preview3D = preview;
+    sortAssets();
+    #end
+  }
+
+  public function update3DModelTransform(model:funkin.data.stage.StageData.StageDataModel):Void
+  {
+    #if FEATURE_FOXLITE
+    final root = preview3D?.getModel(model.name ?? model.assetPath);
+    if (root == null)
+    {
+      rebuild3DPreview();
+      return;
+    }
+    funkin.play.stage.Stage3D.applyModelTransform(root, model);
+    #end
+  }
+
+  function toggle3DPanel(show:Bool):Void
+  {
+    if (show)
+    {
+      if (panel3D == null)
+      {
+        final panel:StageEditor3DPanel = new StageEditor3DPanel(this);
+        panel.onDialogClosed = function(_)
+        {
+          if (menubarItemWindow3D != null && menubarItemWindow3D.selected) menubarItemWindow3D.selected = false;
+        };
+        panel3D = panel;
+      }
+      panel3D.refreshAll();
+      panel3D.showDialog(false);
+      panel3D.top = 60;
+      panel3D.left = FlxG.width - panel3D.width - 20;
+    }
+    else if (panel3D != null)
+    {
+      panel3D.hideDialog(haxe.ui.containers.dialogs.Dialog.DialogButton.CANCEL);
+    }
+  }
+
   public function clearAssets()
   {
     selectedSprite = null;
+    if (preview3D != null)
+    {
+      preview3D.destroy();
+      preview3D = null;
+    }
+    models3D = [];
 
     while (spriteArray.length > 0)
     {

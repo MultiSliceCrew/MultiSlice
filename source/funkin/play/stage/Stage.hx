@@ -17,6 +17,7 @@ import funkin.play.character.BaseCharacter;
 import funkin.data.IRegistryEntry;
 import funkin.data.stage.StageData;
 import funkin.data.stage.StageData.StageDataCharacter;
+import funkin.data.stage.StageData.StageDataProp;
 import funkin.data.stage.StageRegistry;
 import funkin.util.SortUtil;
 import funkin.util.assets.FlxAnimationUtil;
@@ -59,6 +60,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   var namedProps:Map<String, StageProp> = new Map<String, StageProp>();
   var characters:Map<String, BaseCharacter> = new Map<String, BaseCharacter>();
   var boppers:Array<Bopper> = new Array<Bopper>();
+
+  public var stage3D(default, null):Null<Stage3D> = null;
 
   /**
    * Retrieve a list of all the asset paths required to load the stage.
@@ -189,6 +192,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   **/
   public function onEventReset():Void
   {
+    stage3D?.resetCamera();
   }
 
   public function resetStage():Void
@@ -265,6 +269,16 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     log('Building stage "${this.id}" for display...');
 
     this.debugIconGroup = new FlxSpriteGroup();
+
+    if (stage3D != null) stage3D.destroy();
+    stage3D = new Stage3D(id, function(sprite:FlxSprite):Void
+    {
+      this.add(sprite);
+    }, function(sprite:FlxSprite):Void
+    {
+      this.remove(sprite, true);
+    });
+    var perspectiveProps:Array<{prop:StageProp, data:StageDataProp}> = [];
 
     for (dataProp in _data.props)
     {
@@ -412,6 +426,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
         cast(propSprite, Bopper).playAnimation(dataProp.startingAnimation);
       }
 
+      if (Stage3D.needsPerspective(dataProp)) perspectiveProps.push({prop: propSprite, data: dataProp});
+
       if (Std.isOfType(propSprite, BaseCharacter))
       {
         // Character stuff.
@@ -425,6 +441,16 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
         addProp(propSprite, dataProp.name);
       }
     }
+
+    #if FEATURE_FOXLITE
+    final layer3D:Stage3D = stage3D;
+    for (entry in perspectiveProps) layer3D.addPerspectiveProp(entry.prop, entry.data);
+    final models = _data.models;
+    if (models != null)
+    {
+      for (model in models) layer3D.addModel(model);
+    }
+    #end
   }
 
   /**

@@ -78,6 +78,12 @@
       "url": "https://github.com/FunkinCrew/flixel-animate"
     },
     {
+      "name": "foxlite",
+      "type": "git",
+      "ref": "46183555a9a1fb515b20d1ffe344e2404b79650d",
+      "url": "https://github.com/dwdvIl/foxlite"
+    },
+    {
       "name": "format",
       "type": "haxelib",
       "version": "3.8.0"

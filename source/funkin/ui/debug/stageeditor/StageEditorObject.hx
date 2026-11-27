@@ -30,6 +30,10 @@ class StageEditorObject extends Bopper
    */
   public var animationDatas:Map<String, AnimationData> = [];
 
+  public var rotation3D:Array<Float> = [0, 0, 0];
+
+  public var depth:Float = 0;
+
   override public function new()
   {
     super();

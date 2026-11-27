@@ -1127,6 +1127,8 @@ class CameraEditorState extends UIState implements ConsoleClass
         case 'PlayAnimation':
           handlePlayAnimationEvent(eventData);
           trackPlayAnimationEvent(eventData);
+        case 'Camera3D':
+          funkin.play.event.Camera3DSongEvent.applyEvent(eventData, false);
         default:
           doDispatch = false;
           if (doSongEvents)
@@ -2510,6 +2512,8 @@ class CameraEditorState extends UIState implements ConsoleClass
           case 'PlayAnimation':
             handlePlayAnimationEvent(eventData);
             trackPlayAnimationEvent(eventData);
+          case 'Camera3D':
+            funkin.play.event.Camera3DSongEvent.applyEvent(eventData, true);
           default:
             if (doSongEvents)
             {
