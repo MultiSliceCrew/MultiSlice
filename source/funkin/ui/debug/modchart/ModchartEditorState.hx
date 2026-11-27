@@ -426,8 +426,18 @@ class ModchartEditorState extends UIState
       return;
     }
 
+    try
+    {
+      selection.song.cacheCharts();
+    }
+    catch (e:Dynamic)
+    {
+      setStatus('Could not read the chart files of ${selection.song.id}.');
+      return;
+    }
+
     final difficulty:Null<SongDifficulty> = selection.song.getDifficulty(selection.difficulty, selection.variation);
-    if (difficulty == null)
+    if (difficulty == null || difficulty.notes == null)
     {
       setStatus('Could not load that chart.');
       return;
@@ -441,7 +451,9 @@ class ModchartEditorState extends UIState
     lastSavedName = '${song.id}${ModchartData.FILE_SUFFIX}' + (selection.variation == Constants.DEFAULT_VARIATION ? '' : '-${selection.variation}');
 
     conductor.forceBPM(null);
-    conductor.mapTimeChanges(difficulty.timeChanges);
+    if (difficulty.timeChanges != null && difficulty.timeChanges.length > 0) conductor.mapTimeChanges(difficulty.timeChanges);
+    else
+      conductor.forceBPM(DEMO_BPM);
 
     try
     {
@@ -472,10 +484,10 @@ class ModchartEditorState extends UIState
 
     songLength = FlxG.sound.music != null && FlxG.sound.music.length > 0 ? FlxG.sound.music.length : lastNoteTime + 2000;
 
-    final noteStyle:NoteStyle = NoteStyleRegistry.instance.fetchEntry(difficulty.noteStyle) ?? NoteStyleRegistry.instance.fetchDefault();
+    final noteStyle:NoteStyle = (difficulty.noteStyle != null ? NoteStyleRegistry.instance.fetchEntry(difficulty.noteStyle) : null) ?? NoteStyleRegistry.instance.fetchDefault();
     buildStrumlines(noteStyle, difficulty.scrollSpeed);
     seekToMs(0);
-    setStatus('Loaded ${song.songName} (${selection.difficulty}).');
+    setStatus('Loaded ${selection.song.id} (${selection.difficulty}).');
   }
 
   function loadSongModchart():Void
