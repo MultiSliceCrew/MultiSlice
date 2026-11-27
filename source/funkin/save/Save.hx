@@ -1295,7 +1295,7 @@ class Save implements ConsoleClass implements ISerializable
 
   public static function loadGameFromFile(onLoad:Void->Void, onError:String->Void, ?onCancel:Void->Void):Void
   {
-    FileUtil.browseForFile('Load Game', [FileUtil.FILE_FILTER_MULTISLICE_SAVE], function(file:FileUtil.SelectedFileData):Void
+    FileUtil.browseForFile('Load Game', [FileUtil.FILE_FILTER_MULTISLICE_SAVE], function(file:funkin.util.FileUtil.SelectedFileData):Void
     {
       final content:Null<String> = file?.bytes?.toString();
       final data:Null<Dynamic> = parseMultiSliceSave(content);

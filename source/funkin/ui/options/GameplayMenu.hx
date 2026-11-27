@@ -86,15 +86,15 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
 
   function openMessagePrompt(text:String):Void
   {
-    openPrompt(text, Ok, null);
+    showPrompt(text, Ok, null);
   }
 
   function openConfirmPrompt(text:String, yesText:String, onYes:Void->Void):Void
   {
-    openPrompt(text, Custom(yesText, 'Cancel'), onYes);
+    showPrompt(text, Custom(yesText, 'Cancel'), onYes);
   }
 
-  function openPrompt(text:String, style:ButtonStyle, onYes:Null<Void->Void>):Void
+  function showPrompt(text:String, style:ButtonStyle, onYes:Null<Void->Void>):Void
   {
     if (prompt != null) return;
 
