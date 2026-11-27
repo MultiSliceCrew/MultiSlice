@@ -32,6 +32,8 @@ class FileUtil
   /**
    * File filter for JSON data files.
    */
+  public static final FILE_FILTER_MULTISLICE_SAVE:FileFilter = new FileFilter('MultiSlice Save File', '*.save');
+
   public static final FILE_FILTER_JSON:FileFilter = new FileFilter('JSON Data File', '*.json');
 
   /**

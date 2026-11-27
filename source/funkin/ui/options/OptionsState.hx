@@ -77,6 +77,7 @@ class OptionsState extends MusicBeatState
     var mobileOptions:MobileOptionsMenu = optionsCodex.addPage(MobileOptions, new MobileOptionsMenu());
     #end
     var preferences:PreferencesMenu = optionsCodex.addPage(Preferences, new PreferencesMenu());
+    var gameplay:GameplayMenu = optionsCodex.addPage(Gameplay, new GameplayMenu());
     var controls:ControlsMenu = optionsCodex.addPage(Controls, new ControlsMenu());
     #if FEATURE_LAG_ADJUSTMENT
     var offsets:OffsetMenu = optionsCodex.addPage(Offsets, new OffsetMenu());
@@ -91,6 +92,7 @@ class OptionsState extends MusicBeatState
       options.onExit.add(exitToMainMenu);
       controls.onExit.add(exitControls);
       preferences.onExit.add(optionsCodex.switchPage.bind(Options));
+      gameplay.onExit.add(optionsCodex.switchPage.bind(Options));
       #if mobile
       mobileOptions.onExit.add(optionsCodex.switchPage.bind(Options));
       #end
@@ -261,6 +263,7 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     createItem('MOBILE OPTIONS', function() codex.switchPage(MobileOptions));
     #end
     createItem('PREFERENCES', function() codex.switchPage(Preferences));
+    createItem('GAMEPLAY', function() codex.switchPage(Gameplay));
     #if FEATURE_TOUCH_CONTROLS
     if (ControlsHandler.hasExternalInputDevice)
     #end
@@ -445,4 +448,5 @@ enum abstract OptionsMenuPageName(String) to PageName
   public var MobileOptions = 'mobileOptions';
   public var Offsets = 'offsets';
   public var SaveData = 'saveData';
+  public var Gameplay = 'gameplay';
 }

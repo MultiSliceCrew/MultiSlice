@@ -1243,6 +1243,82 @@ class Save implements ConsoleClass implements ISerializable
     trace(this.serialize());
   }
 
+  public static final MULTISLICE_SAVE_FILE:String = 'multislice.save';
+
+  static final MULTISLICE_SAVE_HEADER:String = 'MULTISLICE_SAVE';
+
+  public function exportMultiSliceSave():String
+  {
+    final payload:String = haxe.crypto.Base64.encode(haxe.io.Bytes.ofString(serialize(false)));
+    return haxe.Json.stringify({
+      format: MULTISLICE_SAVE_HEADER,
+      engine: Constants.VERSION,
+      saveVersion: Std.string(Save.SAVE_DATA_VERSION),
+      date: Date.now().toString(),
+      checksum: haxe.crypto.Sha256.encode(payload),
+      data: payload
+    }, null, ' ');
+  }
+
+  public static function parseMultiSliceSave(content:Null<String>):Null<Dynamic>
+  {
+    if (content == null || content.length == 0) return null;
+    try
+    {
+      final file:Dynamic = haxe.Json.parse(content);
+      if (file == null || file.format != MULTISLICE_SAVE_HEADER) return null;
+      final payload:Null<String> = file.data;
+      if (payload == null) return null;
+      if (file.checksum != null && file.checksum != haxe.crypto.Sha256.encode(payload)) return null;
+      final data:Dynamic = haxe.Json.parse(haxe.crypto.Base64.decode(payload).toString());
+      if (data == null || data.version == null) return null;
+      return data;
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  public static function saveGameToFile(?onSave:String->Void, ?onCancel:Void->Void):Void
+  {
+    if (_instance == null)
+    {
+      if (onCancel != null) onCancel();
+      return;
+    }
+    final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(_instance.exportMultiSliceSave());
+    FileUtil.saveFile('Save Game', bytes, [FileUtil.FILE_FILTER_MULTISLICE_SAVE], onSave, onCancel, MULTISLICE_SAVE_FILE);
+  }
+
+  public static function loadGameFromFile(onLoad:Void->Void, onError:String->Void, ?onCancel:Void->Void):Void
+  {
+    FileUtil.browseForFile('Load Game', [FileUtil.FILE_FILTER_MULTISLICE_SAVE], function(file:FileUtil.SelectedFileData):Void
+    {
+      final content:Null<String> = file?.bytes?.toString();
+      final data:Null<Dynamic> = parseMultiSliceSave(content);
+      if (data == null)
+      {
+        onError('This file is not a valid multislice.save file.');
+        return;
+      }
+      applyLoadedData(data);
+      onLoad();
+    }, onCancel);
+  }
+
+  static function applyLoadedData(data:Dynamic):Void
+  {
+    FlxG.save.bind(Constants.SAVE_NAME + Constants.BASE_SAVE_SLOT, Constants.SAVE_PATH);
+    if (FlxG.save.status != EMPTY) Save.system.archiveBadSaveData(FlxG.save.data);
+    FlxG.save.erase();
+    FlxG.save.bind(Constants.SAVE_NAME + Constants.BASE_SAVE_SLOT, Constants.SAVE_PATH);
+    final gameSave:Save = SaveDataMigrator.migrate(data);
+    FlxG.save.mergeData(gameSave.data, true);
+    _instance = gameSave;
+    Save.system.flush();
+  }
+
   #if FEATURE_NEWGROUNDS
   /**
    * Save the current save data to the cloud on Newgrounds.
