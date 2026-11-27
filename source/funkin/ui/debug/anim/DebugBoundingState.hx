@@ -13,6 +13,10 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import funkin.input.Cursor;
 import funkin.play.character.BaseCharacter;
+import funkin.play.stage.Stage;
+import funkin.data.stage.StageRegistry;
+import funkin.modding.events.ScriptEvent;
+import funkin.modding.events.ScriptEventDispatcher;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
 import funkin.ui.mainmenu.MainMenuState;
@@ -48,6 +52,20 @@ class DebugBoundingState extends FlxState
   var offsetEditorDialog:CollapsibleDialog;
   var offsetAnimationDropdown:DropDown;
   var haxeUIFocused(get, default):Bool = false;
+
+  static final EDITOR_STAGE_ID:String = 'mainStage';
+
+  var editorStage:Null<Stage> = null;
+
+  var showStage:Bool = true;
+
+  var offsetBox:FlxSprite;
+
+  var stageCheckBox:Null<haxe.ui.components.CheckBox> = null;
+
+  var onionCheckBox:Null<haxe.ui.components.CheckBox> = null;
+
+  var flipCheckBox:Null<haxe.ui.components.CheckBox> = null;
   var currentAnimationName(get, never):String;
 
   function get_currentAnimationName():String
@@ -72,13 +90,15 @@ class DebugBoundingState extends FlxState
     });
     FlxG.sound.music.fadeIn(10, 0, 1);
 
-    WindowUtil.setWindowTitle("Friday Night Funkin\' Animation Editor");
+    WindowUtil.setWindowTitle("MultiSlice Animation Editor");
 
     hudCam = new FlxCamera();
     hudCam.bgColor.alpha = 0;
 
     bg = new FlxBackdrop(FlxGridOverlay.createGrid(10, 10, FlxG.width, FlxG.height, true, 0xffe7e6e6, 0xffd9d5d5));
     add(bg);
+
+    loadEditorStage();
 
     // we are setting this as the default draw camera only temporarily, to trick haxeui
     FlxG.cameras.add(hudCam);
@@ -98,6 +118,7 @@ class DebugBoundingState extends FlxState
     offsetAnimationDropdown = offsetEditorDialog.findComponent("animationDropdown", DropDown);
 
     addSaveButtons();
+    addViewControls();
 
     offsetEditorDialog.cameras = [hudCam];
     offsetEditorDialog.closable = false;
@@ -214,6 +235,11 @@ class DebugBoundingState extends FlxState
     offsetView = new FlxGroup();
     add(offsetView);
 
+    offsetBox = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+    offsetBox.alpha = 0.55;
+    offsetBox.cameras = [hudCam];
+    offsetView.add(offsetBox);
+
     txtOffsetShit = new FlxText(20, 20, 0, "", 20);
     txtOffsetShit.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 26, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     txtOffsetShit.cameras = [hudCam];
@@ -262,8 +288,7 @@ class DebugBoundingState extends FlxState
 
         swagChar.animationOffsets.set(swagChar.getCurrentAnimation(), swagChar.animOffsets);
 
-        txtOffsetShit.text = 'Offset: ' + swagChar.animOffsets;
-        txtOffsetShit.y = FlxG.height - 20 - txtOffsetShit.height;
+        setOffsetText('Offset: ' + swagChar.animOffsets);
       }
 
       if (FlxG.mouse.justReleased)
@@ -312,12 +337,14 @@ class DebugBoundingState extends FlxState
       var lv:DropDown = offsetEditorDialog.findComponent("swapper", DropDown);
       lv.selectedIndex = 1;
       curView = ANIMATIONS;
-      if (swagChar != null)
-      {
-        FlxG.camera.focusOn(swagChar.getMidpoint());
-        FlxG.camera.zoom = 0.95;
-      }
+      focusCharacter();
     }
+
+    if (FlxG.keys.justPressed.B) setShowStage(!showStage);
+
+    final stageVisible:Bool = editorStage != null && showStage && curView == ANIMATIONS;
+    if (editorStage != null) editorStage.visible = stageVisible;
+    bg.visible = !stageVisible;
 
     switch (curView)
     {
@@ -361,6 +388,150 @@ class DebugBoundingState extends FlxState
 
     super.update(elapsed);
     MouseUtil.updateMiddleMouseDragCursor(FlxG.mouse.pressedMiddle);
+  }
+
+  function loadEditorStage():Void
+  {
+    try
+    {
+      editorStage = StageRegistry.instance.fetchEntry(EDITOR_STAGE_ID);
+      if (editorStage == null) return;
+      editorStage.revive();
+      final event:ScriptEvent = ScriptEvent.get(CREATE);
+      ScriptEventDispatcher.callEvent(editorStage, event);
+      event.finish();
+      add(editorStage);
+    }
+    catch (e:Dynamic)
+    {
+      editorStage = null;
+    }
+  }
+
+  function placeCharacter(character:BaseCharacter):Void
+  {
+    character.x = 100;
+    character.y = 100;
+    if (editorStage == null) return;
+    @:privateAccess
+    final position:Null<Array<Float>> = editorStage._data?.characters?.bf?.position;
+    if (position == null || position.length < 2) return;
+    character.x = position[0] - character.characterOrigin.x;
+    character.y = position[1] - character.characterOrigin.y;
+  }
+
+  function focusCharacter():Void
+  {
+    if (swagChar == null) return;
+    FlxG.camera.focusOn(swagChar.getMidpoint());
+    FlxG.camera.zoom = editorStage != null && showStage ? Math.min(0.95, editorStage.camZoom) : 0.95;
+  }
+
+  function setShowStage(value:Bool):Void
+  {
+    showStage = value;
+    if (stageCheckBox != null && stageCheckBox.selected != value) stageCheckBox.selected = value;
+  }
+
+  function setOffsetText(text:String):Void
+  {
+    txtOffsetShit.text = text;
+    txtOffsetShit.x = 20;
+    txtOffsetShit.y = FlxG.height - 20 - txtOffsetShit.height;
+    offsetBox.setGraphicSize(Std.int(txtOffsetShit.width + 20), Std.int(txtOffsetShit.height + 10));
+    offsetBox.updateHitbox();
+    offsetBox.setPosition(txtOffsetShit.x - 10, txtOffsetShit.y - 5);
+    offsetBox.visible = text.length > 0;
+  }
+
+  function nudgeOffset(x:Float, y:Float):Void
+  {
+    if (swagChar == null) return;
+    final animName:String = currentAnimationName;
+    final current:Null<Array<Float>> = swagChar.animationOffsets.get(animName);
+    if (current == null) return;
+    final values:Array<Float> = current.copy();
+    values[0] -= x;
+    values[1] -= y;
+    swagChar.animationOffsets.set(animName, values);
+    swagChar.playAnimation(animName);
+    setOffsetText('Offset: ' + values);
+  }
+
+  function addViewControls():Void
+  {
+    final anchor:Null<DropDown> = offsetEditorDialog.findComponent("characterDropdown", DropDown);
+    final content:Null<haxe.ui.core.Component> = anchor?.parentComponent;
+    if (content == null) return;
+
+    final viewHeader:haxe.ui.components.SectionHeader = new haxe.ui.components.SectionHeader();
+    viewHeader.text = 'View';
+
+    final viewRow:haxe.ui.containers.HBox = new haxe.ui.containers.HBox();
+
+    stageCheckBox = new haxe.ui.components.CheckBox();
+    stageCheckBox.text = 'Stage';
+    stageCheckBox.selected = showStage;
+    stageCheckBox.disabled = editorStage == null;
+    stageCheckBox.onChange = _ -> setShowStage(stageCheckBox.selected);
+    viewRow.addComponent(stageCheckBox);
+
+    onionCheckBox = new haxe.ui.components.CheckBox();
+    onionCheckBox.text = 'Onion';
+    onionCheckBox.selected = true;
+    onionCheckBox.onChange = function(_):Void
+    {
+      if (onionSkinChar == null) return;
+      onionSkinChar.visible = onionCheckBox.selected;
+      if (onionSkinChar.visible) updateOnionSkin();
+    };
+    viewRow.addComponent(onionCheckBox);
+
+    flipCheckBox = new haxe.ui.components.CheckBox();
+    flipCheckBox.text = 'Flip';
+    flipCheckBox.onChange = function(_):Void
+    {
+      if (swagChar == null) return;
+      swagChar.flipX = flipCheckBox.selected;
+      if (onionSkinChar != null && onionSkinChar.visible) updateOnionSkin();
+    };
+    viewRow.addComponent(flipCheckBox);
+
+    final offsetHeader:haxe.ui.components.SectionHeader = new haxe.ui.components.SectionHeader();
+    offsetHeader.text = 'Offset';
+
+    final offsetRow:haxe.ui.containers.HBox = new haxe.ui.containers.HBox();
+    for (entry in [
+      {text: '<', x: -1.0, y: 0.0},
+      {text: '>', x: 1.0, y: 0.0},
+      {text: '^', x: 0.0, y: -1.0},
+      {text: 'v', x: 0.0, y: 1.0}
+    ])
+    {
+      final button:haxe.ui.components.Button = new haxe.ui.components.Button();
+      button.text = entry.text;
+      button.width = 40;
+      button.onClick = _ -> nudgeOffset(entry.x * getNudgeStep(), entry.y * getNudgeStep());
+      offsetRow.addComponent(button);
+    }
+
+    final replayButton:haxe.ui.components.Button = new haxe.ui.components.Button();
+    replayButton.text = 'Replay';
+    replayButton.onClick = _ -> if (swagChar != null) playCharacterAnimation(currentAnimationName, false);
+    offsetRow.addComponent(replayButton);
+
+    content.addComponentAt(viewHeader, 2);
+    content.addComponentAt(viewRow, 3);
+    content.addComponentAt(offsetHeader, 4);
+    content.addComponentAt(offsetRow, 5);
+    offsetEditorDialog.height += 140;
+  }
+
+  function getNudgeStep():Float
+  {
+    if (FlxG.keys.pressed.SHIFT) return 10;
+    if (FlxG.keys.pressed.CONTROL) return 1;
+    return 5;
   }
 
   function exitToDebugMenu():Void
@@ -544,12 +715,14 @@ class DebugBoundingState extends FlxState
     if (FlxG.keys.justPressed.F)
     {
       onionSkinChar.visible = !onionSkinChar.visible;
+      if (onionCheckBox != null) onionCheckBox.selected = onionSkinChar.visible;
       if (onionSkinChar.visible) updateOnionSkin();
     }
 
     if (FlxG.keys.justPressed.G)
     {
       swagChar.flipX = !swagChar.flipX;
+      if (flipCheckBox != null) flipCheckBox.selected = swagChar.flipX;
       if (onionSkinChar.visible) updateOnionSkin();
     }
 
@@ -594,8 +767,7 @@ class DebugBoundingState extends FlxState
       swagChar.animationOffsets.set(currentAnimationName, coolValues);
       swagChar.playAnimation(animName);
 
-      txtOffsetShit.text = 'Offset: ' + coolValues;
-      txtOffsetShit.y = FlxG.height - 20 - txtOffsetShit.height;
+      setOffsetText('Offset: ' + coolValues);
 
       trace(animName);
     }
@@ -691,8 +863,7 @@ class DebugBoundingState extends FlxState
     swagChar = CharacterRegistry.instance.fetchEntry(char, {
       debug: true
     });
-    swagChar.x = 100;
-    swagChar.y = 100;
+    placeCharacter(swagChar);
 
     onionSkinChar = CharacterRegistry.instance.fetchEntry(char, {
       debug: true
@@ -751,9 +922,11 @@ class DebugBoundingState extends FlxState
       }
     }
 
-    txtOffsetShit.text = 'Offset: ' + swagChar.animOffsets;
-    txtOffsetShit.y = FlxG.height - 20 - txtOffsetShit.height;
+    setOffsetText('Offset: ' + swagChar.animOffsets);
     dropDownSetup = true;
+    if (onionCheckBox != null) onionCheckBox.selected = onionSkinChar.visible;
+    if (flipCheckBox != null) flipCheckBox.selected = swagChar.flipX;
+    if (curView == ANIMATIONS) focusCharacter();
   }
 
   private var characterAnimNames:Array<String>;
@@ -766,8 +939,7 @@ class DebugBoundingState extends FlxState
     var animName = str;
     swagChar.playAnimation(animName, true); // trace();
 
-    txtOffsetShit.text = 'Offset: ' + swagChar.animOffsets;
-    txtOffsetShit.y = FlxG.height - 20 - txtOffsetShit.height;
+    setOffsetText('Offset: ' + swagChar.animOffsets);
   }
 
   var _file:FileReference;
