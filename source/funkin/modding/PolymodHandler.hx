@@ -368,13 +368,48 @@ class PolymodHandler
       funkin.Paths,
       funkin.Preferences,
       funkin.util.Constants,
-      flixel.FlxG
+      flixel.FlxG,
+      funkin.modding.MultiSlice,
+      funkin.Conductor,
+      funkin.play.PlayState,
+      funkin.graphics.FunkinSprite,
+      funkin.audio.FunkinSound,
+      funkin.play.modchart.ModchartData,
+      funkin.play.stage.Stage3D,
+      flixel.FlxSprite,
+      flixel.text.FlxText,
+      flixel.math.FlxMath,
+      flixel.tweens.FlxTween,
+      flixel.tweens.FlxEase,
+      flixel.util.FlxTimer
     ];
 
     for (cls in DEFAULT_IMPORTS)
     {
       Polymod.addDefaultImport(cls);
     }
+
+    #if FEATURE_FOXLITE
+    final FOXLITE_IMPORTS:Array<Class<Dynamic>> = [
+      foxlite.FoxScene,
+      foxlite.FoxCamera,
+      foxlite.FoxModel,
+      foxlite.FoxObject,
+      foxlite.FoxShader,
+      foxlite.loaders.FoxGLTFLoader,
+      foxlite.flixel.FoxFlxSprite,
+      foxlite.funkin.FoxFunkinSprite,
+      foxlite.extras.FlxFox3DSprite,
+      foxlite.lights.FoxDirectionalLight,
+      foxlite.lights.FoxPointLight,
+      foxlite.material.FoxMaterial
+    ];
+
+    for (cls in FOXLITE_IMPORTS)
+    {
+      Polymod.addDefaultImport(cls);
+    }
+    #end
   }
 
   /**

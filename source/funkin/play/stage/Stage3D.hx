@@ -251,6 +251,15 @@ class Stage3D
     updatePerspectiveSprite(entry);
   }
 
+  public function hasPerspectiveSprite(prop:flixel.FlxSprite):Bool
+  {
+    for (entry in sprites)
+    {
+      if (entry.prop == prop) return true;
+    }
+    return false;
+  }
+
   public function setPropRotation(prop:flixel.FlxSprite, x:Float, y:Float, z:Float):Void
   {
     for (entry in sprites)
