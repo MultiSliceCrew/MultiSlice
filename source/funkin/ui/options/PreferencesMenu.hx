@@ -121,6 +121,10 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       #if FEATURE_TOUCH_CONTROLS ControlsHandler.hasExternalInputDevice
       || Preferences.controlsScheme != FunkinHitboxControlSchemes.Arrows
       #end);
+    createPrefItemCheckbox('Middlescroll', 'When enabled, your notes are centered on the screen and the opponent notes are hidden.', function(value:Bool):Void
+    {
+      Preferences.middlescroll = value;
+    }, Preferences.middlescroll);
     createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
     {
       Preferences.strumlineBackgroundOpacity = value;

@@ -145,6 +145,7 @@ class Save implements ConsoleClass implements ISerializable
         framerate: #if mobile refreshRate #else 60 #end,
         naughtyness: true,
         downscroll: false,
+        middlescroll: false,
         flashingLights: true,
         zoomCamera: true,
         debugDisplay: #if mobile 'Simple' #else 'Off' #end,
@@ -1486,6 +1487,8 @@ typedef SaveDataOptions =
    * @default `false`
    */
   var downscroll:Bool;
+
+  var ?middlescroll:Bool;
 
   /**
    * If disabled, flashing lights in the main menu and other areas will be less intense.

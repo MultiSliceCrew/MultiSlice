@@ -2511,8 +2511,16 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
+    if (Preferences.middlescroll) applyMiddlescroll();
+
     playerStrumline.fadeInArrows();
     opponentStrumline.fadeInArrows();
+  }
+
+  function applyMiddlescroll():Void
+  {
+    playerStrumline.x = (FlxG.width - playerStrumline.width) / 2;
+    opponentStrumline.visible = false;
   }
 
   /**
