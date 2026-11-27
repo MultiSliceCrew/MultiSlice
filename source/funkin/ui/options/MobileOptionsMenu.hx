@@ -44,7 +44,7 @@ class MobileOptionsMenu extends PreferencesMenu
       Preferences.screenStyle = value;
     }, Preferences.screenStyle == "Full" ? "Full" : "Original");
     #if android
-    createPrefItemEnum('Storage Type', 'Where mods, charts and backups are kept. External uses the .FNFPreview4 folder.', [
+    createPrefItemEnum('Storage Type', 'Where mods, charts and backups are kept. External uses the .MultiSlice folder.', [
       "Data" => StorageType.Data,
       "Media" => StorageType.Media,
       "Obb" => StorageType.Obb,

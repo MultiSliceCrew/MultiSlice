@@ -22,7 +22,7 @@ enum abstract StorageType(String) from String to String
 
 class StorageUtil
 {
-  public static final EXTERNAL_FOLDER:String = '.FNFPreview4';
+  public static final EXTERNAL_FOLDER:String = '.MultiSlice';
 
   static final CONFIG_FILE:String = 'storage-type.txt';
 

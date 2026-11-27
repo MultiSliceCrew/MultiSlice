@@ -32,7 +32,7 @@ class Project extends HXProject
    * REMEMBER TO CHANGE THIS WHEN THE GAME UPDATES!
    * You only have to change it here, the rest of the game will query this value.
    */
-  static final VERSION:String = "0.8.7";
+  static final VERSION:String = "0.0.1";
 
   /**
    * The cppia script API version.
@@ -53,23 +53,23 @@ class Project extends HXProject
   /**
    * The game's name. Used as the default window title.
    */
-  static final TITLE:String = "Friday Night Funkin'";
+  static final TITLE:String = "MultiSlice";
 
   /**
    * The game's name on mobile. Used as the title for the game on the home screen.
    */
-  static final TITLE_MOBILE:String = "FNF: Preview 4";
+  static final TITLE_MOBILE:String = "MultiSlice";
 
   /**
    * A package name used for identifying the app on various app stores.
    */
-  static final PACKAGE_NAME:String = "me.funkin.prewiew4";
+  static final PACKAGE_NAME:String = "funkin.multislice";
 
   /**
    * The name of the generated executable file.
-   * For example, `"Funkin"` will create a file called `Funkin.exe`.
+   * For example, `"MultiSlice"` will create a file called `MultiSlice.exe`.
    */
-  static final EXECUTABLE_NAME:String = "Funkin";
+  static final EXECUTABLE_NAME:String = "MultiSlice";
 
   /**
    * The relative location of the source code.
@@ -765,7 +765,7 @@ class Project extends HXProject
   function flair()
   {
     // TODO: Implement this.
-    info("Friday Night Funkin' - " + VERSION);
+    info("MultiSlice - " + VERSION);
     info("Initializing build...");
 
     info("Git Branch:     " + getGitBranch());

@@ -121,7 +121,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > ~/.android-ci-keystore/release.keystore
           elif [ ! -f ~/.android-ci-keystore/release.keystore ]; then
-            keytool -genkeypair -keystore ~/.android-ci-keystore/release.keystore -alias funkin -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=FNF Preview 4"
+            keytool -genkeypair -keystore ~/.android-ci-keystore/release.keystore -alias funkin -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=MultiSlice"
           fi
 
       - name: Populate .env
@@ -185,7 +185,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FNF-Preview4-Android
+          name: MultiSlice-Android
           path: export/release/android/bin/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
