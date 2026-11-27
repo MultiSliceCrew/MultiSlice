@@ -146,6 +146,7 @@ class Save implements ConsoleClass implements ISerializable
         naughtyness: true,
         downscroll: false,
         middlescroll: false,
+        opponentNotes: true,
         modcharts: true,
         flashingLights: true,
         zoomCamera: true,
@@ -1567,6 +1568,8 @@ typedef SaveDataOptions =
   var downscroll:Bool;
 
   var ?middlescroll:Bool;
+
+  var ?opponentNotes:Bool;
 
   var ?modcharts:Bool;
 

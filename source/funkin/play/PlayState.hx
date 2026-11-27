@@ -2518,7 +2518,8 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
-    if (Preferences.middlescroll) applyMiddlescroll();
+    if (Preferences.middlescroll && !isArrowControlScheme()) applyMiddlescroll();
+    if (!Preferences.opponentNotes) opponentStrumline.visible = false;
 
     playerStrumline.fadeInArrows();
     opponentStrumline.fadeInArrows();
@@ -2533,10 +2534,23 @@ class PlayState extends MusicBeatSubState
     modchart = new ModchartManager(data, opponentStrumline, playerStrumline);
   }
 
+  static final MIDDLESCROLL_OPPONENT_SCALE:Float = 0.65;
+
+  function isArrowControlScheme():Bool
+  {
+    #if FEATURE_TOUCH_CONTROLS
+    return Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !ControlsHandler.hasExternalInputDevice;
+    #else
+    return false;
+    #end
+  }
+
   function applyMiddlescroll():Void
   {
     playerStrumline.x = (FlxG.width - playerStrumline.width) / 2;
-    opponentStrumline.visible = false;
+    opponentStrumline.strumlineScale.set(MIDDLESCROLL_OPPONENT_SCALE, MIDDLESCROLL_OPPONENT_SCALE);
+    final space:Float = playerStrumline.x - opponentStrumline.width;
+    opponentStrumline.x = Math.max(0, space / 2);
   }
 
   /**

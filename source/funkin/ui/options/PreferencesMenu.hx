@@ -124,7 +124,14 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     createPrefItemCheckbox('Middlescroll', 'When enabled, your notes are centered on the screen and the opponent notes are hidden.', function(value:Bool):Void
     {
       Preferences.middlescroll = value;
-    }, Preferences.middlescroll);
+    }, Preferences.middlescroll,
+      #if FEATURE_TOUCH_CONTROLS ControlsHandler.hasExternalInputDevice
+      || Preferences.controlsScheme != FunkinHitboxControlSchemes.Arrows
+      #end);
+    createPrefItemCheckbox('Opponent Notes', 'When enabled, the opponent notes and strumline are shown.', function(value:Bool):Void
+    {
+      Preferences.opponentNotes = value;
+    }, Preferences.opponentNotes);
     createPrefItemCheckbox('Modcharts', 'When enabled, songs with a modchart move and transform the notes.', function(value:Bool):Void
     {
       Preferences.modcharts = value;

@@ -144,6 +144,21 @@ class Preferences
     return value;
   }
 
+  public static var opponentNotes(get, set):Bool;
+
+  static function get_opponentNotes():Bool
+  {
+    return Save?.instance?.options?.opponentNotes ?? true;
+  }
+
+  static function set_opponentNotes(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.opponentNotes = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var middlescroll(get, set):Bool;
 
   static function get_middlescroll():Bool
