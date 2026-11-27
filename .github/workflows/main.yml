@@ -9,6 +9,12 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
+  HXCPP_CACHE_MB: 4096
+  HXCPP_COMPILE_THREADS: 4
+  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev
+
 jobs:
   windows:
     name: Windows
@@ -16,50 +22,16 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
-      HXCPP_CACHE_MB: 4096
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           submodules: recursive
 
-      - name: Setup Haxe
-        uses: krdlab/setup-haxe@v2
+      - name: Setup MultiSlice
+        uses: ./.github/actions/setup-multislice
         with:
-          haxe-version: 4.3.7
-
-      - name: Setup haxelib
-        run: |
-          haxelib --never --global install haxelib 4.1.0
-          haxelib --global set haxelib 4.1.0
-          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
-          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
-          haxelib --never newrepo
-
-      - name: Restore haxelib cache
-        id: cache-haxelib
-        uses: actions/cache@v4
-        with:
-          path: .haxelib
-          key: haxelib-windows-${{ hashFiles('hmm.json') }}
-
-      - name: Install dependencies
-        if: steps.cache-haxelib.outputs.cache-hit != 'true'
-        run: |
-          git config --global advice.detachedHead false
-          haxelib --global run hmm install -q
-          cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
-
-      - name: Restore hxcpp cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.HXCPP_COMPILE_CACHE }}
-          key: hxcpp-windows-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            hxcpp-windows-${{ github.ref_name }}-
-            hxcpp-windows-
+          platform: windows
 
       - name: Restore Lime ndll cache
         id: cache-lime
@@ -89,12 +61,75 @@ jobs:
           path: export/release/windows/bin
           if-no-files-found: error
 
+      - name: Save compile cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.hxcpp_cache
+          key: hxcpp-v2-windows-${{ github.ref_name }}-${{ github.run_id }}
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install native dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: ${{ env.LINUX_PACKAGES }}
+          version: 1.0
+
+      - name: Setup MultiSlice
+        uses: ./.github/actions/setup-multislice
+        with:
+          platform: linux
+
+      - name: Restore Lime ndll cache
+        id: cache-lime
+        uses: actions/cache@v4
+        with:
+          path: .haxelib/lime/git/ndll/Linux64
+          key: lime-ndll-linux-${{ hashFiles('hmm.json') }}
+
+      - name: Rebuild Lime for Linux
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        run: haxelib run lime rebuild linux -64 -release -nocffi
+
+      - name: Populate .env
+        run: |
+          touch .env
+          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
+          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+
+      - name: Build
+        run: haxelib run lime build linux -release -64 -DGITHUB_BUILD
+        timeout-minutes: 120
+
+      - name: Package build
+        run: tar -czf MultiSlice-Linux.tar.gz -C export/release/linux/bin .
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSlice-Linux
+          path: MultiSlice-Linux.tar.gz
+          if-no-files-found: error
+
+      - name: Save compile cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.hxcpp_cache
+          key: hxcpp-v2-linux-${{ github.ref_name }}-${{ github.run_id }}
+
   android:
     name: Android
     runs-on: ubuntu-latest
     env:
-      HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
-      HXCPP_CACHE_MB: 4096
       NDK_VERSION: 29.0.13113456
     steps:
       - name: Checkout
@@ -118,41 +153,10 @@ jobs:
             platforms;android-35
             ndk;29.0.13113456
 
-      - name: Setup Haxe
-        uses: krdlab/setup-haxe@v2
+      - name: Setup MultiSlice
+        uses: ./.github/actions/setup-multislice
         with:
-          haxe-version: 4.3.7
-
-      - name: Setup haxelib
-        run: |
-          haxelib --never --global install haxelib 4.1.0
-          haxelib --global set haxelib 4.1.0
-          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
-          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
-          haxelib --never newrepo
-
-      - name: Restore haxelib cache
-        id: cache-haxelib
-        uses: actions/cache@v4
-        with:
-          path: .haxelib
-          key: haxelib-android-${{ hashFiles('hmm.json') }}
-
-      - name: Install dependencies
-        if: steps.cache-haxelib.outputs.cache-hit != 'true'
-        run: |
-          git config --global advice.detachedHead false
-          haxelib --global run hmm install -q
-          cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
-
-      - name: Restore hxcpp cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.HXCPP_COMPILE_CACHE }}
-          key: hxcpp-android-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            hxcpp-android-${{ github.ref_name }}-
-            hxcpp-android-
+          platform: android
 
       - name: Restore Lime ndll cache
         id: cache-lime
@@ -166,9 +170,10 @@ jobs:
 
       - name: Install native dependencies
         if: steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: ${{ env.LINUX_PACKAGES }}
+          version: 1.0
 
       - name: Rebuild Lime for Linux
         if: steps.cache-lime.outputs.cache-hit != 'true'
@@ -275,3 +280,10 @@ jobs:
           name: optimize-report
           path: optimize-report.json
           if-no-files-found: ignore
+
+      - name: Save compile cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.hxcpp_cache
+          key: hxcpp-v2-android-${{ github.ref_name }}-${{ github.run_id }}

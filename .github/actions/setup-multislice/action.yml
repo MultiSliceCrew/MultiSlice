@@ -1,0 +1,62 @@
+name: Setup MultiSlice
+description: Installs Haxe, haxelib, the project dependencies and restores the build caches.
+
+inputs:
+  platform:
+    description: Name used to separate the caches of each platform.
+    required: true
+
+outputs:
+  haxelib-cache-hit:
+    description: Whether the dependency cache matched hmm.json exactly.
+    value: ${{ steps.cache-haxelib.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Haxe
+      uses: krdlab/setup-haxe@v2
+      with:
+        haxe-version: 4.3.7
+
+    - name: Setup haxelib
+      shell: bash
+      run: |
+        haxelib --never --global install haxelib 4.1.0
+        haxelib --global set haxelib 4.1.0
+        haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+        haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
+        haxelib --never newrepo
+
+    - name: Restore dependency cache
+      id: cache-haxelib
+      uses: actions/cache/restore@v4
+      with:
+        path: .haxelib
+        key: haxelib-v2-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
+        restore-keys: |
+          haxelib-v2-${{ inputs.platform }}-
+
+    - name: Install dependencies
+      if: steps.cache-haxelib.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git config --global advice.detachedHead false
+        haxelib --global run hmm install -q
+        cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
+
+    - name: Save dependency cache
+      if: steps.cache-haxelib.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .haxelib
+        key: haxelib-v2-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
+
+    - name: Restore compile cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ github.workspace }}/.hxcpp_cache
+        key: hxcpp-v2-${{ inputs.platform }}-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: |
+          hxcpp-v2-${{ inputs.platform }}-${{ github.ref_name }}-
+          hxcpp-v2-${{ inputs.platform }}-
