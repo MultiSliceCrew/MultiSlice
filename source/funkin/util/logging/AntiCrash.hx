@@ -26,6 +26,30 @@ class AntiCrash
 
   public static var recoveredCount(default, null):Int = 0;
 
+  static final HISTORY_SIZE:Int = 6;
+
+  static var stateHistory:Array<String> = [];
+
+  static var initialized:Bool = false;
+
+  public static function init():Void
+  {
+    if (initialized) return;
+    initialized = true;
+    FlxG.signals.postStateSwitch.add(onStateSwitched);
+  }
+
+  static function onStateSwitched():Void
+  {
+    stateHistory.push(getStateName(FlxG.state));
+    while (stateHistory.length > HISTORY_SIZE) stateHistory.shift();
+  }
+
+  public static function getStateHistory():String
+  {
+    return stateHistory.length == 0 ? 'None' : stateHistory.join(' -> ');
+  }
+
   public static function tryRecover(error:UncaughtErrorEvent, message:String):Bool
   {
     if (!isEnabled()) return false;
@@ -135,11 +159,17 @@ class AntiCrash
   {
     if (isFallbackState(stateName))
     {
-      FlxG.switchState(() -> new funkin.InitState());
+      funkin.ui.transition.Transition.switchState(() -> new funkin.InitState(), {
+        assetQuery: funkin.ui.transition.Transition.NO_ASSETS,
+        transition: None
+      });
       return;
     }
 
-    FlxG.switchState(() -> new funkin.ui.mainmenu.MainMenuState());
+    funkin.ui.transition.Transition.switchState(() -> new funkin.ui.mainmenu.MainMenuState(), {
+      assetQuery: funkin.ui.mainmenu.MainMenuState.queryAssets,
+      transition: None
+    });
   }
 
   #if sys
@@ -153,6 +183,7 @@ class AntiCrash
       contents += '=====================\n\n';
       contents += 'Version: ${Constants.VERSION}\n';
       contents += 'State: $stateName\n';
+      contents += 'Previous states: ${getStateHistory()}\n';
       contents += 'Recovered errors this session: ${recoveredCount + 1}\n\n';
       contents += message;
       contents += '\n';

@@ -43,6 +43,7 @@ class CrashHandler
    */
   public static function initialize():Void
   {
+    AntiCrash.init();
     // In case it was not installed earlier in startup.
     installNativeHandler();
 
@@ -183,6 +184,7 @@ class CrashHandler
     }
 
     fullContents += 'Flixel Current State: ${currentState}\n';
+    fullContents += 'Previous States: ${AntiCrash.getStateHistory()}\n';
 
     fullContents += '\n';
 
