@@ -180,7 +180,10 @@ class ModchartEditorState extends UIState
 
     final panel:VBox = new VBox();
     panel.percentWidth = 100;
-    panel.style.padding = 8;
+    panel.customStyle.paddingLeft = 8;
+    panel.customStyle.paddingRight = 8;
+    panel.customStyle.paddingTop = 8;
+    panel.customStyle.paddingBottom = 8;
     scroll.addComponent(panel);
 
     panel.addComponent(makeTitle('Modchart Editor'));
@@ -326,9 +329,9 @@ class ModchartEditorState extends UIState
   {
     final label:Label = new Label();
     label.text = text;
-    label.style.fontBold = true;
-    label.style.fontSize = 16;
-    label.style.marginTop = 6;
+    label.customStyle.fontBold = true;
+    label.customStyle.fontSize = 16;
+    label.customStyle.marginTop = 6;
     return label;
   }
 
@@ -569,8 +572,10 @@ class ModchartEditorState extends UIState
     if (Preferences.middlescroll)
     {
       player.x = (FlxG.width - player.width) / 2;
-      opponent.alpha = 0.25;
+      opponent.strumlineScale.set(0.65, 0.65);
+      opponent.x = Math.max(0, (player.x - opponent.width) / 2);
     }
+    if (!Preferences.opponentNotes) opponent.visible = false;
 
     add(opponent);
     add(player);
