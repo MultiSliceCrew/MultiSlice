@@ -170,6 +170,10 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       },
       Preferences.flashingLights
     );
+    createPrefItemCheckbox('Anti-Crash', 'When enabled, most errors are caught and the game returns to the menu instead of closing.', function(value:Bool):Void
+    {
+      Preferences.antiCrash = value;
+    }, Preferences.antiCrash);
     createPrefItemCheckbox('Camera Zooms', 'When enabled, the camera bounces during songs.', function(value:Bool):Void
     {
       Preferences.zoomCamera = value;

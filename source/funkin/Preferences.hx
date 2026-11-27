@@ -114,6 +114,21 @@ class Preferences
     return value;
   }
 
+  public static var antiCrash(get, set):Bool;
+
+  static function get_antiCrash():Bool
+  {
+    return Save?.instance?.options?.antiCrash ?? true;
+  }
+
+  static function set_antiCrash(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.antiCrash = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var middlescroll(get, set):Bool;
 
   static function get_middlescroll():Bool

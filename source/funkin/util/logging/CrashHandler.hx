@@ -29,7 +29,7 @@ class CrashHandler
   public static function installNativeHandler():Void
   {
     #if FEATURE_NATIVE_CRASH_HANDLER
-    funkin.external.crash.NativeCrash.install(LOG_FOLDER, 'Funkin');
+    funkin.external.crash.NativeCrash.install(LOG_FOLDER, 'MultiSlice');
     #end
   }
 
@@ -62,16 +62,18 @@ class CrashHandler
    */
   static function onUncaughtError(error:UncaughtErrorEvent):Void
   {
-    trace('[CRASH] Uncaught error: ' + generateErrorMessage(error));
+    final errorMessage:String = generateErrorMessage(error);
+
+    if (AntiCrash.tryRecover(error, errorMessage)) return;
 
     try
     {
-      errorSignal.dispatch(generateErrorMessage(error));
+      errorSignal.dispatch(errorMessage);
 
       try
       {
         #if sys
-        logError(error);
+        logErrorMessage(errorMessage);
         #end
       }
       catch (e:Dynamic)
@@ -79,12 +81,9 @@ class CrashHandler
         trace('Error while logging error: ' + e);
       }
 
-      displayError(error);
+      displayErrorMessage(errorMessage);
     }
-    catch (e:Dynamic)
-    {
-      trace('Error while handling crash: ' + e);
-    }
+    catch (e:Dynamic) {}
 
     exitAfterCrash();
   }
@@ -160,7 +159,7 @@ class CrashHandler
   static function buildCrashReport(message:String):String
   {
     var fullContents:String = '=====================\n';
-    fullContents += ' Funkin Crash Report\n';
+    fullContents += ' MultiSlice Crash Report\n';
     fullContents += '=====================\n';
 
     fullContents += '\n';

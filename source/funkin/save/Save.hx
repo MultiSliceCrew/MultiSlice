@@ -155,6 +155,7 @@ class Save implements ConsoleClass implements ISerializable
         hapticsIntensityMultiplier: 1,
         controlsScheme: FunkinHitboxControlSchemes.Arrows,
         autoPause: true,
+        antiCrash: true,
         vsyncMode: 'Off',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
@@ -1619,6 +1620,8 @@ typedef SaveDataOptions =
    * @default `true`
    */
   var autoPause:Bool;
+
+  var ?antiCrash:Bool;
 
   /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.
