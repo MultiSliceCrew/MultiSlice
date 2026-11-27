@@ -13,7 +13,7 @@ env:
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
   HXCPP_CACHE_MB: 4096
   HXCPP_COMPILE_THREADS: 4
-  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev
+  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev
 
 jobs:
   windows:
@@ -78,10 +78,9 @@ jobs:
           submodules: recursive
 
       - name: Install native dependencies
-        uses: awalsh128/cache-apt-pkgs-action@v1
-        with:
-          packages: ${{ env.LINUX_PACKAGES }}
-          version: 1.0
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
       - name: Setup MultiSlice
         uses: ./.github/actions/setup-multislice
@@ -170,10 +169,9 @@ jobs:
 
       - name: Install native dependencies
         if: steps.cache-lime.outputs.cache-hit != 'true'
-        uses: awalsh128/cache-apt-pkgs-action@v1
-        with:
-          packages: ${{ env.LINUX_PACKAGES }}
-          version: 1.0
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
       - name: Rebuild Lime for Linux
         if: steps.cache-lime.outputs.cache-hit != 'true'
