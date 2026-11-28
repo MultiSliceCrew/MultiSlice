@@ -247,6 +247,18 @@ class FunkinDebugDisplay extends Sprite
     }
   }
 
+  static var cachedEngineLabel:Null<String> = null;
+
+  static function engineLabel():String
+  {
+    if (cachedEngineLabel == null)
+    {
+      final version:Null<String> = lime.app.Application.current?.meta?.get('version');
+      cachedEngineLabel = '${funkin.modding.MultiSlice.ENGINE_NAME} v${version ?? '0.0.1'}-develop';
+    }
+    return cachedEngineLabel;
+  }
+
   function updateSimpleDisplay():Void
   {
     if (infoDisplay != null)
@@ -264,6 +276,8 @@ class FunkinDebugDisplay extends Sprite
       {
         info.push('TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}');
       }
+
+      info.push(engineLabel());
 
       infoDisplay.text = info.join('\n');
     }
