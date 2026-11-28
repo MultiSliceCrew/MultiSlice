@@ -87,14 +87,14 @@ class LuaScript
     }
     Lua.pushnumber(state, index);
     Lua.pushnumber(state, id);
-    LuaNative.pushDispatcher(cpp.Pointer.fromRaw(state));
+    LuaNative.pushDispatcher(pointer());
     Lua.setglobal(state, name);
   }
 
   public function set(name:String, value:Dynamic):Void
   {
     if (state == null) return;
-    LuaNative.pushValue(cpp.Pointer.fromRaw(state), value, 0);
+    LuaNative.pushValue(pointer(), value, 0);
     Lua.setglobal(state, name);
   }
 
@@ -102,7 +102,7 @@ class LuaScript
   {
     if (state == null) return null;
     Lua.getglobal(state, name);
-    final result:Dynamic = LuaNative.toHaxe(cpp.Pointer.fromRaw(state), -1, 0);
+    final result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
     Lua.pop(state, 1);
     return result;
   }
@@ -126,16 +126,29 @@ class LuaScript
       return FUNCTION_CONTINUE;
     }
     final list:Array<Dynamic> = args ?? [];
-    for (arg in list) LuaNative.pushValue(cpp.Pointer.fromRaw(state), arg, 0);
+    for (arg in list) LuaNative.pushValue(pointer(), arg, 0);
     if (Lua.pcall(state, list.length, 1, 0) != Lua.OK)
     {
       reportError('$functionName: ' + popString());
       return FUNCTION_CONTINUE;
     }
     if (state == null) return FUNCTION_CONTINUE;
-    final result:Dynamic = LuaNative.toHaxe(cpp.Pointer.fromRaw(state), -1, 0);
+    final result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
     Lua.pop(state, 1);
     if (result == null) return FUNCTION_CONTINUE;
+    return result;
+  }
+
+  var cachedPointer:Null<cpp.Pointer<Lua_State>> = null;
+
+  inline function pointer():cpp.Pointer<Lua_State>
+  {
+    var result:Null<cpp.Pointer<Lua_State>> = cachedPointer;
+    if (result == null)
+    {
+      result = cpp.Pointer.fromRaw(state);
+      cachedPointer = result;
+    }
     return result;
   }
 
@@ -170,6 +183,7 @@ class LuaScript
     instances.remove(id);
     final current = state;
     state = null;
+    cachedPointer = null;
     if (current != null) Lua.close(current);
   }
 

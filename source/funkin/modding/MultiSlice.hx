@@ -334,7 +334,10 @@ class MultiSlice
     var list:Null<Array<Dynamic>> = listeners.get(event);
     if (list == null) listeners.set(event, list = []);
     if (!list.contains(callback)) list.push(callback);
+    listenerCount++;
   }
+
+  static var listenerCount:Int = 0;
 
   public static function off(event:String, ?callback:Dynamic):Void
   {
@@ -379,7 +382,7 @@ class MultiSlice
 
   public static function emitScriptEvent(event:funkin.modding.events.ScriptEvent):Void
   {
-    if (!listeners.keys().hasNext()) return;
+    if (listenerCount <= 0) return;
     final name:Null<String> = switch (event.type)
     {
       case UPDATE: 'game.update';
@@ -421,6 +424,7 @@ class MultiSlice
   {
     globals.clear();
     listeners.clear();
+    listenerCount = 0;
   }
 
   public static function readModFile(modId:String, path:String):Null<String>
