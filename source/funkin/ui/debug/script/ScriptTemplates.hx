@@ -39,7 +39,7 @@ class ScriptTemplates
     'Luau Song Script'
   ];
 
-  public static final LUA_API:Array<String> = [
+  public static final API_FUNCTION_NAMES:Array<String> = [
     'getProperty', 'setProperty', 'getPropertyFromClass', 'setPropertyFromClass', 'callMethod', 'callMethodFromClass', 'makeLuaSprite',
     'makeAnimatedLuaSprite', 'makeGraphic', 'addAnimationByPrefix', 'addAnimationByIndices', 'playAnim', 'characterPlayAnim', 'addLuaSprite',
     'removeLuaSprite', 'luaSpriteExists', 'setObjectCamera', 'scaleObject', 'setGraphicSize', 'updateHitbox', 'screenCenter', 'setScrollFactor',
@@ -52,7 +52,7 @@ class ScriptTemplates
     'setCameraShader', 'removeCameraShader', 'setShaderFloat', 'setShaderInt', 'setShaderBool', 'setShaderFloatArray', 'getShaderFloat'
   ];
 
-  public static final LUA_CALLBACKS:Array<{name:String, args:String}> = [
+  public static final CALLBACK_LIST_LUA:Array<{name:String, args:String}> = [
     {name: 'onCreate', args: ''},
     {name: 'onCreatePost', args: ''},
     {name: 'onUpdate', args: 'elapsed'},
@@ -228,7 +228,7 @@ class ${className}Song extends Song
     return switch (language)
     {
       case HSCRIPT: [for (entry in HSCRIPT_CALLBACKS) entry.name];
-      default: [for (entry in LUA_CALLBACKS) entry.name];
+      default: [for (entry in CALLBACK_LIST_LUA) entry.name];
     };
   }
 
@@ -242,7 +242,7 @@ class ${className}Song extends Song
       }
       return '';
     }
-    for (entry in LUA_CALLBACKS)
+    for (entry in CALLBACK_LIST_LUA)
     {
       if (entry.name != name) continue;
       if (language == LUAU && entry.args.length > 0 && entry.args != 'name, ...') return '\nfunction $name(${typedArgs(entry.args)})\nend\n';

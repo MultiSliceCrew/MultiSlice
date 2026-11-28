@@ -506,7 +506,7 @@ class ScriptEditorState extends UIState
       target.set('curStep', 0);
       target.addCallback('print', args -> printArgs(args));
       target.addCallback('debugPrint', args -> printArgs(args));
-      for (name in ScriptTemplates.LUA_API)
+      for (name in ScriptTemplates.API_FUNCTION_NAMES)
       {
         target.addCallback(name, function(args:Array<Dynamic>):Dynamic
         {
