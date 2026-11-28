@@ -590,9 +590,123 @@ class DebugBoundingState extends FlxState
     saveOffsetsButton.onClick = _ -> saveCharacterData(true);
     row.addComponent(saveOffsetsButton);
 
+    final importRow:haxe.ui.containers.HBox = new haxe.ui.containers.HBox();
+
+    final importButton:haxe.ui.components.Button = new haxe.ui.components.Button();
+    importButton.text = 'Import Sheet';
+    importButton.width = 120;
+    importButton.onClick = _ -> importSpritesheet();
+    importRow.addComponent(importButton);
+
+    final saveXmlButton:haxe.ui.components.Button = new haxe.ui.components.Button();
+    saveXmlButton.text = 'Save XML';
+    saveXmlButton.width = 120;
+    saveXmlButton.onClick = _ -> saveGeneratedXml();
+    importRow.addComponent(saveXmlButton);
+
     content.addComponentAt(header, 0);
     content.addComponentAt(row, 1);
-    offsetEditorDialog.height += 70;
+    content.addComponentAt(importRow, 2);
+    offsetEditorDialog.height += 110;
+  }
+
+  var generatedXml:Null<String> = null;
+
+  var generatedXmlName:String = 'spritesheet.xml';
+
+  function importSpritesheet():Void
+  {
+    funkin.util.FileUtil.browseForFile('Import Spritesheet', [funkin.util.FileUtil.FILE_FILTER_PNG], function(file:funkin.util.FileUtil.SelectedFileData):Void
+    {
+      if (file == null || file.bytes == null) return;
+      final bitmap:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromBytes(file.bytes);
+      if (bitmap == null)
+      {
+        showSheetInfo(file.name, ['Error' => 'Could not read the image']);
+        return;
+      }
+
+      final baseName:String = file.name;
+      var xml:Null<String> = null;
+      var generated:Bool = false;
+
+      #if sys
+      if (file.fullPath != null && file.fullPath != '')
+      {
+        final xmlPath:String = haxe.io.Path.withExtension(haxe.io.Path.withoutExtension(file.fullPath), 'xml');
+        try
+        {
+          if (sys.FileSystem.exists(xmlPath)) xml = sys.io.File.getContent(xmlPath);
+        }
+        catch (e:Dynamic) {}
+      }
+      #end
+
+      if (xml == null)
+      {
+        final rects = funkin.util.SpritesheetSlicer.detectFrames(bitmap);
+        if (rects.length == 0) rects.push(new openfl.geom.Rectangle(0, 0, bitmap.width, bitmap.height));
+        xml = funkin.util.SpritesheetSlicer.buildSparrowXml('$baseName.png', '$baseName ', rects);
+        generated = true;
+      }
+
+      generatedXml = xml;
+      generatedXmlName = '$baseName.xml';
+
+      var savedPath:Null<String> = null;
+      #if sys
+      if (generated && file.fullPath != null && file.fullPath != '')
+      {
+        final xmlPath:String = haxe.io.Path.withExtension(haxe.io.Path.withoutExtension(file.fullPath), 'xml');
+        try
+        {
+          if (!sys.FileSystem.exists(xmlPath))
+          {
+            sys.io.File.saveContent(xmlPath, xml);
+            savedPath = xmlPath;
+          }
+        }
+        catch (e:Dynamic)
+        {
+          savedPath = null;
+        }
+      }
+      #end
+
+      final graphic:flixel.graphics.FlxGraphic = flixel.graphics.FlxGraphic.fromBitmapData(bitmap, false, null, false);
+      final atlas:Null<flixel.graphics.frames.FlxAtlasFrames> = flixel.graphics.frames.FlxAtlasFrames.fromSparrow(graphic, xml);
+
+      bf.loadGraphic(graphic);
+      swagOutlines.makeGraphic(Std.int(Math.max(1, bitmap.width)), Std.int(Math.max(1, bitmap.height)), FlxColor.TRANSPARENT, true);
+      if (atlas != null) generateOutlines(atlas.frames);
+
+      final viewDropdown:Null<DropDown> = offsetEditorDialog.findComponent("swapper", DropDown);
+      if (viewDropdown != null) viewDropdown.selectedIndex = 0;
+      curView = SPRITESHEET;
+
+      final info:Map<String, Dynamic> = [];
+      info.set('Frames', atlas?.frames.length ?? 0);
+      info.set('Width', bitmap.width);
+      info.set('Height', bitmap.height);
+      if (generated) info.set('XML', savedPath != null ? 'generated and saved next to the PNG' : 'generated, press Save XML');
+      else
+        info.set('XML', 'loaded from the existing file');
+      showSheetInfo(generatedXmlName, info);
+    });
+  }
+
+  function saveGeneratedXml():Void
+  {
+    if (generatedXml == null) return;
+    funkin.util.FileUtil.saveFile('Save Spritesheet XML', haxe.io.Bytes.ofString(generatedXml), [funkin.util.FileUtil.FILE_FILTER_XML], null, null,
+      generatedXmlName);
+  }
+
+  function showSheetInfo(title:String, values:Map<String, Dynamic>):Void
+  {
+    clearInfo();
+    addInfo(title, '');
+    for (key => value in values) addInfo(key, value);
   }
 
   function saveCharacterData(offsetsOnly:Bool):Void
