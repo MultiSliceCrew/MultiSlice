@@ -157,6 +157,8 @@ class ModchartEditorState extends UIState
 
   var easeDropDown:DropDown;
 
+  var relativeCheck:haxe.ui.components.CheckBox;
+
   var modifierHint:Label;
 
   var statusLabel:Label;
@@ -417,6 +419,11 @@ class ModchartEditorState extends UIState
     panel.addComponent(makeLabel('Ease'));
     easeDropDown = makeDropDown([for (ease in ModchartEase.NAMES) {id: ease, text: ease}]);
     panel.addComponent(easeDropDown);
+
+    relativeCheck = new haxe.ui.components.CheckBox();
+    relativeCheck.text = 'Relative (adds to the current value)';
+    relativeCheck.onChange = (_) -> applyFieldsToEvent();
+    panel.addComponent(relativeCheck);
 
     for (control in [beatStepper, durationStepper, valueStepper])
     {
@@ -979,7 +986,7 @@ class ModchartEditorState extends UIState
     {
       if (category.modifiers.contains(modifier)) return category.name;
     }
-    return ModchartData.CATEGORIES[0].name;
+    return ModchartData.MODIFIERS.contains(modifier) ? ModchartData.CATEGORIES[0].name : 'Custom';
   }
 
   function populateModifiers(category:Null<String>, selected:Null<String>):Void
@@ -992,6 +999,7 @@ class ModchartEditorState extends UIState
     {
       if (entry.name == category) modifiers = entry.modifiers;
     }
+    if (selected != null && !modifiers.contains(selected)) modifiers = modifiers.concat([selected]);
     for (modifier in modifiers) modifierDropDown.dataSource.add({id: modifier, text: modifier});
     if (selected != null) selectById(modifierDropDown, selected);
     else
@@ -1181,7 +1189,7 @@ class ModchartEditorState extends UIState
   function describeEvent(event:ModchartEventData):String
   {
     final lane:String = event.lane < 0 ? 'all' : ['L', 'D', 'U', 'R'][event.lane];
-    return 'b${formatNumber(event.beat, 2)}  ${event.target}[$lane]  ${event.modifier} = ${formatNumber(event.value, 2)}  (${formatNumber(event.duration, 2)}b ${event.ease})';
+    return 'b${formatNumber(event.beat, 2)}  ${event.target}[$lane]  ${event.modifier} ${event.relative == true ? '+=' : '='} ${formatNumber(event.value, 2)}  (${formatNumber(event.duration, 2)}b ${event.ease})';
   }
 
   function refreshEventList():Void
@@ -1209,6 +1217,7 @@ class ModchartEditorState extends UIState
       selectById(categoryDropDown, getCategoryOf(event.modifier));
       populateModifiers(getCategoryOf(event.modifier), event.modifier);
       selectById(easeDropDown, event.ease);
+      relativeCheck.selected = event.relative == true;
       modifierHint.text = ModchartData.getModifierDescription(event.modifier);
       if (timelineView != null) timelineView.ensureRowVisible(event.modifier);
     }
@@ -1249,6 +1258,9 @@ class ModchartEditorState extends UIState
     if (targetDropDown.selectedItem != null) event.target = targetDropDown.selectedItem.id;
     if (laneDropDown.selectedItem != null) event.lane = laneDropDown.selectedItem.id;
     if (easeDropDown.selectedItem != null) event.ease = easeDropDown.selectedItem.id;
+    if (relativeCheck.selected) event.relative = true;
+    else
+      Reflect.deleteField(event, 'relative');
     if (modifierDropDown.selectedItem != null)
     {
       final modifier:String = modifierDropDown.selectedItem.id;
@@ -1291,6 +1303,7 @@ class ModchartEditorState extends UIState
     if (easeDropDown.selectedItem != null) event.ease = easeDropDown.selectedItem.id;
     event.duration = Math.max(0, stepperValue(durationStepper, 1));
     event.value = ModchartData.getSuggestedValue(event.modifier);
+    if (relativeCheck.selected) event.relative = true;
     data.events.push(event);
     commitEvents(event);
     selectEvent(data.events.indexOf(event));

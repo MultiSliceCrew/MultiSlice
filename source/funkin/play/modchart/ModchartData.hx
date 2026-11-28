@@ -9,6 +9,7 @@ typedef ModchartEventData =
   var modifier:String;
   var value:Float;
   var ease:String;
+  @:optional var relative:Null<Bool>;
 }
 
 typedef ModchartFileData =
@@ -27,22 +28,56 @@ class ModchartData
 
   public static final MODIFIERS:Array<String> = [
     'x', 'y', 'angle', 'alpha', 'scale', 'noteScale', 'drunk', 'tipsy', 'tornado', 'bumpy', 'wave', 'zigzag', 'square', 'confusion', 'dizzy', 'beat',
-    'invert', 'flip', 'rotate', 'reverse', 'speed', 'stealth', 'hidden', 'sudden'
+    'invert', 'flip', 'rotate', 'reverse', 'speed', 'stealth', 'hidden', 'sudden', 'z', 'receptorAlpha', 'noteAlpha', 'centered', 'split', 'alternate',
+    'cross', 'boost', 'brake', 'drunkSpeed', 'tipsySpeed', 'blink', 'shake'
   ];
 
+  static final CUSTOM_NAME:EReg = ~/^[A-Za-z_][A-Za-z0-9_]*$/;
+
+  public static final customModifiers:Map<String, {defaultValue:Float, description:String}> = [];
+
   public static final CATEGORIES:Array<{name:String, modifiers:Array<String>}> = [
-    {name: 'Move', modifiers: ['x', 'y', 'invert', 'flip', 'rotate', 'reverse']},
-    {name: 'Look', modifiers: ['angle', 'alpha', 'scale', 'noteScale', 'confusion', 'dizzy']},
-    {name: 'Waves', modifiers: ['drunk', 'tipsy', 'tornado', 'bumpy', 'wave', 'zigzag', 'square', 'beat']},
-    {name: 'Notes', modifiers: ['speed', 'stealth', 'hidden', 'sudden']}
+    {name: 'Move', modifiers: ['x', 'y', 'z', 'centered', 'invert', 'flip', 'rotate']},
+    {name: 'Scroll', modifiers: ['reverse', 'split', 'alternate', 'cross', 'speed', 'boost', 'brake']},
+    {name: 'Look', modifiers: ['angle', 'alpha', 'receptorAlpha', 'noteAlpha', 'scale', 'noteScale', 'confusion', 'dizzy', 'blink']},
+    {name: 'Waves', modifiers: ['drunk', 'drunkSpeed', 'tipsy', 'tipsySpeed', 'tornado', 'bumpy', 'wave', 'zigzag', 'square', 'beat', 'shake']},
+    {name: 'Notes', modifiers: ['stealth', 'hidden', 'sudden']},
+    {name: 'Custom', modifiers: []}
   ];
+
+  public static function isKnownModifier(modifier:String):Bool
+  {
+    return MODIFIERS.contains(modifier) || customModifiers.exists(modifier);
+  }
+
+  public static function isValidModifierName(modifier:String):Bool
+  {
+    return CUSTOM_NAME.match(modifier);
+  }
+
+  public static function registerCustom(name:String, defaultValue:Float, description:String):Bool
+  {
+    if (!isValidModifierName(name) || MODIFIERS.contains(name)) return false;
+    customModifiers.set(name, {defaultValue: defaultValue, description: description});
+    final custom = CATEGORIES[CATEGORIES.length - 1];
+    if (!custom.modifiers.contains(name)) custom.modifiers.push(name);
+    return true;
+  }
+
+  public static function unregisterCustom(name:String):Void
+  {
+    customModifiers.remove(name);
+    CATEGORIES[CATEGORIES.length - 1].modifiers.remove(name);
+  }
 
   public static function getDefaultValue(modifier:String):Float
   {
     return switch (modifier)
     {
-      case 'alpha' | 'scale' | 'noteScale' | 'speed': 1.0;
-      default: 0.0;
+      case 'alpha' | 'scale' | 'noteScale' | 'speed' | 'receptorAlpha' | 'noteAlpha' | 'drunkSpeed' | 'tipsySpeed': 1.0;
+      default:
+        final custom = customModifiers.get(modifier);
+        custom != null ? custom.defaultValue : 0.0;
     }
   }
 
@@ -56,6 +91,11 @@ class ModchartData
       case 'scale' | 'noteScale': 1.5;
       case 'speed': 1.5;
       case 'dizzy': 1;
+      case 'z': 300;
+      case 'receptorAlpha' | 'noteAlpha': 0;
+      case 'drunkSpeed' | 'tipsySpeed': 2;
+      case 'boost' | 'brake': 1;
+      case 'shake': 0.5;
       default: 1;
     }
   }
@@ -88,7 +128,22 @@ class ModchartData
       case 'stealth': 'Fades the notes out, 1 is invisible.';
       case 'hidden': 'Notes fade out before reaching the receptor.';
       case 'sudden': 'Notes only appear close to the receptor.';
-      default: '';
+      case 'z': 'Moves the lane towards the camera (bigger) or away (smaller), in pixels.';
+      case 'receptorAlpha': 'Opacity of the receptor only, from 0 to 1.';
+      case 'noteAlpha': 'Opacity of the scrolling notes only, from 0 to 1.';
+      case 'centered': 'Moves the strumline to the middle of the screen, 1 is fully centered.';
+      case 'split': 'Reverses the scroll of the two right lanes.';
+      case 'alternate': 'Reverses the scroll of every other lane.';
+      case 'cross': 'Reverses the scroll of the two middle lanes.';
+      case 'boost': 'Notes speed up as they get close to the receptor.';
+      case 'brake': 'Notes slow down as they get close to the receptor.';
+      case 'drunkSpeed': 'Speed multiplier of the drunk wave.';
+      case 'tipsySpeed': 'Speed multiplier of the tipsy bobbing.';
+      case 'blink': 'Receptors and notes flash out on every beat.';
+      case 'shake': 'Receptors and notes shake randomly.';
+      default:
+        final custom = customModifiers.get(modifier);
+        custom != null ? custom.description : '';
     }
   }
 
@@ -115,7 +170,7 @@ class ModchartData
 
   public static function copyEvent(event:ModchartEventData):ModchartEventData
   {
-    return {
+    final result:ModchartEventData = {
       beat: event.beat,
       duration: event.duration,
       target: event.target,
@@ -124,6 +179,8 @@ class ModchartData
       value: event.value,
       ease: event.ease
     };
+    if (event.relative == true) result.relative = true;
+    return result;
   }
 
   public static function parse(content:Null<String>):Null<ModchartFileData>
@@ -170,10 +227,10 @@ class ModchartData
   {
     if (raw == null) return null;
     final modifier:Null<String> = Std.isOfType(raw.modifier, String) ? raw.modifier : null;
-    if (modifier == null || !MODIFIERS.contains(modifier)) return null;
+    if (modifier == null || !isValidModifierName(modifier)) return null;
     final target:String = Std.isOfType(raw.target, String) && TARGETS.contains(raw.target) ? raw.target : 'player';
     final lane:Int = Std.isOfType(raw.lane, Int) || Std.isOfType(raw.lane, Float) ? Std.int(raw.lane) : -1;
-    return {
+    final result:ModchartEventData = {
       beat: toFloat(raw.beat, 0),
       duration: Math.max(0, toFloat(raw.duration, 0)),
       target: target,
@@ -182,6 +239,8 @@ class ModchartData
       value: toFloat(raw.value, getDefaultValue(modifier)),
       ease: Std.isOfType(raw.ease, String) ? raw.ease : 'linear'
     };
+    if (raw.relative == true || raw.mode == 'add') result.relative = true;
+    return result;
   }
 
   static function toFloat(value:Dynamic, fallback:Float):Float
@@ -194,6 +253,22 @@ class ModchartData
       return Math.isNaN(parsed) ? fallback : parsed;
     }
     return fallback;
+  }
+
+  public static function makeEvent(beat:Float, modifier:String, value:Float, duration:Float = 0, ease:String = 'linear', target:String = 'player',
+      lane:Int = -1, relative:Bool = false):ModchartEventData
+  {
+    final result:ModchartEventData = {
+      beat: Math.max(0, beat),
+      duration: Math.max(0, duration),
+      target: TARGETS.contains(target) ? target : 'player',
+      lane: lane < -1 || lane > 3 ? -1 : lane,
+      modifier: modifier,
+      value: value,
+      ease: ease
+    };
+    if (relative) result.relative = true;
+    return result;
   }
 
   public static function load(songId:String, ?variation:String):Null<ModchartFileData>

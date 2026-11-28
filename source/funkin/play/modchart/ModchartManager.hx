@@ -1,13 +1,36 @@
 package funkin.play.modchart;
 
+import funkin.play.modchart.ModchartData.ModchartEventData;
 import funkin.play.modchart.ModchartData.ModchartFileData;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.Strumline;
 import funkin.play.notes.StrumlineNote;
 import funkin.play.notes.SustainTrail;
 
+typedef ModifierCallback = (strumline:Strumline, lane:Int, value:Float, beat:Float) -> Void;
+
 class ModchartManager
 {
+  static final customCallbacks:Map<String, ModifierCallback> = [];
+
+  public static function registerModifier(name:String, callback:ModifierCallback, defaultValue:Float = 0, description:String = ''):Bool
+  {
+    if (callback == null || !ModchartData.registerCustom(name, defaultValue, description)) return false;
+    customCallbacks.set(name, callback);
+    return true;
+  }
+
+  public static function unregisterModifier(name:String):Void
+  {
+    customCallbacks.remove(name);
+    ModchartData.unregisterCustom(name);
+  }
+
+  public static function listCustomModifiers():Array<String>
+  {
+    return [for (name in customCallbacks.keys()) name];
+  }
+
   public var timeline(default, null):ModchartTimeline;
 
   public var data(default, null):ModchartFileData;
@@ -34,6 +57,34 @@ class ModchartManager
   public function refresh():Void
   {
     timeline.rebuild(data);
+  }
+
+  public function addEvent(event:ModchartEventData):Void
+  {
+    data.events.push(event);
+    refresh();
+  }
+
+  public function setModifier(modifier:String, value:Float, beat:Float, target:String = 'player', lane:Int = -1):Void
+  {
+    addEvent(ModchartData.makeEvent(beat, modifier, value, 0, 'linear', target, lane));
+  }
+
+  public function tweenModifier(modifier:String, value:Float, beat:Float, duration:Float, ease:String = 'linear', target:String = 'player', lane:Int = -1,
+      relative:Bool = false):Void
+  {
+    addEvent(ModchartData.makeEvent(beat, modifier, value, duration, ease, target, lane, relative));
+  }
+
+  public function getModifier(modifier:String, beat:Float, player:Bool = true, lane:Int = 0):Float
+  {
+    return timeline.getValue(player ? ModchartTimeline.PLAYER : ModchartTimeline.OPPONENT, lane < 0 ? 0 : lane, modifier, beat);
+  }
+
+  public function removeEventsAfter(beat:Float, ?modifier:String):Void
+  {
+    data.events = data.events.filter(event -> event.beat < beat || (modifier != null && event.modifier != modifier));
+    refresh();
   }
 
   public function setStrumlines(opponent:Null<Strumline>, player:Null<Strumline>):Void
@@ -130,10 +181,25 @@ class ModchartManager
       final invert:Float = value(strumIndex, lane, 'invert', beat);
       final flip:Float = value(strumIndex, lane, 'flip', beat);
       final rotate:Float = value(strumIndex, lane, 'rotate', beat);
-      final reverse:Float = value(strumIndex, lane, 'reverse', beat);
+      final reverse:Float = value(strumIndex, lane, 'reverse', beat) + (lane >= laneCount / 2 ? value(strumIndex, lane, 'split', beat) : 0)
+        + (lane % 2 == 1 ? value(strumIndex, lane, 'alternate', beat) : 0)
+        + (lane > 0 && lane < laneCount - 1 ? value(strumIndex, lane, 'cross', beat) : 0);
       final speed:Float = value(strumIndex, lane, 'speed', beat);
+      final centered:Float = value(strumIndex, lane, 'centered', beat);
+      final z:Float = Math.min(900, value(strumIndex, lane, 'z', beat));
+      final boost:Float = value(strumIndex, lane, 'boost', beat);
+      final brake:Float = value(strumIndex, lane, 'brake', beat);
+      final drunkTime:Float = time * value(strumIndex, lane, 'drunkSpeed', beat);
+      final tipsyTime:Float = time * value(strumIndex, lane, 'tipsySpeed', beat);
+      final blink:Float = value(strumIndex, lane, 'blink', beat);
+      final shake:Float = value(strumIndex, lane, 'shake', beat);
+      final hasBlink:Bool = has(strumIndex, lane, 'blink');
+      final blinkFactor:Float = blink == 0 ? 1 : clamp01(1 - blink * Math.max(0, 1 - (beat - Math.floor(beat)) * 4));
+      final shakeX:Float = shake == 0 ? 0 : FlxG.random.float(-1, 1) * shake * size * 0.12;
+      final shakeY:Float = shake == 0 ? 0 : FlxG.random.float(-1, 1) * shake * size * 0.12;
+      final depth:Float = z == 0 ? 1 : 1000 / (1000 - z);
 
-      final tipsyY:Float = tipsy == 0 ? 0 : tipsy * Math.cos(time * 1.2 + lane * 1.8) * size * 0.4;
+      final tipsyY:Float = tipsy == 0 ? 0 : tipsy * Math.cos(tipsyTime * 1.2 + lane * 1.8) * size * 0.4;
       final beatX:Float = bounce == 0 ? 0 : bounce * getBeatBounce(beat) * size * 0.3;
       final invertX:Float = invert == 0 ? 0 : invert * spacing * (lane % 2 == 0 ? 1 : -1);
       final flipX:Float = flip == 0 ? 0 : flip * spacing * (laneCount - 1 - 2 * lane);
@@ -150,10 +216,14 @@ class ModchartManager
 
       final reverseY:Float = reverse == 0 ? 0 : reverse * (FlxG.height - 2 * baseY[lane] - size);
 
-      final laneX:Float = offsetX + beatX + invertX + flipX + rotateX;
-      final laneY:Float = offsetY + tipsyY + rotateY + reverseY;
+      final centerOffset:Float = centered == 0 ? 0 : centered * (FlxG.width / 2 - centerX - size / 2);
+      final depthX:Float = depth == 1 ? 0 : (baseX[lane] + size / 2 - FlxG.width / 2) * (depth - 1);
+      final depthY:Float = depth == 1 ? 0 : (baseY[lane] + size / 2 - FlxG.height / 2) * (depth - 1);
 
-      final strumX:Float = laneX + pathX(drunk, tornado, zigzag, square, time, lane, 0, size);
+      final laneX:Float = offsetX + beatX + invertX + flipX + rotateX + centerOffset + depthX + shakeX;
+      final laneY:Float = offsetY + tipsyY + rotateY + reverseY + depthY + shakeY;
+
+      final strumX:Float = laneX + pathX(drunk, tornado, zigzag, square, drunkTime, lane, 0, size);
       final strumY:Float = laneY;
       strum.x += strumX - strum.modchartX;
       strum.y += strumY - strum.modchartY;
@@ -166,16 +236,22 @@ class ModchartManager
 
       final hasAlpha:Bool = has(strumIndex, lane, 'alpha');
       final alpha:Float = hasAlpha ? clamp01(value(strumIndex, lane, 'alpha', beat)) : 1;
-      if (hasAlpha) strum.alpha = alpha;
+      final hasReceptorAlpha:Bool = has(strumIndex, lane, 'receptorAlpha');
+      if (hasAlpha || hasReceptorAlpha || hasBlink)
+      {
+        final receptorAlpha:Float = hasReceptorAlpha ? clamp01(value(strumIndex, lane, 'receptorAlpha', beat)) : 1;
+        strum.alpha = alpha * receptorAlpha * blinkFactor;
+      }
 
-      if (has(strumIndex, lane, 'scale'))
+      final hasZ:Bool = has(strumIndex, lane, 'z');
+      if (has(strumIndex, lane, 'scale') || hasZ)
       {
         if (Math.isNaN(strum.modchartBaseScaleX))
         {
           strum.modchartBaseScaleX = strum.scale.x;
           strum.modchartBaseScaleY = strum.scale.y;
         }
-        final scale:Float = value(strumIndex, lane, 'scale', beat);
+        final scale:Float = value(strumIndex, lane, 'scale', beat) * depth;
         strum.scale.set(strum.modchartBaseScaleX * scale, strum.modchartBaseScaleY * scale);
       }
 
@@ -184,13 +260,15 @@ class ModchartManager
       final noteAngleBase:Float = angle + (hasConfusion ? value(strumIndex, lane, 'confusion', beat) : 0);
       final dizzy:Float = hasDizzy ? value(strumIndex, lane, 'dizzy', beat) : 0;
 
-      final hasNoteScale:Bool = has(strumIndex, lane, 'noteScale');
-      final noteScale:Float = hasNoteScale ? value(strumIndex, lane, 'noteScale', beat) : 1;
+      final hasNoteScale:Bool = has(strumIndex, lane, 'noteScale') || hasZ;
+      final noteScale:Float = (has(strumIndex, lane, 'noteScale') ? value(strumIndex, lane, 'noteScale', beat) : 1) * depth;
 
       final stealth:Float = value(strumIndex, lane, 'stealth', beat);
       final hidden:Float = value(strumIndex, lane, 'hidden', beat);
       final sudden:Float = value(strumIndex, lane, 'sudden', beat);
-      final changesNoteAlpha:Bool = hasAlpha || stealth != 0 || hidden != 0 || sudden != 0;
+      final hasNoteAlpha:Bool = has(strumIndex, lane, 'noteAlpha');
+      final noteAlphaValue:Float = (hasNoteAlpha ? clamp01(value(strumIndex, lane, 'noteAlpha', beat)) : 1) * blinkFactor;
+      final changesNoteAlpha:Bool = hasAlpha || hasNoteAlpha || hasBlink || stealth != 0 || hidden != 0 || sudden != 0;
 
       @:privateAccess
       final noteOriginY:Float = strumline.y - Strumline.INITIAL_OFFSET;
@@ -203,7 +281,7 @@ class ModchartManager
         if ((note.direction : Int) % laneCount != lane) continue;
 
         final distance:Float = note.y - noteOriginY;
-        final scaled:Float = distance * direction;
+        final scaled:Float = shapeDistance(distance, boost, brake) * direction;
 
         if (movesNotesY)
         {
@@ -213,7 +291,7 @@ class ModchartManager
           note.y = noteY;
         }
 
-        final noteX:Float = laneX + pathX(drunk, tornado, zigzag, square, time, lane, distance, size);
+        final noteX:Float = laneX + pathX(drunk, tornado, zigzag, square, drunkTime, lane, distance, size);
         note.x += noteX - note.modchartX;
         note.modchartX = noteX;
 
@@ -231,7 +309,7 @@ class ModchartManager
 
         if (changesNoteAlpha && !note.handledMiss)
         {
-          note.alpha = alpha * getVisibility(Math.abs(distance), stealth, hidden, sudden);
+          note.alpha = alpha * noteAlphaValue * getVisibility(Math.abs(distance), stealth, hidden, sudden);
         }
       }
 
@@ -241,9 +319,29 @@ class ModchartManager
         if ((holdNote.noteDirection : Int) % laneCount != lane) continue;
         holdNote.x += strumX - holdNote.modchartX;
         holdNote.modchartX = strumX;
-        if (changesNoteAlpha && !holdNote.missedNote) holdNote.alpha = alpha * clamp01(1 - stealth);
+        if (changesNoteAlpha && !holdNote.missedNote) holdNote.alpha = alpha * noteAlphaValue * clamp01(1 - stealth);
+      }
+
+      for (name => callback in customCallbacks)
+      {
+        if (!has(strumIndex, lane, name)) continue;
+        try
+        {
+          callback(strumline, lane, value(strumIndex, lane, name, beat), beat);
+        }
+        catch (e:Dynamic) {}
       }
     }
+  }
+
+  static function shapeDistance(distance:Float, boost:Float, brake:Float):Float
+  {
+    if (boost == 0 && brake == 0) return distance;
+    final ratio:Float = Math.abs(distance) / FlxG.height;
+    var result:Float = distance;
+    if (boost != 0) result *= 1 + boost * ratio;
+    if (brake != 0) result *= 1 / (1 + brake * ratio * 2);
+    return result;
   }
 
   static function pathX(drunk:Float, tornado:Float, zigzag:Float, square:Float, time:Float, lane:Int, distance:Float, size:Float):Float

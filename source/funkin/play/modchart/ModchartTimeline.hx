@@ -45,6 +45,15 @@ class ModchartTimeline
     }
   }
 
+  public function hasAnyTrack(modifier:String):Bool
+  {
+    for (key in tracks.keys())
+    {
+      if (key.endsWith(':$modifier')) return true;
+    }
+    return false;
+  }
+
   public function hasTrack(strum:Int, lane:Int, modifier:String):Bool
   {
     return tracks.exists(makeKey(strum, lane, modifier));
@@ -61,15 +70,16 @@ class ModchartTimeline
     {
       if (event.beat > beat) break;
       final start:Float = value;
+      final target:Float = event.relative == true ? start + event.value : event.value;
       if (event.duration <= 0)
       {
-        value = event.value;
+        value = target;
         continue;
       }
       var progress:Float = (beat - event.beat) / event.duration;
       if (progress > 1) progress = 1;
       if (progress < 0) progress = 0;
-      value = start + (event.value - start) * ModchartEase.get(event.ease)(progress);
+      value = start + (target - start) * ModchartEase.get(event.ease)(progress);
     }
     return value;
   }
