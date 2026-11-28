@@ -179,6 +179,22 @@ class MultiSlice
     #end
   }
 
+  public static function hasGifSupport():Bool
+  {
+    #if FEATURE_GIFS
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  public static function createGif(x:Float, y:Float, path:String, ?frameRate:Float, ?looped:Bool):funkin.graphics.FunkinSprite
+  {
+    final sprite:funkin.graphics.FunkinSprite = new funkin.graphics.FunkinSprite(x, y);
+    sprite.loadGif(path, null, 'gif', frameRate, looped);
+    return sprite;
+  }
+
   public static function callScript(className:String, functionName:String, ?args:Array<Dynamic>):Dynamic
   {
     return CppiaScripts.call(className, functionName, args);

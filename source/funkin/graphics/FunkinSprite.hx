@@ -883,6 +883,42 @@ class FunkinSprite extends FlxAnimate
    * @param modId The mod ID to load the texture from.
    * @return This sprite, for chaining.
    */
+  public static function resolveGifPath(key:String, ?directory:String):Null<String>
+  {
+    final clean:String = key.toLowerCase().endsWith('.gif') ? key : '$key.gif';
+    final candidates:Array<String> = [clean, 'assets/$clean', 'assets/images/$clean'];
+    if (directory != null) candidates.insert(0, 'assets/$directory/$clean');
+    for (candidate in candidates)
+    {
+      if (openfl.utils.Assets.exists(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  public function loadGif(key:String, ?directory:String, animationName:String = 'gif', ?frameRate:Float, ?looped:Bool):FunkinSprite
+  {
+    #if FEATURE_GIFS
+    final path:Null<String> = resolveGifPath(key, directory);
+    if (path == null)
+    {
+      FlxG.log.error('GIF not found, check your path! $key');
+      return this;
+    }
+    try
+    {
+      gifsupport.flixel.FlxGifAtlas.loadGifAsset(this, path, animationName, frameRate, looped, true);
+      this.active = true;
+    }
+    catch (e:Dynamic)
+    {
+      FlxG.log.error('Could not load GIF $path: $e');
+    }
+    #else
+    FlxG.log.error('GIF support is not available in this build.');
+    #end
+    return this;
+  }
+
   public function loadSparrow(key:String, modId:String = ''):FunkinSprite
   {
     var graphicKey:AssetPath = Paths.image(key);

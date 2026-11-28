@@ -135,7 +135,11 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
             }
           }
 
+        case 'gif':
+          return;
+
         default:
+          if (assetPath.toLowerCase().endsWith('.gif')) return;
           if (type == IMAGE || type == XML || type == JSON || type == TEXT)
           {
             var raw:AssetPath = funkin.assets.Paths.raw(assetPath, false, library);
@@ -285,7 +289,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       log('Placing prop ${dataProp.name} (${dataProp.assetPath})');
 
       var isSolidColor = dataProp.assetPath.startsWith('#');
-      var isAnimated = dataProp.animations.length > 0;
+      var isGif = dataProp.animType == 'gif' || dataProp.assetPath.toLowerCase().endsWith('.gif');
+      var isAnimated = dataProp.animations.length > 0 && !isGif;
 
       var propSprite:StageProp;
       if (dataProp.danceEvery != 0 || isAnimated)
@@ -296,7 +301,11 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       {
         propSprite = new StageProp();
       }
-      if (isAnimated)
+      if (isGif)
+      {
+        propSprite.loadGif(dataProp.assetPath, 'gameplay/stages/$id');
+      }
+      else if (isAnimated)
       {
         // Initalize sprite frames.
         switch (dataProp.animType)

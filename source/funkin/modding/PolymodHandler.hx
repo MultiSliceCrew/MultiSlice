@@ -389,6 +389,12 @@ class PolymodHandler
       Polymod.addDefaultImport(cls);
     }
 
+    #if FEATURE_GIFS
+    Polymod.addDefaultImport(gifsupport.Gif);
+    Polymod.addDefaultImport(gifsupport.flixel.FlxGifSprite);
+    Polymod.addDefaultImport(gifsupport.flixel.FlxGifAtlas);
+    #end
+
     #if FEATURE_FOXLITE
     final FOXLITE_IMPORTS:Array<Class<Dynamic>> = [
       foxlite.FoxScene,
