@@ -1,66 +1,151 @@
-<div align='center'><img src="docs/readme_images/FNF_logo.png" width="800">
+# Friday Night Funkin': MultiSlice
 
-<h2>Friday Night Funkin' is a rhythm game. Built using HaxeFlixel for <a href="https://ldjam.com/events/ludum-dare/47">Ludum Dare 47.</a></h2>
+<p align="center">
+  <img src="docs/readme_images/FNF_logo.png" width="500" alt="Friday Night Funkin'">
+</p>
 
-This game was made with love to Newgrounds and its community. Extra love to Tom Fulp.
+<p align="center">
+  A community-driven Friday Night Funkin' engine build.
+</p>
 
-</div>
+<p align="center">
+  <a href="https://github.com/brenocooler98/MultiSlice/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/brenocooler98/MultiSlice/main.yml?label=Build" alt="Build status">
+  </a>
+  <a href="https://github.com/brenocooler98/MultiSlice">
+    <img src="https://img.shields.io/github/last-commit/brenocooler98/MultiSlice" alt="Last commit">
+  </a>
+  <a href="https://github.com/brenocooler98/MultiSlice/issues">
+    <img src="https://img.shields.io/github/issues/brenocooler98/MultiSlice" alt="Issues">
+  </a>
+</p>
 
-- [Playable web demo on Newgrounds!](https://www.newgrounds.com/portal/view/770371)
-- [Demo download builds for Windows, Mac, and Linux from Itch.io!](https://ninja-muffin24.itch.io/funkin)
-- [Download Android builds from Google Play!](https://play.google.com/store/apps/details?id=me.funkin.fnf)
-- [Download iOS builds from the App Store!](https://apps.apple.com/app/id6740428530)
+<p align="center">
+  <a href="#about">About</a> 路
+  <a href="#features">Features</a> 路
+  <a href="#screenshots">Screenshots</a> 路
+  <a href="#getting-started">Getting Started</a> 路
+  <a href="#modding">Modding</a> 路
+  <a href="#multislice-developers">Credits</a>
+</p>
 
-<div align='center'>
-<table>
+---
+
+## About
+
+**MultiSlice** is a community-driven build of [Friday Night Funkin'](https://github.com/FunkinCrew/Funkin), based on its open-source engine.
+
+The project focuses on maintaining and developing a customized version of the engine, with its own build configuration, platform targets, and modding capabilities.
+
+MultiSlice is built with Haxe and the HaxeFlixel ecosystem, following the foundations of the original game.
+
+## Features
+
+- **Multi-platform builds:** CI configuration for Windows, Linux, Android, macOS, and iOS.
+- **Mod support:** Polymod-based mod loading.
+- **Modding tools:** Support for features such as chart and stage editors, depending on the build configuration.
+- **Discord Rich Presence:** Build feature support.
+- **Video playback:** Build feature support.
+- **Screenshots:** Build feature support.
+- **Custom identity:** MultiSlice branding and project configuration.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/readme_images/Menu.png" width="700" alt="MultiSlice menu">
+</p>
+
+<p align="center">
+  <img src="docs/readme_images/Title_Card.gif" width="500" alt="Title card">
+</p>
+
+## Getting Started
+
+### Downloads
+
+Check the project's [GitHub Releases](https://github.com/brenocooler98/MultiSlice/releases) for available builds.
+
+Development builds may also be available through [GitHub Actions](https://github.com/brenocooler98/MultiSlice/actions).
+
+### Building from source
+
+To compile MultiSlice yourself, follow the documentation:
+
+- [General compilation guide](docs/COMPILING.md)
+- [Mobile compilation guide](docs/COMPILING_MOBILE.md)
+
+These guides cover the required tools, dependencies, and platform-specific build steps.
+
+## Modding
+
+MultiSlice includes Polymod-based mod support.
+
+For installation instructions, see:
+
+- [Installing Mods](docs/INSTALLING_MODS.md)
+
+The available modding features can depend on the platform and build configuration.
+
+## Project Configuration
+
+MultiSlice uses `project.hxp` for its project configuration.
+
+Some of its configured values include:
+
+| Setting | Value |
+|---|---|
+| Project title | MultiSlice |
+| Mobile title | MultiSlice |
+| Package name | `funkin.multislice` |
+| Executable name | `MultiSlice` |
+| Version | `0.0.1` |
+
+Build configuration and feature flags can be found in the project configuration files.
+
+---
+
+## MultiSlice Developers
+
+<table align="center">
   <tr>
-    <td><img src="docs/readme_images/Title_Card.gif" alt="Title Screen" width="350"/></td>
-    <td><img src="docs/readme_images/Menu.png" alt="Main Menu" width="350"/></td>
+    <th align="center">Developer</th>
+    <th align="center">Role</th>
+  </tr>
+  <tr>
+    <td align="center"><strong>BrenoCooler98</strong></td>
+    <td>Head and main programmer of MultiSlice</td>
+  </tr>
+  <tr>
+    <td align="center"><strong>StefanDeluxe93</strong></td>
+    <td>Second programmer and helper</td>
   </tr>
 </table>
-</div>
 
-# Getting Started
+## Contributing
 
-**PLEASE USE THE LINKS ABOVE IF YOU JUST WANT TO PLAY THE GAME**
+Contributions, bug reports, and suggestions are welcome.
 
-To learn how to install the necessary dependencies and compile the game from source, please follow our [Compiling Guide](/docs/COMPILING.md).
+If you find a problem:
 
-# Contributing
+1. Check whether it has already been reported.
+2. Open an issue with a clear description.
+3. Include relevant logs and reproduction steps when possible.
 
-Check out our [Contributing Guide](/docs/CONTRIBUTING.md) to learn how you can actively contribute to the development of Friday Night Funkin'!
+For code contributions, use a fork and submit a pull request.
 
-# Modding
+## Original Project Credits
 
-Feel free to start learning to mod the game by reading our [documentation](https://funkincrew.github.io/funkin-modding-docs/) and guide to modding.
+MultiSlice is based on the open-source work of the **Friday Night Funkin' team**.
 
-# Credits and Special Thanks
+Special thanks to:
 
-Full credits can be found in-game, or in the `credits.json` file which is located [here](https://github.com/FunkinCrew/funkin.assets/blob/main/exclude/data/credits.json).
+- [Funkin' Crew](https://github.com/FunkinCrew) 鈥� original game and engine.
+- [Haxe](https://haxe.org/) 鈥� programming language.
+- [HaxeFlixel](https://haxeflixel.com/) 鈥� game framework.
+- [Polymod](https://github.com/larsiusprime/polymod) 鈥� modding framework.
 
-## Programming
-- [ninjamuffin99](https://twitter.com/ninja_muffin99) - Lead Programmer
-- [EliteMasterEric](https://twitter.com/EliteMasterEric) - Programmer
-- [MtH](https://bsky.app/profile/ezfollowers.xyz) - Charting and Additional Programming
-- [GeoKureli](https://twitter.com/Geokureli/) - Additional Programming
-- [ZackDroid](https://x.com/ZackDroidCoder) - Lead Mobile Programmer
-- [MAJigsaw77](https://github.com/MAJigsaw77) - Mobile Programmer
-- [Karim-Akra](https://x.com/KarimAkra_0) - Mobile Programmer
-- [Sector_5](https://github.com/sector-a) - Mobile Programmer
-- [Luckydog7](https://github.com/luckydog7) - Mobile Programmer
-- Our contributors on GitHub
+## License
 
-## Art / Animation / UI
-- [PhantomArcade3K](https://twitter.com/phantomarcade3k) - Artist and Animator
-- [Evilsk8r](https://twitter.com/evilsk8r) - Art
-- [Moawling](https://twitter.com/moawko) - Week 6 Pixel Art
-- [IvanAlmighty](https://twitter.com/IvanA1mighty) - Misc UI Design
+MultiSlice follows the licensing terms of its upstream Friday Night Funkin' source and the licenses of its dependencies.
 
-## Music
-- [Kawaisprite](https://twitter.com/kawaisprite) - Musician
-- [BassetFilms](https://twitter.com/Bassetfilms) - Music for "Monster", Additional Character Design
-
-## Special Thanks
-- [Tom Fulp](https://twitter.com/tomfulp) - For being a great guy and for Newgrounds
-- [JohnnyUtah](https://twitter.com/JohnnyUtahNG/) - Voice of Tankman
-- [L0Litsmonica](https://twitter.com/L0Litsmonica) - Voice of Mommy Mearest
+See the repository's license files for the applicable terms.
