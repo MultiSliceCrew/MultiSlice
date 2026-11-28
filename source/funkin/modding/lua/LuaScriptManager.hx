@@ -29,6 +29,12 @@ class LuaScriptManager
 
   public final timers:Map<String, FlxTimer> = [];
 
+  public final shaderSources:Map<String, {fragment:Null<String>, vertex:Null<String>}> = [];
+
+  public final shaders:Map<String, flixel.addons.display.FlxRuntimeShader> = [];
+
+  var shaderTime:Float = 0;
+
   static var messages:Array<FlxText> = [];
 
   public function new(game:PlayState)
@@ -126,6 +132,7 @@ class LuaScriptManager
     {
       case UPDATE:
         final update:UpdateScriptEvent = cast event;
+        updateShaderTime(update.elapsed);
         result = callAll('onUpdate', [update.elapsed]);
       case SONG_BEAT_HIT:
         final time:SongTimeScriptEvent = cast event;
@@ -223,6 +230,19 @@ class LuaScriptManager
     }
   }
 
+  function updateShaderTime(elapsed:Float):Void
+  {
+    shaderTime += elapsed;
+    for (shader in shaders)
+    {
+      try
+      {
+        shader.setFloat('iTime', shaderTime);
+      }
+      catch (e:Dynamic) {}
+    }
+  }
+
   public function destroy():Void
   {
     callAll('onDestroy');
@@ -234,6 +254,8 @@ class LuaScriptManager
     timers.clear();
     sprites.clear();
     texts.clear();
+    shaders.clear();
+    shaderSources.clear();
     messages = [];
     if (current == this) current = null;
   }

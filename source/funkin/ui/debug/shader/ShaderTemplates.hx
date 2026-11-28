@@ -211,4 +211,47 @@ void main()
       default: 0;
     }
   }
+
+  public static function getDefaultVector(name:String, size:Int):Array<Float>
+  {
+    final lower:String = name.toLowerCase();
+    final fill:Float = lower.contains('color') || lower.contains('tint') || lower.contains('scale') ? 1 : 0;
+    return [for (_ in 0...size) fill];
+  }
+
+  public static function isShadertoy(source:String):Bool
+  {
+    return ~/void\s+mainImage\s*\(/.match(source);
+  }
+
+  public static function convertShadertoy(source:String):String
+  {
+    var body:String = source.replace('\r\n', '\n');
+    body = ~/^\s*#version[^\n]*\n/gm.replace(body, '');
+    body = ~/^\s*uniform\s+\w+\s+(iTime|iResolution|iMouse|iTimeDelta|iFrame|iChannel[0-9])\s*;[^\n]*\n/gm.replace(body, '');
+    body = ~/\b(texture2D|texture)\s*\(\s*iChannel[0-9]\s*,/g.replace(body, 'shadertoyTexture(');
+    return '#pragma header
+
+uniform float iTime;
+uniform vec4 iMouse;
+#define iResolution vec3(openfl_TextureSize, 1.0)
+#define iTimeDelta 0.016
+#define iFrame int(iTime * 60.0)
+
+vec4 shadertoyTexture(vec2 uv)
+{
+	return flixel_texture2D(bitmap, vec2(uv.x, 1.0 - uv.y));
+}
+
+' + body.trim() + '
+
+void main()
+{
+	vec4 color = vec4(0.0);
+	mainImage(color, vec2(openfl_TextureCoordv.x, 1.0 - openfl_TextureCoordv.y) * openfl_TextureSize);
+	float mask = flixel_texture2D(bitmap, openfl_TextureCoordv).a;
+	gl_FragColor = vec4(color.rgb * mask, color.a * mask);
+}
+';
+  }
 }

@@ -5,6 +5,7 @@ import flixel.FlxBasic;
 import flixel.FlxCamera;
 import flixel.FlxObject;
 import flixel.FlxSprite;
+import flixel.addons.display.FlxRuntimeShader;
 import flixel.input.keyboard.FlxKey;
 import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
@@ -15,6 +16,8 @@ import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinSprite;
 import funkin.play.PlayState;
 import funkin.play.character.BaseCharacter;
+import openfl.filters.BitmapFilter;
+import openfl.filters.ShaderFilter;
 
 class LuaFunctions
 {
@@ -418,6 +421,82 @@ class LuaFunctions
       return null;
     });
     script.addCallback('getVar', args -> MultiSlice.getGlobal('lua:' + Std.string(args[0]), args[1]));
+    script.addCallback('initLuaShader', args -> loadShaderSource(manager, Std.string(args[0])) != null);
+    script.addCallback('setSpriteShader', function(args:Array<Dynamic>):Dynamic
+    {
+      final tag:String = Std.string(args[0]);
+      final sprite:Null<FlxSprite> = getObject(manager, tag);
+      if (sprite == null) return false;
+      final shader:Null<FlxRuntimeShader> = createShader(manager, Std.string(args[1]));
+      if (shader == null) return false;
+      sprite.shader = shader;
+      manager.shaders.set(tag, shader);
+      return true;
+    });
+    script.addCallback('removeSpriteShader', function(args:Array<Dynamic>):Dynamic
+    {
+      final tag:String = Std.string(args[0]);
+      final sprite:Null<FlxSprite> = getObject(manager, tag);
+      if (sprite != null) sprite.shader = null;
+      manager.shaders.remove(tag);
+      return null;
+    });
+    script.addCallback('setCameraShader', function(args:Array<Dynamic>):Dynamic
+    {
+      final camera:FlxCamera = manager.getCamera(args[0]);
+      final shader:Null<FlxRuntimeShader> = createShader(manager, Std.string(args[1]));
+      if (shader == null) return false;
+      final filters:Array<BitmapFilter> = args[2] == true && camera.filters != null ? camera.filters.copy() : [];
+      filters.push(new ShaderFilter(shader));
+      camera.filters = filters;
+      manager.shaders.set(cameraKey(args[0]), shader);
+      return true;
+    });
+    script.addCallback('removeCameraShader', function(args:Array<Dynamic>):Dynamic
+    {
+      manager.getCamera(args[0]).filters = [];
+      manager.shaders.remove(cameraKey(args[0]));
+      return null;
+    });
+    script.addCallback('setShaderFloat', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader != null) safeShader(() -> shader.setFloat(Std.string(args[1]), toFloat(args[2])));
+      return null;
+    });
+    script.addCallback('setShaderInt', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader != null) safeShader(() -> shader.setInt(Std.string(args[1]), Std.int(toFloat(args[2]))));
+      return null;
+    });
+    script.addCallback('setShaderBool', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader != null) safeShader(() -> shader.setBool(Std.string(args[1]), args[2] == true));
+      return null;
+    });
+    script.addCallback('setShaderFloatArray', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader == null || !Std.isOfType(args[2], Array)) return null;
+      final values:Array<Dynamic> = args[2];
+      safeShader(() -> shader.setFloatArray(Std.string(args[1]), [for (value in values) toFloat(value)]));
+      return null;
+    });
+    script.addCallback('getShaderFloat', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader == null) return null;
+      try
+      {
+        return shader.getFloat(Std.string(args[1]));
+      }
+      catch (e:Dynamic)
+      {
+        return null;
+      }
+    });
     script.addCallback('callOnLuas', function(args:Array<Dynamic>):Dynamic
     {
       final name:String = Std.string(args[0]);
@@ -453,6 +532,67 @@ class LuaFunctions
     script.set('curBeat', 0);
     script.set('curStep', 0);
     script.set('curSection', 0);
+  }
+
+  static function loadShaderSource(manager:LuaScriptManager, name:String):Null<{fragment:Null<String>, vertex:Null<String>}>
+  {
+    final cached = manager.shaderSources.get(name);
+    if (cached != null) return cached;
+    var fragment:Null<String> = null;
+    var vertex:Null<String> = null;
+    for (key in [name, 'shaders/$name', 'ui/shaders/$name'])
+    {
+      final fragPath = funkin.assets.Paths.frag(key, false);
+      final vertPath = funkin.assets.Paths.vert(key, false);
+      if (fragPath.exists()) fragment = funkin.assets.Assets.getText(fragPath);
+      if (vertPath.exists()) vertex = funkin.assets.Assets.getText(vertPath);
+      if (fragment != null || vertex != null) break;
+    }
+    if (fragment == null && vertex == null) return null;
+    final source = {fragment: fragment, vertex: vertex};
+    manager.shaderSources.set(name, source);
+    return source;
+  }
+
+  static function createShader(manager:LuaScriptManager, name:String):Null<FlxRuntimeShader>
+  {
+    final source = loadShaderSource(manager, name);
+    if (source == null) return null;
+    try
+    {
+      return new FlxRuntimeShader(source.fragment, source.vertex);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static function cameraKey(name:Dynamic):String
+  {
+    return switch (Std.string(name ?? '').toLowerCase())
+    {
+      case 'hud' | 'camhud': 'camera:hud';
+      case 'other' | 'camother' | 'cutscene' | 'camcutscene': 'camera:other';
+      default: 'camera:game';
+    };
+  }
+
+  static function findShader(manager:LuaScriptManager, target:Dynamic):Null<FlxRuntimeShader>
+  {
+    final key:String = Std.string(target);
+    final direct:Null<FlxRuntimeShader> = manager.shaders.get(key);
+    if (direct != null) return direct;
+    return manager.shaders.get(cameraKey(key));
+  }
+
+  static function safeShader(action:Void->Void):Void
+  {
+    try
+    {
+      action();
+    }
+    catch (e:Dynamic) {}
   }
 
   static function toFloat(value:Dynamic, fallback:Float = 0):Float

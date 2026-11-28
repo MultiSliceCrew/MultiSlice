@@ -1,7 +1,6 @@
 package funkin.ui.debug.shader;
 
 #if FEATURE_HAXEUI
-import flixel.FlxSprite;
 import flixel.addons.display.FlxRuntimeShader;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
@@ -16,6 +15,7 @@ import funkin.play.character.BaseCharacter;
 import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.play.notes.Strumline;
 import funkin.play.stage.Stage;
+import funkin.ui.debug.EditorUI;
 import funkin.ui.transition.Transition;
 import funkin.util.FileUtil;
 import openfl.net.FileFilter;
@@ -26,6 +26,7 @@ import haxe.ui.components.DropDown;
 import haxe.ui.components.Label;
 import haxe.ui.components.NumberStepper;
 import haxe.ui.components.TextArea;
+import haxe.ui.components.TextField;
 import haxe.ui.containers.HBox;
 import haxe.ui.containers.ScrollView;
 import haxe.ui.containers.VBox;
@@ -38,11 +39,15 @@ class ShaderEditorState extends UIState
 
   static final DEFAULT_STAGE:String = 'mainStage';
 
-  static final UNIFORM_PATTERN:EReg = ~/uniform\s+(float|int|bool)\s+(\w+)\s*;/g;
+  static final UNIFORM_PATTERN:EReg = ~/uniform\s+(float|int|bool|vec2|vec3|vec4)\s+(\w+)\s*;/g;
 
-  static final AUTO_UNIFORMS:Array<String> = ['iTime'];
+  static final AUTO_UNIFORMS:Array<String> = ['iTime', 'iResolution', 'iMouse'];
 
   static final DANCE_INTERVAL:Float = 0.6;
+
+  static final LIVE_DELAY:Float = 0.7;
+
+  static final ERROR_LINE:EReg = ~/(?:ERROR|WARNING):\s*\d+:(\d+):/g;
 
   var camGame:FunkinCamera;
 
@@ -62,7 +67,11 @@ class ShaderEditorState extends UIState
 
   var danceTimer:Float = 0;
 
-  var uniformValues:Map<String, Float> = [];
+  var uniformValues:Map<String, Array<Float>> = [];
+
+  var uniformTypes:Map<String, String> = [];
+
+  var declaredTypes:Map<String, String> = [];
 
   var panelScroll:ScrollView;
 
@@ -74,11 +83,21 @@ class ShaderEditorState extends UIState
 
   var templateDropDown:DropDown;
 
+  var modShaderDropDown:DropDown;
+
   var fragmentArea:TextArea;
 
   var vertexArea:TextArea;
 
   var useVertex:CheckBox;
+
+  var liveCheck:CheckBox;
+
+  var pauseTimeCheck:CheckBox;
+
+  var timeSpeedStepper:NumberStepper;
+
+  var zoomStepper:NumberStepper;
 
   var targetGame:CheckBox;
 
@@ -96,7 +115,23 @@ class ShaderEditorState extends UIState
 
   var statusLabel:Label;
 
+  var timeLabel:Label;
+
+  var exportNameField:TextField;
+
   var lastFileName:String = 'shader';
+
+  var lastCompiledFragment:String = '';
+
+  var lastCompiledVertex:String = '';
+
+  var liveTimer:Float = 0;
+
+  var liveDirty:Bool = false;
+
+  var watchedFragment:String = '';
+
+  var baseZoom:Float = 1;
 
   public static function queryAssets(type:funkin.assets.Assets.AssetType):Array<funkin.assets.Paths.AssetPath>
   {
@@ -140,7 +175,7 @@ class ShaderEditorState extends UIState
 
     Cursor.show();
     loadTemplate('Basic');
-    setStatus('Pick a template or write your own shader, choose targets and press Apply.');
+    setStatus('Pick a template, a mod shader or paste a Shadertoy shader, choose targets and press Apply.');
   }
 
   function loadStage(id:String):Void
@@ -209,7 +244,14 @@ class ShaderEditorState extends UIState
       left.put();
       right.put();
     }
-    camGame.zoom = stage.camZoom;
+    baseZoom = stage.camZoom;
+    applyZoom();
+  }
+
+  function applyZoom():Void
+  {
+    final multiplier:Float = zoomStepper != null ? EditorUI.stepperValue(zoomStepper, 1) : 1;
+    camGame.zoom = baseZoom * Math.max(0.05, multiplier);
   }
 
   function buildHUD():Void
@@ -237,39 +279,22 @@ class ShaderEditorState extends UIState
 
   function buildPanel():Void
   {
-    toggleButton = makeButton('Hide Panel', togglePanel);
+    toggleButton = EditorUI.button('Hide Panel', togglePanel);
     toggleButton.cameras = [camUI];
     add(toggleButton);
     toggleButton.x = PANEL_WIDTH + 8;
     toggleButton.y = 8;
 
-    panelScroll = new ScrollView();
-    panelScroll.width = PANEL_WIDTH;
-    panelScroll.height = FlxG.height;
-    panelScroll.percentContentWidth = 100;
+    final built = EditorUI.panel(PANEL_WIDTH, FlxG.height);
+    panelScroll = built.scroll;
     panelScroll.cameras = [camUI];
     add(panelScroll);
-    panelScroll.x = 0;
-    panelScroll.y = 0;
+    final panel:VBox = built.content;
 
-    final panel:VBox = new VBox();
-    panel.percentWidth = 100;
-    panel.customStyle.paddingLeft = 8;
-    panel.customStyle.paddingRight = 8;
-    panel.customStyle.paddingTop = 8;
-    panel.customStyle.paddingBottom = 8;
-    panelScroll.addComponent(panel);
+    panel.addComponent(EditorUI.title('Shader Editor'));
 
-    panel.addComponent(makeTitle('Shader Editor'));
-
-    panel.addComponent(makeLabel('Stage'));
-    stageDropDown = new DropDown();
-    stageDropDown.percentWidth = 100;
-    stageDropDown.searchable = true;
-    final stageIds:Array<String> = StageRegistry.instance.listEntryIds();
-    stageIds.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
-    for (id in stageIds) stageDropDown.dataSource.add({id: id, text: id});
-    selectById(stageDropDown, DEFAULT_STAGE);
+    stageDropDown = EditorUI.dropDown(EditorUI.sorted(StageRegistry.instance.listEntryIds()), true);
+    EditorUI.select(stageDropDown, DEFAULT_STAGE);
     stageDropDown.onChange = function(_):Void
     {
       final item:Dynamic = stageDropDown.selectedItem;
@@ -279,21 +304,33 @@ class ShaderEditorState extends UIState
         if (shader != null) applyShaderToTargets(shader);
       }
     };
-    panel.addComponent(stageDropDown);
+    panel.addComponent(EditorUI.labeled('Stage', stageDropDown, 80));
 
-    panel.addComponent(makeTitle('Targets'));
-    final targetsA:HBox = makeRow();
-    targetGame = makeCheck('camGame', true);
-    targetHUD = makeCheck('camHUD', false);
-    targetStage = makeCheck('Stage', false);
+    zoomStepper = EditorUI.stepper(1, 0.1, 4, 0.05, 2);
+    zoomStepper.onChange = _ -> applyZoom();
+    final viewRow:HBox = EditorUI.row();
+    viewRow.addComponent(EditorUI.label('Zoom', 80));
+    viewRow.addComponent(zoomStepper);
+    viewRow.addComponent(EditorUI.button('Reset', () ->
+    {
+      zoomStepper.pos = 1;
+      focusStage();
+    }));
+    panel.addComponent(viewRow);
+
+    panel.addComponent(EditorUI.title('Targets'));
+    final targetsA:HBox = EditorUI.row();
+    targetGame = EditorUI.check('camGame', true);
+    targetHUD = EditorUI.check('camHUD', false);
+    targetStage = EditorUI.check('Stage', false);
     targetsA.addComponent(targetGame);
     targetsA.addComponent(targetHUD);
     targetsA.addComponent(targetStage);
     panel.addComponent(targetsA);
-    final targetsB:HBox = makeRow();
-    targetBoyfriend = makeCheck('Boyfriend', false);
-    targetGirlfriend = makeCheck('Girlfriend', false);
-    targetDad = makeCheck('Dad', false);
+    final targetsB:HBox = EditorUI.row();
+    targetBoyfriend = EditorUI.check('Boyfriend', false);
+    targetGirlfriend = EditorUI.check('Girlfriend', false);
+    targetDad = EditorUI.check('Dad', false);
     targetsB.addComponent(targetBoyfriend);
     targetsB.addComponent(targetGirlfriend);
     targetsB.addComponent(targetDad);
@@ -306,105 +343,89 @@ class ShaderEditorState extends UIState
       };
     }
 
-    panel.addComponent(makeTitle('Shader'));
-    panel.addComponent(makeLabel('Template'));
-    templateDropDown = new DropDown();
-    templateDropDown.percentWidth = 100;
-    for (name in ShaderTemplates.NAMES) templateDropDown.dataSource.add({id: name, text: name});
-    templateDropDown.selectedIndex = 0;
-    panel.addComponent(templateDropDown);
-    panel.addComponent(makeButton('Load Template', () -> loadTemplate(templateDropDown.selectedItem?.id ?? 'Basic')));
+    panel.addComponent(EditorUI.title('Shader'));
+    templateDropDown = EditorUI.dropDown(ShaderTemplates.NAMES);
+    final templateRow:HBox = EditorUI.row();
+    templateRow.addComponent(EditorUI.label('Template', 80));
+    templateRow.addComponent(templateDropDown);
+    templateRow.addComponent(EditorUI.button('Load', () -> loadTemplate(EditorUI.selectedId(templateDropDown, 'Basic'))));
+    panel.addComponent(templateRow);
 
-    panel.addComponent(makeLabel('Fragment shader'));
+    modShaderDropDown = EditorUI.dropDown([], true);
+    final modRow:HBox = EditorUI.row();
+    modRow.addComponent(EditorUI.label('Game / mods', 80));
+    modRow.addComponent(modShaderDropDown);
+    modRow.addComponent(EditorUI.button('Load', loadModShader));
+    panel.addComponent(modRow);
+    refreshModShaders();
+
+    panel.addComponent(EditorUI.label('Fragment shader'));
     fragmentArea = new TextArea();
     fragmentArea.percentWidth = 100;
     fragmentArea.height = 300;
+    fragmentArea.wrap = false;
     panel.addComponent(fragmentArea);
 
-    useVertex = makeCheck('Use custom vertex shader', false);
+    useVertex = EditorUI.check('Use custom vertex shader', false);
     panel.addComponent(useVertex);
     vertexArea = new TextArea();
     vertexArea.percentWidth = 100;
     vertexArea.height = 140;
+    vertexArea.wrap = false;
     vertexArea.text = ShaderTemplates.DEFAULT_VERTEX;
     panel.addComponent(vertexArea);
 
-    final actions:HBox = makeRow();
-    actions.addComponent(makeButton('Apply', compileAndApply));
-    actions.addComponent(makeButton('Clear', clearShader));
-    actions.addComponent(makeButton('Reset Time', () -> shaderTime = 0));
+    final actions:HBox = EditorUI.row();
+    actions.addComponent(EditorUI.button('Apply', compileAndApply));
+    actions.addComponent(EditorUI.button('Clear', clearShader));
+    actions.addComponent(EditorUI.button('Convert Shadertoy', convertShadertoy));
     panel.addComponent(actions);
+    liveCheck = EditorUI.check('Live update while typing', false);
+    panel.addComponent(liveCheck);
 
-    panel.addComponent(makeTitle('Uniforms'));
+    panel.addComponent(EditorUI.title('Time'));
+    final timeRow:HBox = EditorUI.row();
+    pauseTimeCheck = EditorUI.check('Pause', false);
+    timeRow.addComponent(pauseTimeCheck);
+    timeSpeedStepper = EditorUI.stepper(1, 0, 10, 0.1, 2);
+    timeRow.addComponent(EditorUI.label('Speed'));
+    timeRow.addComponent(timeSpeedStepper);
+    timeRow.addComponent(EditorUI.button('Reset', () -> shaderTime = 0));
+    panel.addComponent(timeRow);
+    timeLabel = EditorUI.label('iTime: 0');
+    panel.addComponent(timeLabel);
+
+    panel.addComponent(EditorUI.title('Uniforms'));
     uniformBox = new VBox();
     uniformBox.percentWidth = 100;
     panel.addComponent(uniformBox);
+    panel.addComponent(EditorUI.button('Reset Uniforms', () ->
+    {
+      uniformValues.clear();
+      rebuildUniforms(fragmentArea.text ?? '');
+    }));
 
-    panel.addComponent(makeTitle('File'));
-    final files:HBox = makeRow();
-    files.addComponent(makeButton('Open .frag', openShader));
-    files.addComponent(makeButton('Save .frag', saveShader));
-    files.addComponent(makeButton('Exit', exitEditor));
+    panel.addComponent(EditorUI.title('File'));
+    final files:HBox = EditorUI.row();
+    files.addComponent(EditorUI.button('Open .frag', openShader));
+    files.addComponent(EditorUI.button('Save .frag', saveShader));
+    files.addComponent(EditorUI.button('Save .vert', saveVertex));
+    files.addComponent(EditorUI.button('Exit', exitEditor));
     panel.addComponent(files);
 
-    statusLabel = makeLabel('');
-    statusLabel.percentWidth = 100;
-    statusLabel.wordWrap = true;
+    panel.addComponent(EditorUI.title('Use it in a script'));
+    exportNameField = EditorUI.textField(lastFileName, 'Shader file name');
+    panel.addComponent(EditorUI.labeled('Name', exportNameField, 80));
+    final exportRow:HBox = EditorUI.row();
+    exportRow.addComponent(EditorUI.button('Copy HScript', () -> copyExport(false)));
+    exportRow.addComponent(EditorUI.button('Copy Lua', () -> copyExport(true)));
+    panel.addComponent(exportRow);
+    panel.addComponent(EditorUI.wrapLabel('Save the shader as shaders/<name>.frag in your mod, then paste the copied code in a song or stage script.'));
+
+    statusLabel = EditorUI.wrapLabel('');
     panel.addComponent(statusLabel);
 
-    panel.addComponent(makeLabel('iTime is updated automatically. Ctrl+Enter applies, Tab hides the panel.'));
-  }
-
-  function makeTitle(text:String):Label
-  {
-    final label:Label = new Label();
-    label.text = text;
-    label.customStyle.fontBold = true;
-    label.customStyle.fontSize = 16;
-    label.customStyle.marginTop = 6;
-    return label;
-  }
-
-  function makeLabel(text:String):Label
-  {
-    final label:Label = new Label();
-    label.text = text;
-    return label;
-  }
-
-  function makeRow():HBox
-  {
-    final row:HBox = new HBox();
-    row.percentWidth = 100;
-    return row;
-  }
-
-  function makeButton(text:String, callback:Void->Void):Button
-  {
-    final button:Button = new Button();
-    button.text = text;
-    button.onClick = (_) -> callback();
-    return button;
-  }
-
-  function makeCheck(text:String, selected:Bool):CheckBox
-  {
-    final check:CheckBox = new CheckBox();
-    check.text = text;
-    check.selected = selected;
-    return check;
-  }
-
-  function selectById(dropDown:DropDown, id:Dynamic):Void
-  {
-    for (i in 0...dropDown.dataSource.size)
-    {
-      if (dropDown.dataSource.get(i).id == id)
-      {
-        dropDown.selectedIndex = i;
-        return;
-      }
-    }
+    panel.addComponent(EditorUI.wrapLabel('iTime, iResolution and iMouse are filled automatically. Ctrl+Enter applies, Tab hides the panel.'));
   }
 
   function togglePanel():Void
@@ -415,6 +436,38 @@ class ShaderEditorState extends UIState
     toggleButton.x = panelVisible ? PANEL_WIDTH + 8 : 8;
   }
 
+  function refreshModShaders():Void
+  {
+    final found:Array<String> = [];
+    for (id in openfl.utils.Assets.list())
+    {
+      if (id.toLowerCase().endsWith('.frag') && !found.contains(id)) found.push(id);
+    }
+    EditorUI.setItems(modShaderDropDown, EditorUI.sorted(found));
+  }
+
+  function loadModShader():Void
+  {
+    final id:String = EditorUI.selectedId(modShaderDropDown, '');
+    if (id.length == 0) return;
+    try
+    {
+      fragmentArea.text = openfl.utils.Assets.getText(id);
+      final vertexId:String = id.substr(0, id.length - 5) + '.vert';
+      final hasVertex:Bool = openfl.utils.Assets.exists(vertexId);
+      useVertex.selected = hasVertex;
+      vertexArea.text = hasVertex ? openfl.utils.Assets.getText(vertexId) : ShaderTemplates.DEFAULT_VERTEX;
+      lastFileName = haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(id));
+      exportNameField.text = lastFileName;
+      uniformValues.clear();
+      compileAndApply();
+    }
+    catch (e:Dynamic)
+    {
+      setStatus('Could not load $id: $e');
+    }
+  }
+
   function loadTemplate(name:String):Void
   {
     fragmentArea.text = ShaderTemplates.get(name);
@@ -422,134 +475,247 @@ class ShaderEditorState extends UIState
     compileAndApply();
   }
 
+  function convertShadertoy():Void
+  {
+    final source:String = fragmentArea.text ?? '';
+    if (!ShaderTemplates.isShadertoy(source))
+    {
+      setStatus('This is not a Shadertoy shader (it needs a mainImage function).');
+      return;
+    }
+    fragmentArea.text = ShaderTemplates.convertShadertoy(source);
+    uniformValues.clear();
+    compileAndApply();
+  }
+
   function compileAndApply():Void
+  {
+    compile(false);
+  }
+
+  function compile(live:Bool):Void
   {
     final fragment:String = fragmentArea.text ?? '';
     final vertex:Null<String> = useVertex.selected ? vertexArea.text : null;
+    watchedFragment = fragment;
+    liveDirty = false;
     final result = compileShader(fragment, vertex);
-    if (result.shader == null)
+    final compiled:Null<FlxRuntimeShader> = result.shader;
+    if (compiled == null)
     {
-      setStatus('Compile error:\n${result.error}');
+      setStatus((live ? 'Live update failed, keeping the last working shader.\n' : 'Compile error:\n') + result.error);
       return;
     }
-    shader = result.shader;
+    shader = compiled;
+    lastCompiledFragment = fragment;
+    lastCompiledVertex = vertex ?? '';
     rebuildUniforms(fragment);
-    applyShaderToTargets(shader);
-    setStatus('Shader compiled and applied.');
+    applyShaderToTargets(compiled);
+    setStatus(live ? 'Live update applied.' : 'Shader compiled and applied.');
   }
 
   public static function compileShader(fragment:String, ?vertex:String):{shader:Null<FlxRuntimeShader>, error:String}
   {
     final previous:Bool = lime.utils.Log.throwErrors;
     lime.utils.Log.throwErrors = true;
+    var compiled:Null<FlxRuntimeShader> = null;
     try
     {
-      final compiled:FlxRuntimeShader = new FlxRuntimeShader(fragment, vertex);
+      compiled = new FlxRuntimeShader(fragment, vertex);
+      final created:FlxRuntimeShader = compiled;
       @:privateAccess
       {
-        compiled.__context = FlxG.stage.context3D;
-        compiled.__init();
+        created.__context = FlxG.stage.context3D;
+        created.__init();
       }
       lime.utils.Log.throwErrors = previous;
-      return {shader: compiled, error: ''};
+      return {shader: created, error: ''};
     }
     catch (e:Dynamic)
     {
       lime.utils.Log.throwErrors = previous;
-      return {shader: null, error: Std.string(e)};
+      return {shader: null, error: describeError(Std.string(e), fragment, compiled)};
     }
+  }
+
+  static function describeError(error:String, fragment:String, compiled:Null<FlxRuntimeShader>):String
+  {
+    if (compiled == null) return error;
+    var offset:Int = 0;
+    try
+    {
+      @:privateAccess
+      {
+        offset += countLines(compiled.__buildSourcePrefix(true)) - 1;
+      }
+      final headerIndex:Int = fragment.indexOf('#pragma header');
+      if (headerIndex >= 0) offset += countLines(compiled.glFragmentHeaderRaw ?? '') - 1;
+    }
+    catch (e:Dynamic)
+    {
+      return error;
+    }
+
+    final userLines:Array<String> = fragment.split('\n');
+    final notes:Array<String> = [];
+    var position:Int = 0;
+    while (ERROR_LINE.matchSub(error, position))
+    {
+      final reported:Null<Int> = Std.parseInt(ERROR_LINE.matched(1));
+      final matched = ERROR_LINE.matchedPos();
+      position = matched.pos + matched.len;
+      if (reported == null) continue;
+      final line:Int = reported - offset;
+      if (line >= 1 && line <= userLines.length)
+      {
+        final note:String = 'Line $line: ${StringTools.trim(userLines[line - 1])}';
+        if (!notes.contains(note)) notes.push(note);
+      }
+      if (notes.length >= 4) break;
+    }
+    return notes.length == 0 ? error : error + '\n' + notes.join('\n');
+  }
+
+  static function countLines(text:String):Int
+  {
+    return text.split('\n').length;
   }
 
   function rebuildUniforms(source:String):Void
   {
     uniformBox.removeAllComponents();
+    uniformTypes.clear();
+    declaredTypes.clear();
     final found:Array<{type:String, name:String}> = [];
     var position:Int = 0;
     while (UNIFORM_PATTERN.matchSub(source, position))
     {
+      final type:String = UNIFORM_PATTERN.matched(1);
       final name:String = UNIFORM_PATTERN.matched(2);
+      declaredTypes.set(name, type);
       var duplicate:Bool = false;
       for (entry in found)
       {
         if (entry.name == name) duplicate = true;
       }
-      if (!AUTO_UNIFORMS.contains(name) && !duplicate)
-      {
-        found.push({type: UNIFORM_PATTERN.matched(1), name: name});
-      }
+      if (!AUTO_UNIFORMS.contains(name) && !duplicate) found.push({type: type, name: name});
       final matchedPosition = UNIFORM_PATTERN.matchedPos();
       position = matchedPosition.pos + matchedPosition.len;
     }
 
     if (found.length == 0)
     {
-      uniformBox.addComponent(makeLabel('No editable uniforms.'));
+      uniformBox.addComponent(EditorUI.label('No editable uniforms.'));
       return;
     }
 
     for (entry in found)
     {
       final name:String = entry.name;
-      if (!uniformValues.exists(name)) uniformValues.set(name, ShaderTemplates.getDefaultUniform(name));
-      final row:HBox = makeRow();
-      final label:Label = makeLabel(name);
-      label.width = 120;
-      row.addComponent(label);
+      final size:Int = componentCount(entry.type);
+      final existing:Null<Array<Float>> = uniformValues.get(name);
+      if (existing == null || existing.length != size)
+      {
+        uniformValues.set(name, size == 1 ? [ShaderTemplates.getDefaultUniform(name)] : ShaderTemplates.getDefaultVector(name, size));
+      }
+      uniformTypes.set(name, entry.type);
+      final values:Array<Float> = uniformValues.get(name) ?? [0];
+
+      final row:HBox = EditorUI.row();
+      row.addComponent(EditorUI.label('$name (${entry.type})', 150));
       if (entry.type == 'bool')
       {
-        final check:CheckBox = makeCheck('', uniformValues.get(name) != 0);
+        final check:CheckBox = EditorUI.check('', values[0] != 0);
         check.onChange = function(_):Void
         {
-          uniformValues.set(name, check.selected ? 1 : 0);
+          values[0] = check.selected ? 1 : 0;
           pushUniforms();
         };
         row.addComponent(check);
       }
       else
       {
-        final stepper:NumberStepper = new NumberStepper();
-        stepper.percentWidth = 100;
-        stepper.min = -10000;
-        stepper.max = 10000;
-        stepper.step = entry.type == 'int' ? 1 : 0.05;
-        stepper.precision = entry.type == 'int' ? 0 : 3;
-        stepper.pos = uniformValues.get(name);
-        stepper.onChange = function(_):Void
+        for (i in 0...size)
         {
-          final value:Null<Float> = stepper.pos;
-          uniformValues.set(name, value == null || Math.isNaN(value) ? 0 : value);
-          pushUniforms();
-        };
-        row.addComponent(stepper);
+          final index:Int = i;
+          final stepper:NumberStepper = EditorUI.stepper(values[index], -10000, 10000, entry.type == 'int' ? 1 : (size > 1 ? 0.05 : 0.05), entry.type == 'int' ? 0 : 3);
+          if (size > 1)
+          {
+            stepper.percentWidth = null;
+            stepper.width = Std.int((PANEL_WIDTH - 190) / size);
+          }
+          stepper.onChange = function(_):Void
+          {
+            values[index] = EditorUI.stepperValue(stepper, 0);
+            pushUniforms();
+          };
+          row.addComponent(stepper);
+        }
       }
       uniformBox.addComponent(row);
-      Reflect.setField(uniformTypes, name, entry.type);
     }
     pushUniforms();
   }
 
-  var uniformTypes:Dynamic = {};
+  static function componentCount(type:String):Int
+  {
+    return switch (type)
+    {
+      case 'vec2': 2;
+      case 'vec3': 3;
+      case 'vec4': 4;
+      default: 1;
+    };
+  }
 
   function pushUniforms():Void
   {
     final current:Null<FlxRuntimeShader> = shader;
     if (current == null) return;
-    for (name => value in uniformValues)
+    for (name => values in uniformValues)
     {
+      final type:Null<String> = uniformTypes.get(name);
+      if (type == null) continue;
       try
       {
-        switch (Reflect.field(uniformTypes, name))
+        switch (type)
         {
           case 'int':
-            current.setInt(name, Std.int(value));
+            current.setInt(name, Std.int(values[0]));
           case 'bool':
-            current.setBool(name, value != 0);
+            current.setBool(name, values[0] != 0);
+          case 'float':
+            current.setFloat(name, values[0]);
           default:
-            current.setFloat(name, value);
+            current.setFloatArray(name, values.copy());
         }
       }
       catch (e:Dynamic) {}
     }
+  }
+
+  function pushAutoUniforms():Void
+  {
+    final current:Null<FlxRuntimeShader> = shader;
+    if (current == null) return;
+    try
+    {
+      if (declaredTypes.exists('iTime')) current.setFloat('iTime', shaderTime);
+      final resolution:Null<String> = declaredTypes.get('iResolution');
+      if (resolution != null)
+      {
+        final values:Array<Float> = [FlxG.width, FlxG.height, 1];
+        current.setFloatArray('iResolution', values.slice(0, componentCount(resolution)));
+      }
+      final mouse:Null<String> = declaredTypes.get('iMouse');
+      if (mouse != null)
+      {
+        final pressed:Float = FlxG.mouse.pressed ? 1 : 0;
+        final values:Array<Float> = [FlxG.mouse.viewX, FlxG.height - FlxG.mouse.viewY, pressed, 0];
+        current.setFloatArray('iMouse', values.slice(0, componentCount(mouse)));
+      }
+    }
+    catch (e:Dynamic) {}
   }
 
   function applyShaderToTargets(current:FlxRuntimeShader):Void
@@ -596,7 +762,7 @@ class ShaderEditorState extends UIState
 
   function openShader():Void
   {
-    FileUtil.browseForFile('Open Shader', [new FileFilter('GLSL Fragment Shader', '*.frag;*.glsl')], function(file:funkin.util.FileUtil.SelectedFileData):Void
+    FileUtil.browseForFile('Open Shader', [new FileFilter('GLSL Shader', '*.frag;*.glsl;*.fs')], function(file:funkin.util.FileUtil.SelectedFileData):Void
     {
       final text:Null<String> = file?.bytes?.toString();
       if (text == null)
@@ -605,9 +771,12 @@ class ShaderEditorState extends UIState
         return;
       }
       lastFileName = haxe.io.Path.withoutExtension(file.name);
+      exportNameField.text = lastFileName;
       fragmentArea.text = text;
       uniformValues.clear();
-      compileAndApply();
+      if (ShaderTemplates.isShadertoy(text)) convertShadertoy();
+      else
+        compileAndApply();
     });
   }
 
@@ -616,8 +785,103 @@ class ShaderEditorState extends UIState
     final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(fragmentArea.text ?? '');
     FileUtil.saveFile('Save Shader', bytes, [new FileFilter('GLSL Fragment Shader', '*.frag')], function(path:String):Void
     {
+      lastFileName = haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(path));
+      exportNameField.text = lastFileName;
       setStatus('Saved to $path');
-    }, null, '$lastFileName.frag');
+    }, null, '${exportName()}.frag');
+  }
+
+  function saveVertex():Void
+  {
+    final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(vertexArea.text ?? '');
+    FileUtil.saveFile('Save Vertex Shader', bytes, [new FileFilter('GLSL Vertex Shader', '*.vert')], function(path:String):Void
+    {
+      setStatus('Saved to $path');
+    }, null, '${exportName()}.vert');
+  }
+
+  function exportName():String
+  {
+    final name:String = StringTools.trim(exportNameField?.text ?? '');
+    return name.length > 0 ? name : lastFileName;
+  }
+
+  function copyExport(lua:Bool):Void
+  {
+    final name:String = exportName();
+    final lines:Array<String> = [];
+    final targets:Array<{lua:String, hx:String}> = [];
+    if (targetGame.selected) targets.push({lua: 'camera:game', hx: 'FlxG.camera'});
+    if (targetHUD.selected) targets.push({lua: 'camera:hud', hx: 'PlayState.instance.camHUD'});
+    if (targetBoyfriend.selected) targets.push({lua: 'boyfriend', hx: 'PlayState.instance.currentStage.getBoyfriend()'});
+    if (targetGirlfriend.selected) targets.push({lua: 'gf', hx: 'PlayState.instance.currentStage.getGirlfriend()'});
+    if (targetDad.selected) targets.push({lua: 'dad', hx: 'PlayState.instance.currentStage.getDad()'});
+    if (targets.length == 0) targets.push({lua: 'camera:game', hx: 'FlxG.camera'});
+
+    if (lua)
+    {
+      lines.push('function onCreatePost()');
+      lines.push('  initLuaShader(\'$name\')');
+      for (target in targets)
+      {
+        final owner:String = target.lua.startsWith('camera:') ? target.lua.substr(7) : target.lua;
+        if (target.lua.startsWith('camera:')) lines.push('  setCameraShader(\'$owner\', \'$name\')');
+        else
+          lines.push('  setSpriteShader(\'$owner\', \'$name\')');
+        for (uniform in uniformLines(true, owner)) lines.push('  $uniform');
+      }
+      lines.push('end');
+    }
+    else
+    {
+      lines.push('import flixel.addons.display.FlxRuntimeShader;');
+      lines.push('import openfl.filters.ShaderFilter;');
+      lines.push('import funkin.play.PlayState;');
+      lines.push('');
+      lines.push('var shader:FlxRuntimeShader = new FlxRuntimeShader(Assets.getText(Paths.frag(\'shaders/$name\')), null);');
+      for (uniform in uniformLines(false, 'shader')) lines.push(uniform);
+      for (target in targets)
+      {
+        if (target.lua.startsWith('camera:')) lines.push('${target.hx}.filters = [new ShaderFilter(shader)];');
+        else
+          lines.push('${target.hx}.shader = shader;');
+      }
+      if (declaredTypes.exists('iTime')) lines.push('// update with shader.setFloat(\'iTime\', time) in onUpdate');
+    }
+    lime.system.Clipboard.text = lines.join('\n');
+    setStatus('Copied the ${lua ? 'Lua' : 'HScript'} code to the clipboard.');
+  }
+
+  function uniformLines(lua:Bool, owner:String):Array<String>
+  {
+    final result:Array<String> = [];
+    for (name => values in uniformValues)
+    {
+      final type:Null<String> = uniformTypes.get(name);
+      if (type == null) continue;
+      final value:String = EditorUI.formatNumber(values[0], 3);
+      if (lua)
+      {
+        result.push(switch (type)
+        {
+          case 'int': 'setShaderInt(\'$owner\', \'$name\', ${Std.int(values[0])})';
+          case 'bool': 'setShaderBool(\'$owner\', \'$name\', ${values[0] != 0})';
+          case 'float': 'setShaderFloat(\'$owner\', \'$name\', $value)';
+          default: 'setShaderFloatArray(\'$owner\', \'$name\', {${[for (v in values) EditorUI.formatNumber(v, 3)].join(', ')}})';
+        });
+      }
+      else
+      {
+        result.push(switch (type)
+        {
+          case 'int': '$owner.setInt(\'$name\', ${Std.int(values[0])});';
+          case 'bool': '$owner.setBool(\'$name\', ${values[0] != 0});';
+          case 'float': '$owner.setFloat(\'$name\', $value);';
+          default: '$owner.setFloatArray(\'$name\', [${[for (v in values) EditorUI.formatNumber(v, 3)].join(', ')}]);';
+        });
+      }
+    }
+    return result;
   }
 
   function setStatus(text:String):Void
@@ -638,15 +902,24 @@ class ShaderEditorState extends UIState
   {
     super.update(elapsed);
 
-    shaderTime += elapsed;
-    final current:Null<FlxRuntimeShader> = shader;
-    if (current != null)
+    if (!pauseTimeCheck.selected) shaderTime += elapsed * EditorUI.stepperValue(timeSpeedStepper, 1);
+    timeLabel.text = 'iTime: ${EditorUI.formatNumber(shaderTime, 2)}';
+    pushAutoUniforms();
+
+    if (liveCheck.selected)
     {
-      try
+      final fragment:String = fragmentArea.text ?? '';
+      if (fragment != watchedFragment)
       {
-        current.setFloat('iTime', shaderTime);
+        watchedFragment = fragment;
+        liveDirty = true;
+        liveTimer = 0;
       }
-      catch (e:Dynamic) {}
+      if (liveDirty)
+      {
+        liveTimer += elapsed;
+        if (liveTimer >= LIVE_DELAY && fragment != lastCompiledFragment) compile(true);
+      }
     }
 
     danceTimer += elapsed;
