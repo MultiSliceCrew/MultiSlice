@@ -24,7 +24,7 @@ class AssetsUtil
     'fnfmod' => FunkinAssetType.MOD, // Friday Night Funkin chart
     'fnt' => FunkinAssetType.TEXT, // Bitmap Font data file
     'frag' => FunkinAssetType.SHADER, // GLSL fragment shader
-    'gif' => FunkinAssetType.IMAGE, // Graphics Interchange Format image
+    'gif' => FunkinAssetType.UNKNOWN, // Graphics Interchange Format animation, decoded by haxe-gifsupport
     'hscript' => FunkinAssetType.SCRIPT, // Haxe script
     'hx' => FunkinAssetType.SCRIPT, // Haxe script
     'hxc' => FunkinAssetType.SCRIPTED_CLASS, // Haxe scripted class
@@ -49,6 +49,22 @@ class AssetsUtil
     'webm' => FunkinAssetType.VIDEO, // WebM video
     'webp' => FunkinAssetType.IMAGE, // WebP video
     'xml' => FunkinAssetType.XML, // Extensible Markup Language data
+    'glsl' => FunkinAssetType.SHADER, // GLSL shader
+    'glb' => FunkinAssetType.UNKNOWN, // Binary glTF 3D model
+    'gltf' => FunkinAssetType.TEXT, // glTF 3D model
+    'obj' => FunkinAssetType.TEXT, // Wavefront 3D model
+    'mtl' => FunkinAssetType.TEXT, // Wavefront material
+    'bin' => FunkinAssetType.UNKNOWN, // Binary buffer data
+    'yaml' => FunkinAssetType.TEXT, // YAML data
+    'yml' => FunkinAssetType.TEXT, // YAML data
+    'ini' => FunkinAssetType.TEXT, // INI configuration
+    'toml' => FunkinAssetType.TEXT, // TOML configuration
+    'lrc' => FunkinAssetType.TEXT, // Synced lyrics
+    'lua' => FunkinAssetType.TEXT, // Lua script
+    'tmx' => FunkinAssetType.XML, // Tiled map
+    'tsx' => FunkinAssetType.XML, // Tiled tileset
+    'mov' => FunkinAssetType.VIDEO, // QuickTime video
+    'avi' => FunkinAssetType.VIDEO, // AVI video
   ];
 
   /**

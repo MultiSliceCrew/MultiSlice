@@ -390,6 +390,149 @@ class Paths implements ConsoleClass
   {
     return file(key, ext, validate).toString();
   }
+
+  public static final IMAGE_EXTENSIONS:Array<String> = ['png', 'astc', 'jpg', 'jpeg', 'webp', 'bmp'];
+
+  public static final SOUND_EXTENSIONS:Array<String> = ['ogg', 'wav', 'mp3'];
+
+  public static final VIDEO_EXTENSIONS:Array<String> = ['mp4', 'webm', 'mkv', 'mov'];
+
+  public static final FONT_EXTENSIONS:Array<String> = ['ttf', 'otf'];
+
+  public static final SCRIPT_EXTENSIONS:Array<String> = ['hxc', 'hx', 'hxs', 'hscript'];
+
+  public static final MODEL_EXTENSIONS:Array<String> = ['glb', 'gltf', 'obj', 'json'];
+
+  public static final SHADER_EXTENSIONS:Array<String> = ['frag', 'vert', 'glsl'];
+
+  public static final DATA_EXTENSIONS:Array<String> = ['json', 'xml', 'txt', 'csv', 'yaml', 'yml', 'ini', 'toml'];
+
+  public static function findFirst(key:String, extensions:Array<String>, ?library:String):Null<AssetPath>
+  {
+    final stripped:String = stripKnownExtension(key, extensions);
+    for (ext in extensions)
+    {
+      final candidate:AssetPath = file(stripped, ext, false, library);
+      if (candidate.exists()) return candidate;
+    }
+    return null;
+  }
+
+  public static function findAll(key:String, extensions:Array<String>, ?library:String):Array<AssetPath>
+  {
+    final stripped:String = stripKnownExtension(key, extensions);
+    final results:Array<AssetPath> = [];
+    for (ext in extensions)
+    {
+      final candidate:AssetPath = file(stripped, ext, false, library);
+      if (candidate.exists()) results.push(candidate);
+    }
+    return results;
+  }
+
+  public static function exists(key:String, ?extensions:Array<String>, ?library:String):Bool
+  {
+    if (extensions == null)
+    {
+      final ext:String = haxe.io.Path.extension(key);
+      if (ext.length == 0) return false;
+      return file(haxe.io.Path.withoutExtension(key), ext, false, library).exists();
+    }
+    return findFirst(key, extensions, library) != null;
+  }
+
+  static function stripKnownExtension(key:String, extensions:Array<String>):String
+  {
+    final ext:String = haxe.io.Path.extension(key).toLowerCase();
+    return ext.length > 0 && extensions.contains(ext) ? haxe.io.Path.withoutExtension(key) : key;
+  }
+
+  public static function anyImage(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, IMAGE_EXTENSIONS) ?? image(key, validate);
+  }
+
+  public static function anySound(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, SOUND_EXTENSIONS) ?? sound(key, validate);
+  }
+
+  public static function anyVideo(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, VIDEO_EXTENSIONS) ?? video(key, 'mp4', validate);
+  }
+
+  public static function anyFont(key:String, validate:Bool = true):String
+  {
+    final found:Null<AssetPath> = findFirst(key, FONT_EXTENSIONS);
+    return found != null ? found.toString() : font(key, 'ttf', validate);
+  }
+
+  public static function gif(key:String, validate:Bool = true):AssetPath
+  {
+    return file(stripKnownExtension(key, ['gif']), 'gif', validate);
+  }
+
+  public static function script(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, SCRIPT_EXTENSIONS) ?? file(key, 'hxc', validate);
+  }
+
+  public static function hxs(key:String, validate:Bool = true):AssetPath
+  {
+    return file(stripKnownExtension(key, ['hxs']), 'hxs', validate);
+  }
+
+  public static function glsl(key:String, validate:Bool = true):AssetPath
+  {
+    return file(stripKnownExtension(key, ['glsl']), 'glsl', validate);
+  }
+
+  public static function shaderPair(key:String):{fragment:Null<AssetPath>, vertex:Null<AssetPath>}
+  {
+    final fragment:Null<AssetPath> = findFirst(key, ['frag', 'glsl']);
+    final vertex:Null<AssetPath> = findFirst(key, ['vert']);
+    return {fragment: fragment, vertex: vertex};
+  }
+
+  public static function model(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, MODEL_EXTENSIONS) ?? file(key, 'glb', validate);
+  }
+
+  public static function data(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, DATA_EXTENSIONS) ?? json(key, validate);
+  }
+
+  public static function csv(key:String, validate:Bool = true):AssetPath
+  {
+    return file(stripKnownExtension(key, ['csv']), 'csv', validate);
+  }
+
+  public static function yaml(key:String, validate:Bool = true):AssetPath
+  {
+    return findFirst(key, ['yaml', 'yml']) ?? file(key, 'yaml', validate);
+  }
+
+  public static function lrc(key:String, validate:Bool = true):AssetPath
+  {
+    return file(stripKnownExtension(key, ['lrc']), 'lrc', validate);
+  }
+
+  public static function atlas(key:String):{image:Null<AssetPath>, data:Null<AssetPath>, kind:String}
+  {
+    final imagePath:Null<AssetPath> = findFirst(key, IMAGE_EXTENSIONS);
+    final sparrow:Null<AssetPath> = findFirst(key, ['xml']);
+    if (sparrow != null) return {image: imagePath, data: sparrow, kind: 'sparrow'};
+    final packer:Null<AssetPath> = findFirst(key, ['txt']);
+    if (packer != null) return {image: imagePath, data: packer, kind: 'packer'};
+    final jsonAtlas:Null<AssetPath> = findFirst(key, ['json']);
+    if (jsonAtlas != null) return {image: imagePath, data: jsonAtlas, kind: 'json'};
+    final animate:AssetPath = file('$key/Animation', 'json', false);
+    if (animate.exists()) return {image: null, data: animate, kind: 'animateatlas'};
+    return {image: imagePath, data: null, kind: imagePath != null ? 'image' : 'none'};
+  }
 }
 
 /**
