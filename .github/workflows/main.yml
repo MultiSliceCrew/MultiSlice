@@ -383,6 +383,18 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Select newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
+          if [ -n "$xcode" ]; then
+            sudo xcode-select -s "$xcode/Contents/Developer"
+          fi
+          xcodebuild -version
+          major=$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1)
+          if [ "${major:-0}" -lt 26 ]; then
+            echo "IOS_EXTRA_FLAGS=-DNO_FEATURE_MOBILE_AGESIGNALS" >> "$GITHUB_ENV"
+          fi
+
       - name: Setup MultiSlice
         id: setup
         uses: ./.github/actions/setup-multislice
@@ -423,7 +435,7 @@ jobs:
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
 
       - name: Build
-        run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
+        run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP $IOS_EXTRA_FLAGS
         timeout-minutes: 300
 
       - name: Package IPA
