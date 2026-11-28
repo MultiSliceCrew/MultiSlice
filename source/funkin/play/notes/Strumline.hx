@@ -1660,6 +1660,30 @@ class Strumline extends FlxSpriteGroup
    * Play a fade in animation on all arrows in the strumline.
    * Used when starting a song in Freeplay mode.
    */
+  public function capAlpha(maxAlpha:Float):Void
+  {
+    for (strum in strumlineNotes.members)
+    {
+      if (strum != null && strum.alpha > maxAlpha) strum.alpha = maxAlpha;
+    }
+    for (note in notes.members)
+    {
+      if (note != null && note.alive && note.alpha > maxAlpha) note.alpha = maxAlpha;
+    }
+    for (holdNote in holdNotes.members)
+    {
+      if (holdNote != null && holdNote.alive && holdNote.alpha > maxAlpha) holdNote.alpha = maxAlpha;
+    }
+    for (splash in noteSplashes.members)
+    {
+      if (splash != null && splash.alive && splash.alpha > maxAlpha) splash.alpha = maxAlpha;
+    }
+    for (cover in noteHoldCovers.members)
+    {
+      if (cover != null && cover.alive && cover.alpha > maxAlpha) cover.alpha = maxAlpha;
+    }
+  }
+
   public function fadeInArrows():Void
   {
     for (index => arrow in this.strumlineNotes.members.keyValueIterator())

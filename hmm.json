@@ -84,6 +84,12 @@
       "url": "https://github.com/dwdvIl/foxlite"
     },
     {
+      "name": "haxe-gifsupport",
+      "type": "git",
+      "ref": "e71f50604814bf1323657c422c726d21fc17f0d2",
+      "url": "https://github.com/BrenninhoTools/haxe-gifsupport"
+    },
+    {
       "name": "format",
       "type": "haxelib",
       "version": "3.8.0"
@@ -189,6 +195,12 @@
       "type": "git",
       "ref": "de3105c59e6f9c54d5a2c241130c3d8e45141cf8",
       "url": "https://github.com/FunkinCrew/lime"
+    },
+    {
+      "name": "miniaudio",
+      "type": "git",
+      "ref": "d5038f104feb377d2ff2fc2fb3f96242f6dcfee0",
+      "url": "https://github.com/BrenninhoTools/miniaudio"
     },
     {
       "name": "newgrounds",

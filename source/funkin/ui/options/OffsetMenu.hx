@@ -259,6 +259,13 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
     jumpInText.setPosition(FlxG.width / 2, 150);
     jumpInText.scrollFactor.set(0, 0);
 
+    final audioInfoText:FlxText = new FlxText(16, FlxG.height - 40, FlxG.width - 32, 'Audio: ${funkin.audio.CalibratedAudio.getDeviceInfo()}');
+    audioInfoText.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 16, FlxColor.WHITE, FlxTextAlign.LEFT);
+    audioInfoText.setBorderStyle(FlxTextBorderStyle.OUTLINE, FlxColor.BLACK, 2);
+    audioInfoText.scrollFactor.set(0, 0);
+    audioInfoText.cameras = [menuCamera];
+    add(audioInfoText);
+
     countText.text = '';
     countText.alpha = 0;
     countText.setPosition(FlxG.width / 2, 600);
@@ -934,6 +941,7 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
       position: localConductor?.songPosition ?? 0.0
     }
     inputPressQueue.push(input);
+    funkin.audio.CalibratedAudio.playHitsound();
   }
 
   function hitNote(note:NoteSprite, input:PreciseInputEvent):Void

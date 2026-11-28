@@ -1246,6 +1246,7 @@ class PlayState extends MusicBeatSubState
     super.update(elapsed);
 
     if (modchart != null) modchart.update(Conductor.instance.currentBeatTime);
+    if (middlescrollActive) opponentStrumline.capAlpha(MIDDLESCROLL_OPPONENT_ALPHA);
 
     updateHealthBar();
     updateScoreText();
@@ -2536,6 +2537,10 @@ class PlayState extends MusicBeatSubState
 
   static final MIDDLESCROLL_OPPONENT_SCALE:Float = 0.65;
 
+  static final MIDDLESCROLL_OPPONENT_ALPHA:Float = 0.6;
+
+  var middlescrollActive:Bool = false;
+
   function isArrowControlScheme():Bool
   {
     #if FEATURE_TOUCH_CONTROLS
@@ -2547,6 +2552,7 @@ class PlayState extends MusicBeatSubState
 
   function applyMiddlescroll():Void
   {
+    middlescrollActive = true;
     playerStrumline.x = (FlxG.width - playerStrumline.width) / 2;
     opponentStrumline.strumlineScale.set(MIDDLESCROLL_OPPONENT_SCALE, MIDDLESCROLL_OPPONENT_SCALE);
     final space:Float = playerStrumline.x - opponentStrumline.width;
@@ -3185,6 +3191,7 @@ class PlayState extends MusicBeatSubState
         // Command the bot to hit the note on time.
         // NOTE: This is what handles the strumline and cleaning up the note itself!
         playerStrumline.hitNote(note);
+        funkin.audio.CalibratedAudio.playHitsound();
 
         if (note.holdNoteSprite != null)
         {
@@ -3479,6 +3486,7 @@ class PlayState extends MusicBeatSubState
     }
     // Display the hit on the strums
     playerStrumline.hitNote(note, !event.isComboBreak);
+    funkin.audio.CalibratedAudio.playHitsound();
     if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());
     if (note.isHoldNote && note.holdNoteSprite != null) playerStrumline.playNoteHoldCover(note.holdNoteSprite);
     if (vocals != null)

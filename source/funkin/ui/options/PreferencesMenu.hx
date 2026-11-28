@@ -136,6 +136,11 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.modcharts = value;
     }, Preferences.modcharts);
+    createPrefItemPercentage('Hitsound Volume', 'Plays a low latency hitsound when you hit a note. 0% turns it off.', function(value:Int):Void
+    {
+      Preferences.hitsoundVolume = value;
+      funkin.audio.CalibratedAudio.playHitsound(value / 100);
+    }, Preferences.hitsoundVolume);
     createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
     {
       Preferences.strumlineBackgroundOpacity = value;

@@ -361,6 +361,18 @@ class Project extends HXProject
   static final FEATURE_FOXLITE:FeatureFlag = "FEATURE_FOXLITE";
 
   /**
+   * `-DFEATURE_MINIAUDIO`
+   * If this flag is enabled, the game will use miniaudio for low latency calibrated sounds like hitsounds.
+   */
+  static final FEATURE_MINIAUDIO:FeatureFlag = "FEATURE_MINIAUDIO";
+
+  /**
+   * `-DFEATURE_GIFS`
+   * If this flag is enabled, the game can load GIF files as animated sprites.
+   */
+  static final FEATURE_GIFS:FeatureFlag = "FEATURE_GIFS";
+
+  /**
    * `-DFEATURE_GHOST_TAPPING`
    * If this flag is enabled, misses will not be counted when it is not the player's turn.
    * Misses are still counted when the player has notes to hit.
@@ -1020,6 +1032,10 @@ class Project extends HXProject
     FEATURE_FUNKVIS.apply(this, true);
 
     FEATURE_FOXLITE.apply(this, isCPP());
+
+    FEATURE_MINIAUDIO.apply(this, isCPP());
+
+    FEATURE_GIFS.apply(this, true);
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
     FEATURE_NATIVE_CRASH_HANDLER.apply(this, isDesktop() && isCPP());
@@ -1664,6 +1680,16 @@ class Project extends HXProject
     if (FEATURE_FOXLITE.isEnabled(this))
     {
       addHaxelib('foxlite'); // 3D renderer
+    }
+
+    if (FEATURE_MINIAUDIO.isEnabled(this))
+    {
+      addHaxelib('miniaudio'); // Low latency audio
+    }
+
+    if (FEATURE_GIFS.isEnabled(this))
+    {
+      addHaxelib('haxe-gifsupport'); // GIF decoding
     }
 
     if (FEATURE_FUNKVIS.isEnabled(this))

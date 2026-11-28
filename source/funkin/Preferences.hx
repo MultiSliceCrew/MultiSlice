@@ -114,6 +114,21 @@ class Preferences
     return value;
   }
 
+  public static var hitsoundVolume(get, set):Int;
+
+  static function get_hitsoundVolume():Int
+  {
+    return Save?.instance?.options?.hitsoundVolume ?? 0;
+  }
+
+  static function set_hitsoundVolume(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.options.hitsoundVolume = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var antiCrash(get, set):Bool;
 
   static function get_antiCrash():Bool

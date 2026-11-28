@@ -683,6 +683,7 @@ class ModchartEditorState extends UIState
     autoHitNotes(playerStrumline);
 
     manager.update(conductor.currentBeatTime);
+    if (Preferences.middlescroll && opponentStrumline != null) opponentStrumline.capAlpha(0.6);
 
     updatePlaybackLabels();
     handleShortcuts();
