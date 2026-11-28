@@ -811,6 +811,8 @@ class ChartEditorUIHandler
       state.opponentPreviewDirty = event.value;
     }
 
+    addGirlfriendPreviewMenuItem(state);
+
     state.menubarItemCameraEditor.onClick = _ ->
     {
       state.moveToCameraEditor();
@@ -825,6 +827,8 @@ class ChartEditorUIHandler
     state.handleDifficultyToolbox();
     state.handlePlayerPreviewToolbox();
     state.handleOpponentPreviewToolbox();
+    handleGirlfriendPreviewToolbox(state);
+    updatePreviewEffects(state);
   }
 
   public static function handleDifficultyToolbox(state:ChartEditorState):Void
@@ -908,6 +912,13 @@ class ChartEditorUIHandler
       toolbox.width = size.width + 2;
       toolbox.height = size.height + toolbox.dialogTitle.height + 2;
       toolbox.userData = ({charId: charPlayer.charId, width: toolbox.width, scale: charPlayer.targetScale} : PreviewFit);
+      var pending:Null<{width:Float, height:Float}> = pendingPreviewSizes.get(toolbox.id ?? '');
+      if (pending != null)
+      {
+        pendingPreviewSizes.remove(toolbox.id ?? '');
+        toolbox.width = pending.width;
+        toolbox.height = pending.height;
+      }
       return;
     }
     var scale:Float = fit.scale * toolbox.width / fit.width;
@@ -1004,6 +1015,106 @@ class ChartEditorUIHandler
     charPlayer.backdropDrawer = (player, behind) -> current.draw(player, behind);
     return current;
   }
+
+  static function addGirlfriendPreviewMenuItem(state:ChartEditorState):Void
+  {
+    if (state.menubarItemToggleToolboxGirlfriendPreview != null) return;
+    var anchor:Null<haxe.ui.containers.menus.MenuCheckBox> = state.menubarItemToggleToolboxOpponentPreview;
+    var parent:Null<haxe.ui.core.Component> = anchor?.parentComponent;
+    if (anchor == null || parent == null) return;
+
+    var item:haxe.ui.containers.menus.MenuCheckBox = new haxe.ui.containers.menus.MenuCheckBox();
+    item.text = 'Girlfriend Preview';
+    item.id = 'menubarItemToggleToolboxGirlfriendPreview';
+    parent.addComponentAt(item, parent.getComponentIndex(anchor) + 1);
+    item.onChange = event ->
+    {
+      state.setToolboxStateFromMenu(ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT, item, event.value);
+      state.girlfriendPreviewDirty = event.value;
+    };
+    state.menubarItemToggleToolboxGirlfriendPreview = item;
+  }
+
+  public static function handleGirlfriendPreviewToolbox(state:ChartEditorState):Void
+  {
+    var charPreviewToolbox:Null<CollapsibleDialog> = state.activeToolboxes.get(ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT);
+    if (!ChartEditorToolboxHandler.isToolboxOnScreen(charPreviewToolbox))
+    {
+      state.currentGirlfriendCharacterPlayer = null;
+      return;
+    }
+
+    var charPlayer:Null<CharacterPlayer> = charPreviewToolbox.findComponent('charGirlfriend');
+    if (charPlayer == null) return;
+
+    if (state.girlfriendPreviewDirty)
+    {
+      state.girlfriendPreviewDirty = false;
+      var girlfriendId:String = state.currentSongMetadata.playData.characters.girlfriend ?? '';
+      if (girlfriendId != '' && girlfriendId != charPlayer.charId)
+      {
+        charPlayer.loadCharacter(girlfriendId);
+        charPlayer.characterType = CharacterType.GF;
+        charPlayer.flip = false;
+        charPreviewToolbox.invalidateComponentLayout();
+      }
+    }
+
+    if (!charPreviewToolbox.minimized) fitCharacterPreview(charPreviewToolbox, charPlayer);
+    updatePreviewTransparency(state, charPreviewToolbox, charPlayer);
+    state.girlfriendStageBackdrop = updateStageBackdrop(state, state.girlfriendStageBackdrop, charPreviewToolbox, charPlayer, CharacterType.GF);
+    state.currentGirlfriendCharacterPlayer = charPlayer;
+  }
+
+  static final PREVIEW_BOP_AMOUNT:Float = 0.015;
+
+  static function updatePreviewEffects(state:ChartEditorState):Void
+  {
+    var playing:Bool = state.audioInstTrack != null && state.audioInstTrack.isPlaying;
+    if (!playing)
+    {
+      if (state.previewZoomTween != null)
+      {
+        state.previewZoomTween.cancel();
+        state.previewZoomTween = null;
+      }
+      state.previewZoom = 1.0;
+      state.previewBop = 0;
+      state.lastPreviewBeat = -1;
+    }
+    else
+    {
+      var beat:Int = Conductor.instance.currentBeat;
+      if (beat != state.lastPreviewBeat)
+      {
+        state.lastPreviewBeat = beat;
+        var rate:Int = Std.int(Math.max(1, state.previewBopRate));
+        if (beat % rate == 0) state.previewBop += PREVIEW_BOP_AMOUNT * state.previewBopIntensity;
+      }
+      state.previewBop *= Math.exp(-FlxG.elapsed * 6);
+      if (state.previewBop < 0.0001) state.previewBop = 0;
+    }
+
+    var zoom:Float = state.previewZoom * (1 + state.previewBop);
+    for (player in [
+      state.currentPlayerCharacterPlayer,
+      state.currentOpponentCharacterPlayer,
+      state.currentGirlfriendCharacterPlayer
+    ])
+    {
+      if (player != null) player.drawZoom = zoom;
+    }
+  }
+
+  public static function getPreviewStageZoom(state:ChartEditorState):Float
+  {
+    var backdrop = state.playerStageBackdrop ?? state.opponentStageBackdrop ?? state.girlfriendStageBackdrop;
+    if (backdrop != null) return backdrop.cameraZoom;
+    var data = funkin.data.stage.StageRegistry.instance.parseEntryData(state.currentSongStage);
+    return (data?.cameraZoom == null || data.cameraZoom <= 0) ? 1.0 : data.cameraZoom;
+  }
+
+  public static var pendingPreviewSizes:Map<String, {width:Float, height:Float}> = [];
 
   public static function handleSelectionButtons(state:ChartEditorState):Void
   {

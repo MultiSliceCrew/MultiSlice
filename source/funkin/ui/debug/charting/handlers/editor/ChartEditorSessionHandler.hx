@@ -18,7 +18,8 @@ class ChartEditorSessionHandler
       ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT => state.menubarItemToggleToolboxNoteData,
       ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT => state.menubarItemToggleToolboxEventData,
       ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT => state.menubarItemToggleToolboxPlayerPreview,
-      ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT => state.menubarItemToggleToolboxOpponentPreview
+      ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT => state.menubarItemToggleToolboxOpponentPreview,
+      ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT => state.menubarItemToggleToolboxGirlfriendPreview
     ];
   }
 
@@ -90,8 +91,19 @@ class ChartEditorSessionHandler
 
     toolbox.left = Math.max(0, Math.min(FlxG.width - 40, x));
     toolbox.top = Math.max(0, Math.min(FlxG.height - 40, y));
-    if (width > 40) toolbox.width = width;
-    if (height > 40) toolbox.height = height;
+    final isPreview:Bool = id == ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT
+      || id == ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT
+      || id == ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT;
+    if (isPreview && width > 40 && height > 40)
+    {
+      funkin.ui.debug.charting.handlers.ui.ChartEditorUIHandler.pendingPreviewSizes.set(toolbox.id ?? '', {width: width, height: height});
+      toolbox.userData = null;
+    }
+    else
+    {
+      if (width > 40) toolbox.width = width;
+      if (height > 40) toolbox.height = height;
+    }
     if (entry.minimized == true) toolbox.minimized = true;
 
     if (entry.transparent == true && !toolbox.hasClass(funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler.PREVIEW_TRANSPARENT_CLASS))
@@ -101,6 +113,7 @@ class ChartEditorSessionHandler
 
     if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT) state.playerPreviewDirty = true;
     if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT) state.opponentPreviewDirty = true;
+    if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT) state.girlfriendPreviewDirty = true;
   }
 
   static function toFloat(value:Dynamic, fallback:Float):Float

@@ -1176,7 +1176,8 @@ class ChartEditorCursorHandler
     if (targetCursorMode == null)
     {
       if (isOverGrabbablePreview(state, ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT)
-        || isOverGrabbablePreview(state, ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT))
+        || isOverGrabbablePreview(state, ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT)
+        || isOverGrabbablePreview(state, ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT))
       {
         targetCursorMode = Pointer;
       }

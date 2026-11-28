@@ -326,15 +326,91 @@ class CharacterPlayer extends Box
 
   public var backdropDrawer:Null<(CharacterPlayer, Bool) -> Void> = null;
 
+  public var drawZoom:Float = 1.0;
+
+  public var clipArea(default, null):FlxRect = FlxRect.get();
+
+  public function getEffectiveZoom():Float
+  {
+    if (character == null) return 1.0;
+    return character.isAnimate ? Math.min(drawZoom, 1.0) : drawZoom;
+  }
+
+  public function updateClipArea():FlxRect
+  {
+    final area:Component = parentComponent ?? this;
+    @:privateAccess clipArea.set(area.cachedScreenX, area.cachedScreenY, area.width * haxe.ui.Toolkit.scale, area.height * haxe.ui.Toolkit.scale);
+    return clipArea;
+  }
+
   override public function draw():Void
   {
+    updateClipArea();
+
     if (backdropDrawer != null && visible && !hidden) backdropDrawer(this, true);
 
-    super.draw();
+    final zoom:Float = getEffectiveZoom();
+    if (character != null && character.visible && Math.abs(zoom - 1.0) > 0.0001)
+    {
+      character.visible = false;
+      super.draw();
+      character.visible = true;
+      if (visible && !hidden) drawZoomedCharacter(character, zoom);
+    }
+    else
+    {
+      super.draw();
+    }
+
+    if (showReflection && visible && character != null && character.visible && characterBounds != null && Math.abs(getEffectiveZoom() - 1.0) <= 0.0001) drawReflection(character);
 
     if (backdropDrawer != null && visible && !hidden) backdropDrawer(this, false);
+  }
 
-    if (showReflection && visible && character != null && character.visible && characterBounds != null) drawReflection(character);
+  @:access(flixel.FlxSprite)
+  function drawZoomedCharacter(char:BaseCharacter, zoom:Float):Void
+  {
+    final oldX:Float = char.x;
+    final oldY:Float = char.y;
+    final oldScaleX:Float = char.scale.x;
+    final oldScaleY:Float = char.scale.y;
+
+    final centerX:Float = clipArea.x + clipArea.width / 2;
+    final centerY:Float = clipArea.y + clipArea.height / 2;
+    final left:Float = oldX - char.offset.x + char.origin.x * (1 - oldScaleX);
+    final top:Float = oldY - char.offset.y + char.origin.y * (1 - oldScaleY);
+    final newScaleX:Float = oldScaleX * zoom;
+    final newScaleY:Float = oldScaleY * zoom;
+    final newLeft:Float = centerX + (left - centerX) * zoom;
+    final newTop:Float = centerY + (top - centerY) * zoom;
+
+    char.scale.set(newScaleX, newScaleY);
+    char.x = newLeft + char.offset.x - char.origin.x * (1 - newScaleX);
+    char.y = newTop + char.offset.y - char.origin.y * (1 - newScaleY);
+
+    if (!char.isAnimate && newScaleX != 0 && newScaleY != 0)
+    {
+      final localLeft:Float = Math.max(0, (clipArea.left - newLeft) / Math.abs(newScaleX));
+      final localTop:Float = Math.max(0, (clipArea.top - newTop) / Math.abs(newScaleY));
+      final localRight:Float = Math.min(char.frameWidth, (clipArea.right - newLeft) / Math.abs(newScaleX));
+      final localBottom:Float = Math.min(char.frameHeight, (clipArea.bottom - newTop) / Math.abs(newScaleY));
+      if (localRight > localLeft && localBottom > localTop)
+      {
+        char.clipRect = FlxRect.get(localLeft, localTop, localRight - localLeft, localBottom - localTop);
+        char._lastClipRect.set(Math.NaN);
+        char.draw();
+      }
+      char.clipRect = null;
+      char._lastClipRect.set(Math.NaN);
+    }
+    else
+    {
+      char.draw();
+    }
+
+    char.scale.set(oldScaleX, oldScaleY);
+    char.x = oldX;
+    char.y = oldY;
   }
 
   /**

@@ -564,6 +564,8 @@ class ChartEditorPlaybackHandler
               state._eventTarget = state.currentPlayerCharacterPlayer;
             case 'dad' | 'opponent':
               state._eventTarget = state.currentOpponentCharacterPlayer;
+            case 'girlfriend' | 'gf':
+              state._eventTarget = state.currentGirlfriendCharacterPlayer;
           }
           if (state._eventTarget != null) state._eventTarget.playAnimManually(data.getString('anim') ?? 'idle', data.getBool('force') ?? false);
 
@@ -574,8 +576,48 @@ class ChartEditorPlaybackHandler
               state._eventTarget = state.currentPlayerCharacterPlayer;
             case 'dad' | 'opponent':
               state._eventTarget = state.currentOpponentCharacterPlayer;
+            case 'girlfriend' | 'gf':
+              state._eventTarget = state.currentGirlfriendCharacterPlayer;
           }
           if (state._eventTarget != null) state._eventTarget.setBopSpeed(data.getFloat('rate') ?? Constants.DEFAULT_PROP_RATE);
+
+        case 'ZoomCamera':
+          var zoom:Float = data.getFloat('zoom') ?? 1.0;
+          var direct:Bool = (data.getString('mode') ?? 'direct') == 'direct';
+          var target:Float = direct ? zoom / funkin.ui.debug.charting.handlers.ui.ChartEditorUIHandler.getPreviewStageZoom(state) : zoom;
+          var ease:String = data.getString('ease') ?? 'linear';
+          var easeDir:String = data.getString('easeDir') ?? 'In';
+          if (funkin.play.event.SongEvent.EASE_TYPE_DIR_REGEX.match(ease) || ease == 'linear') easeDir = '';
+          var duration:Float = Conductor.instance.stepLengthMs * (data.getFloat('duration') ?? 4.0) / Constants.MS_PER_SEC;
+          if (state.previewZoomTween != null) state.previewZoomTween.cancel();
+          state.previewZoomTween = null;
+          var easeFunction:Null<Float->Float> = Reflect.field(flixel.tweens.FlxEase, '$ease$easeDir');
+          if (ease == 'INSTANT' || duration <= 0 || easeFunction == null)
+          {
+            state.previewZoom = target;
+          }
+          else
+          {
+            state.previewZoomTween = flixel.tweens.FlxTween.num(state.previewZoom, target, duration, {ease: easeFunction}, value -> state.previewZoom = value);
+          }
+
+        case 'SetCameraBop':
+          state.previewBopRate = data.getFloat('rate') ?? Constants.DEFAULT_ZOOM_RATE;
+          state.previewBopIntensity = data.getFloat('intensity') ?? 1.0;
+
+        case 'BopCameraOnce':
+          var intensity:Float = 1.0;
+          if (data.value != null && Reflect.isObject(data.value))
+          {
+            var value:Dynamic = Reflect.field(data.value, 'camGame');
+            if (value != null) intensity = Std.parseFloat(Std.string(value));
+          }
+          else if (data.value != null)
+          {
+            intensity = Std.parseFloat(Std.string(data.value));
+          }
+          if (Math.isNaN(intensity)) intensity = 1.0;
+          state.previewBop += 0.015 * intensity;
       }
     }
 

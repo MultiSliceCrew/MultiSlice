@@ -146,6 +146,8 @@ class ChartEditorToolboxHandler
           onShowToolboxPlayerPreview(state, toolbox);
         case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT:
           onShowToolboxOpponentPreview(state, toolbox);
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT:
+          state.girlfriendPreviewDirty = true;
         case ChartEditorState.CHART_EDITOR_TOOLBOX_PREFERENCES_LAYOUT:
           // Already refreshed right after showing.
         default:
@@ -178,6 +180,7 @@ class ChartEditorToolboxHandler
           onHideToolboxPlayerPreview(state, toolbox);
         case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT:
           onHideToolboxOpponentPreview(state, toolbox);
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT:
         case ChartEditorState.CHART_EDITOR_TOOLBOX_PREFERENCES_LAYOUT:
           // Settings apply as soon as they change.
         default:
@@ -277,6 +280,8 @@ class ChartEditorToolboxHandler
         toolbox = buildToolboxPlayerPreviewLayout(state);
       case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT:
         toolbox = buildToolboxOpponentPreviewLayout(state);
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT:
+        toolbox = buildToolboxGirlfriendPreviewLayout(state);
       case ChartEditorState.CHART_EDITOR_TOOLBOX_PREFERENCES_LAYOUT:
         toolbox = buildToolboxPreferencesLayout(state);
       default:
@@ -291,7 +296,9 @@ class ChartEditorToolboxHandler
     // Make sure we can reuse the toolbox later.
     toolbox.destroyOnClose = false;
 
-    if (id != ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT && id != ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT)
+    if (id != ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT
+      && id != ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT
+      && id != ChartEditorState.CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT)
     {
       toolbox.renderCache = new funkin.ui.haxeui.ComponentRenderCache();
     }
@@ -770,6 +777,34 @@ class ChartEditorToolboxHandler
       }
     };
     toolbox.dialogTitle.addComponentAt(toggle, 1);
+
+    for (entry in [{text: '-', factor: 1 / PREVIEW_SIZE_STEP}, {text: '+', factor: PREVIEW_SIZE_STEP}])
+    {
+      var button:haxe.ui.components.Button = new haxe.ui.components.Button();
+      button.text = entry.text;
+      button.width = 26;
+      button.height = 22;
+      button.tooltip = entry.factor > 1 ? 'Bigger preview' : 'Smaller preview';
+      button.registerEvent(MouseEvent.MOUSE_DOWN, event -> event.cancel());
+      button.registerEvent(MouseEvent.DBL_CLICK, event -> event.cancel());
+      button.onClick = _ -> resizePreview(toolbox, entry.factor);
+      toolbox.dialogTitle.addComponentAt(button, 1);
+    }
+  }
+
+  static final PREVIEW_SIZE_STEP:Float = 1.15;
+
+  static final PREVIEW_MIN_WIDTH:Float = 160;
+
+  public static function resizePreview(toolbox:CollapsibleDialog, factor:Float):Void
+  {
+    var titleHeight:Float = toolbox.dialogTitle.height;
+    var width:Float = toolbox.width;
+    var height:Float = toolbox.height - titleHeight;
+    var newWidth:Float = Math.max(PREVIEW_MIN_WIDTH, Math.min(Screen.instance.width, width * factor));
+    var ratio:Float = newWidth / width;
+    toolbox.width = newWidth;
+    toolbox.height = height * ratio + titleHeight;
   }
 
   static function onShowToolboxPlayerPreview(state:ChartEditorState, toolbox:CollapsibleDialog):Void
@@ -807,6 +842,40 @@ class ChartEditorToolboxHandler
     // TODO: We need to implement character swapping in ChartEditorState.
     charPlayer.loadCharacter('dad');
     charPlayer.characterType = CharacterType.DAD;
+    charPlayer.flip = false;
+    charPlayer.targetScale = 0.5;
+
+    return toolbox;
+  }
+
+  static function buildToolboxGirlfriendPreviewLayout(state:ChartEditorState):Null<CollapsibleDialog>
+  {
+    var toolbox:CollapsibleDialog = cast RuntimeComponentBuilder.fromAsset(ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT);
+
+    if (toolbox == null) return null;
+
+    toolbox.id = 'toolboxGirlfriendPreview';
+    toolbox.title = 'Girlfriend Preview';
+    toolbox.draggable = false;
+    toolbox.dragInitiator = toolbox;
+    toolbox.x = 450;
+    toolbox.y = 120;
+    toolbox.dialogContent.padding = 0;
+    toolbox.minResizeWidth = 160;
+    toolbox.minResizeHeight = 160;
+    toolbox.keepAspectRatio = true;
+    addPreviewTransparencyToggle(toolbox);
+
+    toolbox.onDialogClosed = (event:DialogEvent) ->
+    {
+      if (state.menubarItemToggleToolboxGirlfriendPreview != null) state.menubarItemToggleToolboxGirlfriendPreview.selected = false;
+    }
+
+    var charPlayer:Null<CharacterPlayer> = toolbox.findComponent('charOpponent');
+    if (charPlayer == null) return null;
+    charPlayer.id = 'charGirlfriend';
+    charPlayer.loadCharacter('gf');
+    charPlayer.characterType = CharacterType.GF;
     charPlayer.flip = false;
     charPlayer.targetScale = 0.5;
 

@@ -177,6 +177,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   public static final CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT:String = Paths.xml('ui/editors/chart-editor/toolbox/player-preview').toString();
   public static final CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT:String = Paths.xml('ui/editors/chart-editor/toolbox/opponent-preview').toString();
+  public static final CHART_EDITOR_TOOLBOX_GIRLFRIEND_PREVIEW_LAYOUT:String = 'multislice:girlfriend-preview';
   public static final CHART_EDITOR_TOOLBOX_METADATA_LAYOUT:String = Paths.xml('exclude/ui/editors/chart-editor/toolboxes/metadata').toString();
   public static final CHART_EDITOR_TOOLBOX_TIMING_LAYOUT:String = Paths.xml('exclude/ui/editors/chart-editor/toolboxes/timing').toString();
   public static final CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT:String = Paths.xml('exclude/ui/editors/chart-editor/toolboxes/note-data').toString();
@@ -1071,6 +1072,26 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * `null` until accessed.
    */
   var currentPlayerCharacterPlayer:Null<CharacterPlayer> = null;
+
+  var currentGirlfriendCharacterPlayer:Null<CharacterPlayer> = null;
+
+  var menubarItemToggleToolboxGirlfriendPreview:Null<haxe.ui.containers.menus.MenuCheckBox> = null;
+
+  var girlfriendPreviewDirty:Bool = true;
+
+  var girlfriendStageBackdrop:Null<funkin.ui.debug.charting.components.ChartEditorStageBackdrop> = null;
+
+  var previewZoom:Float = 1.0;
+
+  var previewZoomTween:Null<flixel.tweens.FlxTween> = null;
+
+  var previewBop:Float = 0;
+
+  var previewBopRate:Float = Constants.DEFAULT_ZOOM_RATE;
+
+  var previewBopIntensity:Float = 1.0;
+
+  var lastPreviewBeat:Int = -1;
 
   /**
    * The character sprite in the Opponent Preview window.
@@ -3209,6 +3230,20 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       }
     }
 
+    if (currentGirlfriendCharacterPlayer != null)
+    {
+      switch (event.type)
+      {
+        case UPDATE:
+          currentGirlfriendCharacterPlayer.onUpdate(cast event);
+        case SONG_BEAT_HIT:
+          currentGirlfriendCharacterPlayer.onBeatHit(cast event);
+        case SONG_STEP_HIT:
+          currentGirlfriendCharacterPlayer.onStepHit(cast event);
+        default:
+      }
+    }
+
     if (currentOpponentCharacterPlayer != null)
     {
       switch (event.type)
@@ -4278,6 +4313,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     playerStageBackdrop = null;
     opponentStageBackdrop?.destroy();
     opponentStageBackdrop = null;
+    girlfriendStageBackdrop?.destroy();
+    girlfriendStageBackdrop = null;
+    previewZoomTween?.cancel();
     funkin.util.plugins.VolumePlugin.ignoreWithControl = false;
     ChartEditorPlaytestHandler.clearPlaytestListener(this);
     super.destroy();
