@@ -195,6 +195,21 @@ class MultiSlice
     return sprite;
   }
 
+  public static function loadShader(key:String):Null<flixel.addons.display.FlxRuntimeShader>
+  {
+    final pair = funkin.assets.Paths.shaderPair(key);
+    final fragment:Null<String> = pair.fragment != null ? openfl.utils.Assets.getText(pair.fragment.toString()) : null;
+    final vertex:Null<String> = pair.vertex != null ? openfl.utils.Assets.getText(pair.vertex.toString()) : null;
+    if (fragment == null && vertex == null) return null;
+    return new flixel.addons.display.FlxRuntimeShader(fragment, vertex);
+  }
+
+  public static function applyShaderToCamera(camera:flixel.FlxCamera, shader:Null<openfl.display.Shader>):Void
+  {
+    if (camera == null) return;
+    camera.filters = shader == null ? [] : [new openfl.filters.ShaderFilter(shader)];
+  }
+
   public static function callScript(className:String, functionName:String, ?args:Array<Dynamic>):Dynamic
   {
     return CppiaScripts.call(className, functionName, args);
