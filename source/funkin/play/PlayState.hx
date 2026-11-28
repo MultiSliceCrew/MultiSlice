@@ -1111,7 +1111,7 @@ class PlayState extends MusicBeatSubState
     // Call a script event to start the countdown.
     // Songs with cutscenes should call event.cancel().
     // As long as they call `PlayState.instance.startCountdown()` later, the countdown will start.
-    startCountdown();
+    if (!playCustomCutscene('start', startCountdown)) startCountdown();
 
     // Create the pause button.
     #if FEATURE_TOUCH_CONTROLS
@@ -3767,6 +3767,63 @@ class PlayState extends MusicBeatSubState
    * This includes advancing conversations and skipping videos.
    * @param elapsed Time elapsed since last game update.
    */
+  public var customCutscene:Null<funkin.play.cutscene.custom.CutscenePlayer> = null;
+
+  var customEndCutscenePlayed:Bool = false;
+
+  public function playCustomCutscene(trigger:String, onFinish:Void->Void):Bool
+  {
+    if (isChartingMode || isMinimalMode || currentSong == null || customCutscene != null) return false;
+
+    final data:Null<funkin.play.cutscene.custom.CutsceneData.CutsceneFileData> = funkin.play.cutscene.custom.CutsceneData.load(currentSong.id, trigger,
+      currentVariation);
+    if (data == null || data.events.length == 0) return false;
+    if (data.storyOnly && !PlayStatePlaylist.isStoryMode) return false;
+
+    final context:funkin.play.cutscene.custom.CutscenePlayer.CutsceneContext = new funkin.play.cutscene.custom.CutscenePlayer.CutsceneContext();
+    context.getTarget = function(name:String):Null<flixel.FlxSprite>
+    {
+      if (currentStage == null) return null;
+      return switch (name)
+      {
+        case 'bf' | 'boyfriend' | 'player': currentStage.getBoyfriend();
+        case 'dad' | 'opponent': currentStage.getDad();
+        case 'gf' | 'girlfriend': currentStage.getGirlfriend();
+        default: currentStage.getNamedProp(name);
+      };
+    };
+    context.getFocus = () -> FlxPoint.get(cameraFollowPoint.x, cameraFollowPoint.y);
+    context.setFocus = (x, y) -> cameraFollowPoint.setPosition(x, y);
+    context.getZoom = () -> currentCameraZoom;
+    context.setZoom = value -> currentCameraZoom = value;
+    context.gameCamera = camGame;
+    context.overlayCamera = camCutscene;
+    context.addOverlay = basic -> add(basic);
+    context.removeOverlay = basic -> remove(basic, true);
+
+    final hudWasVisible:Bool = camHUD.visible;
+    if (data.hideHUD) camHUD.visible = false;
+    isInCutscene = true;
+
+    final player:funkin.play.cutscene.custom.CutscenePlayer = new funkin.play.cutscene.custom.CutscenePlayer(data, context);
+    player.onComplete = function():Void
+    {
+      customCutscene = null;
+      new flixel.util.FlxTimer().start(0, _ ->
+      {
+        remove(player, true);
+        player.destroy();
+      });
+      isInCutscene = false;
+      camHUD.visible = hudWasVisible;
+      onFinish();
+    };
+    customCutscene = player;
+    add(player);
+    player.start();
+    return true;
+  }
+
   function handleCutsceneKeys(elapsed:Float):Void
   {
     if (isGamePaused) return;
@@ -3781,6 +3838,20 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_TOUCH_CONTROLS
     pauseButtonCheck = TouchUtil.overlapsComplex(pauseButton);
     #end
+
+    if (customCutscene != null)
+    {
+      if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
+      {
+        pause(Standard);
+        return;
+      }
+      if (customCutscene.data.skippable && !justUnpaused && (controls.CUTSCENE_ADVANCE #if FEATURE_TOUCH_CONTROLS || TouchUtil.isTap() #end))
+      {
+        customCutscene.skip();
+      }
+      return;
+    }
 
     if (currentConversation != null)
     {
@@ -3822,6 +3893,12 @@ class PlayState extends MusicBeatSubState
   public function endSong(rightGoddamnNow:Bool = false):Void
   {
     trace('PlayState: Ending song...');
+
+    if (!rightGoddamnNow && !customEndCutscenePlayed)
+    {
+      customEndCutscenePlayed = true;
+      if (playCustomCutscene('end', () -> endSong(false))) return;
+    }
 
     if (FlxG.sound.music != null)
     {
