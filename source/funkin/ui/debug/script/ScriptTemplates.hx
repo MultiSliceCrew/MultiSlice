@@ -51,7 +51,7 @@ class ScriptTemplates
     'getGlobal', 'emitEvent', 'getModOption', 'setVar', 'getVar', 'callOnLuas', 'initLuaShader', 'setSpriteShader', 'removeSpriteShader',
     'setCameraShader', 'removeCameraShader', 'setShaderFloat', 'setShaderInt', 'setShaderBool', 'setShaderFloatArray', 'getShaderFloat', 'addModchartEvent', 'setModifier', 'tweenModifier', 'getModifier', 'clearModchart', 'listModifiers',
     'modchartsEnabled', 'registerModifier', 'addLuaScript', 'removeLuaScript', 'isRunning', 'getRunningScripts', 'isModLoaded', 'getModVersion',
-    'getModTitle', 'getEnabledMods', 'getModSave', 'setModSave', 'readModFile'
+    'getModTitle', 'getEnabledMods', 'getModSave', 'setModSave', 'readModFile', 'changeCharacter', 'precacheCharacter'
   ];
 
   public static final CALLBACK_LIST_LUA:Array<{name:String, args:String}> = [

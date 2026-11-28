@@ -534,6 +534,14 @@ class LuaFunctions
       return registered;
     });
 
+    script.addCallback('changeCharacter', args -> funkin.play.event.ChangeCharacterSongEvent.changeCharacter(Std.string(args[0] ?? 'dad'),
+      Std.string(args[1]), args[2] != false));
+    script.addCallback('precacheCharacter', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.play.event.ChangeCharacterSongEvent.preload(Std.string(args[0]));
+      return null;
+    });
+
     script.addCallback('addLuaScript', args -> manager.addScript(Std.string(args[0]), args[1] == true));
     script.addCallback('removeLuaScript', args -> manager.removeScript(Std.string(args[0])));
     script.addCallback('isRunning', args -> manager.findScript(Std.string(args[0])) != null);

@@ -93,6 +93,16 @@ class MultiSlice
     return true;
   }
 
+  public static function changeCharacter(target:String, id:String, keepAnimation:Bool = true):Bool
+  {
+    return funkin.play.event.ChangeCharacterSongEvent.changeCharacter(target, id, keepAnimation);
+  }
+
+  public static function precacheCharacter(id:String):Void
+  {
+    funkin.play.event.ChangeCharacterSongEvent.preload(id);
+  }
+
   public static function setModifier(modifier:String, value:Float, target:String = 'player', lane:Int = -1):Bool
   {
     final manager:Null<ModchartManager> = getModchart();
