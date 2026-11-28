@@ -9,6 +9,10 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  actions: write
+
 env:
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
   LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev
@@ -68,10 +72,10 @@ jobs:
 
       - name: Save compile cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: ./.github/actions/save-compile-cache
         with:
-          path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v4-windows-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+          platform: windows
+          hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
 
   linux:
     name: Linux
@@ -132,10 +136,10 @@ jobs:
 
       - name: Save compile cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: ./.github/actions/save-compile-cache
         with:
-          path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v4-linux-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+          platform: linux
+          hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
 
   android:
     name: Android
@@ -241,16 +245,15 @@ jobs:
             echo "org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
           } >> ~/.gradle/gradle.properties
 
-      - name: Restore Gradle cache
-        uses: actions/cache@v4
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-android-${{ hashFiles('hmm.json') }}-${{ github.sha }}
-          restore-keys: |
-            gradle-android-${{ hashFiles('hmm.json') }}-
-            gradle-android-
+          cache-read-only: false
+          cache-cleanup: on-success
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            wrapper
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -280,7 +283,149 @@ jobs:
 
       - name: Save compile cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: ./.github/actions/save-compile-cache
         with:
-          path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v4-android-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+          platform: android
+          hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
+
+  macos:
+    name: macOS
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup MultiSlice
+        id: setup
+        uses: ./.github/actions/setup-multislice
+        with:
+          platform: macos
+
+      - name: Restore Lime ndll cache
+        id: cache-lime
+        uses: actions/cache@v4
+        with:
+          path: |
+            .haxelib/lime/git/ndll/Mac64
+            .haxelib/lime/git/ndll/MacArm64
+          key: lime-ndll-v2-macos-${{ steps.setup.outputs.lime-ref }}
+
+      - name: Rebuild Lime for macOS
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        run: haxelib run lime rebuild mac -release -nocffi
+
+      - name: Optimize Assets
+        uses: ./.github/actions/optimize-assets
+        with:
+          platform: macos
+          profile: desktop
+
+      - name: Populate .env
+        run: |
+          touch .env
+          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
+          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+
+      - name: Build
+        run: haxelib run lime build mac -release -DGITHUB_BUILD
+        timeout-minutes: 300
+
+      - name: Package build
+        run: |
+          app=$(find export/release/macos/bin -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$app" ]; then
+            echo "No .app was produced"
+            exit 1
+          fi
+          ditto -c -k --keepParent "$app" MultiSlice-macOS.zip
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSlice-macOS
+          path: MultiSlice-macOS.zip
+          if-no-files-found: error
+
+      - name: Save compile cache
+        if: always()
+        uses: ./.github/actions/save-compile-cache
+        with:
+          platform: macos
+          hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
+
+  ios:
+    name: iOS
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup MultiSlice
+        id: setup
+        uses: ./.github/actions/setup-multislice
+        with:
+          platform: ios
+
+      - name: Restore Lime ndll cache
+        id: cache-lime
+        uses: actions/cache@v4
+        with:
+          path: |
+            .haxelib/lime/git/ndll/Mac64
+            .haxelib/lime/git/ndll/MacArm64
+            .haxelib/lime/git/ndll/iPhone
+          key: lime-ndll-v2-ios-${{ steps.setup.outputs.lime-ref }}
+
+      - name: Rebuild Lime for macOS tools
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        run: haxelib run lime rebuild mac -release -nocffi
+
+      - name: Rebuild Lime for iOS
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        run: haxelib run lime rebuild ios -release -nocffi
+
+      - name: Optimize Assets
+        uses: ./.github/actions/optimize-assets
+        with:
+          platform: ios
+          profile: mobile
+
+      - name: Populate .env
+        run: |
+          touch .env
+          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
+          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+
+      - name: Build
+        run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
+        timeout-minutes: 300
+
+      - name: Package IPA
+        run: |
+          app=$(find export/release/ios/build -type d -name "*.app" -path "*iphoneos*" | head -n 1)
+          if [ -z "$app" ]; then
+            echo "No .app was produced"
+            exit 1
+          fi
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry MultiSlice-iOS.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSlice-iOS
+          path: MultiSlice-iOS.ipa
+          if-no-files-found: error
+
+      - name: Save compile cache
+        if: always()
+        uses: ./.github/actions/save-compile-cache
+        with:
+          platform: ios
+          hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}

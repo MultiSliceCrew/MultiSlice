@@ -1,0 +1,54 @@
+name: Save Compile Cache
+description: Saves the hxcpp compile cache only when the build added objects, then deletes the older copies of the same cache.
+
+inputs:
+  platform:
+    description: Name used to separate the caches of each platform.
+    required: true
+  hxcpp-ref:
+    description: Commit of hxcpp used by hmm.json.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check compile cache changes
+      id: check
+      shell: bash
+      run: |
+        cache="${{ github.workspace }}/.hxcpp_cache"
+        if [ ! -d "$cache" ]; then
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        snapshot="$(find "$cache" -type f | wc -l | tr -d ' ')"
+        echo "Compile cache files: ${HXCPP_CACHE_SNAPSHOT:-0} -> $snapshot"
+        if [ "$snapshot" != "${HXCPP_CACHE_SNAPSHOT:-}" ]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Save compile cache
+      if: steps.check.outputs.changed == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ github.workspace }}/.hxcpp_cache
+        key: hxcpp-v5-${{ inputs.platform }}-${{ inputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+
+    - name: Delete older compile caches
+      if: steps.check.outputs.changed == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        prefix="hxcpp-v5-${{ inputs.platform }}-"
+        current="hxcpp-v5-${{ inputs.platform }}-${{ inputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}"
+        branch="-${{ github.ref_name }}-"
+        gh cache list --repo "${{ github.repository }}" --key "$prefix" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
+          [ "$key" = "$current" ] && continue
+          case "$key" in
+            *"${{ inputs.hxcpp-ref }}${branch}"*|*"${branch}"*) gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true ;;
+          esac
+        done || true

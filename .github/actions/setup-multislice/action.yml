@@ -32,7 +32,7 @@ runs:
       run: |
         threads="${NUMBER_OF_PROCESSORS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
         echo "HXCPP_COMPILE_THREADS=$threads" >> "$GITHUB_ENV"
-        echo "HXCPP_CACHE_MB=8192" >> "$GITHUB_ENV"
+        echo "HXCPP_CACHE_MB=3072" >> "$GITHUB_ENV"
 
     - name: Setup Haxe
       uses: krdlab/setup-haxe@v2
@@ -85,18 +85,34 @@ runs:
         path: .haxelib
         key: haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
 
+    - name: Delete older dependency caches
+      if: steps.cache-haxelib.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        current="haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}"
+        gh cache list --repo "${{ github.repository }}" --key "haxelib-v3-${{ inputs.platform }}-" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
+          [ "$key" = "$current" ] && continue
+          gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true
+        done || true
+
     - name: Restore compile cache
       uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}/.hxcpp_cache
-        key: hxcpp-v4-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-${{ github.run_id }}
+        key: hxcpp-v5-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-${{ github.run_id }}
         restore-keys: |
-          hxcpp-v4-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-
-          hxcpp-v4-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-
+          hxcpp-v5-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-
+          hxcpp-v5-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-
 
     - name: Drop cached precompiled headers
       shell: bash
       run: |
-        if [ -d "${{ github.workspace }}/.hxcpp_cache" ]; then
-          find "${{ github.workspace }}/.hxcpp_cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        cache="${{ github.workspace }}/.hxcpp_cache"
+        if [ -d "$cache" ]; then
+          find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+          echo "HXCPP_CACHE_SNAPSHOT=$(find "$cache" -type f | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+        else
+          echo "HXCPP_CACHE_SNAPSHOT=0" >> "$GITHUB_ENV"
         fi

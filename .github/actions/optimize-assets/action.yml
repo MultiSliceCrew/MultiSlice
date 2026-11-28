@@ -30,7 +30,7 @@ runs:
         cache-dependency-path: .github/actions/optimize-assets/action.yml
 
     - name: Setup FFmpeg
-      if: runner.os == 'Windows'
+      if: runner.os == 'Windows' || runner.os == 'macOS'
       uses: FedericoCarboni/setup-ffmpeg@v3
 
     - name: Install FFmpeg
