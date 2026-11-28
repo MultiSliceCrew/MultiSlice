@@ -825,6 +825,7 @@ class PolymodHandler
     var output:polymod.format.ParseRules = polymod.format.ParseRules.getDefault();
     // Ensure TXT files have merge support.
     output.addType('txt', TextFileFormat.LINES);
+    output.addFormat('json', new ModJsonFormat());
 
     // You can specify the format of a specific file, with file extension.
     // output.addFile("data/introText.txt", TextFileFormat.LINES)
