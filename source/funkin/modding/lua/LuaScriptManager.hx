@@ -39,6 +39,10 @@ class LuaScriptManager
 
   public var started(default, null):Bool = false;
 
+  public final sounds:Map<String, funkin.audio.FunkinSound> = [];
+
+  public var backLayerCount:Int = 0;
+
   static var messages:Array<FlxText> = [];
 
   public function new(game:PlayState)
@@ -82,12 +86,52 @@ class LuaScriptManager
       folders.push('data/songs/$songId');
       folders.push('data/songs/$songId/scripts');
     }
+    if (songId != '') folders.push('data/$songId');
     if (stageId != '')
     {
       folders.push('scripts/stages/$stageId');
       folders.push('data/stages/$stageId');
     }
-    for (path in listScriptPaths(folders)) load(path);
+    final paths:Array<String> = listScriptPaths(folders);
+    for (extension in EXTENSIONS)
+    {
+      if (stageId != '') addUnique(paths, 'assets/stages/$stageId$extension');
+      for (name in usedEventNames()) addUnique(paths, 'assets/custom_events/$name$extension');
+      for (name in usedNoteTypes()) addUnique(paths, 'assets/custom_notetypes/$name$extension');
+    }
+    for (path in paths) load(path);
+  }
+
+  static function addUnique(paths:Array<String>, path:String):Void
+  {
+    if (!paths.contains(path) && openfl.utils.Assets.exists(path)) paths.push(path);
+  }
+
+  function usedEventNames():Array<String>
+  {
+    final result:Array<String> = [];
+    final events = game.currentChart?.events;
+    if (events == null) return result;
+    for (event in events)
+    {
+      final value:Dynamic = event.value;
+      final name:Dynamic = value == null ? null : (Reflect.field(value, 'psychName') ?? (event.eventKind == 'PsychEvent' ? Reflect.field(value, 'name') : null));
+      if (name != null && !result.contains(Std.string(name))) result.push(Std.string(name));
+    }
+    return result;
+  }
+
+  function usedNoteTypes():Array<String>
+  {
+    final result:Array<String> = [];
+    final notes = game.currentChart?.notes;
+    if (notes == null) return result;
+    for (note in notes)
+    {
+      final kind:Null<String> = note.kind;
+      if (kind != null && kind.length > 0 && !result.contains(kind)) result.push(kind);
+    }
+    return result;
   }
 
   public function load(path:String):Null<LuaScript>
@@ -170,13 +214,17 @@ class LuaScriptManager
   public function callAll(name:String, ?args:Array<Dynamic>):Dynamic
   {
     var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
-    for (script in scripts.copy())
+    var i:Int = 0;
+    while (i < scripts.length)
     {
+      final script:LuaScript = scripts[i];
       if (script.closed)
       {
-        scripts.remove(script);
+        scripts.splice(i, 1);
         continue;
       }
+      i++;
+      if (name == 'onCreatePost') PsychLuaFunctions.updatePositions(script, game);
       final value:Dynamic = script.call(name, args);
       if (value == LuaScript.FUNCTION_STOP || value == false) result = LuaScript.FUNCTION_STOP;
     }
@@ -206,6 +254,9 @@ class LuaScriptManager
       case SONG_STEP_HIT:
         final time:SongTimeScriptEvent = cast event;
         setAll('curStep', time.step);
+        setAll('curBpm', Conductor.instance.bpm);
+        setAll('curDecStep', Conductor.instance.currentStepTime);
+        setAll('curDecBeat', Conductor.instance.currentBeatTime);
         result = callAll('onStepHit', [time.step]);
       case NOTE_HIT:
         final hit:HitNoteScriptEvent = cast event;
@@ -213,16 +264,27 @@ class LuaScriptManager
         if (note != null && note.noteData != null)
         {
           final args:Array<Dynamic> = [
+            PsychLuaFunctions.noteIndex(game, note),
             note.noteData.getDirection(),
             note.noteData.kind ?? '',
-            note.noteData.length > 0,
+            false,
             hit.judgement ?? ''
           ];
           result = note.noteData.getMustHitNote() ? callAll('goodNoteHit', args) : callAll('opponentNoteHit', args);
+          if (note.noteData.getMustHitNote()) refreshScore(false);
         }
       case NOTE_MISS:
         final miss:NoteScriptEvent = cast event;
-        if (miss.note != null && miss.note.noteData != null) result = callAll('noteMiss', [miss.note.noteData.getDirection(), miss.note.noteData.kind ?? '']);
+        if (miss.note != null && miss.note.noteData != null)
+        {
+          result = callAll('noteMiss', [
+            PsychLuaFunctions.noteIndex(game, miss.note),
+            miss.note.noteData.getDirection(),
+            miss.note.noteData.kind ?? '',
+            false
+          ]);
+          refreshScore(true);
+        }
       case NOTE_GHOST_MISS:
         final ghost:GhostMissNoteScriptEvent = cast event;
         result = callAll('noteMissPress', [(ghost.dir : Int)]);
@@ -231,25 +293,70 @@ class LuaScriptManager
       case SONG_END:
         result = callAll('onEndSong');
       case COUNTDOWN_START:
-        result = callAll('onCountdownStarted');
+        result = callAll('onStartCountdown');
+        if (result != LuaScript.FUNCTION_STOP) result = callAll('onCountdownStarted');
+        setAll('startedCountdown', true);
       case COUNTDOWN_STEP:
         final countdown:CountdownScriptEvent = cast event;
-        result = callAll('onCountdownTick', [Std.string(countdown.step)]);
+        final step:String = Std.string(countdown.step);
+        result = callAll('onCountdownTick', [PsychLuaFunctions.countdownIndex(step), step]);
       case PAUSE:
         result = callAll('onPause');
       case RESUME:
         result = callAll('onResume');
       case GAME_OVER:
+        setAll('inGameOver', true);
         result = callAll('onGameOver');
       case SONG_RETRY:
         result = callAll('onRestart');
       case SONG_EVENT:
         final songEvent:SongEventScriptEvent = cast event;
         final data = songEvent.eventData;
-        if (data != null) result = callAll('onEvent', [data.eventKind, data.value, data.time]);
+        if (data != null)
+        {
+          final value:Dynamic = data.value;
+          final psychName:Dynamic = value == null ? null : Reflect.field(value, 'psychName') ?? (data.eventKind == 'PsychEvent' ? Reflect.field(value, 'name') : null);
+          if (psychName != null)
+          {
+            final first:Dynamic = Reflect.field(value, 'psychValue1') ?? Reflect.field(value, 'value1') ?? '';
+            final second:Dynamic = Reflect.field(value, 'psychValue2') ?? Reflect.field(value, 'value2') ?? '';
+            result = callAll('onEvent', [Std.string(psychName), Std.string(first), Std.string(second), data.time]);
+          }
+          else
+          {
+            result = callAll('onEvent', [data.eventKind, data.value, data.time]);
+          }
+          if (data.eventKind == 'FocusCamera' && value != null)
+          {
+            final target:Int = Std.int(funkin.modding.psych.PsychChartConverter.toFloat(Reflect.field(value, 'char'), -1));
+            final focus:Null<String> = switch (target)
+            {
+              case 0: 'boyfriend';
+              case 1: 'dad';
+              case 2: 'gf';
+              default: null;
+            };
+            if (focus != null)
+            {
+              setAll('mustHitSection', target == 0);
+              setAll('gfSection', target == 2);
+              callAll('onMoveCamera', [focus]);
+            }
+          }
+        }
       default:
     }
     if (result == LuaScript.FUNCTION_STOP && event.cancelable) event.cancel();
+  }
+
+  function refreshScore(miss:Bool):Void
+  {
+    for (script in scripts)
+    {
+      if (!script.closed) PsychLuaFunctions.updateScore(script);
+    }
+    callAll('onUpdateScore', [miss]);
+    callAll('onRecalculateRating');
   }
 
   public function getCamera(name:Null<String>):FlxCamera
@@ -306,6 +413,8 @@ class LuaScriptManager
   public function destroy():Void
   {
     callAll('onDestroy');
+    for (sound in sounds) sound.stop();
+    sounds.clear();
     for (name in registeredModifiers) funkin.play.modchart.ModchartManager.unregisterModifier(name);
     registeredModifiers.resize(0);
     for (script in scripts) script.close();

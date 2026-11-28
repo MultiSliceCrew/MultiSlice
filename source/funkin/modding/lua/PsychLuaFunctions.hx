@@ -1,0 +1,742 @@
+package funkin.modding.lua;
+
+#if FEATURE_LUA
+import flixel.FlxBasic;
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.text.FlxText;
+import flixel.util.FlxColor;
+import funkin.audio.FunkinSound;
+import funkin.graphics.FunkinSprite;
+import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
+import funkin.play.character.BaseCharacter;
+import funkin.play.notes.NoteSprite;
+import funkin.play.notes.Strumline;
+
+using StringTools;
+
+@:access(funkin.modding.lua.LuaFunctions)
+@:access(funkin.play.PlayState)
+class PsychLuaFunctions
+{
+  public static final PSYCH_VERSION:String = '1.0.4';
+
+  static var warnedHaxe:Bool = false;
+
+  public static function setGlobals(script:LuaScript, game:PlayState):Void
+  {
+    script.set('Function_Stop', LuaScript.FUNCTION_STOP);
+    script.set('Function_Continue', LuaScript.FUNCTION_CONTINUE);
+    script.set('Function_StopLua', LuaScript.FUNCTION_STOP);
+    script.set('Function_StopAll', LuaScript.FUNCTION_STOP);
+    script.set('Function_StopHScript', LuaScript.FUNCTION_CONTINUE);
+    script.set('luaDebugMode', false);
+    script.set('luaDeprecatedWarnings', true);
+    script.set('psychVersion', PSYCH_VERSION);
+    script.set('buildTarget', MultiSlice.getPlatform());
+    script.set('currentModDirectory', '');
+
+    final chart = game.currentChart;
+    final difficulties:Array<String> = game.currentSong?.listDifficulties(game.currentVariation) ?? [];
+    script.set('songPath', game.currentSong?.id ?? '');
+    script.set('curStage', game.currentStageId);
+    script.set('difficultyName', game.currentDifficulty);
+    script.set('difficulty', Std.int(Math.max(0, difficulties.indexOf(game.currentDifficulty))));
+    script.set('difficultyPath', game.currentDifficulty);
+    script.set('weekRaw', 0);
+    script.set('week', '');
+    script.set('seenCutscene', false);
+    script.set('hasVocals', game.vocals != null);
+    script.set('scrollSpeed', chart?.scrollSpeed ?? 1.0);
+    script.set('songLength', FlxG.sound.music?.length ?? 0.0);
+    script.set('curBpm', Conductor.instance.bpm);
+    script.set('startedCountdown', false);
+    script.set('inGameOver', false);
+    script.set('mustHitSection', false);
+    script.set('altAnim', false);
+    script.set('gfSection', false);
+    script.set('healthGainMult', 1.0);
+    script.set('healthLossMult', 1.0);
+    script.set('instakillOnMiss', false);
+    script.set('botPlay', game.isBotPlayMode);
+    script.set('practice', game.isPracticeMode);
+    script.set('playbackRate', game.playbackRate);
+    script.set('guitarHeroSustains', true);
+    script.set('framerate', Preferences.framerate);
+    script.set('ghostTapping', true);
+    script.set('hideHud', false);
+    script.set('timeBarType', 'Time Left');
+    script.set('scoreZoom', true);
+    script.set('cameraZoomOnBeat', Preferences.zoomCamera);
+    script.set('flashingLights', Preferences.flashingLights);
+    script.set('noteOffset', 0);
+    script.set('healthBarAlpha', 1.0);
+    script.set('noResetButton', false);
+    script.set('lowQuality', false);
+    script.set('shadersEnabled', true);
+    script.set('antialiasing', true);
+    script.set('curDecBeat', 0.0);
+    script.set('curDecStep', 0.0);
+    updateScore(script);
+    updatePositions(script, game);
+  }
+
+  public static function updateScore(script:LuaScript):Void
+  {
+    final tallies = Highscore.tallies;
+    final game:Null<PlayState> = PlayState.instance;
+    script.set('score', game == null ? 0 : Std.int(game.songScore));
+    script.set('misses', tallies.missed);
+    script.set('hits', tallies.totalNotesHit);
+    script.set('combo', tallies.combo);
+    final total:Int = tallies.totalNotesHit + tallies.missed;
+    final rating:Float = total == 0 ? 0 : (tallies.sick + tallies.good * 0.67 + tallies.bad * 0.34) / total;
+    script.set('rating', rating);
+    script.set('ratingName', ratingName(rating, total));
+    script.set('ratingFC', ratingFC(tallies));
+  }
+
+  static function ratingName(rating:Float, total:Int):String
+  {
+    if (total == 0) return '?';
+    if (rating >= 1) return 'Perfect!!';
+    if (rating >= 0.9) return 'Sick!';
+    if (rating >= 0.8) return 'Great';
+    if (rating >= 0.7) return 'Good';
+    if (rating >= 0.69) return 'Nice';
+    if (rating >= 0.6) return 'Meh';
+    if (rating >= 0.5) return 'Bruh';
+    if (rating >= 0.4) return 'Bad';
+    if (rating >= 0.2) return 'Shit';
+    return 'You Suck!';
+  }
+
+  static function ratingFC(tallies:Highscore.Tallies):String
+  {
+    if (tallies.missed > 0) return tallies.missed < 10 ? 'SDCB' : 'Clear';
+    if (tallies.shit > 0 || tallies.bad > 0) return 'FC';
+    if (tallies.good > 0) return 'GFC';
+    if (tallies.sick > 0) return 'SFC';
+    return '';
+  }
+
+  public static function updatePositions(script:LuaScript, game:PlayState):Void
+  {
+    final stage = game.currentStage;
+    if (stage != null)
+    {
+      for (entry in [
+        {name: 'Boyfriend', character: stage.getBoyfriend()},
+        {name: 'Opponent', character: stage.getDad()},
+        {name: 'Girlfriend', character: stage.getGirlfriend()}
+      ])
+      {
+        if (entry.character == null) continue;
+        script.set('default${entry.name}X', entry.character.x);
+        script.set('default${entry.name}Y', entry.character.y);
+      }
+    }
+    for (entry in [{name: 'Player', strumline: game.playerStrumline}, {name: 'Opponent', strumline: game.opponentStrumline}])
+    {
+      if (entry.strumline == null) continue;
+      for (i in 0...entry.strumline.strumlineNotes.members.length)
+      {
+        final strum:Null<FlxSprite> = entry.strumline.strumlineNotes.members[i];
+        if (strum == null) continue;
+        script.set('default${entry.name}StrumX$i', strum.x);
+        script.set('default${entry.name}StrumY$i', strum.y);
+      }
+    }
+  }
+
+  public static function countdownIndex(step:String):Int
+  {
+    return switch (step.toUpperCase())
+    {
+      case 'THREE': 0;
+      case 'TWO': 1;
+      case 'ONE': 2;
+      case 'GO': 3;
+      case 'AFTER': 4;
+      default: -1;
+    };
+  }
+
+  public static function noteIndex(game:PlayState, note:NoteSprite):Int
+  {
+    var offset:Int = 0;
+    for (strumline in [game.opponentStrumline, game.playerStrumline])
+    {
+      if (strumline == null) continue;
+      final index:Int = strumline.notes.members.indexOf(note);
+      if (index >= 0) return offset + index;
+      offset += strumline.notes.members.length;
+    }
+    return -1;
+  }
+
+  static function activeNotes(game:PlayState):Array<NoteSprite>
+  {
+    final result:Array<NoteSprite> = [];
+    for (strumline in [game.opponentStrumline, game.playerStrumline])
+    {
+      if (strumline == null) continue;
+      for (note in strumline.notes.members) result.push(note);
+    }
+    return result;
+  }
+
+  static function pendingNotes(game:PlayState):Array<Dynamic>
+  {
+    final result:Array<Dynamic> = [];
+    final notes = game.currentChart?.notes;
+    if (notes == null) return result;
+    final position:Float = Conductor.instance.songPosition;
+    for (note in notes)
+    {
+      if (note.time < position) continue;
+      result.push({
+        strumTime: note.time,
+        noteData: note.getDirection(),
+        mustPress: note.getMustHitNote(),
+        noteType: note.kind ?? '',
+        isSustainNote: false,
+        sustainLength: note.length
+      });
+    }
+    return result;
+  }
+
+  static function strumGroup(game:PlayState, name:String):Null<Array<FlxSprite>>
+  {
+    return switch (name)
+    {
+      case 'playerStrums': game.playerStrumline == null ? null : cast game.playerStrumline.strumlineNotes.members;
+      case 'opponentStrums': game.opponentStrumline == null ? null : cast game.opponentStrumline.strumlineNotes.members;
+      case 'strumLineNotes':
+        final result:Array<FlxSprite> = [];
+        for (strumline in [game.opponentStrumline, game.playerStrumline])
+        {
+          if (strumline != null) for (strum in strumline.strumlineNotes.members) result.push(strum);
+        }
+        result;
+      default: null;
+    };
+  }
+
+  public static final NOT_FOUND:Dynamic = {};
+
+  public static function resolveAlias(manager:LuaScriptManager, name:String):Dynamic
+  {
+    final game:PlayState = manager.game;
+    return switch (name)
+    {
+      case 'boyfriendGroup': game.currentStage?.getBoyfriend();
+      case 'dadGroup': game.currentStage?.getDad();
+      case 'gfGroup': game.currentStage?.getGirlfriend();
+      case 'camOther': game.camCutscene;
+      case 'scoreTxt': game.scoreText;
+      case 'camFollow': game.cameraFollowPoint;
+      case 'defaultCamZoom': game.currentCameraZoom;
+      case 'songMisses': Highscore.tallies.missed;
+      case 'songHits': Highscore.tallies.totalNotesHit;
+      case 'combo': Highscore.tallies.combo;
+      case 'cpuControlled': game.isBotPlayMode;
+      case 'practiceMode': game.isPracticeMode;
+      case 'inCutscene': game.isInCutscene;
+      case 'songSpeed': game.playerStrumline?.scrollSpeed ?? 1.0;
+      case 'inst': FlxG.sound.music;
+      case 'notes': activeNotes(game);
+      case 'unspawnNotes': pendingNotes(game);
+      case 'playerStrums' | 'opponentStrums' | 'strumLineNotes': strumGroup(game, name);
+      default: NOT_FOUND;
+    };
+  }
+
+  public static function setAlias(manager:LuaScriptManager, name:String, value:Dynamic):Bool
+  {
+    final game:PlayState = manager.game;
+    switch (name)
+    {
+      case 'defaultCamZoom':
+        game.currentCameraZoom = LuaFunctions.toFloat(value, game.currentCameraZoom);
+      case 'songMisses':
+        Highscore.tallies.missed = Std.int(LuaFunctions.toFloat(value));
+      case 'songHits':
+        Highscore.tallies.totalNotesHit = Std.int(LuaFunctions.toFloat(value));
+      case 'combo':
+        Highscore.tallies.combo = Std.int(LuaFunctions.toFloat(value));
+      case 'cpuControlled':
+        game.isBotPlayMode = value == true;
+      case 'practiceMode':
+        game.isPracticeMode = value == true;
+      case 'inCutscene':
+        game.isInCutscene = value == true;
+      case 'songSpeed':
+        final speed:Float = LuaFunctions.toFloat(value, 1);
+        if (game.playerStrumline != null) game.playerStrumline.scrollSpeed = speed;
+        if (game.opponentStrumline != null) game.opponentStrumline.scrollSpeed = speed;
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  static function groupItem(game:PlayState, group:String, index:Int):Dynamic
+  {
+    final strums:Null<Array<FlxSprite>> = strumGroup(game, group);
+    if (strums != null) return index >= 0 && index < strums.length ? strums[index] : null;
+    if (group == 'notes')
+    {
+      final notes:Array<NoteSprite> = activeNotes(game);
+      return index >= 0 && index < notes.length ? notes[index] : null;
+    }
+    if (group == 'unspawnNotes')
+    {
+      final notes:Array<Dynamic> = pendingNotes(game);
+      return index >= 0 && index < notes.length ? notes[index] : null;
+    }
+    final target:Dynamic = LuaFunctions.getPath(LuaScriptManager.current, group);
+    if (Std.isOfType(target, Array))
+    {
+      final list:Array<Dynamic> = target;
+      return index >= 0 && index < list.length ? list[index] : null;
+    }
+    if (Std.isOfType(target, FlxTypedGroup))
+    {
+      final members:Array<Dynamic> = (cast target : FlxTypedGroup<FlxBasic>).members;
+      return index >= 0 && index < members.length ? members[index] : null;
+    }
+    return null;
+  }
+
+  static function noteField(note:NoteSprite, field:String):Dynamic
+  {
+    return switch (field)
+    {
+      case 'strumTime': note.strumTime;
+      case 'noteData': note.noteData?.getDirection() ?? 0;
+      case 'mustPress': note.noteData?.getMustHitNote() ?? false;
+      case 'noteType': note.kind ?? '';
+      case 'isSustainNote': false;
+      case 'sustainLength': note.noteData?.length ?? 0;
+      case 'wasGoodHit' | 'hitByOpponent': note.hasBeenHit;
+      case 'canBeHit': note.mayHit;
+      case 'tooLate': note.handledMiss;
+      default: LuaFunctions.getChain(note, field);
+    };
+  }
+
+  public static function register(script:LuaScript, manager:LuaScriptManager):Void
+  {
+    final game:PlayState = manager.game;
+    setGlobals(script, game);
+
+    script.addCallback('getPropertyFromGroup', function(args:Array<Dynamic>):Dynamic
+    {
+      final item:Dynamic = groupItem(game, Std.string(args[0]), Std.int(LuaFunctions.toFloat(args[1])));
+      if (item == null) return null;
+      final field:String = Std.string(args[2]);
+      if (Std.isOfType(item, NoteSprite)) return noteField(item, field);
+      return LuaFunctions.getChain(item, field);
+    });
+    script.addCallback('setPropertyFromGroup', function(args:Array<Dynamic>):Dynamic
+    {
+      final item:Dynamic = groupItem(game, Std.string(args[0]), Std.int(LuaFunctions.toFloat(args[1])));
+      if (item != null) LuaFunctions.setChain(item, Std.string(args[2]), args[3]);
+      return null;
+    });
+
+    script.addCallback('setHealth', function(args:Array<Dynamic>):Dynamic
+    {
+      game.health = LuaFunctions.toFloat(args[0], game.health);
+      return null;
+    });
+    script.addCallback('getHealth', _ -> game.health);
+    script.addCallback('addHealth', function(args:Array<Dynamic>):Dynamic
+    {
+      game.health += LuaFunctions.toFloat(args[0]);
+      return null;
+    });
+    script.addCallback('addScore', function(args:Array<Dynamic>):Dynamic
+    {
+      game.songScore += LuaFunctions.toFloat(args[0]);
+      return null;
+    });
+    script.addCallback('setScore', function(args:Array<Dynamic>):Dynamic
+    {
+      game.songScore = LuaFunctions.toFloat(args[0]);
+      return null;
+    });
+    script.addCallback('getScore', _ -> game.songScore);
+    script.addCallback('addMisses', function(args:Array<Dynamic>):Dynamic
+    {
+      Highscore.tallies.missed += Std.int(LuaFunctions.toFloat(args[0]));
+      return null;
+    });
+    script.addCallback('setMisses', function(args:Array<Dynamic>):Dynamic
+    {
+      Highscore.tallies.missed = Std.int(LuaFunctions.toFloat(args[0]));
+      return null;
+    });
+    script.addCallback('getMisses', _ -> Highscore.tallies.missed);
+    script.addCallback('addHits', function(args:Array<Dynamic>):Dynamic
+    {
+      Highscore.tallies.totalNotesHit += Std.int(LuaFunctions.toFloat(args[0]));
+      return null;
+    });
+    script.addCallback('setHits', function(args:Array<Dynamic>):Dynamic
+    {
+      Highscore.tallies.totalNotesHit = Std.int(LuaFunctions.toFloat(args[0]));
+      return null;
+    });
+    script.addCallback('getHits', _ -> Highscore.tallies.totalNotesHit);
+    script.addCallback('setRatingPercent', _ -> null);
+    script.addCallback('setRatingName', _ -> null);
+    script.addCallback('setRatingFC', _ -> null);
+
+    script.addCallback('getColorFromHex', args -> (LuaFunctions.parseColor(args[0], FlxColor.WHITE) : Int));
+    script.addCallback('getMidpointX', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getMidpoint()?.x ?? 0.0);
+    script.addCallback('getMidpointY', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getMidpoint()?.y ?? 0.0);
+    script.addCallback('getGraphicMidpointX', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getGraphicMidpoint()?.x ?? 0.0);
+    script.addCallback('getGraphicMidpointY', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getGraphicMidpoint()?.y ?? 0.0);
+    script.addCallback('getScreenPositionX', args -> LuaFunctions.getObject(manager, Std.string(args[0]))
+      ?.getScreenPosition(null, manager.getCamera(args[1]))?.x ?? 0.0);
+    script.addCallback('getScreenPositionY', args -> LuaFunctions.getObject(manager, Std.string(args[0]))
+      ?.getScreenPosition(null, manager.getCamera(args[1]))?.y ?? 0.0);
+    script.addCallback('setBlendMode', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      if (sprite == null) return false;
+      sprite.blend = cast Std.string(args[1]).toLowerCase();
+      return true;
+    });
+    script.addCallback('objectsOverlap', function(args:Array<Dynamic>):Dynamic
+    {
+      final a:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      final b:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[1]));
+      return a != null && b != null && a.overlaps(b);
+    });
+    script.addCallback('getObjectOrder', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = LuaFunctions.getBasic(manager, Std.string(args[0]));
+      if (object == null) return -1;
+      final stageIndex:Int = game.currentStage?.members.indexOf(cast object) ?? -1;
+      return stageIndex >= 0 ? stageIndex : game.members.indexOf(object);
+    });
+    script.addCallback('setObjectOrder', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = LuaFunctions.getBasic(manager, Std.string(args[0]));
+      if (object == null) return false;
+      final position:Int = Std.int(LuaFunctions.toFloat(args[1]));
+      final stage = game.currentStage;
+      if (stage != null && stage.members.contains(cast object) && Std.isOfType(object, FlxSprite))
+      {
+        (cast object : FunkinSprite).zIndex = position;
+        stage.refresh();
+        return true;
+      }
+      game.remove(object, true);
+      game.insert(position, object);
+      return true;
+    });
+
+    script.addCallback('startCountdown', function(_):Dynamic
+    {
+      game.startCountdown();
+      return true;
+    });
+    script.addCallback('endSong', function(_):Dynamic
+    {
+      game.endSong(true);
+      return true;
+    });
+    script.addCallback('restartSong', function(_):Dynamic
+    {
+      game.needsReset = true;
+      return true;
+    });
+    script.addCallback('exitSong', function(_):Dynamic
+    {
+      exitSong(game);
+      return true;
+    });
+
+    script.addCallback('addCharacterToList', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.play.event.ChangeCharacterSongEvent.preload(Std.string(args[0]));
+      return null;
+    });
+    script.addCallback('precacheImage', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.assets.Assets.cacheFlxGraphic(funkin.assets.Paths.image(Std.string(args[0]), false));
+      return null;
+    });
+    script.addCallback('precacheSound', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.assets.Assets.cacheSound(funkin.assets.Paths.sound(Std.string(args[0]), false));
+      return null;
+    });
+    script.addCallback('precacheMusic', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.assets.Assets.cacheSound(funkin.assets.Paths.file('music/${Std.string(args[0])}', Constants.EXT_SOUND, false));
+      return null;
+    });
+
+    script.addCallback('luaTextExists', args -> manager.texts.exists(Std.string(args[0])));
+    script.addCallback('getTextString', args -> manager.texts.get(Std.string(args[0]))?.text ?? '');
+    script.addCallback('setTextFont', function(args:Array<Dynamic>):Dynamic
+    {
+      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      if (text != null) text.font = funkin.assets.Paths.font('fonts/${Std.string(args[1])}', '', false);
+      return null;
+    });
+    script.addCallback('setTextBorder', function(args:Array<Dynamic>):Dynamic
+    {
+      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      if (text == null) return null;
+      final size:Float = LuaFunctions.toFloat(args[1], 1);
+      text.setBorderStyle(size > 0 ? OUTLINE : NONE, LuaFunctions.parseColor(args[2], FlxColor.BLACK), size);
+      return null;
+    });
+    script.addCallback('setTextWidth', function(args:Array<Dynamic>):Dynamic
+    {
+      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      if (text != null) text.fieldWidth = LuaFunctions.toFloat(args[1], text.fieldWidth);
+      return null;
+    });
+    script.addCallback('setTextItalic', function(args:Array<Dynamic>):Dynamic
+    {
+      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      if (text != null) text.italic = args[1] == true;
+      return null;
+    });
+
+    script.addCallback('mouseClicked', args -> mouseState(args[0], 0));
+    script.addCallback('mousePressed', args -> mouseState(args[0], 1));
+    script.addCallback('mouseReleased', args -> mouseState(args[0], 2));
+    script.addCallback('getMouseX', args -> FlxG.mouse.getViewPosition(manager.getCamera(args[0])).x);
+    script.addCallback('getMouseY', args -> FlxG.mouse.getViewPosition(manager.getCamera(args[0])).y);
+
+    script.addCallback('addOffset', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Dynamic = LuaFunctions.getPath(manager, Std.string(args[0]));
+      if (Std.isOfType(target, funkin.play.stage.Bopper))
+      {
+        (cast target : funkin.play.stage.Bopper).setAnimationOffsets(Std.string(args[1]), LuaFunctions.toFloat(args[2]), LuaFunctions.toFloat(args[3]));
+        return true;
+      }
+      return false;
+    });
+    script.addCallback('getCharacterX', args -> LuaFunctions.getCharacter(game, Std.string(args[0]))?.x ?? 0.0);
+    script.addCallback('getCharacterY', args -> LuaFunctions.getCharacter(game, Std.string(args[0]))?.y ?? 0.0);
+    script.addCallback('setCharacterX', function(args:Array<Dynamic>):Dynamic
+    {
+      final character:Null<BaseCharacter> = LuaFunctions.getCharacter(game, Std.string(args[0]));
+      if (character != null) character.x = LuaFunctions.toFloat(args[1], character.x);
+      return null;
+    });
+    script.addCallback('setCharacterY', function(args:Array<Dynamic>):Dynamic
+    {
+      final character:Null<BaseCharacter> = LuaFunctions.getCharacter(game, Std.string(args[0]));
+      if (character != null) character.y = LuaFunctions.toFloat(args[1], character.y);
+      return null;
+    });
+    script.addCallback('objectPlayAnimation', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Dynamic = LuaFunctions.getPath(manager, Std.string(args[0]));
+      final anim:String = Std.string(args[1]);
+      if (Std.isOfType(target, funkin.play.stage.Bopper)) (cast target : funkin.play.stage.Bopper).playAnimation(anim, args[2] == true);
+      else if (Std.isOfType(target, FlxSprite) && (cast target : FlxSprite).animation.exists(anim))
+        (cast target : FlxSprite).animation.play(anim, args[2] == true);
+      return null;
+    });
+    script.addCallback('loadGraphic', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      if (sprite == null) return false;
+      final path = funkin.assets.Paths.image(Std.string(args[1]));
+      final width:Int = Std.int(LuaFunctions.toFloat(args[2], 0));
+      final height:Int = Std.int(LuaFunctions.toFloat(args[3], 0));
+      sprite.loadGraphic(funkin.assets.Assets.getFlxGraphic(path), width > 0 || height > 0, width, height);
+      return true;
+    });
+    script.addCallback('loadFrames', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      if (sprite == null || !Std.isOfType(sprite, FunkinSprite)) return false;
+      (cast sprite : FunkinSprite).loadSparrow(Std.string(args[1]));
+      return true;
+    });
+
+    script.addCallback('startTween', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Dynamic = LuaFunctions.getPath(manager, Std.string(args[1]));
+      final options:Dynamic = args[4];
+      final ease:Dynamic = options == null ? 'linear' : Reflect.field(options, 'ease') ?? 'linear';
+      return LuaFunctions.startTween(manager, Std.string(args[0]), target, args[2], LuaFunctions.toFloat(args[3], 1), ease);
+    });
+    script.addCallback('setOnLuas', function(args:Array<Dynamic>):Dynamic
+    {
+      manager.setAll(Std.string(args[0]), args[1]);
+      return null;
+    });
+    script.addCallback('setOnScripts', function(args:Array<Dynamic>):Dynamic
+    {
+      manager.setAll(Std.string(args[0]), args[1]);
+      return null;
+    });
+    script.addCallback('callOnScripts', args -> manager.callAll(Std.string(args[0]), Std.isOfType(args[1], Array) ? args[1] : []));
+    script.addCallback('getModSetting', args -> MultiSlice.getModOption(args[1] == null ? '' : Std.string(args[1]), Std.string(args[0]), null));
+    script.addCallback('setHealthBarColors', function(args:Array<Dynamic>):Dynamic
+    {
+      if (game.healthBar == null) return null;
+      game.healthBar.createFilledBar(LuaFunctions.parseColor(args[0], FlxColor.RED), LuaFunctions.parseColor(args[1], FlxColor.LIME));
+      game.healthBar.updateBar();
+      return null;
+    });
+
+    script.addCallback('stringStartsWith', args -> Std.string(args[0]).startsWith(Std.string(args[1])));
+    script.addCallback('stringEndsWith', args -> Std.string(args[0]).endsWith(Std.string(args[1])));
+    script.addCallback('stringSplit', args -> Std.string(args[0]).split(Std.string(args[1])));
+    script.addCallback('stringTrim', args -> Std.string(args[0]).trim());
+    script.addCallback('checkFileExists', args -> openfl.utils.Assets.exists('assets/' + Std.string(args[0]))
+      || openfl.utils.Assets.exists(Std.string(args[0])));
+    script.addCallback('getTextFromFile', function(args:Array<Dynamic>):Dynamic
+    {
+      final path:String = Std.string(args[0]);
+      for (candidate in ['assets/$path', path])
+      {
+        if (openfl.utils.Assets.exists(candidate)) return openfl.utils.Assets.getText(candidate);
+      }
+      return null;
+    });
+    script.addCallback('runHaxeCode', function(_):Dynamic
+    {
+      if (!warnedHaxe)
+      {
+        warnedHaxe = true;
+        LuaScriptManager.showMessage('runHaxeCode is not supported in MultiSlice, use a HScript module instead.', FlxColor.YELLOW);
+      }
+      return null;
+    });
+    script.addCallback('addHScript', _ -> false);
+
+    script.addCallback('playSound', function(args:Array<Dynamic>):Dynamic
+    {
+      final key:String = Std.string(args[0]);
+      final volume:Float = LuaFunctions.toFloat(args[1], 1);
+      final tag:String = args[2] == null ? '' : Std.string(args[2]);
+      final path = funkin.assets.Paths.sound(key);
+      if (tag.length == 0)
+      {
+        FunkinSound.playOnce(path.toString(), volume);
+        return null;
+      }
+      stopSound(manager, tag);
+      final sound:Null<FunkinSound> = FunkinSound.load(path.toFlxSoundAsset(), volume, args[3] == true, true, true, false, null, () ->
+      {
+        manager.sounds.remove(tag);
+        manager.callAll('onSoundFinished', [tag]);
+      });
+      if (sound != null) manager.sounds.set(tag, sound);
+      return tag;
+    });
+    script.addCallback('stopSound', function(args:Array<Dynamic>):Dynamic
+    {
+      final tag:String = args[0] == null ? '' : Std.string(args[0]);
+      if (tag.length == 0) FlxG.sound.music?.stop();
+      else
+        stopSound(manager, tag);
+      return null;
+    });
+    script.addCallback('pauseSound', function(args:Array<Dynamic>):Dynamic
+    {
+      soundOf(manager, args[0])?.pause();
+      return null;
+    });
+    script.addCallback('resumeSound', function(args:Array<Dynamic>):Dynamic
+    {
+      soundOf(manager, args[0])?.resume();
+      return null;
+    });
+    script.addCallback('luaSoundExists', args -> manager.sounds.exists(Std.string(args[0])));
+    script.addCallback('setSoundVolume', function(args:Array<Dynamic>):Dynamic
+    {
+      final sound = soundOf(manager, args[1]);
+      if (sound != null) sound.volume = LuaFunctions.toFloat(args[0], 1);
+      return null;
+    });
+    script.addCallback('getSoundVolume', args -> soundOf(manager, args[0])?.volume ?? 0.0);
+    script.addCallback('getSoundTime', args -> soundOf(manager, args[0])?.time ?? 0.0);
+    script.addCallback('setSoundTime', function(args:Array<Dynamic>):Dynamic
+    {
+      final sound = soundOf(manager, args[0]);
+      if (sound != null) sound.time = LuaFunctions.toFloat(args[1]);
+      return null;
+    });
+    script.addCallback('soundFadeIn', function(args:Array<Dynamic>):Dynamic
+    {
+      soundOf(manager, args[0])?.fadeIn(LuaFunctions.toFloat(args[1], 1), LuaFunctions.toFloat(args[2], 0), LuaFunctions.toFloat(args[3], 1));
+      return null;
+    });
+    script.addCallback('soundFadeOut', function(args:Array<Dynamic>):Dynamic
+    {
+      soundOf(manager, args[0])?.fadeOut(LuaFunctions.toFloat(args[1], 1), LuaFunctions.toFloat(args[2], 0));
+      return null;
+    });
+    script.addCallback('musicFadeIn', function(args:Array<Dynamic>):Dynamic
+    {
+      FlxG.sound.music?.fadeIn(LuaFunctions.toFloat(args[0], 1), LuaFunctions.toFloat(args[1], 0), LuaFunctions.toFloat(args[2], 1));
+      return null;
+    });
+    script.addCallback('musicFadeOut', function(args:Array<Dynamic>):Dynamic
+    {
+      FlxG.sound.music?.fadeOut(LuaFunctions.toFloat(args[0], 1), LuaFunctions.toFloat(args[1], 0));
+      return null;
+    });
+  }
+
+  static function soundOf(manager:LuaScriptManager, tag:Dynamic):Null<flixel.sound.FlxSound>
+  {
+    final name:String = tag == null ? '' : Std.string(tag);
+    if (name.length == 0) return FlxG.sound.music;
+    return manager.sounds.get(name);
+  }
+
+  static function stopSound(manager:LuaScriptManager, tag:String):Void
+  {
+    final sound:Null<FunkinSound> = manager.sounds.get(tag);
+    if (sound == null) return;
+    sound.stop();
+    manager.sounds.remove(tag);
+  }
+
+  static function mouseState(button:Dynamic, mode:Int):Bool
+  {
+    final name:String = button == null ? 'left' : Std.string(button).toLowerCase();
+    return switch (name)
+    {
+      case 'right': mode == 0 ? FlxG.mouse.justPressedRight : (mode == 1 ? FlxG.mouse.pressedRight : FlxG.mouse.justReleasedRight);
+      case 'middle': mode == 0 ? FlxG.mouse.justPressedMiddle : (mode == 1 ? FlxG.mouse.pressedMiddle : FlxG.mouse.justReleasedMiddle);
+      default: mode == 0 ? FlxG.mouse.justPressed : (mode == 1 ? FlxG.mouse.pressed : FlxG.mouse.justReleased);
+    };
+  }
+
+  static function exitSong(game:PlayState):Void
+  {
+    game.deathCounter = 0;
+    final wasStoryMode:Bool = PlayStatePlaylist.isStoryMode;
+    final targetState:flixel.util.typeLimit.NextState = wasStoryMode ? () -> new funkin.ui.story.StoryMenuState() : () -> funkin.ui.freeplay.FreeplayState.build({
+      forceSkipIntro: true
+    });
+    if (wasStoryMode) PlayStatePlaylist.reset();
+    funkin.ui.transition.Transition.switchState(targetState, {
+      shouldStopMusic: true,
+      shouldPurgeCache: wasStoryMode
+    });
+  }
+}
+#end

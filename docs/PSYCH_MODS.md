@@ -1,0 +1,60 @@
+# Psych Engine Mods
+
+MultiSlice loads Psych Engine mods from the `mods` folder without any changes.
+
+## How it works
+
+When the game scans the mods folder, it finds folders that look like Psych Engine mods: they have a `pack.json`, or they have no `_polymod_meta.json` and have `weeks`, `characters`, `stages`, `custom_events` or `custom_notetypes` folders.
+
+Each one is converted once into files MultiSlice can read. The converted files are written inside the same mod folder:
+
+| Psych Engine | MultiSlice |
+| --- | --- |
+| `pack.json` | `_polymod_meta.json` (only when the mod has none) |
+| `data/<song>/<song>.json`, `<song>-<difficulty>.json`, `events.json` | `data/songs/<song>/<song>-metadata.json` and `<song>-chart.json` |
+| `characters/<id>.json` | `data/characters/<id>.json` |
+| `stages/<id>.json` | `data/stages/<id>.json` |
+| `weeks/<id>.json` | `data/levels/<id>.json` |
+
+Songs that are not in any week are added to a hidden level, so they still show up in Freeplay.
+
+The list of converted files is kept in `_multislice_psych.json`. The conversion runs again when a source file changes. Delete that file to force a full conversion.
+
+Images, sounds, music, songs, shaders, videos and fonts are read from the Psych Engine folders as they are.
+
+## Charts
+
+- Legacy and `psych_v1` charts both work, including BPM changes, section camera focus, alt animation and GF sections.
+- Note types become note kinds with the same name.
+- Base game stages (`stage`, `spooky`, `philly`, `limo`, `mall`, `mallEvil`, `school`, `schoolEvil`, `tank`) use the MultiSlice stages unless the mod has its own.
+- `Voices.ogg`, or `Voices-Player.ogg` with `Voices-Opponent.ogg`, are used for the vocals.
+
+## Events
+
+| Psych Engine event | Runs as |
+| --- | --- |
+| Change Character | `ChangeCharacter` |
+| Play Animation | `PlayAnimation` |
+| Add Camera Zoom | `BopCameraOnce` |
+| Change Scroll Speed | `ScrollSpeed` |
+| Camera Follow Pos | `FocusCamera` |
+| Hey!, Set GF Speed, Alt Idle Animation, Screen Shake, Play Sound, Set Property | `PsychEvent` |
+| Any other event | `PsychEvent`, handled by `custom_events/<name>.lua` |
+
+Lua scripts always receive `onEvent(name, value1, value2, strumTime)` with the original Psych Engine name and values.
+
+## Lua scripts
+
+These scripts are loaded:
+
+- `scripts/*.lua`
+- `data/<song>/*.lua`
+- `stages/<stage>.lua`
+- `custom_events/<name>.lua` for every event used by the song
+- `custom_notetypes/<name>.lua` for every note type used by the song
+
+Callbacks use the Psych Engine arguments, for example `goodNoteHit(id, direction, noteType, isSustainNote)` and `onCountdownTick(counter)`. `Function_Stop` and the other `Function_*` values work.
+
+Psych Engine variables (`curBpm`, `scrollSpeed`, `songLength`, `difficultyName`, `score`, `misses`, `hits`, `rating`, `ratingName`, `ratingFC`, `defaultBoyfriendX`, `defaultPlayerStrumX0`, ...) and property names (`defaultCamZoom`, `songMisses`, `camOther`, `scoreTxt`, `boyfriendGroup`, `playerStrums`, `notes`, `unspawnNotes`, ...) are mapped to MultiSlice.
+
+`runHaxeCode` and HScript files from Psych Engine are not supported.

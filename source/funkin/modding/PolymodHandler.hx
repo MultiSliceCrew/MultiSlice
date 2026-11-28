@@ -917,7 +917,14 @@ class PolymodHandler
   static function scanMods(includeIncompatible:Bool, force:Bool):Array<ModMetadata>
   {
     final cacheKey:String = includeIncompatible ? 'all' : 'compatible';
-    final signature:Null<String> = buildScanSignature();
+    var signature:Null<String> = buildScanSignature();
+    #if sys
+    if (force || signature == null || signature != scanSignature)
+    {
+      funkin.modding.psych.PsychModConverter.convertAll(MOD_FOLDER);
+      signature = buildScanSignature();
+    }
+    #end
 
     final cached:Null<Array<ModMetadata>> = scanCache.get(cacheKey);
     if (!force && signature != null && signature == scanSignature && cached != null)

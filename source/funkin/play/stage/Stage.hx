@@ -615,15 +615,40 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       // Subtracting the origin ensures characters are positioned relative to their feet.
       // Subtracting the global offset allows positioning on a per-character basis.
       // We previously applied the global offset here but that is now done elsewhere.
-      character.x = stageCharData.position[0] - character.characterOrigin.x;
-      character.y = stageCharData.position[1] - character.characterOrigin.y;
-
+      final psychPositions:Bool = _data.psychPositions == true;
       var finalScale = character.getBaseScale() * stageCharData.scale;
-      character.setScale(finalScale); // Don't use scale.set for characters!
+
+      if (psychPositions)
+      {
+        character.setScale(finalScale);
+        character.x = stageCharData.position[0];
+        character.y = stageCharData.position[1];
+      }
+      else
+      {
+        character.x = stageCharData.position[0] - character.characterOrigin.x;
+        character.y = stageCharData.position[1] - character.characterOrigin.y;
+        character.setScale(finalScale); // Don't use scale.set for characters!
+      }
       character.originalPosition.set(character.x, character.y);
 
       // Reset the camera focus point to be based on the new original position.
       character.resetCameraFocusPoint();
+
+      if (psychPositions)
+      {
+        final cameraX:Float = character.cameraFocusPoint.x - (character.originalPosition.x + character.width / 2);
+        switch (charType)
+        {
+          case BF:
+            character.cameraFocusPoint.x -= cameraX * 2 + 100;
+            character.cameraFocusPoint.y -= 100;
+          case DAD:
+            character.cameraFocusPoint.x += 150;
+            character.cameraFocusPoint.y -= 100;
+          default:
+        }
+      }
 
       character.cameraFocusPoint.x += stageCharData.cameraOffsets[0];
       character.cameraFocusPoint.y += stageCharData.cameraOffsets[1];

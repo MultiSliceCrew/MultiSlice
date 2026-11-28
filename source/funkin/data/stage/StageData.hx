@@ -49,6 +49,9 @@ class StageData implements ISerializable
   @:optional
   public var models:Null<Array<StageDataModel>>;
 
+  @:optional @:default(false)
+  public var psychPositions:Null<Bool>;
+
   public function new()
   {
     this.version = StageRegistry.STAGE_DATA_VERSION;

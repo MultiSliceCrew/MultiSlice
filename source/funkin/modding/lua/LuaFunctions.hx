@@ -567,6 +567,14 @@ class LuaFunctions
       }
       return null;
     });
+
+    PsychLuaFunctions.register(script, manager);
+  }
+
+  public static function setPropertyPath(path:String, value:Dynamic):Void
+  {
+    final manager:Null<LuaScriptManager> = LuaScriptManager.current;
+    if (manager != null) setPath(manager, path, value);
   }
 
   static function setGlobals(script:LuaScript, game:PlayState):Void
@@ -732,7 +740,9 @@ class LuaFunctions
     {
       if (character != null) lowest = Std.int(Math.min(lowest, character.zIndex));
     }
-    sprite.zIndex = lowest - 1;
+    final manager:Null<LuaScriptManager> = LuaScriptManager.current;
+    final order:Int = manager == null ? 0 : manager.backLayerCount++;
+    sprite.zIndex = Std.int(Math.min(lowest - 1, lowest - 500 + order));
     stage.add(sprite);
     stage.refresh();
   }
@@ -794,6 +804,8 @@ class LuaFunctions
     if (character != null) return character;
     final prop = manager.game.currentStage?.getNamedProp(name);
     if (prop != null) return prop;
+    final alias:Dynamic = PsychLuaFunctions.resolveAlias(manager, name);
+    if (alias != PsychLuaFunctions.NOT_FOUND) return alias;
     return Reflect.getProperty(manager.game, name);
   }
 
@@ -816,6 +828,7 @@ class LuaFunctions
     if (parts.length == 0) return;
     if (parts.length == 1)
     {
+      if (PsychLuaFunctions.setAlias(manager, parts[0], value)) return;
       Reflect.setProperty(manager.game, parts[0], value);
       return;
     }

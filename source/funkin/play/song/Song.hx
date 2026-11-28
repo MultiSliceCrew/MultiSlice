@@ -1061,7 +1061,7 @@ class SongDifficulty
     {
       // The metadata explicitly defines the list of voices.
       var playerIds:Array<String> = characters?.playerVocals ?? [characters.player];
-      var playerVoices:Array<AssetPath> = playerIds.map((id) -> funkin.assets.Paths.voices(this.song.id, '-$id$suffix', false));
+      var playerVoices:Array<AssetPath> = playerIds.map((id) -> funkin.assets.Paths.voices(this.song.id, id == '' ? suffix : '-$id$suffix', false));
       var validVoices:Bool = true;
 
       // Check if all voice paths exist before returning
@@ -1116,7 +1116,7 @@ class SongDifficulty
     {
       // The metadata explicitly defines the list of voices.
       var opponentIds:Array<String> = characters?.opponentVocals ?? [characters.opponent];
-      var opponentVoices:Array<AssetPath> = opponentIds.map((id) -> funkin.assets.Paths.voices(this.song.id, '-$id$suffix', false));
+      var opponentVoices:Array<AssetPath> = opponentIds.map((id) -> funkin.assets.Paths.voices(this.song.id, id == '' ? suffix : '-$id$suffix', false));
       var validVoices:Bool = true;
 
       // Check if all voice paths exist before returning

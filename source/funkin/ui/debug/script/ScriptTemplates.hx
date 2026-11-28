@@ -62,19 +62,23 @@ class ScriptTemplates
     {name: 'onBeatHit', args: 'beat'},
     {name: 'onStepHit', args: 'step'},
     {name: 'onSectionHit', args: 'section'},
-    {name: 'goodNoteHit', args: 'direction, kind, isSustain, judgement'},
-    {name: 'opponentNoteHit', args: 'direction, kind, isSustain, judgement'},
-    {name: 'noteMiss', args: 'direction, kind'},
+    {name: 'goodNoteHit', args: 'id, direction, noteType, isSustain, judgement'},
+    {name: 'opponentNoteHit', args: 'id, direction, noteType, isSustain, judgement'},
+    {name: 'noteMiss', args: 'id, direction, noteType, isSustain'},
     {name: 'noteMissPress', args: 'direction'},
     {name: 'onSongStart', args: ''},
     {name: 'onEndSong', args: ''},
     {name: 'onCountdownStarted', args: ''},
-    {name: 'onCountdownTick', args: 'step'},
+    {name: 'onStartCountdown', args: ''},
+    {name: 'onMoveCamera', args: 'focus'},
+    {name: 'onUpdateScore', args: 'miss'},
+    {name: 'onSoundFinished', args: 'tag'},
+    {name: 'onCountdownTick', args: 'counter, step'},
     {name: 'onPause', args: ''},
     {name: 'onResume', args: ''},
     {name: 'onGameOver', args: ''},
     {name: 'onRestart', args: ''},
-    {name: 'onEvent', args: 'name, value, time'},
+    {name: 'onEvent', args: 'name, value1, value2, time'},
     {name: 'onTweenCompleted', args: 'tag'},
     {name: 'onTimerCompleted', args: 'tag, loops, loopsLeft'},
     {name: 'onCustomEvent', args: 'name, ...'},
@@ -170,10 +174,10 @@ end
 function onBeatHit(beat)
 end
 
-function goodNoteHit(direction, kind, isSustain, judgement)
+function goodNoteHit(id, direction, noteType, isSustain, judgement)
 end
 
-function onEvent(name, value, time)
+function onEvent(name, value1, value2, time)
 end
 ';
       case 'Lua Stage Script': '-- stage $id
@@ -196,7 +200,7 @@ function onCreate()
   print(`script ready on {songId}`)
 end
 
-function goodNoteHit(direction: number, kind: string, isSustain: boolean, judgement: string)
+function goodNoteHit(id: number, direction: number, noteType: string, isSustain: boolean, judgement: string)
   if isSustain then return end
   hits += 1
 end
@@ -261,7 +265,7 @@ class ${className}Song extends Song
         final trimmed:String = arg.trim();
         final type:String = switch (trimmed)
         {
-          case 'kind' | 'judgement' | 'name' | 'tag': 'string';
+          case 'kind' | 'noteType' | 'judgement' | 'name' | 'tag' | 'value1' | 'value2' | 'step': 'string';
           case 'isSustain': 'boolean';
           case 'value': 'any';
           default: 'number';
