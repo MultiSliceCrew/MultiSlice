@@ -947,6 +947,7 @@ class ChartEditorUIHandler
 
     if (charPreviewToolbox != null && !charPreviewToolbox.minimized) fitCharacterPreview(charPreviewToolbox, charPlayer);
     if (charPreviewToolbox != null) updatePreviewTransparency(state, charPreviewToolbox, charPlayer);
+    state.playerStageBackdrop = updateStageBackdrop(state, state.playerStageBackdrop, charPreviewToolbox, charPlayer, CharacterType.BF);
     state.currentPlayerCharacterPlayer = charPlayer;
   }
 
@@ -985,7 +986,23 @@ class ChartEditorUIHandler
 
     if (charPreviewToolbox != null && !charPreviewToolbox.minimized) fitCharacterPreview(charPreviewToolbox, charPlayer);
     if (charPreviewToolbox != null) updatePreviewTransparency(state, charPreviewToolbox, charPlayer);
+    state.opponentStageBackdrop = updateStageBackdrop(state, state.opponentStageBackdrop, charPreviewToolbox, charPlayer, CharacterType.DAD);
     state.currentOpponentCharacterPlayer = charPlayer;
+  }
+
+  static function updateStageBackdrop(state:ChartEditorState, backdrop:Null<funkin.ui.debug.charting.components.ChartEditorStageBackdrop>,
+      toolbox:CollapsibleDialog, charPlayer:CharacterPlayer, type:CharacterType):Null<funkin.ui.debug.charting.components.ChartEditorStageBackdrop>
+  {
+    final stageId:String = state.currentSongStage;
+    if (backdrop == null || backdrop.stageId != stageId)
+    {
+      backdrop?.destroy();
+      backdrop = new funkin.ui.debug.charting.components.ChartEditorStageBackdrop(stageId, type);
+    }
+    final current:funkin.ui.debug.charting.components.ChartEditorStageBackdrop = backdrop;
+    current.enabled = !toolbox.hasClass(ChartEditorToolboxHandler.PREVIEW_TRANSPARENT_CLASS);
+    charPlayer.backdropDrawer = (player, behind) -> current.draw(player, behind);
+    return current;
   }
 
   public static function handleSelectionButtons(state:ChartEditorState):Void

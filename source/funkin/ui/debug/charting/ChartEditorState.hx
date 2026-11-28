@@ -1732,6 +1732,10 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   var opponentPreviewDirty:Bool = true;
 
+  var playerStageBackdrop:Null<funkin.ui.debug.charting.components.ChartEditorStageBackdrop> = null;
+
+  var opponentStageBackdrop:Null<funkin.ui.debug.charting.components.ChartEditorStageBackdrop> = null;
+
   /**
    * Whether the undo/redo histories have changed since the last time the UI was updated.
    */
@@ -4261,6 +4265,10 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     ChartEditorScaleMode.restore();
     ChartEditorCommandPalette.instance?.close();
     funkin.ui.debug.charting.components.ChartEditorTouchToolbar.hideToolbar();
+    playerStageBackdrop?.destroy();
+    playerStageBackdrop = null;
+    opponentStageBackdrop?.destroy();
+    opponentStageBackdrop = null;
     funkin.util.plugins.VolumePlugin.ignoreWithControl = false;
     ChartEditorPlaytestHandler.clearPlaytestListener(this);
     super.destroy();

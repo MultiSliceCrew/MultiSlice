@@ -324,9 +324,15 @@ class CharacterPlayer extends Box
   var lastReflectionTimeline:Null<Timeline> = null;
   var lastReflectionFrame:Int = -1;
 
+  public var backdropDrawer:Null<(CharacterPlayer, Bool) -> Void> = null;
+
   override public function draw():Void
   {
+    if (backdropDrawer != null && visible && !hidden) backdropDrawer(this, true);
+
     super.draw();
+
+    if (backdropDrawer != null && visible && !hidden) backdropDrawer(this, false);
 
     if (showReflection && visible && character != null && character.visible && characterBounds != null) drawReflection(character);
   }
