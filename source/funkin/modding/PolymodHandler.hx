@@ -159,6 +159,7 @@ class PolymodHandler
 
     // The scripts that were stopped by an error are gone now, so let the new ones run.
     funkin.modding.ScriptGuard.clear();
+    MultiSlice.resetScriptState();
 
     try
     {
@@ -371,6 +372,10 @@ class PolymodHandler
       flixel.FlxG,
       funkin.modding.MultiSlice,
       funkin.util.JsonUtil,
+      funkin.modding.ModOptions,
+      flixel.FlxCamera,
+      funkin.play.character.BaseCharacter,
+      funkin.play.stage.Stage,
       funkin.Conductor,
       funkin.play.PlayState,
       funkin.graphics.FunkinSprite,

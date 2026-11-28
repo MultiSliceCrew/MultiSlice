@@ -214,4 +214,142 @@ class MultiSlice
   {
     return CppiaScripts.call(className, functionName, args);
   }
+
+  static var globals:Map<String, Dynamic> = [];
+
+  static var listeners:Map<String, Array<Dynamic>> = [];
+
+  public static function getEnabledMods():Array<{id:String, title:String, version:String, folder:String}>
+  {
+    return [
+      for (mod in PolymodHandler.getEnabledMods())
+        {
+          id: mod.id,
+          title: mod.title,
+          version: mod.modVersion != null ? mod.modVersion.toString() : '0.0.0',
+          folder: mod.dirName
+        }
+    ];
+  }
+
+  public static function isModLoaded(modId:String):Bool
+  {
+    for (mod in PolymodHandler.getEnabledMods())
+    {
+      if (mod.id == modId) return true;
+    }
+    return false;
+  }
+
+  public static function getModVersion(modId:String):Null<String>
+  {
+    final mod = PolymodHandler.getMetadataByModId(modId);
+    return mod?.modVersion?.toString();
+  }
+
+  public static function getModTitle(modId:String):Null<String>
+  {
+    return PolymodHandler.getMetadataByModId(modId)?.title;
+  }
+
+  public static function getModOption(modId:String, optionId:String, ?fallback:Dynamic):Dynamic
+  {
+    return ModOptions.get(modId, optionId, fallback);
+  }
+
+  public static function setModOption(modId:String, optionId:String, value:Dynamic):Void
+  {
+    ModOptions.set(modId, optionId, value);
+  }
+
+  public static function getModSave(modId:String, key:String, ?fallback:Dynamic):Dynamic
+  {
+    final options:Dynamic = funkin.save.Save.instance.getModOptions(modId);
+    if (options != null && Reflect.hasField(options, '_save_' + key)) return Reflect.field(options, '_save_' + key);
+    return fallback;
+  }
+
+  public static function setModSave(modId:String, key:String, value:Dynamic):Void
+  {
+    ModOptions.set(modId, '_save_' + key, value);
+  }
+
+  public static function setGlobal(key:String, value:Dynamic):Void
+  {
+    globals.set(key, value);
+  }
+
+  public static function getGlobal(key:String, ?fallback:Dynamic):Dynamic
+  {
+    return globals.exists(key) ? globals.get(key) : fallback;
+  }
+
+  public static function hasGlobal(key:String):Bool
+  {
+    return globals.exists(key);
+  }
+
+  public static function removeGlobal(key:String):Void
+  {
+    globals.remove(key);
+  }
+
+  public static function on(event:String, callback:Dynamic):Void
+  {
+    if (callback == null || !Reflect.isFunction(callback)) return;
+    var list:Null<Array<Dynamic>> = listeners.get(event);
+    if (list == null) listeners.set(event, list = []);
+    if (!list.contains(callback)) list.push(callback);
+  }
+
+  public static function off(event:String, ?callback:Dynamic):Void
+  {
+    if (callback == null)
+    {
+      listeners.remove(event);
+      return;
+    }
+    listeners.get(event)?.remove(callback);
+  }
+
+  public static function emit(event:String, ?args:Array<Dynamic>):Int
+  {
+    final list:Null<Array<Dynamic>> = listeners.get(event);
+    if (list == null) return 0;
+    var called:Int = 0;
+    for (callback in list.copy())
+    {
+      try
+      {
+        Reflect.callMethod(null, callback, args ?? []);
+        called++;
+      }
+      catch (e:Dynamic)
+      {
+        lime.utils.Log.warn('MultiSlice.emit("$event") listener failed: $e');
+      }
+    }
+    return called;
+  }
+
+  public static function resetScriptState():Void
+  {
+    globals.clear();
+    listeners.clear();
+  }
+
+  public static function readModFile(modId:String, path:String):Null<String>
+  {
+    #if sys
+    final mod = PolymodHandler.getMetadataByModId(modId);
+    if (mod == null) return null;
+    final fullPath:String = haxe.io.Path.join([mod.modPath ?? haxe.io.Path.join([PolymodHandler.MOD_FOLDER, mod.dirName]), path]);
+    try
+    {
+      if (sys.FileSystem.exists(fullPath) && !sys.FileSystem.isDirectory(fullPath)) return sys.io.File.getContent(fullPath);
+    }
+    catch (e:Dynamic) {}
+    #end
+    return null;
+  }
 }
