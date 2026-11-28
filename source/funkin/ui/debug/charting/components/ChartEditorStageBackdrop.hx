@@ -223,19 +223,31 @@ class ChartEditorStageBackdrop
       final localTop:Float = Math.max(0, (clip.top - previewTop) / Math.abs(newScaleY));
       final localRight:Float = Math.min(sprite.frameWidth, (clip.right - previewLeft) / Math.abs(newScaleX));
       final localBottom:Float = Math.min(sprite.frameHeight, (clip.bottom - previewTop) / Math.abs(newScaleY));
-      sprite.clipRect = FlxRect.weak(localLeft, localTop, Math.max(0, localRight - localLeft), Math.max(0, localBottom - localTop));
-      sprite.draw();
-      sprite.clipRect = null;
-    }
-    else
-    {
+      final rectX:Float = sprite.flipX ? sprite.frameWidth - localRight : localLeft;
+      final rectY:Float = sprite.flipY ? sprite.frameHeight - localBottom : localTop;
+      final rectWidth:Float = Math.max(0, localRight - localLeft);
+      final rectHeight:Float = Math.max(0, localBottom - localTop);
+      if (rectWidth < 1 || rectHeight < 1)
+      {
+        restore(sprite, oldX, oldY, oldScaleX, oldScaleY, oldScrollX, oldScrollY);
+        return;
+      }
+      final rect:FlxRect = sprite.clipRect ?? FlxRect.get();
+      rect.set(rectX, rectY, rectWidth, rectHeight);
+      sprite.clipRect = rect;
+      @:privateAccess sprite._lastClipRect.set(Math.NaN);
       sprite.draw();
     }
 
-    sprite.scale.set(oldScaleX, oldScaleY);
-    sprite.scrollFactor.set(oldScrollX, oldScrollY);
-    sprite.x = oldX;
-    sprite.y = oldY;
+    restore(sprite, oldX, oldY, oldScaleX, oldScaleY, oldScrollX, oldScrollY);
+  }
+
+  function restore(sprite:FunkinSprite, x:Float, y:Float, scaleX:Float, scaleY:Float, scrollX:Float, scrollY:Float):Void
+  {
+    sprite.scale.set(scaleX, scaleY);
+    sprite.scrollFactor.set(scrollX, scrollY);
+    sprite.x = x;
+    sprite.y = y;
   }
 
   public function destroy():Void
