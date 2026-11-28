@@ -831,6 +831,22 @@ class Assets implements ConsoleClass
     }
   }
 
+  public static function uniquePaths(assetPaths:Null<Array<AssetPath>>):Array<AssetPath>
+  {
+    final result:Array<AssetPath> = [];
+    if (assetPaths == null) return result;
+    final seen:Map<String, Bool> = [];
+    for (assetPath in assetPaths)
+    {
+      if (assetPath == null) continue;
+      final key:String = assetPath.toString();
+      if (seen.exists(key)) continue;
+      seen.set(key, true);
+      result.push(assetPath);
+    }
+    return result;
+  }
+
   /**
    * Cache the BitmapDatas for all the given asset paths, asynchronously.
    *
@@ -841,7 +857,7 @@ class Assets implements ConsoleClass
   public static function cacheAllBitmapData(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 
@@ -865,7 +881,7 @@ class Assets implements ConsoleClass
   public static function cacheAllFlxGraphics(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 
@@ -889,7 +905,7 @@ class Assets implements ConsoleClass
   public static function cacheAllSounds(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 
@@ -913,7 +929,7 @@ class Assets implements ConsoleClass
   public static function cacheAllText(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 
@@ -936,7 +952,7 @@ class Assets implements ConsoleClass
   public static function cacheAllFonts(assetPaths:Array<AssetPath>):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 
@@ -960,7 +976,7 @@ class Assets implements ConsoleClass
   public static function cacheAllBytes(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 
@@ -985,7 +1001,7 @@ class Assets implements ConsoleClass
   public static function cacheAll(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
-    assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
+    assetPaths = uniquePaths(assetPaths);
 
     if (assetPaths.length == 0) return Future.withValue([]);
 

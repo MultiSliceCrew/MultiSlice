@@ -229,244 +229,108 @@ class LoadingState extends MusicBeatSubState
 
   function loadGraphics():Void
   {
-    if (transitionCancelled) return;
-    trace('[LOADING] Loading graphics...');
-
-    // Get the list of assets needed for this state,
-    // plus the assets that should always stay loaded across states.
-    var graphicsToLoad:Array<AssetPath> = params.assetQuery == null ? [] : params.assetQuery(IMAGE);
-    if (graphicsToLoad.length == 0)
-    {
-      // Nothing to load!
-      loadingStagesDone += 1;
-      loadSounds();
-      return;
-    }
-
-    // trace('[LOADING] Created promise to cache ${graphicsToLoad.length} total graphics.')
-    var future:Future<Array<Future<Bool>>> = Assets.cacheAllFlxGraphics(graphicsToLoad);
-
-    future.onProgress(this.onProgress);
-    future.onError(this.onError);
-    future.onComplete((loadedGraphics:Array<Future<Bool>>) ->
-    {
-      if (transitionCancelled) return;
-      // trace('[LOADING] Finished loading graphics, counting results...')
-      var success:Int = 0;
-      var error:Int = 0;
-      for (loadedGraphic in loadedGraphics)
-      {
-        if (loadedGraphic.isError)
-        {
-          trace('[LOADING] Error loading graphic: ${loadedGraphic.error}');
-          error++;
-        }
-        else if (!loadedGraphic.isComplete)
-        {
-          trace('HUH? Asset loading is not complete...');
-        }
-        else
-        {
-          success++;
-        }
-      }
-
-      trace('[LOADING] Finished loading ${success}/${success + error} graphics.');
-
-      loadingStagesDone += 1;
-      loadSounds();
-    });
+    loadMainAssets();
   }
 
-  function loadSounds():Void
+  function queryAll(types:Array<AssetType>):Array<AssetPath>
   {
-    if (transitionCancelled) return;
-    trace('[LOADING] Loading sounds...');
-
-    // Get the list of assets needed for this state,
-    // plus the assets that should always stay loaded across states.
-    trace('[LOADING] Getting sound list...');
-    var soundsToLoad:Array<AssetPath> = params.assetQuery == null ? [] : params.assetQuery(SOUND);
-    trace('[LOADING] Got list of ${soundsToLoad.length} total sounds.');
-    if (soundsToLoad.length == 0)
+    final result:Array<AssetPath> = [];
+    if (params.assetQuery == null) return result;
+    for (type in types)
     {
-      // Nothing to load!
-      loadingStagesDone += 1;
-      loadText();
-      return;
+      final found:Null<Array<AssetPath>> = params.assetQuery(type);
+      if (found != null) for (path in found) result.push(path);
     }
-
-    var future:Future<Array<Future<Bool>>> = Assets.cacheAllSounds(soundsToLoad);
-
-    future.onProgress(this.onProgress);
-    future.onError(this.onError);
-    future.onComplete((loadedSounds:Array<Future<Bool>>) ->
-    {
-      if (transitionCancelled) return;
-      var success:Int = 0;
-      var error:Int = 0;
-      for (loadedSound in loadedSounds)
-      {
-        if (loadedSound.isError)
-        {
-          trace('[LOADING] Error loading sound: ${loadedSound.error}');
-          error++;
-        }
-        else if (!loadedSound.isComplete)
-        {
-          trace('HUH? Asset loading is not complete...');
-        }
-        else
-        {
-          success++;
-        }
-      }
-
-      trace('[LOADING] Finished loading ${success}/${success + error} sounds.');
-
-      loadingStagesDone += 1;
-      loadText();
-    });
+    return Assets.uniquePaths(result);
   }
 
-  function loadText():Void
+  function loadMainAssets():Void
   {
     if (transitionCancelled) return;
-    trace('[LOADING] Loading text...');
 
-    // Get the list of assets needed for this state,
-    // plus the assets that should always stay loaded across states.
-    var textToLoad:Array<AssetPath> = Arrays.flatten(params.assetQuery == null ? [] : [
-      params.assetQuery(TEXT),
-      params.assetQuery(JSON),
-      params.assetQuery(SHADER),
-      params.assetQuery(SCRIPT),
-      params.assetQuery(SCRIPTED_CLASS),
-      params.assetQuery(XML),
-    ]);
-    if (textToLoad.length == 0)
+    final groups:Array<Array<AssetPath>> = [
+      queryAll([IMAGE]),
+      queryAll([SOUND]),
+      queryAll([TEXT, JSON, SHADER, SCRIPT, SCRIPTED_CLASS, XML]),
+      queryAll([VIDEO, CHART, STAGE, FONT, UNKNOWN])
+    ];
+
+    final totals:Array<Int> = [for (group in groups) group.length];
+    final loaded:Array<Int> = [for (_ in groups) 0];
+    var grandTotal:Int = 0;
+    for (total in totals) grandTotal += total;
+
+    if (grandTotal == 0)
     {
-      // Nothing to load!
-      loadingStagesDone += 1;
-      loadBytes();
+      finishMainAssets();
       return;
     }
 
-    var future:Future<Array<Future<Bool>>> = Assets.cacheAllText(textToLoad);
-    future.onProgress(this.onProgress);
-    future.onError(this.onError);
-    future.onComplete((loadedText:Array<Future<Bool>>) ->
+    var pending:Int = 0;
+    final starters:Array<Array<AssetPath>->Future<Array<Future<Bool>>>> = [
+      paths -> Assets.cacheAllFlxGraphics(paths),
+      paths -> Assets.cacheAllSounds(paths),
+      paths -> Assets.cacheAllText(paths),
+      paths -> Assets.cacheAllBytes(paths)
+    ];
+
+    final onGroupDone:Void->Void = () ->
     {
-      if (transitionCancelled) return;
-      var success:Int = 0;
-      var error:Int = 0;
-      for (textFuture in loadedText)
+      pending--;
+      if (pending == 0) finishMainAssets();
+    };
+
+    for (i in 0...groups.length)
+    {
+      if (groups[i].length == 0) continue;
+      pending++;
+    }
+
+    for (i in 0...groups.length)
+    {
+      if (groups[i].length == 0) continue;
+      final index:Int = i;
+      final future:Future<Array<Future<Bool>>> = starters[index](groups[index]);
+      future.onProgress((done:Int, _:Int) ->
       {
-        if (textFuture.isError)
-        {
-          trace('[LOADING] Error loading text: ${textFuture.error}');
-          error++;
-        }
-        else if (!textFuture.isComplete)
-        {
-          trace('HUH? Asset loading is not complete...');
-        }
-        else
-        {
-          success++;
-        }
-      }
-
-      trace('[LOADING] Finished loading ${success}/${success + error} text.');
-
-      loadingStagesDone += 1;
-      loadBytes();
-    });
+        if (transitionCancelled) return;
+        loaded[index] = done;
+        var sum:Int = 0;
+        for (value in loaded) sum += value;
+        onProgress(sum, grandTotal);
+      });
+      future.onError(this.onError);
+      future.onComplete((_) ->
+      {
+        if (transitionCancelled) return;
+        loaded[index] = totals[index];
+        onGroupDone();
+      });
+    }
   }
 
-  function loadBytes():Void
+  function finishMainAssets():Void
   {
     if (transitionCancelled) return;
-    trace('[LOADING] Loading other files...');
-
-    // Get the list of assets needed for this state,
-    // plus the assets that should always stay loaded across states.
-    var bytesToLoad:Array<AssetPath> = Arrays.flatten(params.assetQuery == null ? [] : [
-      params.assetQuery(VIDEO),
-      params.assetQuery(CHART),
-      params.assetQuery(STAGE),
-      params.assetQuery(FONT),
-      params.assetQuery(UNKNOWN),
-    ]);
-
-    if (bytesToLoad.length == 0)
+    loadingStagesDone += 1;
+    if (params.onAssetsLoaded != null)
     {
-      trace('[LOADING] No other files to load.');
-      // Nothing to load!
-      loadingStagesDone += 1;
-      if (params.onAssetsLoaded != null)
-      {
-        trace('[LOADING] Queuing additional loading...');
-        params.onAssetsLoaded(this.onProgress, this.onFullyComplete);
-      }
-      else
-      {
-        trace('[LOADING] Queuing cleanup...');
-        this.onFullyComplete();
-      }
-      return;
+      params.onAssetsLoaded(this.onProgress, this.onFullyComplete);
     }
-
-    var future:Future<Array<Future<Bool>>> = Assets.cacheAllBytes(bytesToLoad);
-
-    future.onProgress(this.onProgress);
-    future.onError(this.onError);
-    future.onComplete((loadedBytes:Array<Future<Bool>>) ->
+    else
     {
-      if (transitionCancelled) return;
-      var success:Int = 0;
-      var error:Int = 0;
-      for (bytesFuture in loadedBytes)
-      {
-        if (bytesFuture.isError)
-        {
-          trace('[LOADING] Error loading files: ${bytesFuture.error}');
-          error++;
-        }
-        else if (!bytesFuture.isComplete)
-        {
-          trace('HUH? Asset loading is not complete...');
-        }
-        else
-        {
-          success++;
-        }
-      }
-
-      trace('[LOADING] Finished loading ${success}/${success + error} bytes.');
-
-      loadingStagesDone += 1;
-      if (params.onAssetsLoaded != null)
-      {
-        params.onAssetsLoaded(this.onProgress, this.onFullyComplete);
-      }
-      else
-      {
-        this.onFullyComplete();
-      }
-    });
+      this.onFullyComplete();
+    }
   }
 
   function onProgress(loaded:Int, total:Int):Void
   {
     if (transitionCancelled) return;
-    var numberOfStages:Int = 5; // Priority, Graphics, Sound, Text, Binary
-
-    // If you've completed 4/5 stages, and you're 25% done this stage, then we're 85% done.
+    final numberOfStages:Int = 3;
+    if (total <= 0) return;
     this.currentProgress = (loadingStagesDone / numberOfStages) + ((loaded / total) / numberOfStages);
     this.currentProgress = this.currentProgress.clamp(0.0, 1.0);
 
-    trace('[LOADING] Loaded ${loaded}/${total} [Stage $loadingStagesDone/$numberOfStages] (${currentProgress * 100}%)');
   }
 
   function onError(error:Any):Void
@@ -527,9 +391,6 @@ class LoadingState extends MusicBeatSubState
     switch (target)
     {
       case State(nextState):
-        #if cpp
-        MemoryUtil.collect(true);
-        #end
         schedulePostStatePurge();
         FlxG.switchState(nextState);
 

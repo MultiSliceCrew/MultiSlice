@@ -82,7 +82,7 @@ class StickerTransition extends FlxTransition
     var assets:Array<AssetPath> = [];
     assets.append(queryAssets(IMAGE, packId));
     assets.append(queryAssets(SOUND, packId));
-    assets = assets.distinct(AssetPath.equals);
+    assets = funkin.assets.Assets.uniquePaths(assets);
 
     var future:Future<Array<Future<Bool>>> = funkin.assets.Assets.cacheAll(assets, true);
     cachedPacks.set(packId, future);
