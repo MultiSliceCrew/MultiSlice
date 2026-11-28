@@ -53,17 +53,29 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: .haxelib
-        key: haxelib-v2-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
+        key: haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
         restore-keys: |
-          haxelib-v2-${{ inputs.platform }}-
+          haxelib-v3-${{ inputs.platform }}-
 
     - name: Install dependencies
       if: steps.cache-haxelib.outputs.cache-hit != 'true'
       shell: bash
       run: |
         git config --global advice.detachedHead false
+        jq -r '.dependencies[] | select(.type == "git") | [.name, .ref] | @tsv' hmm.json | tr -d '\r' | while IFS=$'\t' read -r name ref; do
+          folder=$(ls .haxelib 2>/dev/null | grep -ix "${name//./,}" | head -n 1)
+          [ -z "$folder" ] && continue
+          dir=".haxelib/$folder/git"
+          [ -e "$dir/.git" ] || continue
+          current=$(git -C "$dir" rev-parse HEAD 2>/dev/null || echo none)
+          [ "$current" = "$ref" ] && continue
+          echo "Updating $name from $current to $ref"
+          if ! (git -C "$dir" fetch --depth 1 origin "$ref" && git -C "$dir" checkout -f FETCH_HEAD && git -C "$dir" submodule update --init --recursive --depth 1); then
+            echo "Could not update $name, reinstalling it"
+            rm -rf ".haxelib/$folder"
+          fi
+        done
         haxelib --global run hmm install -q
-        haxelib --global run hmm reinstall -f -q
         cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
 
     - name: Save dependency cache
@@ -71,7 +83,7 @@ runs:
       uses: actions/cache/save@v4
       with:
         path: .haxelib
-        key: haxelib-v2-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
+        key: haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
 
     - name: Restore compile cache
       uses: actions/cache/restore@v4
