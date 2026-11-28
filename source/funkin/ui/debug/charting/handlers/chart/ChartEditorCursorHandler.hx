@@ -266,7 +266,7 @@ class ChartEditorCursorHandler
       }
       else
       {
-        if (!FlxG.keys.pressed.SHIFT)
+        if (!state.isBoxSelecting())
         {
           // Dragging playhead
           if (state.measureTicks != null && gridPlayheadScrollArea.containsXY(FlxG.mouse.viewX, FlxG.mouse.viewY) && !state.isCursorOverHaxeUI)
@@ -284,7 +284,7 @@ class ChartEditorCursorHandler
             state.notePreviewScrollAreaStartPos = FlxPoint.get(FlxG.mouse.viewX, FlxG.mouse.viewY);
           }
         }
-        else if (!state.isCursorOverHaxeUI && FlxG.keys.pressed.SHIFT)
+        else if (!state.isCursorOverHaxeUI && state.isBoxSelecting())
         {
           trace('Started selection box at (${FlxG.mouse.viewX}, ${FlxG.mouse.viewY})');
           state.selectionBoxStartPos = FlxPoint.get(FlxG.mouse.viewX, FlxG.mouse.viewY);
@@ -871,7 +871,7 @@ class ChartEditorCursorHandler
     }
     else
     {
-      if (FlxG.mouse.justPressed && !FlxG.keys.pressed.SHIFT)
+      if (FlxG.mouse.justPressed && !state.isBoxSelecting())
       {
         // Just clicked to place a note.
         if (!state.isCursorOverHaxeUI && overlapsGrid)

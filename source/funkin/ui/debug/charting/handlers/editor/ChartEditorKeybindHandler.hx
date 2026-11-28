@@ -46,7 +46,8 @@ class ChartEditorKeybindHandler
     #if mobile
     if (FlxG.mouse.justReleased)
     {
-      if (!ChartEditorCursorHandler.touchScrolling && !state.isCursorOverHaxeUI) ChartEditorCursorHandler.placeTouchPending(state);
+      if (!ChartEditorCursorHandler.touchScrolling && !state.isCursorOverHaxeUI && !funkin.util.TouchUtil.multiTouchSincePress())
+        ChartEditorCursorHandler.placeTouchPending(state);
       ChartEditorCursorHandler.touchPending = null;
       ChartEditorCursorHandler.touchScrolling = false;
     }
@@ -94,35 +95,42 @@ class ChartEditorKeybindHandler
     }
 
     #if mobile
-    if (FlxG.touches.list.length >= 2)
+    final activeTouches:Int = funkin.util.TouchUtil.touchCount;
+    if (activeTouches >= 2)
     {
-      var first = FlxG.touches.list[0];
-      var second = FlxG.touches.list[1];
-
+      touchPinchLocked = true;
+      touchVelocity = 0;
       ChartEditorCursorHandler.touchPending = null;
       ChartEditorCursorHandler.touchScrolling = true;
 
-      var distanceX:Float = first.viewX - second.viewX;
-      var distanceY:Float = first.viewY - second.viewY;
-      var distance:Float = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
-
-      if (touchPinchDistance < 0 || first.justPressed || second.justPressed)
+      final distance:Float = funkin.util.TouchUtil.pinchDistance();
+      if (distance >= 0)
       {
-        touchPinchDistance = distance;
+        if (touchPinchDistance < 0 || activeTouches != touchPinchCount)
+        {
+          touchPinchDistance = distance;
+        }
+        else if (Math.abs(distance - touchPinchDistance) >= TOUCH_PINCH_STEP)
+        {
+          state.zoomLevelIndex += distance > touchPinchDistance ? 1 : -1;
+          touchPinchDistance = distance;
+        }
       }
-      else if (Math.abs(distance - touchPinchDistance) >= TOUCH_PINCH_STEP)
-      {
-        state.zoomLevelIndex += distance > touchPinchDistance ? 1 : -1;
-        touchPinchDistance = distance;
-      }
+      touchPinchCount = activeTouches;
     }
     else
     {
       touchPinchDistance = -1;
+      touchPinchCount = 0;
+      if (activeTouches == 0) touchPinchLocked = false;
 
-      final touch = FlxG.touches.list.length == 1 ? FlxG.touches.list[0] : null;
+      final touch = activeTouches == 1 ? funkin.util.TouchUtil.touch : null;
       final canScroll:Bool = touch != null
         && touch.pressed
+        && !touch.justPressed
+        && !touchPinchLocked
+        && !state.touchBoxSelect
+        && state.selectionBoxStartPos == null
         && state.dragTargetNote == null
         && state.dragTargetEvent == null
         && state.currentPlaceNoteData == null
@@ -134,7 +142,20 @@ class ChartEditorKeybindHandler
         ChartEditorCursorHandler.touchScrolling = true;
         ChartEditorCursorHandler.touchPending = null;
         scrollAmount = -touch.deltaViewY * screenDirection;
+        final instantVelocity:Float = scrollAmount / Math.max(FlxG.elapsed, 0.001);
+        touchVelocity += (instantVelocity - touchVelocity) * TOUCH_VELOCITY_SMOOTHING;
+        touchVelocity = Math.max(-TOUCH_FLING_MAX, Math.min(TOUCH_FLING_MAX, touchVelocity));
         shouldPause = true;
+      }
+      else if (activeTouches == 0 && Math.abs(touchVelocity) > TOUCH_FLING_MIN)
+      {
+        scrollAmount = touchVelocity * FlxG.elapsed;
+        touchVelocity *= Math.pow(TOUCH_FLING_FRICTION, FlxG.elapsed * 60);
+        shouldPause = true;
+      }
+      else
+      {
+        touchVelocity = 0;
       }
     }
     #end
@@ -669,6 +690,20 @@ class ChartEditorKeybindHandler
   static final TOUCH_PINCH_STEP:Float = 90;
 
   static var touchPinchDistance:Float = -1;
+
+  static var touchPinchCount:Int = 0;
+
+  static var touchPinchLocked:Bool = false;
+
+  static var touchVelocity:Float = 0;
+
+  static final TOUCH_VELOCITY_SMOOTHING:Float = 0.35;
+
+  static final TOUCH_FLING_MIN:Float = 40;
+
+  static final TOUCH_FLING_MAX:Float = 6000;
+
+  static final TOUCH_FLING_FRICTION:Float = 0.92;
   #end
   static var lastZoomWheelTime:Float = 0;
 

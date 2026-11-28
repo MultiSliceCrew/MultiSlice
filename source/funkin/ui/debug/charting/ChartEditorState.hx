@@ -3428,6 +3428,10 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     });
 
     #if FEATURE_TOUCH_CONTROLS
+    funkin.ui.debug.charting.components.ChartEditorTouchToolbar.showToolbar(this);
+    #end
+
+    #if FEATURE_TOUCH_CONTROLS
     addBackButton(FlxG.width - 230, FlxG.height - 200, flixel.util.FlxColor.WHITE, function()
     {
       this.quitChartEditor(true);
@@ -3659,6 +3663,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     this.handleWaveformFilter(elapsed);
 
     this.handleCommandPalette();
+
+    if (FlxG.mouse.justReleased) funkin.ui.debug.charting.components.ChartEditorTouchToolbar.instance?.refreshInfo();
 
     this.handleFileKeybinds();
     this.handleViewKeybinds();
@@ -3950,11 +3956,21 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   function pressingControl():Bool
   {
+    if (touchMultiSelect) return true;
     #if mac
     return FlxG.keys.pressed.WINDOWS;
     #else
     return FlxG.keys.pressed.CONTROL;
     #end
+  }
+
+  public var touchMultiSelect:Bool = false;
+
+  public var touchBoxSelect:Bool = false;
+
+  function isBoxSelecting():Bool
+  {
+    return touchBoxSelect || FlxG.keys.pressed.SHIFT;
   }
 
   /**
@@ -4244,6 +4260,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     FlxG.signals.preStateSwitch.remove(restoreScaleMode);
     ChartEditorScaleMode.restore();
     ChartEditorCommandPalette.instance?.close();
+    funkin.ui.debug.charting.components.ChartEditorTouchToolbar.hideToolbar();
     funkin.util.plugins.VolumePlugin.ignoreWithControl = false;
     ChartEditorPlaytestHandler.clearPlaytestListener(this);
     super.destroy();
