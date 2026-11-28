@@ -519,7 +519,216 @@ class ModInstaller
    */
   static function runDownload(job:DownloadJob):Void
   {
-    var current:String = job.url;
+    final probe:Null<DownloadProbe> = probeDownload(job.url);
+
+    if (probe != null && probe.ranges && probe.size >= SEGMENT_MIN_SIZE)
+    {
+      if (runSegmentedDownload(job, probe)) return;
+      job.reset();
+    }
+
+    runSingleDownload(job, probe?.url ?? job.url);
+  }
+
+  static function probeDownload(url:String):Null<DownloadProbe>
+  {
+    var current:String = url;
+
+    for (hop in 0...MAX_REDIRECTS)
+    {
+      if (!isHostAllowed(current)) return null;
+
+      final http:DownloadHttp = new DownloadHttp(current);
+      http.headOnly = true;
+      http.setHeader('User-Agent', Constants.ONE_CLICK_USER_AGENT);
+      http.cnxTimeout = PROBE_TIMEOUT;
+
+      var status:Int = 0;
+      var failed:Bool = false;
+      http.onStatus = value -> status = value;
+      http.onError = _ -> failed = true;
+
+      try
+      {
+        http.customRequest(false, new haxe.io.BytesOutput(), null, 'HEAD');
+      }
+      catch (e:Dynamic)
+      {
+        return null;
+      }
+
+      if (failed) return null;
+
+      if (status >= 300 && status < 400)
+      {
+        final location:Null<String> = getResponseHeader(http, 'location');
+        if (location == null) return null;
+        current = location.startsWith('http') ? location : resolveRelative(current, location);
+        continue;
+      }
+
+      if (status < 200 || status >= 300) return null;
+
+      final size:Null<Int> = Std.parseInt(getResponseHeader(http, 'content-length') ?? '');
+      final ranges:Bool = (getResponseHeader(http, 'accept-ranges') ?? '').toLowerCase().indexOf('bytes') != -1;
+
+      return {
+        url: current,
+        size: size ?? 0,
+        ranges: ranges
+      };
+    }
+
+    return null;
+  }
+
+  static function runSegmentedDownload(job:DownloadJob, probe:DownloadProbe):Bool
+  {
+    final count:Int = Std.int(Math.max(2, Math.min(SEGMENT_COUNT, Math.ceil(probe.size / SEGMENT_MIN_SIZE))));
+    final segmentSize:Int = Math.ceil(probe.size / count);
+    final paths:Array<String> = [for (i in 0...count) '${job.tempPath}.${i}'];
+    final errors:Array<Null<String>> = [for (i in 0...count) null];
+    final lock:sys.thread.Lock = new sys.thread.Lock();
+    final mutex:sys.thread.Mutex = new sys.thread.Mutex();
+
+    job.setTotal(probe.size);
+    job.setLoaded(0);
+
+    for (i in 0...count)
+    {
+      final start:Int = i * segmentSize;
+      final end:Int = Std.int(Math.min(probe.size, start + segmentSize)) - 1;
+      sys.thread.Thread.create(function():Void
+      {
+        var error:Null<String> = null;
+        try
+        {
+          error = downloadSegment(job, probe.url, start, end, paths[i]);
+        }
+        catch (e:Dynamic)
+        {
+          error = Std.string(e);
+        }
+        mutex.acquire();
+        errors[i] = error;
+        mutex.release();
+        lock.release();
+      });
+    }
+
+    for (i in 0...count) lock.wait();
+
+    if (activeDownload != job)
+    {
+      for (path in paths) deleteTemp(path);
+      return true;
+    }
+
+    for (error in errors)
+    {
+      if (error != null)
+      {
+        trace('Segmented download failed, retrying as a single stream: ${error}');
+        for (path in paths) deleteTemp(path);
+        return false;
+      }
+    }
+
+    var written:Int = 0;
+    var digest:Null<String> = null;
+
+    try
+    {
+      final hash:Null<funkin.util.Md5Stream> = (job.md5 == null || job.md5 == '') ? null : new funkin.util.Md5Stream();
+      final output:sys.io.FileOutput = sys.io.File.write(job.tempPath, true);
+      final chunk:haxe.io.Bytes = haxe.io.Bytes.alloc(1024 * 1024);
+
+      for (path in paths)
+      {
+        final input:sys.io.FileInput = sys.io.File.read(path, true);
+        try
+        {
+          while (true)
+          {
+            final read:Int = input.readBytes(chunk, 0, chunk.length);
+            if (read <= 0) break;
+            output.writeFullBytes(chunk, 0, read);
+            if (hash != null) hash.update(chunk, 0, read);
+            written += read;
+          }
+        }
+        catch (e:haxe.io.Eof) {}
+        input.close();
+        deleteTemp(path);
+      }
+
+      output.close();
+      digest = hash?.digest();
+    }
+    catch (e:Dynamic)
+    {
+      trace('Failed to join the download segments: ${e}');
+      for (path in paths) deleteTemp(path);
+      deleteTemp(job.tempPath);
+      return false;
+    }
+
+    final problem:Null<String> = verify(job, written, digest);
+    if (problem != null)
+    {
+      trace('Segmented download did not verify, retrying as a single stream: ${problem}');
+      deleteTemp(job.tempPath);
+      return false;
+    }
+
+    job.succeed(job.tempPath);
+    return true;
+  }
+
+  static function downloadSegment(job:DownloadJob, url:String, start:Int, end:Int, path:String):Null<String>
+  {
+    for (attempt in 0...SEGMENT_RETRIES)
+    {
+      if (activeDownload != job) return null;
+
+      final http:DownloadHttp = new DownloadHttp(url);
+      http.setHeader('User-Agent', Constants.ONE_CLICK_USER_AGENT);
+      http.setHeader('Range', 'bytes=${start}-${end}');
+      http.cnxTimeout = DOWNLOAD_TIMEOUT;
+
+      var status:Int = 0;
+      var failure:Null<String> = null;
+      http.onStatus = value -> status = value;
+      http.onError = message -> failure = message;
+
+      final output:SegmentOutput = new SegmentOutput(job, path, end - start + 1);
+
+      try
+      {
+        http.customRequest(false, output);
+      }
+      catch (e:Dynamic)
+      {
+        failure = Std.string(e);
+      }
+
+      final written:Int = output.finish();
+
+      if (failure == null && status == 206 && written == end - start + 1) return null;
+
+      job.advance(-written);
+
+      if (failure == null && status != 206) return 'The server ignored the byte range (HTTP ${status}).';
+      if (failure == null) failure = 'Segment came back with ${written} of ${end - start + 1} bytes.';
+      if (attempt == SEGMENT_RETRIES - 1) return failure;
+    }
+
+    return 'Segment failed.';
+  }
+
+  static function runSingleDownload(job:DownloadJob, startUrl:String):Void
+  {
+    var current:String = startUrl;
 
     for (hop in 0...MAX_REDIRECTS)
     {
@@ -641,6 +850,10 @@ class ModInstaller
 
   static inline final MAX_REDIRECTS:Int = 5;
   static inline final DOWNLOAD_TIMEOUT:Float = 60;
+  static inline final PROBE_TIMEOUT:Float = 15;
+  static inline final SEGMENT_COUNT:Int = 4;
+  static inline final SEGMENT_MIN_SIZE:Int = 4 * 1024 * 1024;
+  static inline final SEGMENT_RETRIES:Int = 2;
   #end
 
   /**
@@ -1735,6 +1948,93 @@ private class DownloadOutput extends haxe.io.Output
   override public function close():Void
   {
     close2();
+  }
+}
+private typedef DownloadProbe =
+{
+  var url:String;
+  var size:Int;
+  var ranges:Bool;
+}
+
+private class SegmentOutput extends haxe.io.Output
+{
+  static inline final BUFFER_SIZE:Int = 512 * 1024;
+
+  final file:sys.io.FileOutput;
+  final job:DownloadJob;
+  final buffer:haxe.io.Bytes;
+  final expected:Int;
+  var buffered:Int = 0;
+  var written:Int = 0;
+  var closed:Bool = false;
+
+  public function new(job:DownloadJob, path:String, expected:Int)
+  {
+    this.job = job;
+    this.expected = expected;
+    this.buffer = haxe.io.Bytes.alloc(BUFFER_SIZE);
+    this.file = sys.io.File.write(path, true);
+  }
+
+  override public function prepare(nbytes:Int):Void
+  {
+    if (nbytes != expected) throw 'The server ignored the byte range.';
+  }
+
+  public function finish():Int
+  {
+    if (!closed)
+    {
+      closed = true;
+      try
+      {
+        flush();
+      }
+      catch (e:Dynamic) {}
+      try
+      {
+        file.close();
+      }
+      catch (e:Dynamic) {}
+    }
+    return written;
+  }
+
+  override public function writeByte(c:Int):Void
+  {
+    if (buffered == BUFFER_SIZE) flush();
+    buffer.set(buffered, c);
+    buffered++;
+  }
+
+  override public function writeBytes(s:haxe.io.Bytes, pos:Int, len:Int):Int
+  {
+    var offset:Int = 0;
+    while (offset < len)
+    {
+      if (buffered == BUFFER_SIZE) flush();
+      final count:Int = Std.int(Math.min(len - offset, BUFFER_SIZE - buffered));
+      buffer.blit(buffered, s, pos + offset, count);
+      buffered += count;
+      offset += count;
+    }
+    return len;
+  }
+
+  override public function flush():Void
+  {
+    if (buffered == 0) return;
+    final count:Int = buffered;
+    file.writeFullBytes(buffer, 0, count);
+    buffered = 0;
+    written += count;
+    job.advance(count);
+  }
+
+  override public function close():Void
+  {
+    finish();
   }
 }
 #else

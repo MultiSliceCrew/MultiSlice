@@ -9,7 +9,9 @@ import haxe.io.Eof;
  */
 class DownloadHttp extends haxe.Http
 {
-  static inline final READ_SIZE:Int = 64 * 1024;
+  static inline final READ_SIZE:Int = 256 * 1024;
+
+  public var headOnly:Bool = false;
 
   final buf:Bytes = Bytes.alloc(READ_SIZE);
   var pos:Int = 0;
@@ -65,6 +67,12 @@ class DownloadHttp extends haxe.Http
     }
 
     onStatus(status);
+
+    if (headOnly)
+    {
+      api.close();
+      return;
+    }
 
     if (chunked)
     {
