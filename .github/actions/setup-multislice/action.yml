@@ -77,7 +77,14 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}/.hxcpp_cache
-        key: hxcpp-v3-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-${{ github.run_id }}
+        key: hxcpp-v4-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-${{ github.run_id }}
         restore-keys: |
-          hxcpp-v3-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-
-          hxcpp-v3-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-
+          hxcpp-v4-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-
+          hxcpp-v4-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-
+
+    - name: Drop cached precompiled headers
+      shell: bash
+      run: |
+        if [ -d "${{ github.workspace }}/.hxcpp_cache" ]; then
+          find "${{ github.workspace }}/.hxcpp_cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
+        fi

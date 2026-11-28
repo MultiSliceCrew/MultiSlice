@@ -71,7 +71,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v3-windows-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+          key: hxcpp-v4-windows-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
 
   linux:
     name: Linux
@@ -135,7 +135,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v3-linux-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+          key: hxcpp-v4-linux-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
 
   android:
     name: Android
@@ -283,4 +283,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v3-android-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
+          key: hxcpp-v4-android-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
