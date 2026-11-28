@@ -122,6 +122,8 @@ class ChartEditorPreferencesHandler
     save.chartEditorPlayerVoiceVolume.value = state.preferencesVolumeVocalsPlayer.value / 100.0;
     save.chartEditorOpponentVoiceVolume.value = state.preferencesVolumeVocalsOpponent.value / 100.0;
     save.chartEditorPlaybackSpeed.value = state.menubarItemPlaybackSpeed.value / 100.0;
+
+    ChartEditorSessionHandler.saveSession(state);
   }
 
   /**

@@ -159,6 +159,18 @@ class ChartEditorTouchToolbar extends VBox
     refreshInfo();
   }
 
+  public function isCollapsed():Bool
+  {
+    return collapsed;
+  }
+
+  public function applySession(collapsedState:Bool):Void
+  {
+    setCollapsed(collapsedState);
+    if (multiButton != null) multiButton.text = editor.touchMultiSelect ? 'Multi: On' : 'Multi: Off';
+    if (boxButton != null) boxButton.text = editor.touchBoxSelect ? 'Box: On' : 'Box: Off';
+  }
+
   public function refreshInfo():Void
   {
     final selected:Int = editor.currentNoteSelection.length + editor.currentEventSelection.length;
@@ -168,7 +180,7 @@ class ChartEditorTouchToolbar extends VBox
   override function onReady():Void
   {
     super.onReady();
-    setCollapsed(false);
+    setCollapsed(collapsed);
   }
 
   function hasSelection():Bool

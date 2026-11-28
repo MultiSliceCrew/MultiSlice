@@ -1032,6 +1032,18 @@ class Save implements ConsoleClass implements ISerializable
    * @param modId The mod ID to store data for.
    * @param options The mod options object.
    */
+  public function getChartEditorSession():Dynamic
+  {
+    return data.optionsChartEditor?.editorSession;
+  }
+
+  public function setChartEditorSession(value:Dynamic):Void
+  {
+    if (data.optionsChartEditor == null) return;
+    data.optionsChartEditor.editorSession = value;
+    Save.system.flush();
+  }
+
   public function setModOptions(modId:String, options:Dynamic):Void
   {
     data.mods.modOptions.set(modId, options);
@@ -1892,6 +1904,8 @@ typedef SaveControlsData =
  */
 typedef SaveDataChartEditorOptions =
 {
+  var ?editorSession:Dynamic;
+
   /**
    * Whether the Chart Editor created a backup the last time it closed.
    * Prompt the user to load it, then set this back to `false`.

@@ -3435,6 +3435,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     funkin.ui.debug.charting.components.ChartEditorTouchToolbar.showToolbar(this);
     #end
 
+    funkin.ui.debug.charting.handlers.editor.ChartEditorSessionHandler.restoreSession(this);
+    FlxG.signals.focusLost.add(saveSessionOnFocusLost);
+
     #if FEATURE_TOUCH_CONTROLS
     addBackButton(FlxG.width - 230, FlxG.height - 200, flixel.util.FlxColor.WHITE, function()
     {
@@ -3968,6 +3971,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     #end
   }
 
+  function saveSessionOnFocusLost():Void
+  {
+    funkin.ui.debug.charting.handlers.editor.ChartEditorSessionHandler.saveSession(this);
+  }
+
   public var touchMultiSelect:Bool = false;
 
   public var touchBoxSelect:Bool = false;
@@ -4264,6 +4272,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     FlxG.signals.preStateSwitch.remove(restoreScaleMode);
     ChartEditorScaleMode.restore();
     ChartEditorCommandPalette.instance?.close();
+    FlxG.signals.focusLost.remove(saveSessionOnFocusLost);
     funkin.ui.debug.charting.components.ChartEditorTouchToolbar.hideToolbar();
     playerStageBackdrop?.destroy();
     playerStageBackdrop = null;
