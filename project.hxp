@@ -1631,6 +1631,8 @@ class Project extends HXProject
     // addHaxelib('lime'); // Game engine backend
     // addHaxelib('openfl'); // Game engine backend
 
+    addHaxelib('lime-addons'); // Faster builds and runtime performance helpers
+
     addHaxelib('flixel'); // Game engine
 
     addHaxelib('flixel-addons'); // Additional utilities for Flixel

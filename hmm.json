@@ -209,6 +209,12 @@
       "url": "https://github.com/FunkinCrew/lime"
     },
     {
+      "name": "lime-addons",
+      "type": "git",
+      "ref": "9c2efb273fea09803996dc88a0bda4be485cb31a",
+      "url": "https://github.com/BrenninhoTools/lime-addons"
+    },
+    {
       "name": "miniaudio",
       "type": "git",
       "ref": "d5038f104feb377d2ff2fc2fb3f96242f6dcfee0",
