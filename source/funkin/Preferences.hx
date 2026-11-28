@@ -129,6 +129,21 @@ class Preferences
     return value;
   }
 
+  public static var practiceMode(get, set):Bool;
+
+  static function get_practiceMode():Bool
+  {
+    return Save?.instance?.options?.practiceMode ?? false;
+  }
+
+  static function set_practiceMode(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.practiceMode = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var antiCrash(get, set):Bool;
 
   static function get_antiCrash():Bool

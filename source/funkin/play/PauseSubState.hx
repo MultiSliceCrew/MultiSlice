@@ -77,11 +77,6 @@ class PauseSubState extends MusicBeatSubState
       callback: switchMode.bind(_, Difficulty)
     },
     {
-      text: 'Enable Practice Mode',
-      callback: enablePracticeMode,
-      filter: () -> !(PlayState.instance?.isPracticeMode ?? false)
-    },
-    {
       text: 'Exit to Menu',
       callback: quitToMenu
     },
@@ -1244,18 +1239,6 @@ class PauseSubState extends MusicBeatSubState
     #else
     state.close();
     #end
-  }
-
-  /**
-   * Force the game into practice mode, then update the pause menu.
-   * @param state The current PauseSubState.
-   */
-  static function enablePracticeMode(state:PauseSubState):Void
-  {
-    if (PlayState.instance == null) return;
-
-    PlayState.instance.isPracticeMode = true;
-    state.regenerateMenu();
   }
 
   /**

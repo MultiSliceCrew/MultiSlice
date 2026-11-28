@@ -14,12 +14,15 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
 
   var busy:Bool = false;
 
+  var practiceItem:Null<TextMenuItem> = null;
+
   public function new()
   {
     super();
 
     add(items = new TextMenuList());
 
+    practiceItem = createItem(practiceLabel(), togglePracticeMode, true);
     createItem('SAVE GAME', saveGame);
     createItem('LOAD GAME', loadGame);
     createItem('EXIT', exit);
@@ -31,6 +34,22 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
     item.fireInstantly = fireInstantly;
     item.screenCenter(X);
     return item;
+  }
+
+  function practiceLabel():String
+  {
+    return 'PRACTICE MODE: ' + (Preferences.practiceMode ? 'ON' : 'OFF');
+  }
+
+  function togglePracticeMode():Void
+  {
+    if (busy) return;
+    Preferences.practiceMode = !Preferences.practiceMode;
+    if (practiceItem != null)
+    {
+      practiceItem.setItem(practiceLabel());
+      practiceItem.screenCenter(X);
+    }
   }
 
   function saveGame():Void

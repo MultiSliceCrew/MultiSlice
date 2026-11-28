@@ -160,6 +160,7 @@ class Save implements ConsoleClass implements ISerializable
         controlsScheme: FunkinHitboxControlSchemes.Arrows,
         autoPause: true,
         antiCrash: true,
+        practiceMode: false,
         vsyncMode: 'Off',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
@@ -1667,6 +1668,8 @@ typedef SaveDataOptions =
   var autoPause:Bool;
 
   var ?antiCrash:Bool;
+
+  var ?practiceMode:Bool;
 
   /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.

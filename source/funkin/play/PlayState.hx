@@ -909,7 +909,7 @@ class PlayState extends MusicBeatSubState
     previousDifficulty = currentDifficulty;
     if (params.targetVariation != null) currentVariation = params.targetVariation;
     if (params.targetInstrumental != null) currentInstrumental = params.targetInstrumental;
-    isPracticeMode = params.practiceMode ?? false;
+    isPracticeMode = (params.practiceMode ?? false) || Preferences.practiceMode;
     isBotPlayMode = params.botPlayMode ?? false;
     isPlaytestResults = params.playtestResults ?? false;
     isMinimalMode = params.minimalMode ?? false;
