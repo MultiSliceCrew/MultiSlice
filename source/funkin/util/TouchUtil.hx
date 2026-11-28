@@ -139,6 +139,8 @@ class TouchUtil
   {
     if (TouchUtil.touch == null || TouchUtil.touch.ticksDeltaSincePress > TAP_MAX_TICKS) return false;
 
+    if (multiTouchSincePress()) return false;
+
     #if mobile
     if (movedSincePress(TouchUtil.touch)) return false;
     #end
@@ -156,11 +158,134 @@ class TouchUtil
     return false;
   }
 
+  public static var touchCount(get, never):Int;
+
+  public static var isMultiTouch(get, never):Bool;
+
+  public static var frame(default, null):Int = 0;
+
+  static var initialized:Bool = false;
+
+  static var blockedTouches:Array<Int> = [];
+
+  static var mouseBlocked:Bool = false;
+
+  static var lastMultiTouchTicks:Float = -1;
+
+  public static function init():Void
+  {
+    if (initialized) return;
+    initialized = true;
+    FlxG.signals.preStateSwitch.add(blockActiveTouches);
+    FlxG.signals.preUpdate.add(onPreUpdate);
+    FlxG.signals.postUpdate.add(onPostUpdate);
+  }
+
+  public static function blockActiveTouches():Void
+  {
+    #if mobile
+    for (current in FlxG.touches.list)
+    {
+      if (current == null || !current.pressed) continue;
+      if (!blockedTouches.contains(current.touchPointID)) blockedTouches.push(current.touchPointID);
+    }
+    #else
+    if (FlxG.mouse.pressed) mouseBlocked = true;
+    #end
+  }
+
+  #if mobile
+  public static function isBlocked(current:Null<FlxTouch>):Bool
+  {
+    return current != null && blockedTouches.contains(current.touchPointID);
+  }
+  #end
+
+  static function onPreUpdate():Void
+  {
+    frame++;
+    if (touchCount > 1) lastMultiTouchTicks = FlxG.game.ticks;
+  }
+
+  static function onPostUpdate():Void
+  {
+    #if mobile
+    var i:Int = blockedTouches.length;
+    while (i-- > 0)
+    {
+      final current:Null<FlxTouch> = FlxG.touches.getByID(blockedTouches[i]);
+      if (current == null || !current.pressed) blockedTouches.splice(i, 1);
+    }
+    #else
+    if (mouseBlocked && !FlxG.mouse.pressed) mouseBlocked = false;
+    #end
+  }
+
+  public static function multiTouchSincePress():Bool
+  {
+    final current = touch;
+    if (current == null) return false;
+    #if mobile
+    return lastMultiTouchTicks >= current.justPressedTimeInTicks;
+    #else
+    return false;
+    #end
+  }
+
+  public static function isTap():Bool
+  {
+    final current = touch;
+    if (current == null || !current.justReleased) return false;
+    if (current.ticksDeltaSincePress > TAP_MAX_TICKS) return false;
+    if (multiTouchSincePress()) return false;
+    #if mobile
+    if (movedSincePress(current)) return false;
+    #end
+    return true;
+  }
+
+  public static function pinchDistance():Float
+  {
+    #if mobile
+    var first:Null<FlxTouch> = null;
+    var second:Null<FlxTouch> = null;
+    for (current in FlxG.touches.list)
+    {
+      if (current == null || !current.pressed || isBlocked(current)) continue;
+      if (first == null) first = current;
+      else
+      {
+        second = current;
+        break;
+      }
+    }
+    if (first == null || second == null) return -1;
+    final dx:Float = first.viewX - second.viewX;
+    final dy:Float = first.viewY - second.viewY;
+    return Math.sqrt(dx * dx + dy * dy);
+    #else
+    return -1;
+    #end
+  }
+
+  public static function dragDistance():Float
+  {
+    #if mobile
+    final current:Null<FlxTouch> = touch;
+    if (current == null) return 0;
+    final dx:Float = current.viewX - current.justPressedPosition.x;
+    final dy:Float = current.viewY - current.justPressedPosition.y;
+    return Math.sqrt(dx * dx + dy * dy);
+    #else
+    return 0;
+    #end
+  }
+
   public static function isHorizontalGesture():Bool
   {
     #if mobile
     final current:Null<FlxTouch> = touch;
-    if (current == null || !current.pressed) return false;
+    if (current == null || !current.pressed || isMultiTouch) return false;
     final distanceX:Float = Math.abs(current.viewX - current.justPressedPosition.x);
     final distanceY:Float = Math.abs(current.viewY - current.justPressedPosition.y);
     return distanceX > TAP_SLOP && distanceX > distanceY * 1.5;
@@ -173,7 +298,7 @@ class TouchUtil
   {
     #if mobile
     final current:Null<FlxTouch> = touch;
-    if (current == null || !current.pressed) return false;
+    if (current == null || !current.pressed || isMultiTouch) return false;
     final distanceX:Float = Math.abs(current.viewX - current.justPressedPosition.x);
     final distanceY:Float = Math.abs(current.viewY - current.justPressedPosition.y);
     return distanceY > TAP_SLOP && distanceY > distanceX * 1.5;
@@ -198,33 +323,74 @@ class TouchUtil
   // weird mix between "looks weird" and "looks neat" but i'll keep it for now -Zack
 
   @:noCompletion
-  static inline function get_justMoved():Bool return touch != null && touch.justMoved;
+  static function get_justMoved():Bool
+  {
+    final current = touch;
+    return current != null && !mouseBlocked && current.justMoved;
+  }
 
   @:noCompletion
-  static inline function get_pressed():Bool return touch != null && touch.pressed;
+  static function get_pressed():Bool
+  {
+    final current = touch;
+    return current != null && !mouseBlocked && current.pressed;
+  }
 
   @:noCompletion
-  static inline function get_justPressed():Bool return touch != null && touch.justPressed;
+  static function get_justPressed():Bool
+  {
+    final current = touch;
+    return current != null && !mouseBlocked && current.justPressed;
+  }
 
   @:noCompletion
-  static inline function get_justReleased():Bool return touch != null && touch.justReleased;
+  static function get_justReleased():Bool
+  {
+    final current = touch;
+    return current != null && !mouseBlocked && current.justReleased;
+  }
 
   @:noCompletion
-  static function get_released():Bool return touch != null && touch.released;
+  static function get_released():Bool
+  {
+    final current = touch;
+    return current != null && current.released;
+  }
+
+  @:noCompletion
+  static function get_touchCount():Int
+  {
+    #if mobile
+    var count:Int = 0;
+    for (current in FlxG.touches.list)
+    {
+      if (current != null && current.pressed && !isBlocked(current)) count++;
+    }
+    return count;
+    #else
+    return (FlxG.mouse.pressed && !mouseBlocked) ? 1 : 0;
+    #end
+  }
+
+  @:noCompletion
+  static function get_isMultiTouch():Bool
+  {
+    return touchCount > 1;
+  }
 
   #if mobile
   @:noCompletion
   static function get_touch():FlxTouch
   {
     var latest:Null<FlxTouch> = null;
-    for (touch in FlxG.touches.list)
+    for (current in FlxG.touches.list)
     {
-      if (touch == null) continue;
-      if (touch.justPressed || touch.justReleased) return touch;
-      if (latest == null || touch.justPressedTimeInTicks > latest.justPressedTimeInTicks) latest = touch;
+      if (current == null || isBlocked(current)) continue;
+      if (current.justPressed || current.justReleased) return current;
+      if (latest == null || current.justPressedTimeInTicks > latest.justPressedTimeInTicks) latest = current;
     }
 
-    return latest ?? FlxG.touches.getFirst();
+    return latest;
   }
   #else
   @:noCompletion

@@ -110,6 +110,8 @@ class InitState extends FlxState
 
       funkin.audio.CalibratedAudio.init();
 
+      funkin.util.TouchUtil.init();
+
       #if FEATURE_DEBUG_TRACY
       funkin.util.WindowUtil.initTracy();
       #end

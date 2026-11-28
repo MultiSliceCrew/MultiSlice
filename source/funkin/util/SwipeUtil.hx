@@ -105,6 +105,89 @@ class SwipeUtil
 
   static final MAX_SWIPE_DURATION:Float = 1.0;
 
+  static final AXIS_DOMINANCE:Float = 1.25;
+
+  static var swipeFrame:Int = -1;
+
+  static var trackedID:Int = -1;
+
+  static var anchorX:Float = 0;
+
+  static var anchorY:Float = 0;
+
+  static var movedUp:Bool = false;
+
+  static var movedDown:Bool = false;
+
+  static var movedLeft:Bool = false;
+
+  static var movedRight:Bool = false;
+
+  static function refreshSwipes():Void
+  {
+    if (swipeFrame == TouchUtil.frame) return;
+    swipeFrame = TouchUtil.frame;
+    movedUp = movedDown = movedLeft = movedRight = false;
+
+    #if FEATURE_TOUCH_CONTROLS
+    if (!TouchUtil.pressed || TouchUtil.isMultiTouch)
+    {
+      trackedID = -1;
+      return;
+    }
+
+    final current = TouchUtil.touch;
+    if (current == null)
+    {
+      trackedID = -1;
+      return;
+    }
+
+    #if mobile
+    final id:Int = current.touchPointID;
+    #else
+    final id:Int = 0;
+    #end
+
+    if (id != trackedID || current.justPressed)
+    {
+      trackedID = id;
+      anchorX = current.viewX;
+      anchorY = current.viewY;
+      return;
+    }
+
+    final deltaX:Float = current.viewX - anchorX;
+    final deltaY:Float = current.viewY - anchorY;
+    final absX:Float = Math.abs(deltaX);
+    final absY:Float = Math.abs(deltaY);
+    #if FLX_TOUCH
+    final thresholdX:Float = Math.max(FlxG.touches.swipeThreshold.x, MIN_SWIPE_DISTANCE);
+    final thresholdY:Float = Math.max(FlxG.touches.swipeThreshold.y, MIN_SWIPE_DISTANCE);
+    #else
+    final thresholdX:Float = DEFAULT_SWIPE_THRESHOLD;
+    final thresholdY:Float = DEFAULT_SWIPE_THRESHOLD;
+    #end
+
+    if (absY > thresholdY && absY > absX * AXIS_DOMINANCE)
+    {
+      if (deltaY > 0) movedUp = true;
+      else
+        movedDown = true;
+      anchorX = current.viewX;
+      anchorY = current.viewY;
+    }
+    else if (absX > thresholdX && absX > absY * AXIS_DOMINANCE)
+    {
+      if (deltaX > 0) movedLeft = true;
+      else
+        movedRight = true;
+      anchorX = current.viewX;
+      anchorY = current.viewY;
+    }
+    #end
+  }
+
   /**
    * Updates the swipe threshold based on the provided group.
    *
@@ -142,59 +225,31 @@ class SwipeUtil
   }
 
   @:noCompletion
-  static inline function get_swipeUp():Bool
+  static function get_swipeUp():Bool
   {
-    #if FEATURE_TOUCH_CONTROLS
-    #if mobile
-    return TouchUtil.touch?.justMovedUp ?? false;
-    #else
-    return FlxG.mouse.justMovedUp && FlxG.mouse.pressed;
-    #end
-    #else
-    return false;
-    #end
+    refreshSwipes();
+    return movedUp;
   }
 
   @:noCompletion
-  static inline function get_swipeRight():Bool
+  static function get_swipeRight():Bool
   {
-    #if FEATURE_TOUCH_CONTROLS
-    #if mobile
-    return TouchUtil.touch?.justMovedRight ?? false;
-    #else
-    return FlxG.mouse.justMovedRight && FlxG.mouse.pressed;
-    #end
-    #else
-    return false;
-    #end
+    refreshSwipes();
+    return movedRight;
   }
 
   @:noCompletion
-  static inline function get_swipeLeft():Bool
+  static function get_swipeLeft():Bool
   {
-    #if FEATURE_TOUCH_CONTROLS
-    #if mobile
-    return TouchUtil.touch?.justMovedLeft ?? false;
-    #else
-    return FlxG.mouse.justMovedLeft && FlxG.mouse.pressed;
-    #end
-    #else
-    return false;
-    #end
+    refreshSwipes();
+    return movedLeft;
   }
 
   @:noCompletion
-  static inline function get_swipeDown():Bool
+  static function get_swipeDown():Bool
   {
-    #if FEATURE_TOUCH_CONTROLS
-    #if mobile
-    return TouchUtil.touch?.justMovedDown ?? false;
-    #else
-    return FlxG.mouse.justMovedDown && FlxG.mouse.pressed;
-    #end
-    #else
-    return false;
-    #end
+    refreshSwipes();
+    return movedDown;
   }
 
   @:noCompletion
@@ -319,7 +374,13 @@ class SwipeUtil
     while (i-- > 0)
     {
       final swipe:FlxSwipe = FlxG.swipes[i];
-      if (swipe != null && swipe.duration <= MAX_SWIPE_DURATION) return swipe;
+      if (swipe == null || swipe.duration > MAX_SWIPE_DURATION) continue;
+      if (TouchUtil.multiTouchSincePress()) return null;
+      #if mobile
+      final owner = FlxG.touches.getByID(swipe.ID);
+      if (owner != null && TouchUtil.isBlocked(owner)) continue;
+      #end
+      return swipe;
     }
     return null;
   }
