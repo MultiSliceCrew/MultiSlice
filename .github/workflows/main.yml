@@ -1,3 +1,4 @@
+
 name: Build
 
 on:
@@ -54,10 +55,13 @@ jobs:
           profile: desktop
 
       - name: Populate .env
+        env:
+          API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
+          API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
         run: |
           touch .env
-          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
-          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+          echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
+          echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build windows -release -64 -DGITHUB_BUILD
@@ -69,6 +73,7 @@ jobs:
           name: MultiSlice-Windows
           path: export/release/windows/bin
           if-no-files-found: error
+          compression-level: 0
 
       - name: Save compile cache
         if: always()
@@ -115,10 +120,13 @@ jobs:
           profile: desktop
 
       - name: Populate .env
+        env:
+          API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
+          API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
         run: |
           touch .env
-          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
-          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+          echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
+          echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build linux -release -64 -DGITHUB_BUILD
@@ -133,6 +141,7 @@ jobs:
           name: MultiSlice-Linux
           path: MultiSlice-Linux.tar.gz
           if-no-files-found: error
+          compression-level: 0
 
       - name: Save compile cache
         if: always()
@@ -225,12 +234,14 @@ jobs:
 
       - name: Populate .env
         env:
+          API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
+          API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           touch .env
-          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
-          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+          echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
+          echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
           echo "KEYSTORE_PATH=$HOME/.android-ci-keystore/release.keystore" >> .env
           echo "KEYSTORE_ALIAS=${KEYSTORE_ALIAS:-funkin}" >> .env
           echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD:-android}" >> .env
@@ -258,12 +269,6 @@ jobs:
           restore-keys: |
             gradle-v2-android-
 
-      - name: Optimize Assets
-        uses: ./.github/actions/optimize-assets
-        with:
-          platform: android
-          profile: mobile
-
       - name: Restore ASTC cache
         uses: actions/cache@v4
         with:
@@ -272,6 +277,12 @@ jobs:
           restore-keys: |
             astc-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-
             astc-
+
+      - name: Optimize Assets
+        uses: ./.github/actions/optimize-assets
+        with:
+          platform: android
+          profile: mobile
 
       - name: Build
         run: haxelib run lime build android -release -arm64 -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
@@ -283,6 +294,7 @@ jobs:
           name: MultiSlice-Android
           path: export/release/android/bin/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+          compression-level: 0
 
       - name: Save compile cache
         if: always()
@@ -326,10 +338,13 @@ jobs:
           profile: desktop
 
       - name: Populate .env
+        env:
+          API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
+          API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
         run: |
           touch .env
-          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
-          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+          echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
+          echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build mac -release -DGITHUB_BUILD
@@ -350,6 +365,7 @@ jobs:
           name: MultiSlice-macOS
           path: MultiSlice-macOS.zip
           if-no-files-found: error
+          compression-level: 0
 
       - name: Save compile cache
         if: always()
@@ -398,10 +414,13 @@ jobs:
           profile: mobile
 
       - name: Populate .env
+        env:
+          API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
+          API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
         run: |
           touch .env
-          echo "API_NG_APP_ID=${{ secrets.API_NG_APP_ID }}" >> .env
-          echo "API_NG_ENC_KEY=${{ secrets.API_NG_ENC_KEY }}" >> .env
+          echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
+          echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
@@ -425,6 +444,7 @@ jobs:
           name: MultiSlice-iOS
           path: MultiSlice-iOS.ipa
           if-no-files-found: error
+          compression-level: 0
 
       - name: Save compile cache
         if: always()
