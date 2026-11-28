@@ -851,7 +851,41 @@ def optimize_xml(path, options):
     return size, True, ""
 
 
-JUNK_PATTERNS = ("*.pdn", "*.psd", "*.fla", "*.xcf", "*.kra", "*.ase", "*.aseprite", "*.sai", "*.clip", "Thumbs.db", ".DS_Store", "desktop.ini", "*.bak", "*.tmp")
+SHADER_EXTENSIONS = (".frag", ".vert", ".glsl")
+SHADER_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+SHADER_LINE_COMMENT = re.compile(r"//[^\n]*")
+
+
+def minify_shader(text):
+    text = SHADER_BLOCK_COMMENT.sub(lambda match: "\n" * match.group(0).count("\n"), text)
+    lines = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            lines.append(stripped)
+            continue
+        stripped = SHADER_LINE_COMMENT.sub("", stripped).strip()
+        if stripped:
+            lines.append(re.sub(r"[ \t]+", " ", stripped))
+    return "\n".join(lines) + "\n"
+
+
+def optimize_shader(path, options):
+    before = os.path.getsize(path)
+    with open(path, "r", encoding="utf-8-sig") as handle:
+        text = handle.read()
+    output = minify_shader(text)
+    size = len(output.encode("utf-8"))
+    if size >= before:
+        return before, False, ""
+    if not options.dry_run:
+        with open(path + ".tmp", "w", encoding="utf-8", newline="") as handle:
+            handle.write(output)
+        os.replace(path + ".tmp", path)
+    return size, True, ""
+
+
+JUNK_PATTERNS = ("*.pdn", "*.psd", "*.fla", "*.xcf", "*.kra", "*.ase", "*.aseprite", "*.sai", "*.clip", "*.blend", "*.blend1", "*.mtl.bak", "*.wav.asd", "*.reapeaks", "*.flp", "*.als", "Thumbs.db", ".DS_Store", "desktop.ini", "*.bak", "*.tmp", "*.orig", "*.swp", "*~")
 
 
 def remove_junk(roots, dry_run):
@@ -1106,6 +1140,8 @@ def kind_settings(kind, options):
         return f"audio:{VERSION}:{options.audio_quality}:{options.audio_mono}:{options.mono_threshold}:{options.audio_rate}"
     if kind == "json":
         return f"json:{VERSION}"
+    if kind == "shader":
+        return f"shader:{VERSION}"
     return settings_of(options)
 
 
@@ -1118,6 +1154,8 @@ def optimize_job(kind, path, options, grid):
         return run_single(kind, path, options, optimize_audio)
     if kind == "json":
         return run_single(kind, path, options, optimize_json)
+    if kind == "shader":
+        return run_single(kind, path, options, optimize_shader)
     return optimize(path, options, grid)
 
 
@@ -1309,8 +1347,21 @@ def main():
     parser.add_argument("--video-bitrate", type=int, default=2500, help="Video bitrate in kbps that a 1280x720 video may use before it is re-encoded")
     parser.add_argument("--video-width", type=int, default=1280, help="Biggest video width kept by --video")
     parser.add_argument("--video-height", type=int, default=720, help="Biggest video height kept by --video")
+    parser.add_argument("--shaders", action="store_true", help="Strip comments and blank space from GLSL shaders")
+    parser.add_argument("--profile", choices=["mobile", "desktop", "small"], help="Preset: mobile keeps textures mobile friendly, desktop allows bigger atlases, small trades a little quality for the smallest size")
     parser.add_argument("--verbose", action="store_true", help="Print every optimized file")
     options = parser.parse_args()
+
+    if options.profile:
+        options.spritemaps = options.trim = options.repack = True
+        options.json = options.shaders = options.remove_junk = True
+        if options.profile == "desktop":
+            options.atlas_limit = max(options.atlas_limit, 8192)
+            options.spritemap_limit = max(options.spritemap_limit, 8192)
+        if options.profile == "small":
+            options.best = True
+            options.quantize = True
+            options.min_psnr = min(options.min_psnr, 44.0)
 
     if options.fast:
         options.level, options.compression = 1, 6
@@ -1369,6 +1420,9 @@ def main():
             work += [("video", path) for path in collect_extension(options.paths, options.exclude, ".mp4")]
         else:
             print("ffmpeg was not found, skipping videos")
+    if options.shaders:
+        for extension in SHADER_EXTENSIONS:
+            work += [("shader", path) for path in collect_extension(options.paths, options.exclude, extension)]
     if options.json:
         sprite_xml = {os.path.splitext(path)[0] + ".xml" for kind, path in work if kind == "sprite"}
         work += [("xml", path) for path in collect_extension(options.paths, options.exclude, ".xml") if path not in sprite_xml]
