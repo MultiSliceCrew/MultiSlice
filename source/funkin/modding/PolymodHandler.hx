@@ -370,6 +370,7 @@ class PolymodHandler
       funkin.util.Constants,
       flixel.FlxG,
       funkin.modding.MultiSlice,
+      funkin.util.JsonUtil,
       funkin.Conductor,
       funkin.play.PlayState,
       funkin.graphics.FunkinSprite,

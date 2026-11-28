@@ -112,6 +112,7 @@ class SerializerUtil
    */
   public static function sanitizeJSON(data:String):String
   {
+    data = JsonUtil.clean(data);
     var startIndex:Int = -1;
     var closeChar:String = '';
     for (i => c in data)
