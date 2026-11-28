@@ -373,6 +373,12 @@ class Project extends HXProject
   static final FEATURE_GIFS:FeatureFlag = "FEATURE_GIFS";
 
   /**
+   * `-DFEATURE_LUA`
+   * If this flag is enabled, mods can use Lua (.lua) and Luau (.luau) scripts through hxlua.
+   */
+  static final FEATURE_LUA:FeatureFlag = "FEATURE_LUA";
+
+  /**
    * `-DFEATURE_GHOST_TAPPING`
    * If this flag is enabled, misses will not be counted when it is not the player's turn.
    * Misses are still counted when the player has notes to hit.
@@ -1036,6 +1042,8 @@ class Project extends HXProject
     FEATURE_MINIAUDIO.apply(this, isCPP());
 
     FEATURE_GIFS.apply(this, true);
+
+    FEATURE_LUA.apply(this, isCPP());
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
     FEATURE_NATIVE_CRASH_HANDLER.apply(this, isDesktop() && isCPP());
@@ -1690,6 +1698,11 @@ class Project extends HXProject
     if (FEATURE_GIFS.isEnabled(this))
     {
       addHaxelib('haxe-gifsupport'); // GIF decoding
+    }
+
+    if (FEATURE_LUA.isEnabled(this))
+    {
+      addHaxelib('hxlua'); // Lua scripting
     }
 
     if (FEATURE_FUNKVIS.isEnabled(this))

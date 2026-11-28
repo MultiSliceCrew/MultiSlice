@@ -90,6 +90,12 @@
       "url": "https://github.com/BrenninhoTools/haxe-gifsupport"
     },
     {
+      "name": "hxlua",
+      "type": "git",
+      "ref": "dab084bf87e6200c504125e5f780e71ffe95d50b",
+      "url": "https://github.com/MAJigsaw77/hxlua"
+    },
+    {
       "name": "format",
       "type": "haxelib",
       "version": "3.8.0"

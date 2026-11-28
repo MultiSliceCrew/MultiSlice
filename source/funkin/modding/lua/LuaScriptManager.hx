@@ -1,0 +1,241 @@
+package funkin.modding.lua;
+
+#if FEATURE_LUA
+import flixel.FlxBasic;
+import flixel.FlxCamera;
+import flixel.text.FlxText;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxColor;
+import flixel.util.FlxTimer;
+import funkin.graphics.FunkinSprite;
+import funkin.modding.events.ScriptEvent;
+import funkin.play.PlayState;
+
+class LuaScriptManager
+{
+  public static final EXTENSIONS:Array<String> = ['.lua', '.luau'];
+
+  public static var current(default, null):Null<LuaScriptManager> = null;
+
+  public final game:PlayState;
+
+  public final scripts:Array<LuaScript> = [];
+
+  public final sprites:Map<String, FunkinSprite> = [];
+
+  public final texts:Map<String, FlxText> = [];
+
+  public final tweens:Map<String, FlxTween> = [];
+
+  public final timers:Map<String, FlxTimer> = [];
+
+  static var messages:Array<FlxText> = [];
+
+  public function new(game:PlayState)
+  {
+    this.game = game;
+    current = this;
+    LuaScript.onError = (_, text) -> showMessage(text, FlxColor.RED);
+  }
+
+  public static function listScriptPaths(folders:Array<String>):Array<String>
+  {
+    final result:Array<String> = [];
+    final all:Array<String> = openfl.utils.Assets.list();
+    for (folder in folders)
+    {
+      final prefix:String = 'assets/' + (folder.endsWith('/') ? folder : folder + '/');
+      final found:Array<String> = [];
+      for (path in all)
+      {
+        if (!path.startsWith(prefix)) continue;
+        final rest:String = path.substr(prefix.length);
+        if (rest.indexOf('/') >= 0) continue;
+        final lower:String = path.toLowerCase();
+        if (!EXTENSIONS.exists(ext -> lower.endsWith(ext))) continue;
+        if (!found.contains(path) && !result.contains(path)) found.push(path);
+      }
+      found.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+      for (path in found) result.push(path);
+    }
+    return result;
+  }
+
+  public function loadForSong():Void
+  {
+    final songId:String = game.currentSong?.id ?? '';
+    final stageId:String = game.currentStageId;
+    final folders:Array<String> = ['scripts', 'data/scripts'];
+    if (songId != '')
+    {
+      folders.push('scripts/songs/$songId');
+      folders.push('data/songs/$songId');
+      folders.push('data/songs/$songId/scripts');
+    }
+    if (stageId != '')
+    {
+      folders.push('scripts/stages/$stageId');
+      folders.push('data/stages/$stageId');
+    }
+    for (path in listScriptPaths(folders)) load(path);
+  }
+
+  public function load(path:String):Null<LuaScript>
+  {
+    var source:Null<String> = null;
+    try
+    {
+      source = openfl.utils.Assets.getText(path);
+    }
+    catch (e:Dynamic)
+    {
+      source = null;
+    }
+    if (source == null) return null;
+    final script:LuaScript = new LuaScript(path, source, s -> LuaFunctions.register(s, this));
+    if (!script.closed) scripts.push(script);
+    return script;
+  }
+
+  public function setAll(name:String, value:Dynamic):Void
+  {
+    for (script in scripts) script.set(name, value);
+  }
+
+  public function callAll(name:String, ?args:Array<Dynamic>):Dynamic
+  {
+    var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
+    for (script in scripts.copy())
+    {
+      if (script.closed)
+      {
+        scripts.remove(script);
+        continue;
+      }
+      final value:Dynamic = script.call(name, args);
+      if (value == LuaScript.FUNCTION_STOP || value == false) result = LuaScript.FUNCTION_STOP;
+    }
+    return result;
+  }
+
+  public function onScriptEvent(event:ScriptEvent):Void
+  {
+    if (scripts.length == 0) return;
+    var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
+    switch (event.type)
+    {
+      case UPDATE:
+        final update:UpdateScriptEvent = cast event;
+        result = callAll('onUpdate', [update.elapsed]);
+      case SONG_BEAT_HIT:
+        final time:SongTimeScriptEvent = cast event;
+        setAll('curBeat', time.beat);
+        result = callAll('onBeatHit', [time.beat]);
+        if (time.beat % 4 == 0)
+        {
+          setAll('curSection', Std.int(time.beat / 4));
+          callAll('onSectionHit', [Std.int(time.beat / 4)]);
+        }
+      case SONG_STEP_HIT:
+        final time:SongTimeScriptEvent = cast event;
+        setAll('curStep', time.step);
+        result = callAll('onStepHit', [time.step]);
+      case NOTE_HIT:
+        final hit:HitNoteScriptEvent = cast event;
+        final note = hit.note;
+        if (note != null && note.noteData != null)
+        {
+          final args:Array<Dynamic> = [
+            note.noteData.getDirection(),
+            note.noteData.kind ?? '',
+            note.noteData.length > 0,
+            hit.judgement ?? ''
+          ];
+          result = note.noteData.getMustHitNote() ? callAll('goodNoteHit', args) : callAll('opponentNoteHit', args);
+        }
+      case NOTE_MISS:
+        final miss:NoteScriptEvent = cast event;
+        if (miss.note != null && miss.note.noteData != null) result = callAll('noteMiss', [miss.note.noteData.getDirection(), miss.note.noteData.kind ?? '']);
+      case NOTE_GHOST_MISS:
+        final ghost:GhostMissNoteScriptEvent = cast event;
+        result = callAll('noteMissPress', [(ghost.dir : Int)]);
+      case SONG_START:
+        result = callAll('onSongStart');
+      case SONG_END:
+        result = callAll('onEndSong');
+      case COUNTDOWN_START:
+        result = callAll('onCountdownStarted');
+      case COUNTDOWN_STEP:
+        final countdown:CountdownScriptEvent = cast event;
+        result = callAll('onCountdownTick', [Std.string(countdown.step)]);
+      case PAUSE:
+        result = callAll('onPause');
+      case RESUME:
+        result = callAll('onResume');
+      case GAME_OVER:
+        result = callAll('onGameOver');
+      case SONG_RETRY:
+        result = callAll('onRestart');
+      case SONG_EVENT:
+        final songEvent:SongEventScriptEvent = cast event;
+        final data = songEvent.eventData;
+        if (data != null) result = callAll('onEvent', [data.eventKind, data.value, data.time]);
+      default:
+    }
+    if (result == LuaScript.FUNCTION_STOP && event.cancelable) event.cancel();
+  }
+
+  public function getCamera(name:Null<String>):FlxCamera
+  {
+    return switch ((name ?? '').toLowerCase())
+    {
+      case 'hud' | 'camhud': game.camHUD;
+      case 'other' | 'camother' | 'cutscene' | 'camcutscene': game.camCutscene;
+      default: game.camGame;
+    };
+  }
+
+  public static function showMessage(text:String, color:FlxColor):Void
+  {
+    final state:Null<PlayState> = PlayState.instance;
+    if (state == null || state.camCutscene == null) return;
+    for (message in messages) message.y += 22;
+    final message:FlxText = new FlxText(10, 10, FlxG.width - 20, text, 16);
+    message.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 16, color, LEFT, OUTLINE, FlxColor.BLACK);
+    message.scrollFactor.set();
+    message.cameras = [state.camCutscene];
+    state.add(message);
+    messages.push(message);
+    FlxTween.tween(message, {alpha: 0}, 1.5, {
+      startDelay: 5,
+      onComplete: _ ->
+      {
+        messages.remove(message);
+        state.remove(message, true);
+        message.destroy();
+      }
+    });
+    while (messages.length > 12)
+    {
+      final old:FlxText = messages.shift();
+      state.remove(old, true);
+      old.destroy();
+    }
+  }
+
+  public function destroy():Void
+  {
+    callAll('onDestroy');
+    for (script in scripts) script.close();
+    scripts.resize(0);
+    for (tween in tweens) tween.cancel();
+    for (timer in timers) timer.cancel();
+    tweens.clear();
+    timers.clear();
+    sprites.clear();
+    texts.clear();
+    messages = [];
+    if (current == this) current = null;
+  }
+}
+#end

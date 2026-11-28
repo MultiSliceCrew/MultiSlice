@@ -219,6 +219,8 @@ class PolymodHandler
       // Parsing rules for various data formats.
       parseRules: buildParseRules(),
 
+      extensionMap: ['lua' => TEXT, 'luau' => TEXT],
+
       skipDependencyErrors: true,
 
       // We plan to parse hxc files LATER!

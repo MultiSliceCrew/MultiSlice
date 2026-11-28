@@ -1111,6 +1111,16 @@ class PlayState extends MusicBeatSubState
     // Call a script event to start the countdown.
     // Songs with cutscenes should call event.cancel().
     // As long as they call `PlayState.instance.startCountdown()` later, the countdown will start.
+    #if FEATURE_LUA
+    if (!isMinimalMode)
+    {
+      luaScripts = new funkin.modding.lua.LuaScriptManager(this);
+      luaScripts.loadForSong();
+      luaScripts.callAll('onCreate');
+      luaScripts.callAll('onCreatePost');
+    }
+    #end
+
     if (!playCustomCutscene('start', startCountdown)) startCountdown();
 
     // Create the pause button.
@@ -1580,6 +1590,10 @@ class PlayState extends MusicBeatSubState
     #if !mobile
     if (Preferences.autoPause) FlxG.autoPause = !mayPauseGame;
     #end
+
+    #if FEATURE_LUA
+    luaScripts?.callAll('onUpdatePost', [elapsed]);
+    #end
   }
 
   /**
@@ -1763,6 +1777,10 @@ class PlayState extends MusicBeatSubState
   {
     // ORDER: Module, Song, Events, Notes, Stage, Conversation, Characters
     // Modules should get the first chance to cancel the event.
+
+    #if FEATURE_LUA
+    luaScripts?.onScriptEvent(event);
+    #end
 
     // super.dispatchEvent(event) dispatches event to module scripts.
     super.dispatchEvent(event, false);
@@ -2165,6 +2183,11 @@ class PlayState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    #if FEATURE_LUA
+    luaScripts?.destroy();
+    luaScripts = null;
+    #end
+
     performCleanup();
 
     #if mobile
@@ -3772,6 +3795,10 @@ class PlayState extends MusicBeatSubState
    * @param elapsed Time elapsed since last game update.
    */
   public var customCutscene:Null<funkin.play.cutscene.custom.CutscenePlayer> = null;
+
+  #if FEATURE_LUA
+  public var luaScripts:Null<funkin.modding.lua.LuaScriptManager> = null;
+  #end
 
   var customEndCutscenePlayed:Bool = false;
 

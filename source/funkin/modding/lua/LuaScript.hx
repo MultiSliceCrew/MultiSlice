@@ -1,0 +1,323 @@
+package funkin.modding.lua;
+
+#if FEATURE_LUA
+import hxlua.Lua;
+import hxlua.LuaL;
+import hxlua.Types;
+
+using StringTools;
+
+class LuaScript
+{
+  public static inline final FUNCTION_CONTINUE:String = '__ms_continue';
+
+  public static inline final FUNCTION_STOP:String = '__ms_stop';
+
+  static final instances:Map<Int, LuaScript> = [];
+
+  static var nextId:Int = 1;
+
+  public static var onError:Null<(LuaScript, String) -> Void> = null;
+
+  public final id:Int;
+
+  public final path:String;
+
+  public final isLuau:Bool;
+
+  public var closed(default, null):Bool = false;
+
+  var state:Null<cpp.RawPointer<Lua_State>> = null;
+
+  final callbacks:Array<Array<Dynamic>->Dynamic> = [];
+
+  final callbackNames:Map<String, Int> = [];
+
+  public function new(path:String, source:String, ?setup:LuaScript->Void)
+  {
+    this.id = nextId++;
+    this.path = path;
+    this.isLuau = path.toLowerCase().endsWith('.luau');
+    instances.set(id, this);
+
+    state = LuaL.newstate();
+    LuaL.openlibs(state);
+
+    set('FUNCTION_CONTINUE', FUNCTION_CONTINUE);
+    set('FUNCTION_STOP', FUNCTION_STOP);
+    set('scriptName', path);
+    addCallback('print', args -> reportPrint(args));
+    addCallback('debugPrint', args -> reportPrint(args));
+    addCallback('close', function(_):Dynamic
+    {
+      close();
+      return null;
+    });
+
+    if (setup != null) setup(this);
+
+    if (isLuau && LuaL.dostring(state, LuauTranspiler.PRELUDE) != Lua.OK) popString();
+    final chunk:String = isLuau ? LuauTranspiler.convert(source) : source;
+    if (LuaL.loadbuffer(state, chunk, haxe.io.Bytes.ofString(chunk).length, '@' + path) != Lua.OK)
+    {
+      reportError('Could not load: ' + popString());
+      close();
+      return;
+    }
+    if (Lua.pcall(state, 0, 0, 0) != Lua.OK)
+    {
+      reportError('Error while running: ' + popString());
+      close();
+    }
+  }
+
+  public function addCallback(name:String, callback:Array<Dynamic>->Dynamic):Void
+  {
+    if (state == null) return;
+    var index:Null<Int> = callbackNames.get(name);
+    if (index == null)
+    {
+      index = callbacks.length;
+      callbacks.push(callback);
+      callbackNames.set(name, index);
+    }
+    else
+    {
+      callbacks[index] = callback;
+    }
+    Lua.pushnumber(state, index);
+    Lua.pushnumber(state, id);
+    Lua.pushcclosure(state, cpp.Function.fromStaticFunction(dispatch), 2);
+    Lua.setglobal(state, name);
+  }
+
+  static function dispatch(L:cpp.RawPointer<Lua_State>):Int
+  {
+    final index:Int = Std.int(Lua.tonumber(L, Lua.upvalueindex(1)));
+    final scriptId:Int = Std.int(Lua.tonumber(L, Lua.upvalueindex(2)));
+    final script:Null<LuaScript> = instances.get(scriptId);
+    if (script == null || script.closed) return 0;
+
+    final count:Int = Lua.gettop(L);
+    final args:Array<Dynamic> = [for (i in 0...count) toHaxe(L, i + 1, 0)];
+    var result:Dynamic = null;
+    try
+    {
+      result = script.callbacks[index](args);
+    }
+    catch (e:Dynamic)
+    {
+      final name:String = [for (key => value in script.callbackNames) if (value == index) key].join('');
+      script.reportError('$name: $e');
+      return 0;
+    }
+    if (script.closed) return 0;
+    pushValue(L, result, 0);
+    return 1;
+  }
+
+  public function set(name:String, value:Dynamic):Void
+  {
+    if (state == null) return;
+    pushValue(state, value, 0);
+    Lua.setglobal(state, name);
+  }
+
+  public function get(name:String):Dynamic
+  {
+    if (state == null) return null;
+    Lua.getglobal(state, name);
+    final result:Dynamic = toHaxe(state, -1, 0);
+    Lua.pop(state, 1);
+    return result;
+  }
+
+  public function exists(functionName:String):Bool
+  {
+    if (state == null) return false;
+    Lua.getglobal(state, functionName);
+    final result:Bool = Lua.type(state, -1) == Lua.TFUNCTION;
+    Lua.pop(state, 1);
+    return result;
+  }
+
+  public function call(functionName:String, ?args:Array<Dynamic>):Dynamic
+  {
+    if (state == null || closed) return FUNCTION_CONTINUE;
+    Lua.getglobal(state, functionName);
+    if (Lua.type(state, -1) != Lua.TFUNCTION)
+    {
+      Lua.pop(state, 1);
+      return FUNCTION_CONTINUE;
+    }
+    final list:Array<Dynamic> = args ?? [];
+    for (arg in list) pushValue(state, arg, 0);
+    if (Lua.pcall(state, list.length, 1, 0) != Lua.OK)
+    {
+      reportError('$functionName: ' + popString());
+      return FUNCTION_CONTINUE;
+    }
+    if (state == null) return FUNCTION_CONTINUE;
+    final result:Dynamic = toHaxe(state, -1, 0);
+    Lua.pop(state, 1);
+    if (result == null) return FUNCTION_CONTINUE;
+    return result;
+  }
+
+  function popString():String
+  {
+    if (state == null) return '';
+    final value:cpp.ConstCharStar = Lua.tostring(state, -1);
+    final result:String = value == null ? 'unknown error' : value.toString();
+    Lua.pop(state, 1);
+    return result;
+  }
+
+  function reportPrint(args:Array<Dynamic>):Dynamic
+  {
+    final text:String = [for (arg in args) Std.string(arg)].join('\t');
+    lime.utils.Log.info('[${haxe.io.Path.withoutDirectory(path)}] $text');
+    LuaScriptManager.showMessage(text, 0xFFFFFFFF);
+    return null;
+  }
+
+  public function reportError(message:String):Void
+  {
+    final text:String = '[${haxe.io.Path.withoutDirectory(path)}] $message';
+    lime.utils.Log.warn(text);
+    if (onError != null) onError(this, text);
+  }
+
+  public function close():Void
+  {
+    if (closed) return;
+    closed = true;
+    instances.remove(id);
+    final current = state;
+    state = null;
+    if (current != null) Lua.close(current);
+  }
+
+  static final MAX_DEPTH:Int = 8;
+
+  static function toHaxe(L:cpp.RawPointer<Lua_State>, index:Int, depth:Int):Dynamic
+  {
+    final type:Int = Lua.type(L, index);
+    if (type == Lua.TNIL || type == Lua.TNONE) return null;
+    if (type == Lua.TBOOLEAN) return Lua.toboolean(L, index) != 0;
+    if (type == Lua.TNUMBER)
+    {
+      final value:Float = Lua.tonumber(L, index);
+      if (Lua.isinteger(L, index) != 0 && Math.abs(value) < 2147483647) return Std.int(value);
+      return value;
+    }
+    if (type == Lua.TSTRING)
+    {
+      final value:cpp.ConstCharStar = Lua.tostring(L, index);
+      return value == null ? '' : value.toString();
+    }
+    if (type == Lua.TTABLE)
+    {
+      if (depth >= MAX_DEPTH) return null;
+      final absolute:Int = Lua.absindex(L, index);
+      final length:Int = LuaL.len(L, absolute);
+      var isArray:Bool = true;
+      var count:Int = 0;
+      Lua.pushnil(L);
+      while (Lua.next(L, absolute) != 0)
+      {
+        count++;
+        if (Lua.type(L, -2) != Lua.TNUMBER) isArray = false;
+        Lua.pop(L, 1);
+      }
+      if (isArray && count == length)
+      {
+        final array:Array<Dynamic> = [];
+        for (i in 1...length + 1)
+        {
+          Lua.rawgeti(L, absolute, i);
+          array.push(toHaxe(L, -1, depth + 1));
+          Lua.pop(L, 1);
+        }
+        return array;
+      }
+      final object:Dynamic = {};
+      Lua.pushnil(L);
+      while (Lua.next(L, absolute) != 0)
+      {
+        final keyType:Int = Lua.type(L, -2);
+        var key:String = '';
+        if (keyType == Lua.TSTRING) key = Lua.tostring(L, -2).toString();
+        else if (keyType == Lua.TNUMBER) key = Std.string(Lua.tonumber(L, -2));
+        if (key != '') Reflect.setField(object, key, toHaxe(L, -1, depth + 1));
+        Lua.pop(L, 1);
+      }
+      return object;
+    }
+    return null;
+  }
+
+  static function pushValue(L:cpp.RawPointer<Lua_State>, value:Dynamic, depth:Int):Void
+  {
+    if (value == null || depth > MAX_DEPTH)
+    {
+      Lua.pushnil(L);
+      return;
+    }
+    if (Std.isOfType(value, Bool))
+    {
+      Lua.pushboolean(L, value ? 1 : 0);
+      return;
+    }
+    if (Std.isOfType(value, Int))
+    {
+      final number:Int = value;
+      Lua.pushinteger(L, number);
+      return;
+    }
+    if (Std.isOfType(value, Float))
+    {
+      Lua.pushnumber(L, value);
+      return;
+    }
+    if (Std.isOfType(value, String))
+    {
+      Lua.pushstring(L, (value : String));
+      return;
+    }
+    if (Std.isOfType(value, Array))
+    {
+      final array:Array<Dynamic> = value;
+      Lua.createtable(L, array.length, 0);
+      for (i in 0...array.length)
+      {
+        pushValue(L, array[i], depth + 1);
+        Lua.rawseti(L, -2, i + 1);
+      }
+      return;
+    }
+    if (Std.isOfType(value, haxe.ds.StringMap))
+    {
+      final map:haxe.ds.StringMap<Dynamic> = value;
+      Lua.newtable(L);
+      for (key => item in map)
+      {
+        pushValue(L, item, depth + 1);
+        Lua.setfield(L, -2, key);
+      }
+      return;
+    }
+    if (Reflect.isObject(value) && Type.getClass(value) == null)
+    {
+      Lua.newtable(L);
+      for (field in Reflect.fields(value))
+      {
+        pushValue(L, Reflect.field(value, field), depth + 1);
+        Lua.setfield(L, -2, field);
+      }
+      return;
+    }
+    Lua.pushstring(L, Std.string(value));
+  }
+}
+#end
