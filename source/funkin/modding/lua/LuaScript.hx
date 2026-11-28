@@ -87,39 +87,14 @@ class LuaScript
     }
     Lua.pushnumber(state, index);
     Lua.pushnumber(state, id);
-    Lua.pushcclosure(state, cpp.Function.fromStaticFunction(dispatch), 2);
+    LuaNative.pushDispatcher(cpp.Pointer.fromRaw(state));
     Lua.setglobal(state, name);
-  }
-
-  static function dispatch(L:cpp.RawPointer<Lua_State>):Int
-  {
-    final index:Int = Std.int(Lua.tonumber(L, Lua.upvalueindex(1)));
-    final scriptId:Int = Std.int(Lua.tonumber(L, Lua.upvalueindex(2)));
-    final script:Null<LuaScript> = instances.get(scriptId);
-    if (script == null || script.closed) return 0;
-
-    final count:Int = Lua.gettop(L);
-    final args:Array<Dynamic> = [for (i in 0...count) toHaxe(L, i + 1, 0)];
-    var result:Dynamic = null;
-    try
-    {
-      result = script.callbacks[index](args);
-    }
-    catch (e:Dynamic)
-    {
-      final name:String = [for (key => value in script.callbackNames) if (value == index) key].join('');
-      script.reportError('$name: $e');
-      return 0;
-    }
-    if (script.closed) return 0;
-    pushValue(L, result, 0);
-    return 1;
   }
 
   public function set(name:String, value:Dynamic):Void
   {
     if (state == null) return;
-    pushValue(state, value, 0);
+    LuaNative.pushValue(cpp.Pointer.fromRaw(state), value, 0);
     Lua.setglobal(state, name);
   }
 
@@ -127,7 +102,7 @@ class LuaScript
   {
     if (state == null) return null;
     Lua.getglobal(state, name);
-    final result:Dynamic = toHaxe(state, -1, 0);
+    final result:Dynamic = LuaNative.toHaxe(cpp.Pointer.fromRaw(state), -1, 0);
     Lua.pop(state, 1);
     return result;
   }
@@ -151,14 +126,14 @@ class LuaScript
       return FUNCTION_CONTINUE;
     }
     final list:Array<Dynamic> = args ?? [];
-    for (arg in list) pushValue(state, arg, 0);
+    for (arg in list) LuaNative.pushValue(cpp.Pointer.fromRaw(state), arg, 0);
     if (Lua.pcall(state, list.length, 1, 0) != Lua.OK)
     {
       reportError('$functionName: ' + popString());
       return FUNCTION_CONTINUE;
     }
     if (state == null) return FUNCTION_CONTINUE;
-    final result:Dynamic = toHaxe(state, -1, 0);
+    final result:Dynamic = LuaNative.toHaxe(cpp.Pointer.fromRaw(state), -1, 0);
     Lua.pop(state, 1);
     if (result == null) return FUNCTION_CONTINUE;
     return result;
@@ -198,10 +173,49 @@ class LuaScript
     if (current != null) Lua.close(current);
   }
 
+}
+
+@:cppFileCode('static int __ms_lua_dispatch(lua_State *L) { return ::funkin::modding::lua::_LuaScript::LuaNative_obj::dispatch(::cpp::Pointer< lua_State >(L)); }')
+@:access(funkin.modding.lua.LuaScript)
+private class LuaNative
+{
+  public static function dispatch(ptr:cpp.Pointer<Lua_State>):Int
+  {
+    final L:cpp.RawPointer<Lua_State> = ptr.raw;
+    final index:Int = Std.int(Lua.tonumber(L, Lua.upvalueindex(1)));
+    final scriptId:Int = Std.int(Lua.tonumber(L, Lua.upvalueindex(2)));
+    final script:Null<LuaScript> = LuaScript.instances.get(scriptId);
+    if (script == null || script.closed) return 0;
+
+    final count:Int = Lua.gettop(L);
+    final args:Array<Dynamic> = [for (i in 0...count) LuaNative.toHaxe(ptr, i + 1, 0)];
+    var result:Dynamic = null;
+    try
+    {
+      result = script.callbacks[index](args);
+    }
+    catch (e:Dynamic)
+    {
+      final name:String = [for (key => value in script.callbackNames) if (value == index) key].join('');
+      script.reportError('$name: $e');
+      return 0;
+    }
+    if (script.closed) return 0;
+    LuaNative.pushValue(ptr, result, 0);
+    return 1;
+  }
+
+  public static function pushDispatcher(ptr:cpp.Pointer<Lua_State>):Void
+  {
+    final L:cpp.RawPointer<Lua_State> = ptr.raw;
+    untyped __cpp__('lua_pushcclosure({0}, __ms_lua_dispatch, 2)', L);
+  }
+
   static final MAX_DEPTH:Int = 8;
 
-  static function toHaxe(L:cpp.RawPointer<Lua_State>, index:Int, depth:Int):Dynamic
+  public static function toHaxe(ptr:cpp.Pointer<Lua_State>, index:Int, depth:Int):Dynamic
   {
+    final L:cpp.RawPointer<Lua_State> = ptr.raw;
     final type:Int = Lua.type(L, index);
     if (type == Lua.TNIL || type == Lua.TNONE) return null;
     if (type == Lua.TBOOLEAN) return Lua.toboolean(L, index) != 0;
@@ -236,7 +250,7 @@ class LuaScript
         for (i in 1...length + 1)
         {
           Lua.rawgeti(L, absolute, i);
-          array.push(toHaxe(L, -1, depth + 1));
+          array.push(LuaNative.toHaxe(ptr, -1, depth + 1));
           Lua.pop(L, 1);
         }
         return array;
@@ -249,7 +263,7 @@ class LuaScript
         var key:String = '';
         if (keyType == Lua.TSTRING) key = Lua.tostring(L, -2).toString();
         else if (keyType == Lua.TNUMBER) key = Std.string(Lua.tonumber(L, -2));
-        if (key != '') Reflect.setField(object, key, toHaxe(L, -1, depth + 1));
+        if (key != '') Reflect.setField(object, key, LuaNative.toHaxe(ptr, -1, depth + 1));
         Lua.pop(L, 1);
       }
       return object;
@@ -257,8 +271,9 @@ class LuaScript
     return null;
   }
 
-  static function pushValue(L:cpp.RawPointer<Lua_State>, value:Dynamic, depth:Int):Void
+  public static function pushValue(ptr:cpp.Pointer<Lua_State>, value:Dynamic, depth:Int):Void
   {
+    final L:cpp.RawPointer<Lua_State> = ptr.raw;
     if (value == null || depth > MAX_DEPTH)
     {
       Lua.pushnil(L);
@@ -291,7 +306,7 @@ class LuaScript
       Lua.createtable(L, array.length, 0);
       for (i in 0...array.length)
       {
-        pushValue(L, array[i], depth + 1);
+        LuaNative.pushValue(ptr, array[i], depth + 1);
         Lua.rawseti(L, -2, i + 1);
       }
       return;
@@ -302,7 +317,7 @@ class LuaScript
       Lua.newtable(L);
       for (key => item in map)
       {
-        pushValue(L, item, depth + 1);
+        LuaNative.pushValue(ptr, item, depth + 1);
         Lua.setfield(L, -2, key);
       }
       return;
@@ -312,7 +327,7 @@ class LuaScript
       Lua.newtable(L);
       for (field in Reflect.fields(value))
       {
-        pushValue(L, Reflect.field(value, field), depth + 1);
+        LuaNative.pushValue(ptr, Reflect.field(value, field), depth + 1);
         Lua.setfield(L, -2, field);
       }
       return;
