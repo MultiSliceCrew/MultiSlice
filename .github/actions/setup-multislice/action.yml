@@ -27,13 +27,6 @@ runs:
         echo "lime=$(jq -r '.dependencies[] | select(.name == "lime") | .ref' hmm.json)" >> "$GITHUB_OUTPUT"
         echo "hxcpp=$(jq -r '.dependencies[] | select(.name == "hxcpp") | .ref' hmm.json)" >> "$GITHUB_OUTPUT"
 
-    - name: Configure compiler threads
-      shell: bash
-      run: |
-        threads="${NUMBER_OF_PROCESSORS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
-        echo "HXCPP_COMPILE_THREADS=$threads" >> "$GITHUB_ENV"
-        echo "HXCPP_CACHE_MB=3072" >> "$GITHUB_ENV"
-
     - name: Setup Haxe
       uses: krdlab/setup-haxe@v2
       with:
@@ -98,21 +91,9 @@ runs:
         done || true
 
     - name: Restore compile cache
-      uses: actions/cache/restore@v4
+      uses: BrenninhoTools/lime-addons/actions/restore@main
       with:
+        key: multislice-${{ inputs.platform }}
+        version: ${{ steps.refs.outputs.hxcpp }}
         path: ${{ github.workspace }}/.hxcpp_cache
-        key: hxcpp-v5-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-${{ github.run_id }}
-        restore-keys: |
-          hxcpp-v5-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-
-          hxcpp-v5-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-
-
-    - name: Drop cached precompiled headers
-      shell: bash
-      run: |
-        cache="${{ github.workspace }}/.hxcpp_cache"
-        if [ -d "$cache" ]; then
-          find "$cache" -type f \( -name "*.pch" -o -name "*.gch" \) -delete
-          echo "HXCPP_CACHE_SNAPSHOT=$(find "$cache" -type f | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
-        else
-          echo "HXCPP_CACHE_SNAPSHOT=0" >> "$GITHUB_ENV"
-        fi
+        size-mb: '3072'
