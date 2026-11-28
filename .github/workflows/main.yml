@@ -13,7 +13,7 @@ env:
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
   HXCPP_CACHE_MB: 4096
   HXCPP_COMPILE_THREADS: 4
-  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev
+  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev
 
 jobs:
   windows:
@@ -52,7 +52,7 @@ jobs:
 
       - name: Build
         run: haxelib run lime build windows -release -64 -DGITHUB_BUILD
-        timeout-minutes: 120
+        timeout-minutes: 300
 
       - name: Upload build
         uses: actions/upload-artifact@v4
@@ -106,7 +106,7 @@ jobs:
 
       - name: Build
         run: haxelib run lime build linux -release -64 -DGITHUB_BUILD
-        timeout-minutes: 120
+        timeout-minutes: 300
 
       - name: Package build
         run: tar -czf MultiSlice-Linux.tar.gz -C export/release/linux/bin .
@@ -262,7 +262,7 @@ jobs:
 
       - name: Build
         run: haxelib run lime build android -release -arm64 -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
-        timeout-minutes: 120
+        timeout-minutes: 300
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
