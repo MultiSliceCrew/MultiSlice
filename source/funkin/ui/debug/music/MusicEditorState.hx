@@ -386,7 +386,10 @@ class MusicEditorState extends UIState
     timeChangeList.height = 120;
     timeChangeList.onChange = _ ->
     {
-      if (!syncing) selectTimeChange(timeChangeList.selectedIndex);
+      if (syncing) return;
+      final index:Int = timeChangeList.selectedIndex;
+      if (index == selectedChange) return;
+      haxe.ui.Toolkit.callLater(() -> selectTimeChange(index, true));
     };
     panel.addComponent(timeChangeList);
 
@@ -855,14 +858,14 @@ class MusicEditorState extends UIState
     selectTimeChange(Std.int(Math.min(select, meta.timeChanges.length - 1)));
   }
 
-  function selectTimeChange(index:Int):Void
+  function selectTimeChange(index:Int, fromList:Bool = false):Void
   {
     final meta:Null<SongMetadata> = metadata;
     if (meta == null || index < 0 || index >= meta.timeChanges.length) return;
     selectedChange = index;
     final change:SongTimeChange = meta.timeChanges[index];
     syncing = true;
-    timeChangeList.selectedIndex = index;
+    if (!fromList && timeChangeList.selectedIndex != index) timeChangeList.selectedIndex = index;
     changeTimeStepper.pos = change.timeStamp;
     changeBpmStepper.pos = change.bpm;
     changeNumStepper.pos = change.timeSignatureNum;

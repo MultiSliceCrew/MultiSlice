@@ -335,8 +335,13 @@ class CutsceneEditorState extends UIState
     eventList.onChange = _ ->
     {
       if (syncing) return;
-      selectEvent(eventList.selectedIndex);
-      goToSelectedEvent();
+      final index:Int = eventList.selectedIndex;
+      if (index == selectedEventIndex) return;
+      haxe.ui.Toolkit.callLater(() ->
+      {
+        selectEvent(index);
+        goToSelectedEvent();
+      });
     };
     panel.addComponent(eventList);
 
@@ -855,7 +860,7 @@ class CutsceneEditorState extends UIState
     selectedEventIndex = index;
     final event:Null<CutsceneEventData> = getSelectedEvent();
     syncing = true;
-    eventList.selectedIndex = index;
+    if (eventList.selectedIndex != index) eventList.selectedIndex = index;
     if (event != null)
     {
       timeStepper.pos = event.time;

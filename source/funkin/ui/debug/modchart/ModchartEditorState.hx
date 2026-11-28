@@ -341,7 +341,9 @@ class ModchartEditorState extends UIState
     eventList.onChange = function(_:UIEvent):Void
     {
       if (syncing) return;
-      selectEvent(eventList.selectedIndex);
+      final index:Int = eventList.selectedIndex;
+      if (index == selectedEventIndex) return;
+      haxe.ui.Toolkit.callLater(() -> selectEvent(index));
     };
     panel.addComponent(eventList);
 
@@ -1196,7 +1198,7 @@ class ModchartEditorState extends UIState
     selectedEventIndex = index;
     final event:Null<ModchartEventData> = getSelectedEvent();
     syncing = true;
-    eventList.selectedIndex = index;
+    if (eventList.selectedIndex != index) eventList.selectedIndex = index;
     if (event != null)
     {
       beatStepper.pos = event.beat;

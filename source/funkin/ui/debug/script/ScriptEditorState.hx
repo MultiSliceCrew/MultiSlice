@@ -132,7 +132,10 @@ class ScriptEditorState extends UIState
     fileList.onChange = _ ->
     {
       final index:Int = fileList.selectedIndex;
-      if (index >= 0 && index < visibleScripts.length) openAsset(visibleScripts[index]);
+      if (index < 0 || index >= visibleScripts.length) return;
+      final id:String = visibleScripts[index];
+      if (id == assetId) return;
+      haxe.ui.Toolkit.callLater(() -> openAsset(id));
     };
     panel.addComponent(fileList);
 
@@ -149,7 +152,7 @@ class ScriptEditorState extends UIState
     panel.addComponent(EditorUI.button('Create from Template', newFromTemplate));
 
     panel.addComponent(EditorUI.title('Shortcuts'));
-    panel.addComponent(EditorUI.wrapLabel('Ctrl+S save, Ctrl+Shift+S save as, F5 check, F6 run Lua, Ctrl+F find next, Ctrl+G go to line, Esc leave the editor (when not typing).'));
+    panel.addComponent(EditorUI.wrapLabel('Ctrl+S save, Ctrl+Shift+S save as, F7 check, F8 run Lua, Ctrl+F find next, Ctrl+G go to line, Esc leave the editor (when not typing).'));
   }
 
   function buildEditor():Void
@@ -743,8 +746,8 @@ class ScriptEditorState extends UIState
     }
     if (control && FlxG.keys.justPressed.F) findNext();
     if (control && FlxG.keys.justPressed.G) goToLine();
-    if (FlxG.keys.justPressed.F5) checkSyntax();
-    if (FlxG.keys.justPressed.F6) runLua();
+    if (FlxG.keys.justPressed.F7) checkSyntax();
+    if (FlxG.keys.justPressed.F8) runLua();
     if (!typing && FlxG.keys.justPressed.ESCAPE) exitEditor();
     #if android
     if (FlxG.android.justReleased.BACK) exitEditor();

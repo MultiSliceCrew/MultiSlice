@@ -77,6 +77,7 @@ class AntiCrash
       recoveredCount++;
 
       stopAudio();
+      resetUIValidation();
       closeSubStates();
       switchToSafeState(stateName);
       showNotice('Anti-Crash: an error was caught in ${shortName(stateName)}.\nThe game recovered and a log was saved.');
@@ -134,6 +135,24 @@ class AntiCrash
   static function isFallbackState(name:String):Bool
   {
     return name == 'funkin.ui.mainmenu.MainMenuState' || name == 'funkin.ui.title.TitleState' || name == 'funkin.InitState';
+  }
+
+  static function resetUIValidation():Void
+  {
+    #if FEATURE_HAXEUI
+    try
+    {
+      final manager = haxe.ui.validation.ValidationManager.instance;
+      manager.dispose();
+      @:privateAccess
+      {
+        manager.isValidating = false;
+        manager.isPending = false;
+        manager._displayQueue.splice(0, manager._displayQueue.length);
+      }
+    }
+    catch (e:Dynamic) {}
+    #end
   }
 
   static function stopAudio():Void
