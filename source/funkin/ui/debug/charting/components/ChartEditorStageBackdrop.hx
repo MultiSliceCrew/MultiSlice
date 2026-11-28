@@ -28,6 +28,8 @@ class ChartEditorStageBackdrop
 
   public var enabled:Bool = true;
 
+  public var cameraZoom(default, null):Float = 1.0;
+
   public function new(stageId:String, characterType:CharacterType)
   {
     this.stageId = stageId;
@@ -47,6 +49,8 @@ class ChartEditorStageBackdrop
       data = null;
     }
     if (data == null) return;
+
+    cameraZoom = (data.cameraZoom == null || data.cameraZoom <= 0) ? 1.0 : data.cameraZoom;
 
     characterData = switch (characterType)
     {
@@ -72,6 +76,8 @@ class ChartEditorStageBackdrop
     final isSolidColor:Bool = assetPath.startsWith('#');
     final isGif:Bool = dataProp.animType == 'gif' || assetPath.toLowerCase().endsWith('.gif');
     if (isGif || dataProp.animType == 'animateatlas') return null;
+    final blendName:String = (dataProp.blend ?? '').toLowerCase();
+    if (blendName != '' && blendName != 'normal') return null;
 
     final sprite:FunkinSprite = new FunkinSprite();
     try
@@ -176,20 +182,19 @@ class ChartEditorStageBackdrop
     final scrollX:Float = focusX - FlxG.width / 2;
     final scrollY:Float = focusY - FlxG.height / 2;
 
-    final scale:Float = haxe.ui.Toolkit.scale;
-    final area = player.parentComponent ?? player;
-    @:privateAccess clip.set(area.cachedScreenX, area.cachedScreenY, area.width * scale, area.height * scale);
+    clip.copyFrom(player.clipArea);
+    final zoom:Float = player.getEffectiveZoom();
 
     final characterZ:Int = characterData.zIndex;
 
     for (prop in props)
     {
       if (behind != (prop.zIndex <= characterZ)) continue;
-      drawProp(prop.sprite, player, k, previewFeetX, previewFeetY, worldFeetX, worldFeetY, scrollX, scrollY);
+      drawProp(prop.sprite, player, k, zoom, previewFeetX, previewFeetY, worldFeetX, worldFeetY, scrollX, scrollY);
     }
   }
 
-  function drawProp(sprite:FunkinSprite, player:CharacterPlayer, k:Float, previewFeetX:Float, previewFeetY:Float, worldFeetX:Float, worldFeetY:Float,
+  function drawProp(sprite:FunkinSprite, player:CharacterPlayer, k:Float, zoom:Float, previewFeetX:Float, previewFeetY:Float, worldFeetX:Float, worldFeetY:Float,
       scrollX:Float, scrollY:Float):Void
   {
     final oldX:Float = sprite.x;
@@ -202,10 +207,12 @@ class ChartEditorStageBackdrop
     final worldLeft:Float = oldX - sprite.offset.x + sprite.origin.x * (1 - oldScaleX) + scrollX * (1 - oldScrollX);
     final worldTop:Float = oldY - sprite.offset.y + sprite.origin.y * (1 - oldScaleY) + scrollY * (1 - oldScrollY);
 
-    final newScaleX:Float = oldScaleX * k;
-    final newScaleY:Float = oldScaleY * k;
-    final previewLeft:Float = previewFeetX + (worldLeft - worldFeetX) * k;
-    final previewTop:Float = previewFeetY + (worldTop - worldFeetY) * k;
+    final centerX:Float = clip.x + clip.width / 2;
+    final centerY:Float = clip.y + clip.height / 2;
+    final newScaleX:Float = oldScaleX * k * zoom;
+    final newScaleY:Float = oldScaleY * k * zoom;
+    final previewLeft:Float = centerX + (previewFeetX + (worldLeft - worldFeetX) * k - centerX) * zoom;
+    final previewTop:Float = centerY + (previewFeetY + (worldTop - worldFeetY) * k - centerY) * zoom;
     final previewWidth:Float = sprite.frameWidth * Math.abs(newScaleX);
     final previewHeight:Float = sprite.frameHeight * Math.abs(newScaleY);
 
@@ -217,7 +224,7 @@ class ChartEditorStageBackdrop
     sprite.y = previewTop + sprite.offset.y - sprite.origin.y * (1 - newScaleY);
     sprite.cameras = player.character.cameras;
 
-    if (sprite.angle == 0 && newScaleX != 0 && newScaleY != 0)
+    if (sprite.angle == 0 && newScaleX != 0 && newScaleY != 0 && !usesRenderTexture(sprite))
     {
       final localLeft:Float = Math.max(0, (clip.left - previewLeft) / Math.abs(newScaleX));
       final localTop:Float = Math.max(0, (clip.top - previewTop) / Math.abs(newScaleY));
@@ -240,6 +247,13 @@ class ChartEditorStageBackdrop
     }
 
     restore(sprite, oldX, oldY, oldScaleX, oldScaleY, oldScrollX, oldScrollY);
+  }
+
+  static function usesRenderTexture(sprite:FunkinSprite):Bool
+  {
+    if (sprite.blend != null && sprite.blend != openfl.display.BlendMode.NORMAL) return true;
+    if (sprite.shader != null) return true;
+    @:privateAccess return sprite.checkRenderTexture();
   }
 
   function restore(sprite:FunkinSprite, x:Float, y:Float, scaleX:Float, scaleY:Float, scrollX:Float, scrollY:Float):Void
