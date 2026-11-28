@@ -913,9 +913,10 @@ class PolymodHandler
     final cacheKey:String = includeIncompatible ? 'all' : 'compatible';
     final signature:Null<String> = buildScanSignature();
 
-    if (!force && signature != null && signature == scanSignature && scanCache.exists(cacheKey))
+    final cached:Null<Array<ModMetadata>> = scanCache.get(cacheKey);
+    if (!force && signature != null && signature == scanSignature && cached != null)
     {
-      return scanCache.get(cacheKey).copy();
+      return cached.copy();
     }
 
     final previousSignature:Null<String> = scanSignature;

@@ -63,6 +63,7 @@ runs:
       run: |
         git config --global advice.detachedHead false
         haxelib --global run hmm install -q
+        haxelib --global run hmm reinstall -f -q
         cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
 
     - name: Save dependency cache
