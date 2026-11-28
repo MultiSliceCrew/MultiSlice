@@ -63,7 +63,7 @@ runs:
       run: |
         git config --global advice.detachedHead false
         jq -r '.dependencies[] | select(.type == "git") | [.name, .ref] | @tsv' hmm.json | tr -d '\r' | while IFS=$'\t' read -r name ref; do
-          folder=$(ls .haxelib 2>/dev/null | grep -ix "${name//./,}" | head -n 1)
+          folder=$(ls .haxelib 2>/dev/null | grep -ix "${name//./,}" | head -n 1 || true)
           [ -z "$folder" ] && continue
           dir=".haxelib/$folder/git"
           [ -e "$dir/.git" ] || continue
@@ -74,7 +74,7 @@ runs:
             echo "Could not update $name, reinstalling it"
             rm -rf ".haxelib/$folder"
           fi
-        done
+        done || true
         haxelib --global run hmm install -q
         cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
 
