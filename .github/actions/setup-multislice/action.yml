@@ -10,10 +10,30 @@ outputs:
   haxelib-cache-hit:
     description: Whether the dependency cache matched hmm.json exactly.
     value: ${{ steps.cache-haxelib.outputs.cache-hit }}
+  lime-ref:
+    description: Commit of Lime used by hmm.json.
+    value: ${{ steps.refs.outputs.lime }}
+  hxcpp-ref:
+    description: Commit of hxcpp used by hmm.json.
+    value: ${{ steps.refs.outputs.hxcpp }}
 
 runs:
   using: composite
   steps:
+    - name: Read dependency refs
+      id: refs
+      shell: bash
+      run: |
+        echo "lime=$(jq -r '.dependencies[] | select(.name == "lime") | .ref' hmm.json)" >> "$GITHUB_OUTPUT"
+        echo "hxcpp=$(jq -r '.dependencies[] | select(.name == "hxcpp") | .ref' hmm.json)" >> "$GITHUB_OUTPUT"
+
+    - name: Configure compiler threads
+      shell: bash
+      run: |
+        threads="${NUMBER_OF_PROCESSORS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+        echo "HXCPP_COMPILE_THREADS=$threads" >> "$GITHUB_ENV"
+        echo "HXCPP_CACHE_MB=8192" >> "$GITHUB_ENV"
+
     - name: Setup Haxe
       uses: krdlab/setup-haxe@v2
       with:
@@ -56,7 +76,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}/.hxcpp_cache
-        key: hxcpp-v2-${{ inputs.platform }}-${{ github.ref_name }}-${{ github.run_id }}
+        key: hxcpp-v3-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-${{ github.run_id }}
         restore-keys: |
-          hxcpp-v2-${{ inputs.platform }}-${{ github.ref_name }}-
-          hxcpp-v2-${{ inputs.platform }}-
+          hxcpp-v3-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-${{ github.ref_name }}-
+          hxcpp-v3-${{ inputs.platform }}-${{ steps.refs.outputs.hxcpp }}-

@@ -11,8 +11,6 @@ concurrency:
 
 env:
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
-  HXCPP_CACHE_MB: 4096
-  HXCPP_COMPILE_THREADS: 4
   LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev
 
 jobs:
@@ -29,6 +27,7 @@ jobs:
           submodules: recursive
 
       - name: Setup MultiSlice
+        id: setup
         uses: ./.github/actions/setup-multislice
         with:
           platform: windows
@@ -38,11 +37,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .haxelib/lime/git/ndll/Windows64
-          key: lime-ndll-windows-${{ hashFiles('hmm.json') }}
+          key: lime-ndll-v2-windows-${{ steps.setup.outputs.lime-ref }}
 
       - name: Rebuild Lime for Windows
         if: steps.cache-lime.outputs.cache-hit != 'true'
         run: haxelib run lime rebuild windows -64 -release -nocffi
+
+      - name: Optimize Assets
+        uses: ./.github/actions/optimize-assets
+        with:
+          platform: windows
+          profile: desktop
 
       - name: Populate .env
         run: |
@@ -66,7 +71,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v2-windows-${{ github.ref_name }}-${{ github.run_id }}
+          key: hxcpp-v3-windows-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
 
   linux:
     name: Linux
@@ -83,6 +88,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
       - name: Setup MultiSlice
+        id: setup
         uses: ./.github/actions/setup-multislice
         with:
           platform: linux
@@ -92,11 +98,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .haxelib/lime/git/ndll/Linux64
-          key: lime-ndll-linux-${{ hashFiles('hmm.json') }}
+          key: lime-ndll-v2-linux-${{ steps.setup.outputs.lime-ref }}
 
       - name: Rebuild Lime for Linux
         if: steps.cache-lime.outputs.cache-hit != 'true'
         run: haxelib run lime rebuild linux -64 -release -nocffi
+
+      - name: Optimize Assets
+        uses: ./.github/actions/optimize-assets
+        with:
+          platform: linux
+          profile: desktop
 
       - name: Populate .env
         run: |
@@ -123,7 +135,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v2-linux-${{ github.ref_name }}-${{ github.run_id }}
+          key: hxcpp-v3-linux-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}
 
   android:
     name: Android
@@ -153,6 +165,7 @@ jobs:
             ndk;29.0.13113456
 
       - name: Setup MultiSlice
+        id: setup
         uses: ./.github/actions/setup-multislice
         with:
           platform: android
@@ -165,7 +178,7 @@ jobs:
             .haxelib/lime/git/ndll/Linux64
             .haxelib/lime/git/ndll/Android
             .haxelib/lime/git/ndll/Android64
-          key: lime-ndll-${{ hashFiles('hmm.json') }}-${{ env.NDK_VERSION }}
+          key: lime-ndll-v2-android-${{ steps.setup.outputs.lime-ref }}-${{ env.NDK_VERSION }}
 
       - name: Install native dependencies
         if: steps.cache-lime.outputs.cache-hit != 'true'
@@ -218,6 +231,16 @@ jobs:
           echo "KEYSTORE_ALIAS=${KEYSTORE_ALIAS:-funkin}" >> .env
           echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD:-android}" >> .env
 
+      - name: Configure Gradle
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.caching=true"
+            echo "org.gradle.parallel=true"
+            echo "org.gradle.daemon=false"
+            echo "org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
+          } >> ~/.gradle/gradle.properties
+
       - name: Restore Gradle cache
         uses: actions/cache@v4
         with:
@@ -229,27 +252,11 @@ jobs:
             gradle-android-${{ hashFiles('hmm.json') }}-
             gradle-android-
 
-      - name: Restore Asset Cache
-        id: cache-assets
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/asset-store
-          key: assets-${{ hashFiles('tools/optimize_assets.py') }}-${{ hashFiles('assets/**/*.png', 'assets/**/*.xml', 'assets/**/*.ogg', 'assets/**/*.json', 'assets/**/*.mp4') }}
-          restore-keys: |
-            assets-${{ hashFiles('tools/optimize_assets.py') }}-
-
       - name: Optimize Assets
-        run: |
-          pip install --quiet --break-system-packages pillow numpy pyoxipng || pip install --quiet pillow numpy pyoxipng
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          python3 tools/optimize_assets.py assets --spritemaps --trim --repack --audio --audio-quality 8 --json --video --remove-junk --report optimize-report.json --no-cache --store ~/asset-store --prune
-
-      - name: Save Asset Cache
-        if: steps.cache-assets.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: ./.github/actions/optimize-assets
         with:
-          path: ~/asset-store
-          key: ${{ steps.cache-assets.outputs.cache-primary-key }}
+          platform: android
+          profile: mobile
 
       - name: Restore ASTC cache
         uses: actions/cache@v4
@@ -271,17 +278,9 @@ jobs:
           path: export/release/android/bin/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
-      - name: Upload Optimize Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: optimize-report
-          path: optimize-report.json
-          if-no-files-found: ignore
-
       - name: Save compile cache
         if: always()
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.hxcpp_cache
-          key: hxcpp-v2-android-${{ github.ref_name }}-${{ github.run_id }}
+          key: hxcpp-v3-android-${{ steps.setup.outputs.hxcpp-ref }}-${{ github.ref_name }}-${{ github.run_id }}

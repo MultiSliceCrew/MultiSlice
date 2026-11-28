@@ -1,0 +1,60 @@
+name: Optimize Assets
+description: Shrinks the assets folder with tools/optimize_assets.py and keeps the results between builds.
+
+inputs:
+  platform:
+    description: Name used to separate the asset store of each platform.
+    required: true
+  profile:
+    description: Optimizer profile, mobile or desktop.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Restore asset store
+      id: cache-assets
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/asset-store
+        key: assets-v2-${{ inputs.platform }}-${{ hashFiles('tools/optimize_assets.py') }}-${{ hashFiles('assets/**/*.png', 'assets/**/*.xml', 'assets/**/*.ogg', 'assets/**/*.json', 'assets/**/*.mp4', 'assets/**/*.frag', 'assets/**/*.vert') }}
+        restore-keys: |
+          assets-v2-${{ inputs.platform }}-${{ hashFiles('tools/optimize_assets.py') }}-
+          assets-v2-${{ inputs.platform }}-
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: .github/actions/optimize-assets/action.yml
+
+    - name: Setup FFmpeg
+      if: runner.os == 'Windows'
+      uses: FedericoCarboni/setup-ffmpeg@v3
+
+    - name: Install FFmpeg
+      if: runner.os == 'Linux'
+      shell: bash
+      run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+
+    - name: Run optimizer
+      shell: bash
+      run: |
+        python -m pip install --quiet pillow numpy pyoxipng
+        python tools/optimize_assets.py assets --profile ${{ inputs.profile }} --audio --audio-quality 8 --video --quantize --min-psnr 45 --report optimize-report-${{ inputs.platform }}.json --no-cache --store ~/asset-store --prune
+
+    - name: Save asset store
+      if: steps.cache-assets.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/asset-store
+        key: ${{ steps.cache-assets.outputs.cache-primary-key }}
+
+    - name: Upload optimize report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: optimize-report-${{ inputs.platform }}
+        path: optimize-report-${{ inputs.platform }}.json
+        if-no-files-found: ignore
