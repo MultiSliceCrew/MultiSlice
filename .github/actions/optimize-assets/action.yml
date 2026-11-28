@@ -30,8 +30,17 @@ runs:
         cache-dependency-path: .github/actions/optimize-assets/action.yml
 
     - name: Setup FFmpeg
-      if: runner.os == 'Windows' || runner.os == 'macOS'
+      if: runner.os == 'Windows'
       uses: FedericoCarboni/setup-ffmpeg@v3
+
+    - name: Install FFmpeg on macOS
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+      run: command -v ffmpeg >/dev/null || brew install --quiet ffmpeg
 
     - name: Install FFmpeg
       if: runner.os == 'Linux'
