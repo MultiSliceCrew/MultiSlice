@@ -53,11 +53,9 @@ class PolymodHandler
 
   /**
    * The Semantic Versioning rule
-   * Indicates which mods are compatible with this version of the game.
-   * Using more complex rules allows mods from older compatible versions to stay functioning,
-   * while preventing mods made for future versions from being installed.
+   * MultiSlice loads mods made for any API version.
    */
-  public static final API_VERSION_RULE:VersionRule = '>=0.8.0 <0.10.0';
+  public static final API_VERSION_RULE:VersionRule = '*.*.*';
 
   /**
    * Where relative to the game executable that mods are located.
@@ -347,7 +345,7 @@ class PolymodHandler
   static function buildFileSystem():PolymodFileSystem
   {
     polymod.Polymod.onError = PolymodErrorHandler.onPolymodError;
-    return new PolymodFileSystem({
+    return new ModFileSystem({
       modRoot: MOD_FOLDER,
       autoScan: true
     });
