@@ -411,30 +411,6 @@ class FunkinPreloader extends FlxBasePreloader
 
           final CACHE_PERMANENT:Bool = true;
 
-          // TODO : THIS IS BANDAID. BAND. AID. REMOVE IT LATER! LIKE ACTUALLY - Moon
-          // It just quickly fixes load time so we can push out mod menu quicker, I want to rewrite that menu properly hence this bandaid
-          var modsThing:Array<polymod.Polymod.ModMetadata> = funkin.modding.PolymodHandler.getAllMods();
-
-          for (mod in modsThing)
-          {
-            if (mod.id == null || mod.id.length == 0) continue;
-
-            if (mod.icon == null || mod.icon.length == 0) continue;
-
-            if (lime.graphics.Image.__isGIF(mod.icon)) continue;
-
-            if (lime.graphics.Image.__isWebP(mod.icon)) continue;
-
-            #if sys
-            FunkinAssetCache.instance.permaCacheFlxGraphic(mod.id, openfl.display.BitmapData.fromBytes(mod.icon, true));
-            #else
-            openfl.display.BitmapData.loadFromBytes(mod.icon).onComplete((bitmap) ->
-            {
-              FunkinAssetCache.instance.permaCacheFlxGraphic(mod.id, bitmap);
-            });
-            #end
-          }
-
           var assetsToCache:Array<AssetPath> = Assets.queryPersistentAssets(IMAGE);
 
           trace(' PRELOADER '.bold().bg_note_left() + ' Begin caching ${assetsToCache.length} graphics...');

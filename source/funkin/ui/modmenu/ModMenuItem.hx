@@ -294,7 +294,10 @@ class ModMenuItem extends FunkinSpriteGroup
       else
       {
         #if sys
-        modIcon.loadGraphic(openfl.display.BitmapData.fromBytes(mod.icon, true));
+        final iconBitmap:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromBytes(mod.icon, true);
+        if (iconBitmap != null && mod.id != null) modIcon.loadGraphic(funkin.assets.FunkinAssetCache.instance.permaCacheFlxGraphic(mod.id, iconBitmap));
+        else
+          modIcon.loadGraphic(iconBitmap);
         onIconLoaded();
         #else
         modIcon.makeGraphic(1, 1, FlxColor.TRANSPARENT);

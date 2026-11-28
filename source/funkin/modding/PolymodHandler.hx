@@ -862,14 +862,76 @@ class PolymodHandler
    * @param force Force the game to reload the list of mods from the file system.
    * @return An array of mod metadata
    */
+  static var scanCache:Map<String, Array<ModMetadata>> = [];
+
+  static var scanSignature:Null<String> = null;
+
+  public static function invalidateModScan():Void
+  {
+    scanCache.clear();
+    scanSignature = null;
+  }
+
+  static function buildScanSignature():Null<String>
+  {
+    #if sys
+    try
+    {
+      if (!sys.FileSystem.exists(MOD_FOLDER)) return '';
+      final parts:Array<String> = [];
+      final entries:Array<String> = sys.FileSystem.readDirectory(MOD_FOLDER);
+      entries.sort(Reflect.compare);
+      for (entry in entries)
+      {
+        final path:String = haxe.io.Path.join([MOD_FOLDER, entry]);
+        final stat = sys.FileSystem.stat(path);
+        var part:String = '${entry}:${stat.mtime.getTime()}:${stat.size}';
+        if (sys.FileSystem.isDirectory(path))
+        {
+          final metaPath:String = haxe.io.Path.join([path, polymod.PolymodConfig.modMetadataFile]);
+          if (sys.FileSystem.exists(metaPath))
+          {
+            final metaStat = sys.FileSystem.stat(metaPath);
+            part += ':${metaStat.mtime.getTime()}:${metaStat.size}';
+          }
+        }
+        parts.push(part);
+      }
+      return parts.join('|');
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+    #else
+    return null;
+    #end
+  }
+
   static function scanMods(includeIncompatible:Bool, force:Bool):Array<ModMetadata>
   {
+    final cacheKey:String = includeIncompatible ? 'all' : 'compatible';
+    final signature:Null<String> = buildScanSignature();
+
+    if (!force && signature != null && signature == scanSignature && scanCache.exists(cacheKey))
+    {
+      return scanCache.get(cacheKey).copy();
+    }
+
+    final previousSignature:Null<String> = scanSignature;
+    final changed:Bool = signature == null || signature != scanSignature;
+    if (changed)
+    {
+      scanCache.clear();
+      scanSignature = signature;
+    }
+
     trace('Scanning the mods folder...');
 
     var modMetadata:Array<ModMetadata> = [];
     try
     {
-      if (modFileSystem == null #if sys || force #end) modFileSystem = buildFileSystem();
+      if (modFileSystem == null #if sys || force || (changed && previousSignature != null) #end) modFileSystem = buildFileSystem();
 
       var scanParams:Dynamic = {
         modRoot: MOD_FOLDER,
@@ -885,6 +947,7 @@ class PolymodHandler
       return [];
     }
     trace('Found ${modMetadata.length} mods when scanning.');
+    if (signature != null) scanCache.set(cacheKey, modMetadata.copy());
     return modMetadata;
   }
 
