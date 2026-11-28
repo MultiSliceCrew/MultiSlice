@@ -3350,6 +3350,10 @@ class PlayState extends MusicBeatSubState
     if (isInCutscene || disableKeys)
     {
       inputPressQueue = [];
+      for (input in inputReleaseQueue)
+      {
+        if (input != null) playerStrumline.releaseKey(input.noteDirection, input.keyCode);
+      }
       inputReleaseQueue = [];
       return;
     }
@@ -3418,10 +3422,10 @@ class PlayState extends MusicBeatSubState
       var input:Null<PreciseInputEvent> = inputReleaseQueue.shift();
       if (input == null) continue;
 
-      // Play the strumline animation.
-      playerStrumline.playStatic(input.noteDirection);
-
       playerStrumline.releaseKey(input.noteDirection, input.keyCode);
+
+      // Play the strumline animation once no other key holds this direction.
+      if (!playerStrumline.isKeyHeld(input.noteDirection)) playerStrumline.playStatic(input.noteDirection);
     }
 
     playerStrumline.noteVibrations.tryNoteVibration();

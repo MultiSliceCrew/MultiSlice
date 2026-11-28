@@ -108,6 +108,93 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
     onInputPressed = new FlxTypedSignal<PreciseInputEvent->Void>();
     onInputReleased = new FlxTypedSignal<PreciseInputEvent->Void>();
+
+    FlxG.signals.focusLost.add(releaseAll);
+  }
+
+  var _keyPressCodes:Map<Int, Int> = [];
+
+  static inline final AXIS_PRESS_THRESHOLD:Float = 0.5;
+
+  static inline final AXIS_RELEASE_THRESHOLD:Float = 0.35;
+
+  public function releaseAll():Void
+  {
+    final timestamp:Int64 = getCurrentTimestamp();
+
+    for (key in _keyList)
+    {
+      final input:Null<FlxKeyInput> = _keyListMap.get(key);
+      if (input == null || !input.pressed) continue;
+      input.release();
+      onInputReleased.dispatch({
+        noteDirection: getDirectionForKey(key),
+        timestamp: timestamp,
+        keyCode: _keyPressCodes.get(cast key) ?? -1
+      });
+      _dirReleaseTimestamps.set(getDirectionForKey(key), timestamp);
+    }
+
+    for (gamepadId => map in _buttonListMap)
+    {
+      releaseGamepadInputs(gamepadId, map, timestamp);
+    }
+  }
+
+  function releaseGamepadInputs(gamepadId:Int, map:Map<FlxGamepadInputID, FlxInput<FlxGamepadInputID>>, timestamp:Int64):Void
+  {
+    final dirs:Null<Map<FlxGamepadInputID, NoteDirection>> = _buttonListDir.get(gamepadId);
+    for (button => input in map)
+    {
+      if (input == null || !input.pressed) continue;
+      input.release();
+      final direction:Null<NoteDirection> = dirs?.get(button);
+      if (direction == null) continue;
+      onInputReleased.dispatch({
+        noteDirection: direction,
+        timestamp: timestamp,
+        keyCode: getButtonKeyCode(gamepadId, button)
+      });
+      _dirReleaseTimestamps.set(direction, timestamp);
+    }
+  }
+
+  static function getButtonKeyCode(gamepadId:Int, button:FlxGamepadInputID):Int
+  {
+    return 100000 + gamepadId * 1000 + (cast button : Int);
+  }
+
+  public function removeGamepad(gamepad:FlxGamepad):Void
+  {
+    final map:Null<Map<FlxGamepadInputID, FlxInput<FlxGamepadInputID>>> = _buttonListMap.get(gamepad.id);
+    if (map != null) releaseGamepadInputs(gamepad.id, map, getCurrentTimestamp());
+    unbindGamepad(gamepad);
+  }
+
+  function unbindGamepad(gamepad:FlxGamepad):Void
+  {
+    for (bound in [for (key in _deviceBinds.keys()) key])
+    {
+      if (bound != gamepad && bound.id != gamepad.id) continue;
+      final callbacks = _deviceBinds.get(bound);
+      final limeGamepad = FlxGamepadUtil.getLimeGamepad(bound);
+      if (callbacks != null && limeGamepad != null)
+      {
+        limeGamepad.onButtonDownPrecise.remove(callbacks.onButtonDown);
+        limeGamepad.onButtonUpPrecise.remove(callbacks.onButtonUp);
+        limeGamepad.onAxisMovePrecise.remove(callbacks.onAxisMove);
+      }
+      _deviceBinds.remove(bound);
+    }
+
+    final map:Null<Map<FlxGamepadInputID, FlxInput<FlxGamepadInputID>>> = _buttonListMap.get(gamepad.id);
+    if (map != null)
+    {
+      for (input in map) _buttonListArray.remove(input);
+    }
+    _buttonList.remove(gamepad.id);
+    _buttonListMap.remove(gamepad.id);
+    _buttonListDir.remove(gamepad.id);
   }
 
   public static function getKeysForDirection(controls:Controls, noteDirection:NoteDirection)
@@ -191,7 +278,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   public function initializeButtons(controls:Controls, gamepad:FlxGamepad):Void
   {
-    clearButtons();
+    unbindGamepad(gamepad);
 
     var limeGamepad = FlxGamepadUtil.getLimeGamepad(gamepad);
     var callbacks = {
@@ -258,7 +345,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   public function getInputByButton(gamepad:FlxGamepad, button:FlxGamepadInputID):FlxInput<FlxGamepadInputID>
   {
-    return _buttonListMap.get(gamepad.id).get(button);
+    return _buttonListMap.get(gamepad.id)?.get(button);
   }
 
   public function getDirectionForKey(key:FlxKey):NoteDirection
@@ -268,12 +355,12 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   public function getDirectionForButton(gamepad:FlxGamepad, button:FlxGamepadInputID):NoteDirection
   {
-    return _buttonListDir.get(gamepad.id).get(button);
+    return _buttonListDir.get(gamepad.id)?.get(button);
   }
 
-  function getButton(gamepad:FlxGamepad, button:FlxGamepadInputID):FlxInput<FlxGamepadInputID>
+  function getButton(gamepad:FlxGamepad, button:FlxGamepadInputID):Null<FlxInput<FlxGamepadInputID>>
   {
-    return _buttonListMap.get(gamepad.id).get(button);
+    return _buttonListMap.get(gamepad.id)?.get(button);
   }
 
   function updateButtonStates(gamepad:FlxGamepad, button:FlxGamepadInputID, down:Bool):Void
@@ -300,6 +387,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
     if (getInputByKey(key)?.justPressed ?? false)
     {
+      _keyPressCodes.set(cast key, keyCode);
       onInputPressed.dispatch({
         noteDirection: getDirectionForKey(key),
         timestamp: timestamp,
@@ -341,7 +429,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onInputPressed.dispatch({
         noteDirection: getDirectionForButton(gamepad, buttonId),
         timestamp: timestamp,
-        keyCode: button, // implicit cast to int
+        keyCode: getButtonKeyCode(gamepad.id, buttonId)
       });
       _dirPressTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
     }
@@ -361,7 +449,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onInputReleased.dispatch({
         noteDirection: getDirectionForButton(gamepad, buttonId),
         timestamp: timestamp,
-        keyCode: button // implicit cast to int
+        keyCode: getButtonKeyCode(gamepad.id, buttonId)
       });
       _dirReleaseTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
     }
@@ -369,38 +457,56 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   function handleAxisMove(gamepad:FlxGamepad, axis:LimeGamepadAxis, value:Float, timestamp:Int64):Void
   {
-    var buttonId:FlxGamepadInputID = switch (axis)
+    switch (axis)
     {
       case TRIGGER_LEFT:
-        LEFT_TRIGGER;
+        updateAxisInput(gamepad, LEFT_TRIGGER, value, timestamp);
       case TRIGGER_RIGHT:
-        RIGHT_TRIGGER;
+        updateAxisInput(gamepad, RIGHT_TRIGGER, value, timestamp);
+      case LEFT_X:
+        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_LEFT, -value, timestamp);
+        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_RIGHT, value, timestamp);
+      case LEFT_Y:
+        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_UP, -value, timestamp);
+        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_DOWN, value, timestamp);
+      case RIGHT_X:
+        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_LEFT, -value, timestamp);
+        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_RIGHT, value, timestamp);
+      case RIGHT_Y:
+        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_UP, -value, timestamp);
+        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_DOWN, value, timestamp);
       default:
-        return;
     }
+  }
 
-    var buttonListEntry = _buttonList.get(gamepad.id);
+  function updateAxisInput(gamepad:FlxGamepad, buttonId:FlxGamepadInputID, value:Float, timestamp:Int64):Void
+  {
+    final buttonListEntry = _buttonList.get(gamepad.id);
     if (buttonListEntry == null || buttonListEntry.indexOf(buttonId) == -1) return;
 
-    var keyCode:Int = -1 - axis;
+    final input:Null<FlxInput<FlxGamepadInputID>> = getButton(gamepad, buttonId);
+    if (input == null) return;
 
-    updateButtonStates(gamepad, buttonId, value > gamepad.deadZone);
+    final pressThreshold:Float = Math.max(AXIS_PRESS_THRESHOLD, gamepad.deadZone);
+    final releaseThreshold:Float = Math.min(AXIS_RELEASE_THRESHOLD, pressThreshold * 0.8);
 
-    if (getInputByButton(gamepad, buttonId)?.justPressed ?? false)
+    if (!input.pressed && value >= pressThreshold)
     {
+      input.press();
       onInputPressed.dispatch({
         noteDirection: getDirectionForButton(gamepad, buttonId),
         timestamp: timestamp,
-        keyCode: keyCode
+        keyCode: getButtonKeyCode(gamepad.id, buttonId)
       });
       _dirPressTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
     }
-    else if (getInputByButton(gamepad, buttonId)?.justReleased ?? false)
+    else if (input.pressed && value < releaseThreshold)
     {
+      input.release();
       onInputReleased.dispatch({
         noteDirection: getDirectionForButton(gamepad, buttonId),
         timestamp: timestamp,
-        keyCode: keyCode
+        keyCode: getButtonKeyCode(gamepad.id, buttonId)
       });
       _dirReleaseTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
     }
@@ -425,6 +531,8 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
   {
     _buttonListArray = [];
     _buttonListDir.clear();
+    _buttonList.clear();
+    _buttonListMap.clear();
 
     for (gamepad in _deviceBinds.keys())
     {
@@ -442,6 +550,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     // Keyboard
     FlxG.stage.application.window.onKeyDownPrecise.remove(handleKeyDown);
     FlxG.stage.application.window.onKeyUpPrecise.remove(handleKeyUp);
+    FlxG.signals.focusLost.remove(releaseAll);
 
     clearKeys();
     clearButtons();

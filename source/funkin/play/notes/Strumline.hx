@@ -898,7 +898,7 @@ class Strumline extends FlxSpriteGroup
    */
   public function pressKey(dir:NoteDirection, keyCode:Int):Void
   {
-    heldKeys[dir].push(keyCode);
+    if (!heldKeys[dir].contains(keyCode)) heldKeys[dir].push(keyCode);
   }
 
   /**

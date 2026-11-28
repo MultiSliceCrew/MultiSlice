@@ -56,6 +56,8 @@ class PlayerSettings
   /**
    * Initialize the PlayerSettings singletons for each player.
    */
+  static inline final GAMEPAD_DEAD_ZONE:Float = 0.2;
+
   public static function init():Void
   {
     if (player1 == null)
@@ -65,6 +67,7 @@ class PlayerSettings
     }
 
     FlxG.gamepads.deviceConnected.add(onGamepadAdded);
+    FlxG.gamepads.deviceDisconnected.add(onGamepadRemoved);
 
     var numGamepads = FlxG.gamepads.numActiveGamepads;
     for (i in 0...numGamepads)
@@ -89,8 +92,15 @@ class PlayerSettings
    * Callback invoked when a gamepad is added.
    * @param gamepad The gamepad that was added.
    */
+  static function onGamepadRemoved(gamepad:FlxGamepad):Void
+  {
+    PreciseInputManager.instance.removeGamepad(gamepad);
+  }
+
   static function onGamepadAdded(gamepad:FlxGamepad):Void
   {
+    gamepad.deadZoneMode = flixel.input.gamepad.FlxGamepad.FlxGamepadDeadZoneMode.CIRCULAR;
+    gamepad.deadZone = Math.max(gamepad.deadZone, GAMEPAD_DEAD_ZONE);
     // TODO: Make this detect and handle multiple players
     player1.addGamepad(gamepad);
   }
