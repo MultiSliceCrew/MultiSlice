@@ -145,6 +145,8 @@ class LoadingState extends MusicBeatSubState
   {
     trace('[LOADING] Starting asset loading...');
 
+    lime.addons.GcTuner.enterLoading();
+
     if (params?.shouldPurgeCache ?? true)
     {
       FunkinAssetCache.instance.preparePurgeCache();

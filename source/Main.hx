@@ -32,8 +32,9 @@ class Main extends Sprite
     #end
 
     #if (cpp && mobile)
-    cpp.vm.Gc.setTargetFreeSpacePercentage(50);
+    lime.addons.GcTuner.balancedFreePercent = 50;
     #end
+    lime.addons.GcTuner.apply(BALANCED, true);
 
     if (stage != null)
     {

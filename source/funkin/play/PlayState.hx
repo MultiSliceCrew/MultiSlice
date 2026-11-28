@@ -2192,6 +2192,8 @@ class PlayState extends MusicBeatSubState
 
     performCleanup();
 
+    lime.addons.GcTuner.leaveGameplay();
+
     #if mobile
     // Syncing allowScreenTimeout with Preferences option.
     lime.system.System.allowScreenTimeout = Preferences.screenTimeout;
@@ -2962,6 +2964,8 @@ class PlayState extends MusicBeatSubState
   function startSong():Void
   {
     startingSong = false;
+
+    lime.addons.GcTuner.enterGameplay();
 
     #if FEATURE_TOUCH_CONTROLS
     if (hitbox != null) hitbox.visible = true;
@@ -3926,6 +3930,8 @@ class PlayState extends MusicBeatSubState
   public function endSong(rightGoddamnNow:Bool = false):Void
   {
     trace('PlayState: Ending song...');
+
+    lime.addons.GcTuner.leaveGameplay();
 
     if (!rightGoddamnNow && !customEndCutscenePlayed)
     {
