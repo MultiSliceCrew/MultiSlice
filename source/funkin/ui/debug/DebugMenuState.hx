@@ -54,6 +54,7 @@ class DebugMenuState extends MusicBeatState
     #if FEATURE_HAXEUI
     createItem('SHADER EDITOR', () -> openEditor(() -> new funkin.ui.debug.shader.ShaderEditorState(), funkin.ui.debug.shader.ShaderEditorState.queryAssets));
     createItem('MUSIC EDITOR', () -> openEditor(() -> new funkin.ui.debug.music.MusicEditorState(), funkin.ui.debug.music.MusicEditorState.queryAssets));
+    createItem('SCRIPT EDITOR', () -> openEditor(() -> new funkin.ui.debug.script.ScriptEditorState(), Transition.NO_ASSETS));
     createItem('MODCHART EDITOR', () -> openEditor(() -> new funkin.ui.debug.modchart.ModchartEditorState(), Transition.NO_ASSETS));
     createItem('CUTSCENE EDITOR', () -> openEditor(() -> new funkin.ui.debug.cutscene.CutsceneEditorState(), Transition.NO_ASSETS));
     #end

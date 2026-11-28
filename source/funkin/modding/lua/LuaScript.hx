@@ -173,6 +173,30 @@ class LuaScript
     if (current != null) Lua.close(current);
   }
 
+  public static function checkSyntax(path:String, source:String):Null<String>
+  {
+    var chunk:String = source;
+    if (path.toLowerCase().endsWith('.luau'))
+    {
+      try
+      {
+        chunk = LuauTranspiler.convert(source);
+      }
+      catch (e:Dynamic)
+      {
+        return 'Luau conversion failed: $e';
+      }
+    }
+    final checkState = LuaL.newstate();
+    var result:Null<String> = null;
+    if (LuaL.loadbuffer(checkState, chunk, haxe.io.Bytes.ofString(chunk).length, '@' + path) != Lua.OK)
+    {
+      final value:cpp.ConstCharStar = Lua.tostring(checkState, -1);
+      result = value == null ? 'unknown error' : value.toString();
+    }
+    Lua.close(checkState);
+    return result;
+  }
 }
 
 @:cppFileCode('static int __ms_lua_dispatch(lua_State *L) { return ::funkin::modding::lua::_LuaScript::LuaNative_obj::dispatch(::cpp::Pointer< lua_State >(L)); }')

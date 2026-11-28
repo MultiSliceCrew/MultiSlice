@@ -1,0 +1,279 @@
+package funkin.ui.debug.script;
+
+enum abstract ScriptLanguage(String) to String
+{
+  var HSCRIPT = 'HScript';
+  var LUA = 'Lua';
+  var LUAU = 'Luau';
+
+  public static function fromPath(path:String):ScriptLanguage
+  {
+    final lower:String = path.toLowerCase();
+    if (lower.endsWith('.luau')) return LUAU;
+    if (lower.endsWith('.lua')) return LUA;
+    return HSCRIPT;
+  }
+
+  public function extension():String
+  {
+    return switch (cast this : ScriptLanguage)
+    {
+      case LUA: 'lua';
+      case LUAU: 'luau';
+      default: 'hxc';
+    };
+  }
+}
+
+class ScriptTemplates
+{
+  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau'];
+
+  public static final NAMES:Array<String> = [
+    'HScript Song',
+    'HScript Module',
+    'HScript Stage',
+    'HScript Character',
+    'Lua Song Script',
+    'Lua Stage Script',
+    'Luau Song Script'
+  ];
+
+  public static final LUA_API:Array<String> = [
+    'getProperty', 'setProperty', 'getPropertyFromClass', 'setPropertyFromClass', 'callMethod', 'callMethodFromClass', 'makeLuaSprite',
+    'makeAnimatedLuaSprite', 'makeGraphic', 'addAnimationByPrefix', 'addAnimationByIndices', 'playAnim', 'characterPlayAnim', 'addLuaSprite',
+    'removeLuaSprite', 'luaSpriteExists', 'setObjectCamera', 'scaleObject', 'setGraphicSize', 'updateHitbox', 'screenCenter', 'setScrollFactor',
+    'makeLuaText', 'addLuaText', 'removeLuaText', 'setTextString', 'setTextSize', 'setTextColor', 'setTextAlignment', 'doTweenX', 'doTweenY',
+    'doTweenAlpha', 'doTweenAngle', 'doTweenZoom', 'doTweenColor', 'noteTweenX', 'noteTweenY', 'noteTweenAlpha', 'noteTweenAngle', 'cancelTween',
+    'runTimer', 'cancelTimer', 'getStrumProperty', 'setStrumProperty', 'playSound', 'playMusic', 'cameraShake', 'cameraFlash', 'cameraFade',
+    'cameraSetTarget', 'triggerEvent', 'getSongPosition', 'getRandomInt', 'getRandomFloat', 'getRandomBool', 'keyJustPressed', 'keyPressed',
+    'keyReleased', 'keyboardJustPressed', 'keyboardPressed', 'keyboardReleased', 'touchJustPressed', 'touchPressed', 'touchJustReleased', 'setGlobal',
+    'getGlobal', 'emitEvent', 'getModOption', 'setVar', 'getVar', 'callOnLuas', 'initLuaShader', 'setSpriteShader', 'removeSpriteShader',
+    'setCameraShader', 'removeCameraShader', 'setShaderFloat', 'setShaderInt', 'setShaderBool', 'setShaderFloatArray', 'getShaderFloat'
+  ];
+
+  public static final LUA_CALLBACKS:Array<{name:String, args:String}> = [
+    {name: 'onCreate', args: ''},
+    {name: 'onCreatePost', args: ''},
+    {name: 'onUpdate', args: 'elapsed'},
+    {name: 'onUpdatePost', args: 'elapsed'},
+    {name: 'onBeatHit', args: 'beat'},
+    {name: 'onStepHit', args: 'step'},
+    {name: 'onSectionHit', args: 'section'},
+    {name: 'goodNoteHit', args: 'direction, kind, isSustain, judgement'},
+    {name: 'opponentNoteHit', args: 'direction, kind, isSustain, judgement'},
+    {name: 'noteMiss', args: 'direction, kind'},
+    {name: 'noteMissPress', args: 'direction'},
+    {name: 'onSongStart', args: ''},
+    {name: 'onEndSong', args: ''},
+    {name: 'onCountdownStarted', args: ''},
+    {name: 'onCountdownTick', args: 'step'},
+    {name: 'onPause', args: ''},
+    {name: 'onResume', args: ''},
+    {name: 'onGameOver', args: ''},
+    {name: 'onRestart', args: ''},
+    {name: 'onEvent', args: 'name, value, time'},
+    {name: 'onTweenCompleted', args: 'tag'},
+    {name: 'onTimerCompleted', args: 'tag, loops, loopsLeft'},
+    {name: 'onCustomEvent', args: 'name, ...'},
+    {name: 'onDestroy', args: ''}
+  ];
+
+  public static final HSCRIPT_CALLBACKS:Array<{name:String, event:String}> = [
+    {name: 'onCreate', event: 'ScriptEvent'},
+    {name: 'onUpdate', event: 'UpdateScriptEvent'},
+    {name: 'onBeatHit', event: 'SongTimeScriptEvent'},
+    {name: 'onStepHit', event: 'SongTimeScriptEvent'},
+    {name: 'onNoteHit', event: 'HitNoteScriptEvent'},
+    {name: 'onNoteMiss', event: 'NoteScriptEvent'},
+    {name: 'onSongStart', event: 'ScriptEvent'},
+    {name: 'onSongEnd', event: 'ScriptEvent'},
+    {name: 'onSongEvent', event: 'SongEventScriptEvent'},
+    {name: 'onCountdownStart', event: 'CountdownScriptEvent'},
+    {name: 'onPause', event: 'PauseScriptEvent'},
+    {name: 'onGameOver', event: 'ScriptEvent'},
+    {name: 'onDestroy', event: 'ScriptEvent'}
+  ];
+
+  public static function language(name:String):ScriptLanguage
+  {
+    if (name.startsWith('Luau')) return LUAU;
+    if (name.startsWith('Lua')) return LUA;
+    return HSCRIPT;
+  }
+
+  public static function get(name:String, id:String):String
+  {
+    final className:String = toClassName(id);
+    return switch (name)
+    {
+      case 'HScript Module': 'import funkin.modding.module.Module;
+import funkin.modding.events.ScriptEvent;
+
+class ${className}Module extends Module
+{
+  public function new()
+  {
+    super(\'${className}Module\');
+  }
+
+  override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+  }
+}
+';
+      case 'HScript Stage': 'import funkin.play.stage.Stage;
+import funkin.modding.events.ScriptEvent;
+
+class ${className}Stage extends Stage
+{
+  public function new()
+  {
+    super(\'$id\');
+  }
+
+  override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+  }
+
+  override function onBeatHit(event:SongTimeScriptEvent):Void
+  {
+    super.onBeatHit(event);
+  }
+}
+';
+      case 'HScript Character': 'import funkin.play.character.SparrowCharacter;
+import funkin.modding.events.ScriptEvent;
+
+class ${className}Character extends SparrowCharacter
+{
+  public function new()
+  {
+    super(\'$id\');
+  }
+
+  override function onNoteHit(event:HitNoteScriptEvent):Void
+  {
+    super.onNoteHit(event);
+  }
+}
+';
+      case 'Lua Song Script': '-- runs on song $id
+
+function onCreate()
+end
+
+function onBeatHit(beat)
+end
+
+function goodNoteHit(direction, kind, isSustain, judgement)
+end
+
+function onEvent(name, value, time)
+end
+';
+      case 'Lua Stage Script': '-- stage $id
+
+function onCreate()
+  makeLuaSprite(\'bg\', \'stages/$id/bg\', -600, -200)
+  setScrollFactor(\'bg\', 0.9, 0.9)
+  addLuaSprite(\'bg\', false)
+end
+
+function onBeatHit(beat)
+end
+';
+      case 'Luau Song Script': '--!strict
+-- runs on song $id
+
+local hits: number = 0
+
+function onCreate()
+  print(`script ready on {songId}`)
+end
+
+function goodNoteHit(direction: number, kind: string, isSustain: boolean, judgement: string)
+  if isSustain then return end
+  hits += 1
+end
+';
+      default: 'import funkin.play.song.Song;
+import funkin.modding.events.ScriptEvent;
+
+class ${className}Song extends Song
+{
+  public function new()
+  {
+    super(\'$id\');
+  }
+
+  override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+  }
+
+  override function onBeatHit(event:SongTimeScriptEvent):Void
+  {
+    super.onBeatHit(event);
+  }
+}
+';
+    };
+  }
+
+  public static function snippetNames(language:ScriptLanguage):Array<String>
+  {
+    return switch (language)
+    {
+      case HSCRIPT: [for (entry in HSCRIPT_CALLBACKS) entry.name];
+      default: [for (entry in LUA_CALLBACKS) entry.name];
+    };
+  }
+
+  public static function snippet(language:ScriptLanguage, name:String):String
+  {
+    if (language == HSCRIPT)
+    {
+      for (entry in HSCRIPT_CALLBACKS)
+      {
+        if (entry.name == name) return '\n  override function $name(event:${entry.event}):Void\n  {\n    super.$name(event);\n  }\n';
+      }
+      return '';
+    }
+    for (entry in LUA_CALLBACKS)
+    {
+      if (entry.name != name) continue;
+      if (language == LUAU && entry.args.length > 0 && entry.args != 'name, ...') return '\nfunction $name(${typedArgs(entry.args)})\nend\n';
+      return '\nfunction $name(${entry.args})\nend\n';
+    }
+    return '';
+  }
+
+  static function typedArgs(args:String):String
+  {
+    return [
+      for (arg in args.split(','))
+      {
+        final trimmed:String = arg.trim();
+        final type:String = switch (trimmed)
+        {
+          case 'kind' | 'judgement' | 'name' | 'tag': 'string';
+          case 'isSustain': 'boolean';
+          case 'value': 'any';
+          default: 'number';
+        };
+        '$trimmed: $type';
+      }
+    ].join(', ');
+  }
+
+  public static function toClassName(id:String):String
+  {
+    final parts:Array<String> = ~/[^A-Za-z0-9]+/g.split(id);
+    final result:String = [for (part in parts) if (part.length > 0) part.charAt(0).toUpperCase() + part.substr(1)].join('');
+    if (result.length == 0) return 'Custom';
+    return ~/^[0-9]/.match(result) ? 'S$result' : result;
+  }
+}
