@@ -35,6 +35,10 @@ class LuaScriptManager
 
   var shaderTime:Float = 0;
 
+  public final registeredModifiers:Array<String> = [];
+
+  public var started(default, null):Bool = false;
+
   static var messages:Array<FlxText> = [];
 
   public function new(game:PlayState)
@@ -103,6 +107,61 @@ class LuaScriptManager
     return script;
   }
 
+  public function resolveScriptPath(path:String):Null<String>
+  {
+    final clean:String = path.startsWith('assets/') ? path.substr(7) : path;
+    final candidates:Array<String> = [];
+    for (base in [clean, 'scripts/$clean', 'data/scripts/$clean'])
+    {
+      candidates.push('assets/$base');
+      if (!base.endsWith('.lua') && !base.endsWith('.luau'))
+      {
+        candidates.push('assets/$base.lua');
+        candidates.push('assets/$base.luau');
+      }
+    }
+    for (candidate in candidates)
+    {
+      if (openfl.utils.Assets.exists(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  public function findScript(path:String):Null<LuaScript>
+  {
+    final resolved:Null<String> = resolveScriptPath(path);
+    for (script in scripts)
+    {
+      if (!script.closed && (script.path == resolved || script.path == path)) return script;
+    }
+    return null;
+  }
+
+  public function addScript(path:String, allowDuplicate:Bool = false):Bool
+  {
+    final resolved:Null<String> = resolveScriptPath(path);
+    if (resolved == null) return false;
+    if (!allowDuplicate && findScript(resolved) != null) return false;
+    final script:Null<LuaScript> = load(resolved);
+    if (script == null || script.closed) return false;
+    if (started)
+    {
+      script.call('onCreate');
+      script.call('onCreatePost');
+    }
+    return true;
+  }
+
+  public function removeScript(path:String):Bool
+  {
+    final script:Null<LuaScript> = findScript(path);
+    if (script == null) return false;
+    script.call('onDestroy');
+    script.close();
+    scripts.remove(script);
+    return true;
+  }
+
   public function setAll(name:String, value:Dynamic):Void
   {
     for (script in scripts) script.set(name, value);
@@ -121,6 +180,7 @@ class LuaScriptManager
       final value:Dynamic = script.call(name, args);
       if (value == LuaScript.FUNCTION_STOP || value == false) result = LuaScript.FUNCTION_STOP;
     }
+    if (name == 'onCreatePost') started = true;
     return result;
   }
 
@@ -246,6 +306,8 @@ class LuaScriptManager
   public function destroy():Void
   {
     callAll('onDestroy');
+    for (name in registeredModifiers) funkin.play.modchart.ModchartManager.unregisterModifier(name);
+    registeredModifiers.resize(0);
     for (script in scripts) script.close();
     scripts.resize(0);
     for (tween in tweens) tween.cancel();

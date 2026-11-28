@@ -497,6 +497,58 @@ class LuaFunctions
         return null;
       }
     });
+    script.addCallback('addModchartEvent', function(args:Array<Dynamic>):Dynamic
+    {
+      return MultiSlice.addModchartEvent(toFloat(args[0]), args[5] == null ? 'player' : Std.string(args[5]), Std.int(toFloat(args[6], -1)),
+        Std.string(args[1]), toFloat(args[2]), toFloat(args[3]), args[4] == null ? 'linear' : Std.string(args[4]), args[7] == true);
+    });
+    script.addCallback('setModifier', function(args:Array<Dynamic>):Dynamic
+    {
+      return MultiSlice.setModifier(Std.string(args[0]), toFloat(args[1]), args[2] == null ? 'player' : Std.string(args[2]),
+        Std.int(toFloat(args[3], -1)));
+    });
+    script.addCallback('tweenModifier', function(args:Array<Dynamic>):Dynamic
+    {
+      return MultiSlice.tweenModifier(Std.string(args[0]), toFloat(args[1]), toFloat(args[2], 1), args[3] == null ? 'linear' : Std.string(args[3]),
+        args[4] == null ? 'player' : Std.string(args[4]), Std.int(toFloat(args[5], -1)), args[6] == true);
+    });
+    script.addCallback('getModifier', args -> MultiSlice.getModchartValue(Std.string(args[0]), Std.string(args[1] ?? 'player') != 'opponent',
+      Std.int(Math.max(0, toFloat(args[2], 0)))));
+    script.addCallback('clearModchart', function(_):Dynamic
+    {
+      MultiSlice.clearModchart();
+      return null;
+    });
+    script.addCallback('listModifiers', _ -> MultiSlice.listModifiers());
+    script.addCallback('modchartsEnabled', _ -> Preferences.modcharts);
+    script.addCallback('registerModifier', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      final functionName:String = args[1] == null ? 'onModifier' : Std.string(args[1]);
+      final registered:Bool = funkin.play.modchart.ModchartManager.registerModifier(name, function(strumline, lane, value, beat):Void
+      {
+        if (script.closed) return;
+        script.call(functionName, [name, strumline == game.playerStrumline ? 'player' : 'opponent', lane, value, beat]);
+      }, toFloat(args[2], 0), args[3] == null ? '' : Std.string(args[3]));
+      if (registered && !manager.registeredModifiers.contains(name)) manager.registeredModifiers.push(name);
+      return registered;
+    });
+
+    script.addCallback('addLuaScript', args -> manager.addScript(Std.string(args[0]), args[1] == true));
+    script.addCallback('removeLuaScript', args -> manager.removeScript(Std.string(args[0])));
+    script.addCallback('isRunning', args -> manager.findScript(Std.string(args[0])) != null);
+    script.addCallback('getRunningScripts', _ -> [for (other in manager.scripts) if (!other.closed) other.path]);
+    script.addCallback('isModLoaded', args -> MultiSlice.isModLoaded(Std.string(args[0])));
+    script.addCallback('getModVersion', args -> MultiSlice.getModVersion(Std.string(args[0])));
+    script.addCallback('getModTitle', args -> MultiSlice.getModTitle(Std.string(args[0])));
+    script.addCallback('getEnabledMods', _ -> [for (mod in MultiSlice.getEnabledMods()) {id: mod.id, title: mod.title, version: mod.version}]);
+    script.addCallback('getModSave', args -> MultiSlice.getModSave(Std.string(args[0]), Std.string(args[1]), args[2]));
+    script.addCallback('setModSave', function(args:Array<Dynamic>):Dynamic
+    {
+      MultiSlice.setModSave(Std.string(args[0]), Std.string(args[1]), args[2]);
+      return null;
+    });
+    script.addCallback('readModFile', args -> MultiSlice.readModFile(Std.string(args[0]), Std.string(args[1])));
     script.addCallback('callOnLuas', function(args:Array<Dynamic>):Dynamic
     {
       final name:String = Std.string(args[0]);

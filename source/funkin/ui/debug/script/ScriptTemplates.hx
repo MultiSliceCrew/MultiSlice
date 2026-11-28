@@ -49,7 +49,9 @@ class ScriptTemplates
     'cameraSetTarget', 'triggerEvent', 'getSongPosition', 'getRandomInt', 'getRandomFloat', 'getRandomBool', 'keyJustPressed', 'keyPressed',
     'keyReleased', 'keyboardJustPressed', 'keyboardPressed', 'keyboardReleased', 'touchJustPressed', 'touchPressed', 'touchJustReleased', 'setGlobal',
     'getGlobal', 'emitEvent', 'getModOption', 'setVar', 'getVar', 'callOnLuas', 'initLuaShader', 'setSpriteShader', 'removeSpriteShader',
-    'setCameraShader', 'removeCameraShader', 'setShaderFloat', 'setShaderInt', 'setShaderBool', 'setShaderFloatArray', 'getShaderFloat'
+    'setCameraShader', 'removeCameraShader', 'setShaderFloat', 'setShaderInt', 'setShaderBool', 'setShaderFloatArray', 'getShaderFloat', 'addModchartEvent', 'setModifier', 'tweenModifier', 'getModifier', 'clearModchart', 'listModifiers',
+    'modchartsEnabled', 'registerModifier', 'addLuaScript', 'removeLuaScript', 'isRunning', 'getRunningScripts', 'isModLoaded', 'getModVersion',
+    'getModTitle', 'getEnabledMods', 'getModSave', 'setModSave', 'readModFile'
   ];
 
   public static final CALLBACK_LIST_LUA:Array<{name:String, args:String}> = [

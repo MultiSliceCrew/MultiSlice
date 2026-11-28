@@ -85,22 +85,46 @@ class MultiSlice
   }
 
   public static function addModchartEvent(beat:Float, target:String, lane:Int, modifier:String, value:Float, duration:Float = 0,
-      ease:String = 'linear'):Bool
+      ease:String = 'linear', relative:Bool = false):Bool
   {
     final manager:Null<ModchartManager> = getModchart();
-    if (manager == null || !ModchartData.MODIFIERS.contains(modifier)) return false;
-    final event:ModchartEventData = {
-      beat: beat,
-      duration: Math.max(0, duration),
-      target: ModchartData.TARGETS.contains(target) ? target : 'player',
-      lane: lane < -1 || lane > 3 ? -1 : lane,
-      modifier: modifier,
-      value: value,
-      ease: ease
-    };
-    manager.data.events.push(event);
-    manager.refresh();
+    if (manager == null || !ModchartData.isKnownModifier(modifier)) return false;
+    manager.addEvent(ModchartData.makeEvent(beat, modifier, value, duration, ease, target, lane, relative));
     return true;
+  }
+
+  public static function setModifier(modifier:String, value:Float, target:String = 'player', lane:Int = -1):Bool
+  {
+    final manager:Null<ModchartManager> = getModchart();
+    if (manager == null || !ModchartData.isKnownModifier(modifier)) return false;
+    manager.setModifier(modifier, value, Conductor.instance.currentBeatTime, target, lane);
+    return true;
+  }
+
+  public static function tweenModifier(modifier:String, value:Float, beats:Float, ease:String = 'linear', target:String = 'player', lane:Int = -1,
+      relative:Bool = false):Bool
+  {
+    final manager:Null<ModchartManager> = getModchart();
+    if (manager == null || !ModchartData.isKnownModifier(modifier)) return false;
+    manager.tweenModifier(modifier, value, Conductor.instance.currentBeatTime, beats, ease, target, lane, relative);
+    return true;
+  }
+
+  public static function registerModifier(name:String, callback:Dynamic, defaultValue:Float = 0, description:String = ''):Bool
+  {
+    if (callback == null || !Reflect.isFunction(callback)) return false;
+    return ModchartManager.registerModifier(name, (strumline, lane, value, beat) -> Reflect.callMethod(null, callback, [strumline, lane, value, beat]),
+      defaultValue, description);
+  }
+
+  public static function unregisterModifier(name:String):Void
+  {
+    ModchartManager.unregisterModifier(name);
+  }
+
+  public static function listModifiers():Array<String>
+  {
+    return ModchartData.MODIFIERS.concat(ModchartManager.listCustomModifiers());
   }
 
   public static function clearModchart():Void
@@ -330,6 +354,57 @@ class MultiSlice
       }
     }
     return called;
+  }
+
+  static var engineEventsReady:Bool = false;
+
+  public static function initEngineEvents():Void
+  {
+    if (engineEventsReady) return;
+    engineEventsReady = true;
+    FlxG.signals.postStateSwitch.add(() -> emit('game.stateSwitch', [Type.getClassName(Type.getClass(FlxG.state))]));
+    FlxG.signals.focusGained.add(() -> emit('game.focusGained'));
+    FlxG.signals.focusLost.add(() -> emit('game.focusLost'));
+  }
+
+  public static function emitScriptEvent(event:funkin.modding.events.ScriptEvent):Void
+  {
+    if (!listeners.keys().hasNext()) return;
+    final name:Null<String> = switch (event.type)
+    {
+      case UPDATE: 'game.update';
+      case SONG_BEAT_HIT: 'game.beatHit';
+      case SONG_STEP_HIT: 'game.stepHit';
+      case NOTE_HIT: 'game.noteHit';
+      case NOTE_MISS: 'game.noteMiss';
+      case NOTE_GHOST_MISS: 'game.ghostMiss';
+      case SONG_EVENT: 'game.songEvent';
+      case SONG_START: 'game.songStart';
+      case SONG_END: 'game.songEnd';
+      case SONG_RETRY: 'game.songRetry';
+      case COUNTDOWN_START: 'game.countdownStart';
+      case COUNTDOWN_STEP: 'game.countdownStep';
+      case PAUSE: 'game.pause';
+      case RESUME: 'game.resume';
+      case GAME_OVER: 'game.gameOver';
+      default: null;
+    };
+    if (name == null || !listeners.exists(name)) return;
+    final args:Array<Dynamic> = switch (event.type)
+    {
+      case UPDATE: [(cast event : funkin.modding.events.ScriptEvent.UpdateScriptEvent).elapsed];
+      case SONG_BEAT_HIT: [(cast event : funkin.modding.events.ScriptEvent.SongTimeScriptEvent).beat];
+      case SONG_STEP_HIT: [(cast event : funkin.modding.events.ScriptEvent.SongTimeScriptEvent).step];
+      case NOTE_HIT | NOTE_MISS:
+        final noteEvent:funkin.modding.events.ScriptEvent.NoteScriptEvent = cast event;
+        final noteData = noteEvent.note?.noteData;
+        noteData == null ? [event] : [noteData.getDirection(), noteData.getMustHitNote(), noteData.kind ?? '', event];
+      case SONG_EVENT:
+        final songEvent:funkin.modding.events.ScriptEvent.SongEventScriptEvent = cast event;
+        [songEvent.eventData.eventKind, songEvent.eventData.value, event];
+      default: [event];
+    };
+    emit(name, args);
   }
 
   public static function resetScriptState():Void

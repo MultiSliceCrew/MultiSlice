@@ -1782,6 +1782,8 @@ class PlayState extends MusicBeatSubState
     luaScripts?.onScriptEvent(event);
     #end
 
+    funkin.modding.MultiSlice.emitScriptEvent(event);
+
     // super.dispatchEvent(event) dispatches event to module scripts.
     super.dispatchEvent(event, false);
     // Dispatch event to song script.
