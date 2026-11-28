@@ -542,6 +542,10 @@ class StageEditorState extends UIState
     FlxG.sound.music.fadeIn(10, 0, 1);
 
     #if FEATURE_TOUCH_CONTROLS
+    funkin.ui.debug.stageeditor.components.StageEditorTouchToolbar.showToolbar(this);
+    #end
+
+    #if FEATURE_TOUCH_CONTROLS
     addBackButton(FlxG.width - 230, FlxG.height - 200, flixel.util.FlxColor.WHITE, function()
     {
       onMenuItemClick('exit');
@@ -753,6 +757,7 @@ class StageEditorState extends UIState
         && (!FlxG.mouse.overlaps(selectedSprite) || (FlxG.mouse.overlaps(selectedSprite) && pressingControl()))
         && FlxG.mouse.justPressed
         && !isCursorOverHaxeUI
+        && !touchSelectionLock
       )
       {
         selectedSprite = null;
@@ -765,19 +770,19 @@ class StageEditorState extends UIState
         {
           if (!pressingControl() && FlxG.mouse.overlaps(spr))
           {
-            if (spr.visible && !FlxG.keys.pressed.SHIFT) nameTxt.text = spr.name;
+            if (spr.visible && !isSelectionLocked()) nameTxt.text = spr.name;
 
-            if (FlxG.mouse.justPressed && allowInput && spr.visible && !FlxG.keys.pressed.SHIFT)
+            if (FlxG.mouse.justPressed && allowInput && spr.visible && !isSelectionLocked())
             {
               selectedSprite = spr;
             }
           }
         }
-        if (selectedSprite != null && FlxG.keys.pressed.SHIFT) nameTxt.text = selectedSprite.name + ' (LOCKED)';
+        if (selectedSprite != null && isSelectionLocked()) nameTxt.text = selectedSprite.name + ' (LOCKED)';
       }
       else if (nameTxt.visible) nameTxt.visible = false;
 
-      if (FlxG.mouse.pressed && allowInput && selectedSprite != null && FlxG.mouse.overlaps(selectedSprite) && FlxG.mouse.justMoved && !isCursorOverHaxeUI)
+      if (FlxG.mouse.pressed && allowInput && selectedSprite != null && FlxG.mouse.overlaps(selectedSprite) && FlxG.mouse.justMoved && !isCursorOverHaxeUI && !funkin.util.TouchUtil.isMultiTouch)
       {
         saved = false;
         updateDialog(StageEditorDialogType.OBJECT_PROPERTIES);
@@ -811,6 +816,8 @@ class StageEditorState extends UIState
 
       arrowMovement(selectedSprite);
 
+      handleExtraKeybinds();
+
       for (char in getCharacters())
       {
         if (char == null) continue;
@@ -830,19 +837,19 @@ class StageEditorState extends UIState
 
           if (char != null && checkCharOverlaps(char)) // flxg.mouse.overlaps crashes the game
           {
-            if (char.visible && !FlxG.keys.pressed.SHIFT) nameTxt.text = Std.string(char.characterType);
+            if (char.visible && !isSelectionLocked()) nameTxt.text = Std.string(char.characterType);
 
-            if (FlxG.mouse.justPressed && allowInput && char.visible && !FlxG.keys.pressed.SHIFT && !isCursorOverHaxeUI)
+            if (FlxG.mouse.justPressed && allowInput && char.visible && !isSelectionLocked() && !isCursorOverHaxeUI)
             {
               selectedChar = char;
             }
           }
         }
-        if (selectedChar != null && FlxG.keys.pressed.SHIFT) nameTxt.text = Std.string(selectedChar.characterType) + ' (LOCKED)';
+        if (selectedChar != null && isSelectionLocked()) nameTxt.text = Std.string(selectedChar.characterType) + ' (LOCKED)';
       }
       else if (nameTxt.visible) nameTxt.visible = false;
 
-      if (FlxG.mouse.pressed && allowInput && checkCharOverlaps(selectedChar) && FlxG.mouse.justMoved && !isCursorOverHaxeUI)
+      if (FlxG.mouse.pressed && allowInput && checkCharOverlaps(selectedChar) && FlxG.mouse.justMoved && !isCursorOverHaxeUI && !funkin.util.TouchUtil.isMultiTouch)
       {
         saved = false;
         updateDialog(StageEditorDialogType.CHARACTER);
@@ -867,6 +874,8 @@ class StageEditorState extends UIState
       updateMarkerPos();
     }
     bottomBarSelectText.text = infoSelection;
+
+    if (FlxG.mouse.justReleased) funkin.ui.debug.stageeditor.components.StageEditorTouchToolbar.instance?.refreshInfo();
 
     // ui stuff
     nameTxt.x = FlxG.mouse.getViewPosition(camHUD).x;
@@ -987,6 +996,69 @@ class StageEditorState extends UIState
 
   // i wish there was a better way to do this this looks like an eyesore
   // yanderedev fr
+
+  public var touchSelectionLock:Bool = false;
+
+  function isSelectionLocked():Bool
+  {
+    return touchSelectionLock || FlxG.keys.pressed.SHIFT;
+  }
+
+  function handleExtraKeybinds():Void
+  {
+    if (!allowInput || welcomeDialog != null || pressingControl()) return;
+    if (FlxG.keys.justPressed.PAGEUP) shiftSelectedLayer(1);
+    if (FlxG.keys.justPressed.PAGEDOWN) shiftSelectedLayer(-1);
+    if (FlxG.keys.justPressed.H) flipSelected();
+    if (FlxG.keys.justPressed.PERIOD) scaleSelected(0.05);
+    if (FlxG.keys.justPressed.COMMA) scaleSelected(-0.05);
+    if (FlxG.keys.justPressed.HOME) resetCamera();
+  }
+
+  public function shiftSelectedLayer(amount:Int):Void
+  {
+    if (selectedSprite == null || moveMode != 'assets' || testingMode) return;
+    selectedSprite.zIndex += amount;
+    updateArray();
+    saved = false;
+    updateDialog(StageEditorDialogType.OBJECT_PROPERTIES);
+    notifyChange('Layer', '${selectedSprite.name} is now on layer ${selectedSprite.zIndex}.');
+  }
+
+  public function flipSelected():Void
+  {
+    if (selectedSprite == null || moveMode != 'assets' || testingMode) return;
+    selectedSprite.flipX = !selectedSprite.flipX;
+    saved = false;
+    updateDialog(StageEditorDialogType.OBJECT_PROPERTIES);
+  }
+
+  public function scaleSelected(amount:Float):Void
+  {
+    if (selectedSprite == null || moveMode != 'assets' || testingMode) return;
+    final centerX:Float = selectedSprite.x + selectedSprite.width / 2;
+    final centerY:Float = selectedSprite.y + selectedSprite.height / 2;
+    selectedSprite.scale.set(Math.max(0.05, selectedSprite.scale.x + amount), Math.max(0.05, selectedSprite.scale.y + amount));
+    selectedSprite.updateHitbox();
+    selectedSprite.x = centerX - selectedSprite.width / 2;
+    selectedSprite.y = centerY - selectedSprite.height / 2;
+    saved = false;
+    updateDialog(StageEditorDialogType.OBJECT_PROPERTIES);
+  }
+
+  public function zoomCamera(ratio:Float):Void
+  {
+    camGame.zoom = Math.min(10.0, Math.max(0.11, camGame.zoom * ratio));
+    updateBGSize();
+  }
+
+  public function resetCamera():Void
+  {
+    camFollow.velocity.set();
+    camFollow.screenCenter();
+    camGame.zoom = stageZoom;
+    updateBGSize();
+  }
 
   function arrowMovement(obj:FlxSprite)
   {
@@ -1898,6 +1970,7 @@ class StageEditorState extends UIState
 
   override function destroy():Void
   {
+    funkin.ui.debug.stageeditor.components.StageEditorTouchToolbar.hideToolbar();
     super.destroy();
 
     if (middleMousePanPosition != null)
