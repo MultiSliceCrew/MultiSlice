@@ -1395,6 +1395,8 @@ class Strumline extends FlxSpriteGroup
       noteSprite.x -= (noteSprite.width - Strumline.STRUMLINE_SIZE) / 2; // Center it
       noteSprite.x -= NUDGE;
       noteSprite.modchartX = 0;
+      noteSprite.modchartBaseScaleX = Math.NaN;
+      noteSprite.modchartBaseScaleY = Math.NaN;
       noteSprite.y = -9999;
 
       noteSprite.graphic.destroyOnNoUse = false;

@@ -46,6 +46,53 @@ class ModchartEditorState extends UIState
 
   static final DEMO_LENGTH_BEATS:Int = 256;
 
+  static final TIMELINE_HEIGHT:Int = 190;
+
+  static final MAX_UNDO:Int = 100;
+
+  static final SNAPS:Array<{text:String, value:Float}> = [
+    {text: '1 beat', value: 1},
+    {text: '1/2 beat', value: 0.5},
+    {text: '1/4 beat', value: 0.25},
+    {text: '1/8 beat', value: 0.125},
+    {text: 'Off', value: 0}
+  ];
+
+  static final PRESETS:Array<String> = [
+    'Drunk Wave', 'Tipsy Groove', 'Tornado', 'Wavy Path', 'Zig Zag', 'Beat Bounce', 'Spin Receptors', 'Strumline Spin', 'Dizzy Notes', 'Swap Sides',
+    'Flip Lanes', 'Invert Lanes', 'Reverse Scroll', 'Hide Notes', 'Hidden + Sudden', 'Speed Up', 'Big Notes', 'Fade Out Lanes', 'Reset All'
+  ];
+
+  var timelineView:ModchartTimelineView;
+
+  var snap:Float = 0.25;
+
+  var undoStack:Array<String> = [];
+
+  var redoStack:Array<String> = [];
+
+  var lastUndoStamp:Float = -1;
+
+  var clipboard:Null<ModchartEventData> = null;
+
+  var draggingEvent:Null<ModchartEventData> = null;
+
+  var dragStartBeat:Float = 0;
+
+  var dragStartX:Float = 0;
+
+  var dragMoved:Bool = false;
+
+  var scrubbing:Bool = false;
+
+  var categoryDropDown:DropDown;
+
+  var presetDropDown:DropDown;
+
+  var snapDropDown:DropDown;
+
+  var zoomStepper:NumberStepper;
+
   var camPreview:FunkinCamera;
 
   var camUI:FunkinCamera;
@@ -150,6 +197,11 @@ class ModchartEditorState extends UIState
 
     buildPanel();
 
+    timelineView = new ModchartTimelineView(PANEL_WIDTH, FlxG.height - TIMELINE_HEIGHT, FlxG.width - PANEL_WIDTH, TIMELINE_HEIGHT);
+    timelineView.cameras = [camUI];
+    timelineView.scrollFactor.set();
+    add(timelineView);
+
     manager = new ModchartManager(data, null, null);
     buildStrumlines(NoteStyleRegistry.instance.fetchDefault(), 1.0);
     loadDemoNotes();
@@ -157,7 +209,7 @@ class ModchartEditorState extends UIState
     selectEvent(data.events.length > 0 ? 0 : -1);
 
     #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 200, FlxColor.WHITE, exitEditor, 0.5);
+    addBackButton(FlxG.width - 230, FlxG.height - TIMELINE_HEIGHT - 160, FlxColor.WHITE, exitEditor, 0.5);
     #end
 
     Cursor.show();
@@ -168,10 +220,13 @@ class ModchartEditorState extends UIState
   {
     final width:Float = FlxG.width;
     final height:Float = FlxG.height;
-    final zoom:Float = (width - PANEL_WIDTH) / width;
+    final areaWidth:Float = width - PANEL_WIDTH;
+    final areaHeight:Float = height - TIMELINE_HEIGHT;
+    final zoom:Float = Math.min(areaWidth / width, areaHeight / height);
+    final left:Float = PANEL_WIDTH + (areaWidth - width * zoom) / 2;
     camPreview.zoom = zoom;
-    camPreview.scroll.x = -PANEL_WIDTH / zoom - width / 2 + width / (2 * zoom);
-    camPreview.scroll.y = 0;
+    camPreview.scroll.x = -left / zoom - (width / 2 - width / (2 * zoom));
+    camPreview.scroll.y = -(height / 2 - height / (2 * zoom));
   }
 
   function buildPanel():Void
@@ -249,10 +304,40 @@ class ModchartEditorState extends UIState
     };
     panel.addComponent(positionSlider);
 
+    final viewRow:HBox = makeRow();
+    viewRow.addComponent(makeLabel('Snap'));
+    snapDropDown = makeDropDown([for (entry in SNAPS) {id: entry.value, text: entry.text}]);
+    snapDropDown.percentWidth = null;
+    snapDropDown.width = 110;
+    selectById(snapDropDown, snap);
+    snapDropDown.onChange = function(_):Void
+    {
+      if (snapDropDown.selectedItem != null) snap = snapDropDown.selectedItem.id;
+    };
+    viewRow.addComponent(snapDropDown);
+    viewRow.addComponent(makeLabel('Zoom'));
+    zoomStepper = makeStepper(16, 4, 128, 4, 0);
+    zoomStepper.percentWidth = null;
+    zoomStepper.width = 110;
+    zoomStepper.onChange = function(_):Void
+    {
+      if (timelineView != null) timelineView.beatsVisible = stepperValue(zoomStepper, 16);
+    };
+    viewRow.addComponent(zoomStepper);
+    panel.addComponent(viewRow);
+
+    panel.addComponent(makeTitle('Quick Presets'));
+    presetDropDown = makeDropDown([for (preset in PRESETS) {id: preset, text: preset}]);
+    panel.addComponent(presetDropDown);
+    final presetRow:HBox = makeRow();
+    presetRow.addComponent(makeButton('Insert at Playhead', insertSelectedPreset));
+    panel.addComponent(presetRow);
+    panel.addComponent(makeLabel('Presets use the Target and Lane below.'));
+
     panel.addComponent(makeTitle('Events'));
     eventList = new ListView();
     eventList.percentWidth = 100;
-    eventList.height = 180;
+    eventList.height = 160;
     eventList.onChange = function(_:UIEvent):Void
     {
       if (syncing) return;
@@ -267,7 +352,43 @@ class ModchartEditorState extends UIState
     eventButtons.addComponent(makeButton('Go To', goToSelectedEvent));
     panel.addComponent(eventButtons);
 
+    final editButtons:HBox = makeRow();
+    editButtons.addComponent(makeButton('Undo', undo));
+    editButtons.addComponent(makeButton('Redo', redo));
+    editButtons.addComponent(makeButton('Copy', copyEvent));
+    editButtons.addComponent(makeButton('Paste', pasteEvent));
+    panel.addComponent(editButtons);
+
     panel.addComponent(makeTitle('Selected Event'));
+
+    panel.addComponent(makeLabel('Category'));
+    categoryDropDown = makeDropDown([for (category in ModchartData.CATEGORIES) {id: category.name, text: category.name}]);
+    categoryDropDown.onChange = function(_):Void
+    {
+      if (syncing) return;
+      populateModifiers(categoryDropDown.selectedItem?.id, null);
+    };
+    panel.addComponent(categoryDropDown);
+
+    panel.addComponent(makeLabel('Modifier'));
+    modifierDropDown = makeDropDown([]);
+    panel.addComponent(modifierDropDown);
+    populateModifiers(ModchartData.CATEGORIES[0].name, null);
+
+    modifierHint = makeLabel('');
+    modifierHint.percentWidth = 100;
+    modifierHint.wordWrap = true;
+    panel.addComponent(modifierHint);
+
+    panel.addComponent(makeLabel('Value'));
+    final valueRow:HBox = makeRow();
+    valueStepper = makeStepper(0, -100000, 100000, 1, 3);
+    valueStepper.percentWidth = null;
+    valueStepper.width = 200;
+    valueRow.addComponent(valueStepper);
+    valueRow.addComponent(makeButton('Default', () -> setValueField(ModchartData.getDefaultValue(getFieldModifier()))));
+    valueRow.addComponent(makeButton('Suggested', () -> setValueField(ModchartData.getSuggestedValue(getFieldModifier()))));
+    panel.addComponent(valueRow);
 
     panel.addComponent(makeLabel('Beat'));
     beatStepper = makeStepper(0, 0, 100000, 0.25, 3);
@@ -290,19 +411,6 @@ class ModchartEditorState extends UIState
       {id: 3, text: 'Right'}
     ]);
     panel.addComponent(laneDropDown);
-
-    panel.addComponent(makeLabel('Modifier'));
-    modifierDropDown = makeDropDown([for (modifier in ModchartData.MODIFIERS) {id: modifier, text: modifier}]);
-    panel.addComponent(modifierDropDown);
-
-    modifierHint = makeLabel('');
-    modifierHint.percentWidth = 100;
-    modifierHint.wordWrap = true;
-    panel.addComponent(modifierHint);
-
-    panel.addComponent(makeLabel('Value'));
-    valueStepper = makeStepper(0, -100000, 100000, 1, 3);
-    panel.addComponent(valueStepper);
 
     panel.addComponent(makeLabel('Ease'));
     easeDropDown = makeDropDown([for (ease in ModchartEase.NAMES) {id: ease, text: ease}]);
@@ -330,7 +438,8 @@ class ModchartEditorState extends UIState
     statusLabel.wordWrap = true;
     panel.addComponent(statusLabel);
 
-    panel.addComponent(makeLabel('Space: play/pause. Left/Right: move 1 beat.'));
+    panel.addComponent(makeLabel('Timeline: tap an event to select it, drag it to move it, tap empty space to seek.'));
+    panel.addComponent(makeLabel('Keys: Space play, Left/Right move, Ctrl+Z/Y undo/redo, Ctrl+C/V copy/paste, Delete remove.'));
   }
 
   function makeTitle(text:String):Label
@@ -686,7 +795,326 @@ class ModchartEditorState extends UIState
     if (Preferences.middlescroll && opponentStrumline != null) opponentStrumline.capAlpha(0.6);
 
     updatePlaybackLabels();
+    handleTimelineInput();
+    timelineView.updateRows(data.events, getSelectedEvent());
+    timelineView.redraw(data.events, conductor.currentBeatTime, getSelectedEvent());
     handleShortcuts();
+  }
+
+  function handleTimelineInput():Void
+  {
+    final pointer = funkin.util.TouchUtil.touch;
+    if (pointer == null) return;
+    final position:FlxPoint = pointer.getViewPosition(camUI);
+    final px:Float = position.x;
+    final py:Float = position.y;
+    position.put();
+
+    #if FLX_MOUSE
+    if (FlxG.mouse.wheel != 0 && timelineView.containsPoint(px, py))
+    {
+      timelineView.rowScroll -= FlxG.mouse.wheel > 0 ? 1 : -1;
+    }
+    #end
+
+    if (funkin.util.TouchUtil.justPressed && timelineView.containsPoint(px, py))
+    {
+      final hit:Null<ModchartEventData> = timelineView.eventAt(px, py, data.events);
+      if (hit != null)
+      {
+        selectEvent(data.events.indexOf(hit));
+        draggingEvent = hit;
+        dragStartBeat = hit.beat;
+        dragStartX = px;
+        dragMoved = false;
+      }
+      else if (timelineView.isInTrack(px, py))
+      {
+        if (playing) pausePlayback();
+        scrubbing = true;
+        seekToBeat(snapBeat(timelineView.beatAt(px)));
+      }
+      return;
+    }
+
+    if (funkin.util.TouchUtil.pressed)
+    {
+      final dragging:Null<ModchartEventData> = draggingEvent;
+      if (dragging != null)
+      {
+        final newBeat:Float = Math.max(0, snapBeat(dragStartBeat + (px - dragStartX) / timelineView.pixelsPerBeat));
+        if (newBeat != dragging.beat)
+        {
+          if (!dragMoved) pushUndo(true);
+          dragMoved = true;
+          dragging.beat = newBeat;
+          manager.reset();
+          manager.refresh();
+        }
+      }
+      else if (scrubbing)
+      {
+        final targetBeat:Float = Math.max(0, snapBeat(timelineView.beatAt(px)));
+        if (Math.abs(targetBeat - conductor.currentBeatTime) > 0.001) seekToBeat(targetBeat);
+      }
+    }
+
+    if (funkin.util.TouchUtil.justReleased)
+    {
+      final dragging:Null<ModchartEventData> = draggingEvent;
+      if (dragging != null && dragMoved)
+      {
+        commitEvents(dragging);
+        selectEvent(data.events.indexOf(dragging));
+        setStatus('Moved event to beat ${formatNumber(dragging.beat, 2)}.');
+      }
+      draggingEvent = null;
+      scrubbing = false;
+    }
+  }
+
+  function snapBeat(beat:Float):Float
+  {
+    if (snap <= 0) return Math.round(beat * 1000) / 1000;
+    return Math.round(beat / snap) * snap;
+  }
+
+  function seekToBeat(beat:Float):Void
+  {
+    seekToMs(conductor.getBeatTimeInMs(Math.max(0, beat)));
+  }
+
+  function pushUndo(force:Bool = false):Void
+  {
+    final now:Float = haxe.Timer.stamp();
+    if (!force && lastUndoStamp >= 0 && now - lastUndoStamp < 0.6) return;
+    lastUndoStamp = now;
+    undoStack.push(ModchartData.serialize(data, false));
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    redoStack = [];
+  }
+
+  function undo():Void
+  {
+    final previous:Null<String> = undoStack.pop();
+    if (previous == null)
+    {
+      setStatus('Nothing to undo.');
+      return;
+    }
+    redoStack.push(ModchartData.serialize(data, false));
+    restoreSnapshot(previous);
+    setStatus('Undo.');
+  }
+
+  function redo():Void
+  {
+    final next:Null<String> = redoStack.pop();
+    if (next == null)
+    {
+      setStatus('Nothing to redo.');
+      return;
+    }
+    undoStack.push(ModchartData.serialize(data, false));
+    restoreSnapshot(next);
+    setStatus('Redo.');
+  }
+
+  function restoreSnapshot(snapshot:String):Void
+  {
+    final restored:Null<ModchartFileData> = ModchartData.parse(snapshot);
+    if (restored == null) return;
+    final index:Int = selectedEventIndex;
+    data = restored;
+    manager.reset();
+    manager.setData(data);
+    lastUndoStamp = -1;
+    selectedEventIndex = Std.int(Math.min(index, data.events.length - 1));
+    refreshEventList();
+    selectEvent(selectedEventIndex);
+  }
+
+  function copyEvent():Void
+  {
+    final event:Null<ModchartEventData> = getSelectedEvent();
+    if (event == null) return;
+    clipboard = ModchartData.copyEvent(event);
+    setStatus('Event copied.');
+  }
+
+  function pasteEvent():Void
+  {
+    final source:Null<ModchartEventData> = clipboard;
+    if (source == null)
+    {
+      setStatus('Copy an event first.');
+      return;
+    }
+    pushUndo(true);
+    final copy:ModchartEventData = ModchartData.copyEvent(source);
+    copy.beat = Math.max(0, snapBeat(conductor.currentBeatTime));
+    data.events.push(copy);
+    commitEvents(copy);
+    selectEvent(data.events.indexOf(copy));
+    setStatus('Event pasted at beat ${formatNumber(copy.beat, 2)}.');
+  }
+
+  function getFieldModifier():String
+  {
+    final item:Dynamic = modifierDropDown.selectedItem;
+    return item == null ? 'x' : item.id;
+  }
+
+  function setValueField(value:Float):Void
+  {
+    valueStepper.pos = value;
+    applyFieldsToEvent();
+  }
+
+  function getCategoryOf(modifier:String):String
+  {
+    for (category in ModchartData.CATEGORIES)
+    {
+      if (category.modifiers.contains(modifier)) return category.name;
+    }
+    return ModchartData.CATEGORIES[0].name;
+  }
+
+  function populateModifiers(category:Null<String>, selected:Null<String>):Void
+  {
+    final wasSyncing:Bool = syncing;
+    syncing = true;
+    modifierDropDown.dataSource.clear();
+    var modifiers:Array<String> = ModchartData.MODIFIERS;
+    for (entry in ModchartData.CATEGORIES)
+    {
+      if (entry.name == category) modifiers = entry.modifiers;
+    }
+    for (modifier in modifiers) modifierDropDown.dataSource.add({id: modifier, text: modifier});
+    if (selected != null) selectById(modifierDropDown, selected);
+    else
+      modifierDropDown.selectedIndex = 0;
+    syncing = wasSyncing;
+    if (!syncing) applyFieldsToEvent();
+  }
+
+  function getFieldTarget():String
+  {
+    final item:Dynamic = targetDropDown.selectedItem;
+    return item == null ? 'player' : item.id;
+  }
+
+  function getFieldLane():Int
+  {
+    final item:Dynamic = laneDropDown.selectedItem;
+    return item == null ? -1 : item.id;
+  }
+
+  function makePresetEvent(beat:Float, modifier:String, value:Float, duration:Float, ease:String, ?target:String):ModchartEventData
+  {
+    return {
+      beat: beat,
+      duration: duration,
+      target: target ?? getFieldTarget(),
+      lane: getFieldLane(),
+      modifier: modifier,
+      value: value,
+      ease: ease
+    };
+  }
+
+  function insertSelectedPreset():Void
+  {
+    final preset:Null<String> = presetDropDown.selectedItem?.id;
+    if (preset == null) return;
+    final beat:Float = Math.max(0, snapBeat(conductor.currentBeatTime));
+    final events:Array<ModchartEventData> = switch (preset)
+    {
+      case 'Drunk Wave': [
+          makePresetEvent(beat, 'drunk', 1, 2, 'quadOut'),
+          makePresetEvent(beat + 8, 'drunk', 0, 2, 'quadIn')
+        ];
+      case 'Tipsy Groove': [
+          makePresetEvent(beat, 'tipsy', 1, 2, 'sineOut'),
+          makePresetEvent(beat + 8, 'tipsy', 0, 2, 'sineIn')
+        ];
+      case 'Tornado': [
+          makePresetEvent(beat, 'tornado', 1, 4, 'sineInOut'),
+          makePresetEvent(beat + 8, 'tornado', 0, 4, 'sineInOut')
+        ];
+      case 'Wavy Path': [
+          makePresetEvent(beat, 'wave', 1, 2, 'sineOut'),
+          makePresetEvent(beat, 'bumpy', 0.5, 2, 'sineOut'),
+          makePresetEvent(beat + 8, 'wave', 0, 2, 'sineIn'),
+          makePresetEvent(beat + 8, 'bumpy', 0, 2, 'sineIn')
+        ];
+      case 'Zig Zag': [
+          makePresetEvent(beat, 'zigzag', 1, 2, 'quadOut'),
+          makePresetEvent(beat + 8, 'zigzag', 0, 2, 'quadIn')
+        ];
+      case 'Beat Bounce': [
+          makePresetEvent(beat, 'beat', 1, 0, 'instant'),
+          makePresetEvent(beat + 8, 'beat', 0, 0, 'instant')
+        ];
+      case 'Spin Receptors': [
+          makePresetEvent(beat, 'angle', 360, 4, 'cubeInOut'),
+          makePresetEvent(beat + 4, 'angle', 0, 0, 'instant')
+        ];
+      case 'Strumline Spin': [
+          makePresetEvent(beat, 'rotate', 360, 4, 'cubeInOut'),
+          makePresetEvent(beat + 4, 'rotate', 0, 0, 'instant')
+        ];
+      case 'Dizzy Notes': [
+          makePresetEvent(beat, 'dizzy', 1, 0, 'instant'),
+          makePresetEvent(beat + 8, 'dizzy', 0, 0, 'instant')
+        ];
+      case 'Swap Sides': [
+          makePresetEvent(beat, 'x', -FlxG.width / 2, 2, 'quadInOut', 'player'),
+          makePresetEvent(beat, 'x', FlxG.width / 2, 2, 'quadInOut', 'opponent')
+        ];
+      case 'Flip Lanes': [makePresetEvent(beat, 'flip', 1, 2, 'quadInOut')];
+      case 'Invert Lanes': [makePresetEvent(beat, 'invert', 1, 2, 'quadInOut')];
+      case 'Reverse Scroll': [makePresetEvent(beat, 'reverse', 1, 2, 'quadInOut')];
+      case 'Hide Notes': [
+          makePresetEvent(beat, 'stealth', 1, 2, 'linear'),
+          makePresetEvent(beat + 8, 'stealth', 0, 2, 'linear')
+        ];
+      case 'Hidden + Sudden': [
+          makePresetEvent(beat, 'hidden', 0.8, 2, 'linear'),
+          makePresetEvent(beat, 'sudden', 0.8, 2, 'linear')
+        ];
+      case 'Speed Up': [makePresetEvent(beat, 'speed', 1.5, 2, 'quadOut')];
+      case 'Big Notes': [
+          makePresetEvent(beat, 'noteScale', 1.4, 1, 'backOut'),
+          makePresetEvent(beat, 'scale', 1.4, 1, 'backOut')
+        ];
+      case 'Fade Out Lanes': [makePresetEvent(beat, 'alpha', 0, 2, 'linear')];
+      case 'Reset All': [
+          for (modifier in usedModifiers())
+            makePresetEvent(beat, modifier, ModchartData.getDefaultValue(modifier), 1, 'quadOut', 'both')
+        ];
+      default: [];
+    }
+    if (events.length == 0)
+    {
+      setStatus('Nothing to reset.');
+      return;
+    }
+    pushUndo(true);
+    for (event in events) data.events.push(event);
+    commitEvents(events[0]);
+    selectEvent(data.events.indexOf(events[0]));
+    setStatus('Inserted "$preset" at beat ${formatNumber(beat, 2)}.');
+  }
+
+  function usedModifiers():Array<String>
+  {
+    final result:Array<String> = [];
+    for (event in data.events)
+    {
+      if (!result.contains(event.modifier)) result.push(event.modifier);
+    }
+    return result;
   }
 
   function autoHitNotes(strumline:Null<Strumline>):Void
@@ -715,6 +1143,14 @@ class ModchartEditorState extends UIState
   function handleShortcuts():Void
   {
     if (FocusManager.instance.focus != null) return;
+    if (FlxG.keys.pressed.CONTROL)
+    {
+      if (FlxG.keys.justPressed.Z) undo();
+      if (FlxG.keys.justPressed.Y) redo();
+      if (FlxG.keys.justPressed.C) copyEvent();
+      if (FlxG.keys.justPressed.V) pasteEvent();
+    }
+    if (FlxG.keys.justPressed.DELETE) deleteEvent();
     if (FlxG.keys.justPressed.SPACE) togglePlayback();
     if (FlxG.keys.justPressed.LEFT) seekBeats(-1);
     if (FlxG.keys.justPressed.RIGHT) seekBeats(1);
@@ -726,6 +1162,7 @@ class ModchartEditorState extends UIState
 
   function setData(newData:ModchartFileData):Void
   {
+    if (data.events.length > 0) pushUndo(true);
     data = newData;
     manager.reset();
     manager.setData(data);
@@ -767,9 +1204,11 @@ class ModchartEditorState extends UIState
       valueStepper.pos = event.value;
       selectById(targetDropDown, event.target);
       selectById(laneDropDown, event.lane);
-      selectById(modifierDropDown, event.modifier);
+      selectById(categoryDropDown, getCategoryOf(event.modifier));
+      populateModifiers(getCategoryOf(event.modifier), event.modifier);
       selectById(easeDropDown, event.ease);
       modifierHint.text = ModchartData.getModifierDescription(event.modifier);
+      if (timelineView != null) timelineView.ensureRowVisible(event.modifier);
     }
     else
     {
@@ -795,8 +1234,13 @@ class ModchartEditorState extends UIState
   {
     if (syncing) return;
     final event:Null<ModchartEventData> = getSelectedEvent();
-    if (event == null) return;
+    if (event == null)
+    {
+      if (modifierHint != null) modifierHint.text = ModchartData.getModifierDescription(getFieldModifier());
+      return;
+    }
 
+    pushUndo();
     event.beat = Math.max(0, stepperValue(beatStepper, event.beat));
     event.duration = Math.max(0, stepperValue(durationStepper, event.duration));
     event.value = stepperValue(valueStepper, event.value);
@@ -837,17 +1281,14 @@ class ModchartEditorState extends UIState
 
   function addEvent():Void
   {
-    final event:ModchartEventData = ModchartData.createEvent(Math.round(conductor.currentBeatTime * 4) / 4);
-    final template:Null<ModchartEventData> = getSelectedEvent();
-    if (template != null)
-    {
-      event.target = template.target;
-      event.lane = template.lane;
-      event.modifier = template.modifier;
-      event.ease = template.ease;
-      event.duration = template.duration;
-    }
-    event.value = ModchartData.getDefaultValue(event.modifier);
+    pushUndo(true);
+    final event:ModchartEventData = ModchartData.createEvent(Math.max(0, snapBeat(conductor.currentBeatTime)));
+    event.target = getFieldTarget();
+    event.lane = getFieldLane();
+    event.modifier = getFieldModifier();
+    if (easeDropDown.selectedItem != null) event.ease = easeDropDown.selectedItem.id;
+    event.duration = Math.max(0, stepperValue(durationStepper, 1));
+    event.value = ModchartData.getSuggestedValue(event.modifier);
     data.events.push(event);
     commitEvents(event);
     selectEvent(data.events.indexOf(event));
@@ -858,6 +1299,7 @@ class ModchartEditorState extends UIState
   {
     final source:Null<ModchartEventData> = getSelectedEvent();
     if (source == null) return;
+    pushUndo(true);
     final copy:ModchartEventData = ModchartData.copyEvent(source);
     copy.beat = source.beat + Math.max(1, source.duration);
     data.events.push(copy);
@@ -869,6 +1311,7 @@ class ModchartEditorState extends UIState
   {
     final event:Null<ModchartEventData> = getSelectedEvent();
     if (event == null) return;
+    pushUndo(true);
     data.events.remove(event);
     final nextIndex:Int = Std.int(Math.min(selectedEventIndex, data.events.length - 1));
     commitEvents();

@@ -25,14 +25,38 @@ class ModchartData
 
   public static final TARGETS:Array<String> = ['player', 'opponent', 'both'];
 
-  public static final MODIFIERS:Array<String> = ['x', 'y', 'angle', 'alpha', 'scale', 'drunk', 'tipsy', 'confusion', 'beat'];
+  public static final MODIFIERS:Array<String> = [
+    'x', 'y', 'angle', 'alpha', 'scale', 'noteScale', 'drunk', 'tipsy', 'tornado', 'bumpy', 'wave', 'zigzag', 'square', 'confusion', 'dizzy', 'beat',
+    'invert', 'flip', 'rotate', 'reverse', 'speed', 'stealth', 'hidden', 'sudden'
+  ];
+
+  public static final CATEGORIES:Array<{name:String, modifiers:Array<String>}> = [
+    {name: 'Move', modifiers: ['x', 'y', 'invert', 'flip', 'rotate', 'reverse']},
+    {name: 'Look', modifiers: ['angle', 'alpha', 'scale', 'noteScale', 'confusion', 'dizzy']},
+    {name: 'Waves', modifiers: ['drunk', 'tipsy', 'tornado', 'bumpy', 'wave', 'zigzag', 'square', 'beat']},
+    {name: 'Notes', modifiers: ['speed', 'stealth', 'hidden', 'sudden']}
+  ];
 
   public static function getDefaultValue(modifier:String):Float
   {
     return switch (modifier)
     {
-      case 'alpha' | 'scale': 1.0;
+      case 'alpha' | 'scale' | 'noteScale' | 'speed': 1.0;
       default: 0.0;
+    }
+  }
+
+  public static function getSuggestedValue(modifier:String):Float
+  {
+    return switch (modifier)
+    {
+      case 'x' | 'y': 100;
+      case 'angle' | 'confusion' | 'rotate': 360;
+      case 'alpha': 0.5;
+      case 'scale' | 'noteScale': 1.5;
+      case 'speed': 1.5;
+      case 'dizzy': 1;
+      default: 1;
     }
   }
 
@@ -45,10 +69,25 @@ class ModchartData
       case 'angle': 'Rotates the receptor and its notes, in degrees.';
       case 'alpha': 'Opacity of the receptor and its notes, from 0 to 1.';
       case 'scale': 'Size multiplier of the receptor.';
+      case 'noteScale': 'Size multiplier of the scrolling notes.';
       case 'drunk': 'Notes wave left and right while scrolling.';
       case 'tipsy': 'Receptors and notes bob up and down.';
+      case 'tornado': 'Notes swirl sideways across the lanes as they scroll.';
+      case 'bumpy': 'Notes bump up and down along their path.';
+      case 'wave': 'Notes ride a vertical wave over time.';
+      case 'zigzag': 'Notes move in a sharp zig zag while scrolling.';
+      case 'square': 'Notes jump between two sides while scrolling.';
       case 'confusion': 'Rotates the notes only, in degrees.';
+      case 'dizzy': 'Notes keep spinning, 1 is one turn per beat.';
       case 'beat': 'Lanes bounce sideways on every beat.';
+      case 'invert': 'Swaps neighbour lanes, 1 is fully swapped.';
+      case 'flip': 'Mirrors the lanes, 1 is fully mirrored.';
+      case 'rotate': 'Rotates the whole strumline around its center, in degrees.';
+      case 'reverse': 'Flips the scroll direction, 1 is fully reversed.';
+      case 'speed': 'Visual scroll speed multiplier of the notes.';
+      case 'stealth': 'Fades the notes out, 1 is invisible.';
+      case 'hidden': 'Notes fade out before reaching the receptor.';
+      case 'sudden': 'Notes only appear close to the receptor.';
       default: '';
     }
   }

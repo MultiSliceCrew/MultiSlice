@@ -16,6 +16,8 @@ class ModchartManager
 
   var strumlines:Array<Null<Strumline>>;
 
+  var values:Map<String, Float> = [];
+
   public function new(data:ModchartFileData, opponent:Null<Strumline>, player:Null<Strumline>)
   {
     this.data = data;
@@ -72,6 +74,7 @@ class ModchartManager
         note.x -= note.modchartX;
         note.modchartX = 0;
         note.angle = 0;
+        if (!Math.isNaN(note.modchartBaseScaleX)) note.scale.set(note.modchartBaseScaleX, note.modchartBaseScaleY);
       }
       for (holdNote in strumline.holdNotes.members)
       {
@@ -82,90 +85,197 @@ class ModchartManager
     }
   }
 
+  inline function value(strumIndex:Int, lane:Int, modifier:String, beat:Float):Float
+  {
+    return timeline.getValue(strumIndex, lane, modifier, beat);
+  }
+
+  inline function has(strumIndex:Int, lane:Int, modifier:String):Bool
+  {
+    return timeline.hasTrack(strumIndex, lane, modifier);
+  }
+
   function applyToStrumline(strumIndex:Int, strumline:Strumline, beat:Float):Void
   {
     final time:Float = beat * Math.PI / 2;
     final size:Float = Strumline.STRUMLINE_SIZE;
+    final laneCount:Int = ModchartTimeline.LANE_COUNT;
 
-    for (lane in 0...ModchartTimeline.LANE_COUNT)
+    final baseX:Array<Float> = [];
+    final baseY:Array<Float> = [];
+    for (lane in 0...laneCount)
+    {
+      final strum:Null<StrumlineNote> = strumline.strumlineNotes.members[lane];
+      baseX.push(strum == null ? 0 : strum.x - strum.modchartX);
+      baseY.push(strum == null ? 0 : strum.y - strum.modchartY);
+    }
+    final spacing:Float = laneCount > 1 ? baseX[1] - baseX[0] : size;
+    final centerX:Float = (baseX[0] + baseX[laneCount - 1]) / 2;
+
+    for (lane in 0...laneCount)
     {
       final strum:Null<StrumlineNote> = strumline.strumlineNotes.members[lane];
       if (strum == null) continue;
 
-      final offsetX:Float = timeline.getValue(strumIndex, lane, 'x', beat);
-      final offsetY:Float = timeline.getValue(strumIndex, lane, 'y', beat);
-      final drunk:Float = timeline.getValue(strumIndex, lane, 'drunk', beat);
-      final tipsy:Float = timeline.getValue(strumIndex, lane, 'tipsy', beat);
-      final bounce:Float = timeline.getValue(strumIndex, lane, 'beat', beat);
+      final offsetX:Float = value(strumIndex, lane, 'x', beat);
+      final offsetY:Float = value(strumIndex, lane, 'y', beat);
+      final drunk:Float = value(strumIndex, lane, 'drunk', beat);
+      final tipsy:Float = value(strumIndex, lane, 'tipsy', beat);
+      final tornado:Float = value(strumIndex, lane, 'tornado', beat);
+      final bumpy:Float = value(strumIndex, lane, 'bumpy', beat);
+      final wave:Float = value(strumIndex, lane, 'wave', beat);
+      final zigzag:Float = value(strumIndex, lane, 'zigzag', beat);
+      final square:Float = value(strumIndex, lane, 'square', beat);
+      final bounce:Float = value(strumIndex, lane, 'beat', beat);
+      final invert:Float = value(strumIndex, lane, 'invert', beat);
+      final flip:Float = value(strumIndex, lane, 'flip', beat);
+      final rotate:Float = value(strumIndex, lane, 'rotate', beat);
+      final reverse:Float = value(strumIndex, lane, 'reverse', beat);
+      final speed:Float = value(strumIndex, lane, 'speed', beat);
 
       final tipsyY:Float = tipsy == 0 ? 0 : tipsy * Math.cos(time * 1.2 + lane * 1.8) * size * 0.4;
       final beatX:Float = bounce == 0 ? 0 : bounce * getBeatBounce(beat) * size * 0.3;
-      final strumDrunkX:Float = drunk == 0 ? 0 : drunk * Math.cos(time + lane * 0.2) * size * 0.5;
+      final invertX:Float = invert == 0 ? 0 : invert * spacing * (lane % 2 == 0 ? 1 : -1);
+      final flipX:Float = flip == 0 ? 0 : flip * spacing * (laneCount - 1 - 2 * lane);
 
-      final strumX:Float = offsetX + strumDrunkX + beatX;
-      final strumY:Float = offsetY + tipsyY;
+      var rotateX:Float = 0;
+      var rotateY:Float = 0;
+      if (rotate != 0)
+      {
+        final radians:Float = rotate * Math.PI / 180;
+        final relative:Float = baseX[lane] + invertX + flipX - centerX;
+        rotateX = relative * Math.cos(radians) - relative;
+        rotateY = relative * Math.sin(radians);
+      }
+
+      final reverseY:Float = reverse == 0 ? 0 : reverse * (FlxG.height - 2 * baseY[lane] - size);
+
+      final laneX:Float = offsetX + beatX + invertX + flipX + rotateX;
+      final laneY:Float = offsetY + tipsyY + rotateY + reverseY;
+
+      final strumX:Float = laneX + pathX(drunk, tornado, zigzag, square, time, lane, 0, size);
+      final strumY:Float = laneY;
       strum.x += strumX - strum.modchartX;
       strum.y += strumY - strum.modchartY;
       strum.modchartX = strumX;
       strum.modchartY = strumY;
 
-      final hasAngle:Bool = timeline.hasTrack(strumIndex, lane, 'angle');
-      final angle:Float = hasAngle ? timeline.getValue(strumIndex, lane, 'angle', beat) : 0;
+      final hasAngle:Bool = has(strumIndex, lane, 'angle');
+      final angle:Float = hasAngle ? value(strumIndex, lane, 'angle', beat) : 0;
       if (hasAngle) strum.angle = angle;
 
-      final hasAlpha:Bool = timeline.hasTrack(strumIndex, lane, 'alpha');
-      final alpha:Float = hasAlpha ? clamp01(timeline.getValue(strumIndex, lane, 'alpha', beat)) : 1;
+      final hasAlpha:Bool = has(strumIndex, lane, 'alpha');
+      final alpha:Float = hasAlpha ? clamp01(value(strumIndex, lane, 'alpha', beat)) : 1;
       if (hasAlpha) strum.alpha = alpha;
 
-      if (timeline.hasTrack(strumIndex, lane, 'scale'))
+      if (has(strumIndex, lane, 'scale'))
       {
         if (Math.isNaN(strum.modchartBaseScaleX))
         {
           strum.modchartBaseScaleX = strum.scale.x;
           strum.modchartBaseScaleY = strum.scale.y;
         }
-        final scale:Float = timeline.getValue(strumIndex, lane, 'scale', beat);
+        final scale:Float = value(strumIndex, lane, 'scale', beat);
         strum.scale.set(strum.modchartBaseScaleX * scale, strum.modchartBaseScaleY * scale);
       }
 
-      final hasConfusion:Bool = timeline.hasTrack(strumIndex, lane, 'confusion');
-      final noteAngle:Float = angle + (hasConfusion ? timeline.getValue(strumIndex, lane, 'confusion', beat) : 0);
-      final receptorY:Float = strum.y;
+      final hasConfusion:Bool = has(strumIndex, lane, 'confusion');
+      final hasDizzy:Bool = has(strumIndex, lane, 'dizzy');
+      final noteAngleBase:Float = angle + (hasConfusion ? value(strumIndex, lane, 'confusion', beat) : 0);
+      final dizzy:Float = hasDizzy ? value(strumIndex, lane, 'dizzy', beat) : 0;
+
+      final hasNoteScale:Bool = has(strumIndex, lane, 'noteScale');
+      final noteScale:Float = hasNoteScale ? value(strumIndex, lane, 'noteScale', beat) : 1;
+
+      final stealth:Float = value(strumIndex, lane, 'stealth', beat);
+      final hidden:Float = value(strumIndex, lane, 'hidden', beat);
+      final sudden:Float = value(strumIndex, lane, 'sudden', beat);
+      final changesNoteAlpha:Bool = hasAlpha || stealth != 0 || hidden != 0 || sudden != 0;
+
+      @:privateAccess
+      final noteOriginY:Float = strumline.y - Strumline.INITIAL_OFFSET;
+      final direction:Float = (1 - 2 * reverse) * speed;
+      final movesNotesY:Bool = !strumline.customPositionData;
 
       for (note in strumline.notes.members)
       {
         if (note == null || !note.alive) continue;
-        if ((note.direction : Int) % ModchartTimeline.LANE_COUNT != lane) continue;
-        applyToNote(note, strumline, offsetX, beatX, offsetY + tipsyY, drunk, time, lane, receptorY, size);
-        if (hasAngle || hasConfusion) note.angle = noteAngle;
-        if (hasAlpha && !note.handledMiss) note.alpha = alpha;
+        if ((note.direction : Int) % laneCount != lane) continue;
+
+        final distance:Float = note.y - noteOriginY;
+        final scaled:Float = distance * direction;
+
+        if (movesNotesY)
+        {
+          var noteY:Float = noteOriginY + scaled + laneY;
+          if (bumpy != 0) noteY += bumpy * Math.sin(distance * 0.03) * size * 0.4;
+          if (wave != 0) noteY += wave * Math.sin(time + distance * 0.01) * size * 0.3;
+          note.y = noteY;
+        }
+
+        final noteX:Float = laneX + pathX(drunk, tornado, zigzag, square, time, lane, distance, size);
+        note.x += noteX - note.modchartX;
+        note.modchartX = noteX;
+
+        if (hasAngle || hasConfusion || hasDizzy) note.angle = noteAngleBase + dizzy * beat * 360;
+
+        if (hasNoteScale)
+        {
+          if (Math.isNaN(note.modchartBaseScaleX))
+          {
+            note.modchartBaseScaleX = note.scale.x;
+            note.modchartBaseScaleY = note.scale.y;
+          }
+          note.scale.set(note.modchartBaseScaleX * noteScale, note.modchartBaseScaleY * noteScale);
+        }
+
+        if (changesNoteAlpha && !note.handledMiss)
+        {
+          note.alpha = alpha * getVisibility(Math.abs(distance), stealth, hidden, sudden);
+        }
       }
 
       for (holdNote in strumline.holdNotes.members)
       {
         if (holdNote == null || !holdNote.alive) continue;
-        if ((holdNote.noteDirection : Int) % ModchartTimeline.LANE_COUNT != lane) continue;
-        applyToHoldNote(holdNote, strumX);
-        if (hasAlpha && !holdNote.missedNote) holdNote.alpha = alpha;
+        if ((holdNote.noteDirection : Int) % laneCount != lane) continue;
+        holdNote.x += strumX - holdNote.modchartX;
+        holdNote.modchartX = strumX;
+        if (changesNoteAlpha && !holdNote.missedNote) holdNote.alpha = alpha * clamp01(1 - stealth);
       }
     }
   }
 
-  function applyToNote(note:NoteSprite, strumline:Strumline, offsetX:Float, beatX:Float, offsetY:Float, drunk:Float, time:Float, lane:Int,
-      receptorY:Float, size:Float):Void
+  static function pathX(drunk:Float, tornado:Float, zigzag:Float, square:Float, time:Float, lane:Int, distance:Float, size:Float):Float
   {
-    if (!strumline.customPositionData) note.y += offsetY;
-    final distance:Float = note.y - receptorY;
-    final drunkX:Float = drunk == 0 ? 0 : drunk * Math.cos(time + lane * 0.2 + distance * 0.0075) * size * 0.5;
-    final noteX:Float = offsetX + beatX + drunkX;
-    note.x += noteX - note.modchartX;
-    note.modchartX = noteX;
+    var result:Float = 0;
+    if (drunk != 0) result += drunk * Math.cos(time + lane * 0.2 + distance * 0.0075) * size * 0.5;
+    if (tornado != 0) result += tornado * Math.sin(distance * 0.012 + lane * Math.PI / 2) * size * 0.75;
+    if (zigzag != 0) result += zigzag * triangle(distance / (size * 2)) * size * 0.5;
+    if (square != 0) result += square * (Math.floor(distance / (size * 1.5)) % 2 == 0 ? 1 : -1) * size * 0.4;
+    return result;
   }
 
-  function applyToHoldNote(holdNote:SustainTrail, offsetX:Float):Void
+  static function triangle(position:Float):Float
   {
-    holdNote.x += offsetX - holdNote.modchartX;
-    holdNote.modchartX = offsetX;
+    final fraction:Float = position - Math.floor(position);
+    return fraction < 0.5 ? fraction * 4 - 1 : 3 - fraction * 4;
+  }
+
+  static function getVisibility(distance:Float, stealth:Float, hidden:Float, sudden:Float):Float
+  {
+    var visibility:Float = 1 - stealth;
+    if (hidden != 0)
+    {
+      final fade:Float = clamp01((distance - 120) / 160);
+      visibility *= 1 - hidden * (1 - fade);
+    }
+    if (sudden != 0)
+    {
+      final fade:Float = clamp01((420 - distance) / 160);
+      visibility *= 1 - sudden * (1 - fade);
+    }
+    return clamp01(visibility);
   }
 
   static function getBeatBounce(beat:Float):Float

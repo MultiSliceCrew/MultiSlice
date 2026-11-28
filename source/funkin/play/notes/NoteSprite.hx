@@ -121,6 +121,10 @@ class NoteSprite extends FunkinSprite
 
   public var modchartX:Float = 0;
 
+  public var modchartBaseScaleX:Float = Math.NaN;
+
+  public var modchartBaseScaleY:Float = Math.NaN;
+
   /**
    * Whether this note is a hold note.
    * This is true if the length is greater than 0.
