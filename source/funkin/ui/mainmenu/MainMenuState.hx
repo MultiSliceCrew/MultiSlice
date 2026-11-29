@@ -602,8 +602,27 @@ class MainMenuState extends MusicBeatState
   }
 
   #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR))
+  static final EDITOR_BUTTON:String = 'assets/multi/images/mobile/editorButton.png';
+
   function createDebugButton():Void
   {
+    final icon:Null<openfl.display.BitmapData> = openfl.utils.Assets.exists(EDITOR_BUTTON) ? openfl.utils.Assets.getBitmapData(EDITOR_BUTTON) : null;
+    if (icon != null)
+    {
+      final width:Float = 190;
+      final button:FlxSprite = new FlxSprite().loadGraphic(icon);
+      button.antialiasing = true;
+      button.setGraphicSize(Std.int(width));
+      button.updateHitbox();
+      button.x = FlxG.width - button.width - 30;
+      button.y = (FlxG.height - button.height) / 2;
+      button.scrollFactor.set();
+      if (camControls != null) button.cameras = [camControls];
+      add(button);
+      debugButton = button;
+      return;
+    }
+
     final size:Int = 140;
     final shape:openfl.display.Shape = new openfl.display.Shape();
     shape.graphics.lineStyle(5, 0xFFFFFF, 0.9);
@@ -638,6 +657,12 @@ class MainMenuState extends MusicBeatState
     final camera = camControls ?? FlxG.camera;
     final held:Bool = TouchUtil.pressed && TouchUtil.overlapsComplex(button, camera);
     button.alpha = held ? 0.6 : 1;
+    if (debugButtonText == null)
+    {
+      final target:Float = held ? 0.92 : 1;
+      final base:Float = button.frameWidth > 0 ? 190 / button.frameWidth : 1;
+      button.scale.set(base * target, base * target);
+    }
 
     if (TouchUtil.pressAction(button, camera))
     {
