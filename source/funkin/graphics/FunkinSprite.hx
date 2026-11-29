@@ -20,6 +20,7 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import funkin.assets.Assets;
 import funkin.assets.Paths;
+import funkin.graphics.AtlasLoader.AtlasFormat;
 import funkin.graphics.effects.FunkinEffect;
 import funkin.graphics.framebuffer.FunkinFilterRenderer;
 import haxe.io.Path;
@@ -919,6 +920,29 @@ class FunkinSprite extends FlxAnimate
     return this;
   }
 
+  /**
+   * Load an atlas in whatever format it was saved: Adobe Animate, Sparrow, Starling, TexturePacker XML or JSON,
+   * Aseprite, Sprite Sheet Packer, libGDX or a plain image.
+   * @param key The atlas path inside `assets/`, without an extension.
+   * @return This sprite, for chaining.
+   */
+  public function loadAnyAtlas(key:String, ?settings:AtlasSpriteSettings, modId:String = ''):FunkinSprite
+  {
+    final format:funkin.graphics.AtlasLoader.AtlasFormat = funkin.graphics.AtlasLoader.detect(key);
+
+    if (format == AtlasFormat.ANIMATE) return loadTextureAtlas(key, null, settings, modId);
+
+    if (modId != '')
+    {
+      return format == AtlasFormat.PACKER ? loadPacker(key, modId) : loadSparrow(key, modId);
+    }
+
+    final loaded:Null<flixel.graphics.frames.FlxFramesCollection> = funkin.graphics.AtlasLoader.load(key, format);
+    if (loaded == null) throw 'Could not load an atlas from "$key"';
+    this.frames = loaded;
+    return this;
+  }
+
   public function loadSparrow(key:String, modId:String = ''):FunkinSprite
   {
     var graphicKey:AssetPath = Paths.image(key);
@@ -1362,7 +1386,7 @@ class FunkinSprite extends FlxAnimate
     return {
       swfMode: false,
       cacheOnLoad: false,
-      filterQuality: MEDIUM,
+      filterQuality: funkin.graphics.AtlasLoader.AtlasQuality.animateFilterQuality,
       spritemaps: null,
       metadataJson: null,
       cacheKey: null,

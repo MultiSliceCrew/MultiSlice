@@ -565,8 +565,8 @@ class Paths implements ConsoleClass
     {
       if (xmlExists(key, library)) return getSparrowAtlas(key, library);
       if (exists('$key.txt', library)) return getPackerAtlas(key, library);
-      if (imageExists(key, library)) return FlxAtlasFrames.findFrame(flixel.FlxG.bitmap.add(anyImage(key, library)));
-      return null;
+      final loaded:Null<flixel.graphics.frames.FlxFramesCollection> = funkin.graphics.AtlasLoader.load(key);
+      return Std.isOfType(loaded, FlxAtlasFrames) ? cast loaded : null;
     }
 
     if (Polymod.assetLibrary.getTextDirectly(xml(key, library), modId) != null) return getSparrowAtlas(key, library, modId);
