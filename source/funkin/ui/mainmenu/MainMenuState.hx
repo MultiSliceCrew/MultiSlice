@@ -341,7 +341,7 @@ class MainMenuState extends MusicBeatState
 
     backButton?.onConfirmStart.add(() ->
     {
-      #if FEATURE_DEBUG_MENU
+      #if (FEATURE_DEBUG_MENU || mobile)
       if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = false;
       #end
       uiStateMachine.transition(Interacting);
@@ -350,7 +350,7 @@ class MainMenuState extends MusicBeatState
 
     optionsButton?.onConfirmStart.add(() ->
     {
-      #if FEATURE_DEBUG_MENU
+      #if (FEATURE_DEBUG_MENU || mobile)
       if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = false;
       #end
       uiStateMachine.transition(Interacting);
@@ -360,7 +360,7 @@ class MainMenuState extends MusicBeatState
 
     super.create();
 
-    #if FEATURE_DEBUG_MENU
+    #if (FEATURE_DEBUG_MENU || mobile)
     funkin.util.plugins.SidePanelPlugin.requestPanel('mainmenu', false);
     #end
 
@@ -451,7 +451,7 @@ class MainMenuState extends MusicBeatState
       optionsButton?.resetCallbacks();
       #end
 
-      #if FEATURE_DEBUG_MENU
+      #if (FEATURE_DEBUG_MENU || mobile)
       if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true;
       #end
     }
@@ -471,7 +471,7 @@ class MainMenuState extends MusicBeatState
   function selectDonate()
   {
     WindowUtil.openURL(Constants.URL_ITCH);
-    #if FEATURE_DEBUG_MENU
+    #if (FEATURE_DEBUG_MENU || mobile)
     if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true;
     #end
   }
@@ -480,7 +480,7 @@ class MainMenuState extends MusicBeatState
   {
     Referral.doMerchReferral();
     uiStateMachine.transition(Idle);
-    #if FEATURE_DEBUG_MENU if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true; #end
+    #if (FEATURE_DEBUG_MENU || mobile) if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true; #end
   }
   #end
 
@@ -664,10 +664,16 @@ class MainMenuState extends MusicBeatState
       button.scale.set(base * target, base * target);
     }
 
+    if (QuickPanelState.instance?.isOpen ?? false) return;
+
     if (TouchUtil.pressAction(button, camera))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toString());
-      startExitState(() -> new funkin.ui.debug.DebugMenuState(), Transition.NO_ASSETS);
+      final panel:Null<QuickPanelState> = QuickPanelState.instance;
+      if (panel != null && !panel.isOpen && panel.canOpen())
+      {
+        panel.openPanel();
+        FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click').toFlxSoundAsset());
+      }
     }
   }
   #end
