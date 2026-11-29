@@ -226,17 +226,9 @@ class MainMenuState extends MusicBeatState
       });
     });
 
-    if (hasUpgraded)
-    {
-      #if FEATURE_OPEN_URL
-      // In order to prevent popup blockers from triggering,
-      // we need to open the link as an immediate result of a keypress event,
-      // so we can't wait for the flicker animation to complete.
-      var hasPopupBlocker = #if web true #else false #end;
-      createMenuItem('merch', 'ui/main-menu/items/merch', selectMerch, hasPopupBlocker);
-      #end
-    }
-    else
+    createMenuItem('online', 'multi/images/mainmenu/online', selectOnline);
+
+    if (!hasUpgraded)
     {
       add(upgradeSparkles);
 
@@ -476,13 +468,16 @@ class MainMenuState extends MusicBeatState
     #end
   }
 
-  function selectMerch()
-  {
-    Referral.doMerchReferral();
-    uiStateMachine.transition(Idle);
-    #if (FEATURE_DEBUG_MENU || mobile) if (QuickPanelState.instance != null) QuickPanelState.instance.allowOpen = true; #end
-  }
   #end
+
+  function selectOnline():Void
+  {
+    #if (FEATURE_HAXEUI && sys)
+    FlxG.switchState(() -> new funkin.ui.online.OnlineState());
+    #else
+    uiStateMachine.transition(Idle);
+    #end
+  }
 
   public function openPrompt(prompt:Prompt, onClose:Void->Void):Void
   {
@@ -814,7 +809,6 @@ class MainMenuState extends MusicBeatState
     var menuItems:Array<String> = [
       'story-mode',
       'freeplay',
-      #if FEATURE_OPEN_URL 'merch', #end
       #if FEATURE_MOBILE_IAP 'upgrade', #end
       'options',
       'credits'
@@ -839,12 +833,14 @@ class MainMenuState extends MusicBeatState
         {
           results.appendUnique([Paths.image('ui/main-menu/items/$item')]);
         }
+        results.appendUnique([Paths.image('multi/images/mainmenu/online')]);
 
       case XML:
         for (item in menuItems)
         {
           results.appendUnique([Paths.xml('ui/main-menu/items/$item')]);
         }
+        results.appendUnique([Paths.xml('multi/images/mainmenu/online')]);
 
       case SOUND:
         results.appendUnique([Paths.music('ui/main-menu/freaky-menu').audio()]);
