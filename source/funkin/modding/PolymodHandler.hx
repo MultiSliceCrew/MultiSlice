@@ -155,6 +155,8 @@ class PolymodHandler
   {
     buildImports();
 
+    funkin.Paths.clearCache();
+
     // The scripts that were stopped by an error are gone now, so let the new ones run.
     funkin.modding.ScriptGuard.clear();
     MultiSlice.resetScriptState();
