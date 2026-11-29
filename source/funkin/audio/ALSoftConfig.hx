@@ -12,6 +12,8 @@ class ALSoftConfig
   #if (cpp && (desktop || android))
   static final CONFIG_NAME:String = 'multislice-alsoft.conf';
 
+  public static var limiterEnabled:Bool = true;
+
   static function __init__():Void
   {
     try
@@ -53,7 +55,7 @@ class ALSoftConfig
       'cf_level=0',
       'resampler=bsinc24',
       'front-stablizer=false',
-      'output-limiter=false',
+      'output-limiter=' + (limiterEnabled ? 'true' : 'false'),
       'volume-adjust=0',
       'sources=512',
       #if android

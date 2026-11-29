@@ -277,6 +277,7 @@ class InitState extends FlxState
     // If you're looking for registry initialization, it moved to the preloader :)
 
     funkin.modding.MultiSlice.initEngineEvents();
+    funkin.audio.AudioEngine.init();
     ModuleHandler.buildModuleCallbacks();
     ModuleHandler.loadModuleCache();
     ModuleHandler.callOnCreate();
