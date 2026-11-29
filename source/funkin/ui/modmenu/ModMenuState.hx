@@ -991,8 +991,27 @@ class ModMenuState extends MusicBeatState
       acceptDelay = 0.02;
     }
 
+    if (FlxG.keys.justPressed.T) toggleSelectedTrust();
+
     if (acceptDelay > 0) acceptDelay -= elapsed;
     if (oldSelection != selection) handleSelection();
+  }
+
+  function toggleSelectedTrust():Void
+  {
+    final item:Null<ModMenuItem> = switch (selection)
+    {
+      case DisabledModList: disabledModItems.selectedModItem;
+      case EnabledModList: enabledModItems.selectedModItem;
+      default: null;
+    }
+    if (item == null) return;
+    final modId:Null<String> = item.getModId();
+    if (modId == null || funkin.modding.ModSecurity.getTrust(modId) != BLOCKED) return;
+    final trusted:Bool = !funkin.modding.ModSecurity.isUserTrusted(modId);
+    funkin.modding.ModSecurity.setUserTrusted(modId, trusted);
+    item.refreshSecurity();
+    funkin.util.logging.AntiCrash.notify(trusted ? 'You allowed $modId to run. Only do this if you trust whoever made it.' : '$modId is blocked again.');
   }
 
   // UI STATE //

@@ -29,6 +29,14 @@ class LuaScript
 
   var state:Null<cpp.RawPointer<Lua_State>> = null;
 
+  public static var sandboxed:Bool = true;
+
+  static final SANDBOX:String = 'os.execute = nil; os.remove = nil; os.rename = nil; os.exit = nil; os.tmpname = nil; io.popen = nil; '
+    + 'package.loadlib = nil; package.cpath = ""; if package.searchers then package.searchers[3] = nil; package.searchers[4] = nil end; '
+    + 'debug = nil; dofile = nil; loadfile = nil; '
+    + 'local open = io.open; io.open = function(path, mode) mode = mode or "r"; if string.find(mode, "[wa+]") then return nil, "Writing files is blocked by Mod Security" end; return open(path, mode) end; '
+    + 'io.output = nil';
+
   final callbacks:Array<Array<Dynamic>->Dynamic> = [];
 
   final callbackNames:Map<String, Int> = [];
@@ -42,6 +50,7 @@ class LuaScript
 
     state = LuaL.newstate();
     LuaL.openlibs(state);
+    if (sandboxed && LuaL.dostring(state, SANDBOX) != Lua.OK) popString();
 
     set('FUNCTION_CONTINUE', FUNCTION_CONTINUE);
     set('FUNCTION_STOP', FUNCTION_STOP);

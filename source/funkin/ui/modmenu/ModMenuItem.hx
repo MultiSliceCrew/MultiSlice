@@ -341,6 +341,7 @@ class ModMenuItem extends FunkinSpriteGroup
     descriptionText.fieldHeight = DESCRIPTION_FIELD_HEIGHT;
     descriptionText.localY = titleText.localY + TITLE_SPACING;
     descriptionText.text = getModDescription();
+    refreshSecurity();
     descriptionText.localAlpha = DESCRIPTION_ALPHA;
     descriptionText.clipRect = FlxRect.get(0, 0, DESC_WIDTH, ICON_HEIGHT - TITLE_SPACING);
     add(descriptionText);
@@ -619,6 +620,31 @@ class ModMenuItem extends FunkinSpriteGroup
   public function getModVersion():Dynamic
   {
     return mod != null ? mod.modVersion : null;
+  }
+
+  public function refreshSecurity():Void
+  {
+    final modId:Null<String> = getModId();
+    if (modId == null || descriptionText == null) return;
+    if (mod != null && funkin.modding.ModSecurity.getReport(modId) == null)
+    {
+      try
+      {
+        funkin.modding.ModSecurity.scanMod(modId, mod.modPath);
+      }
+      catch (e:Dynamic) {}
+    }
+    final trust:funkin.modding.ModSecurity.ModTrust = funkin.modding.ModSecurity.getTrust(modId);
+    if (trust == TRUSTED) return;
+    final base:String = getModDescription();
+    final userTrusted:Bool = funkin.modding.ModSecurity.isUserTrusted(modId);
+    final note:String = switch (trust)
+    {
+      case BLOCKED: userTrusted ? '[ALLOWED, RISKY] Press T to block it again.' : '[BLOCKED BY MOD SECURITY] Press T to allow it if you trust it.';
+      default: '[CAUTION] ' + funkin.modding.ModSecurity.describe(modId);
+    }
+    descriptionText.text = '$note\n$base';
+    if (trust == BLOCKED && !userTrusted && modIcon != null) modIcon.localAlpha = INCOMPATIBLE_ICON_ALPHA;
   }
 
   /**

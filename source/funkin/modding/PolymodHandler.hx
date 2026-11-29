@@ -184,6 +184,18 @@ class PolymodHandler
 
     for (modId in toRemove) modIds.remove(modId);
 
+    try
+    {
+      ModSecurity.scanAll(getAllMods());
+      final allowed:Array<String> = ModSecurity.filterAllowed(modIds);
+      for (modId in modIds.copy())
+        if (!allowed.contains(modId)) modIds.remove(modId);
+    }
+    catch (e:Dynamic)
+    {
+      trace('Mod Security could not scan the mods: ${Std.string(e)}');
+    }
+
     for (previousModId in loadedModIds)
     {
       if (!modIds.contains(previousModId))

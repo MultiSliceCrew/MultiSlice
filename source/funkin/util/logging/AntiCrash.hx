@@ -274,6 +274,11 @@ class AntiCrash
   }
   #end
 
+  public static function notify(text:String):Void
+  {
+    showNotice(text);
+  }
+
   static function showNotice(text:String):Void
   {
     try
