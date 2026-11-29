@@ -3,13 +3,14 @@ package funkin.ui.debug.modchart;
 import flixel.FlxSprite;
 import flixel.group.FlxSpriteGroup;
 import flixel.text.FlxText;
+import haxe.ui.backend.flixel.HiResFlxText;
 import flixel.util.FlxColor;
 import funkin.play.modchart.ModchartData.ModchartEventData;
 import openfl.geom.Rectangle;
 
 class ModchartTimelineView extends FlxSpriteGroup
 {
-  public static final LABEL_WIDTH:Int = 90;
+  public static final LABEL_WIDTH:Int = 120;
 
   public static final RULER_HEIGHT:Int = 20;
 
@@ -248,7 +249,7 @@ class ModchartTimelineView extends FlxSpriteGroup
   {
     while (labels.length <= index)
     {
-      final label:FlxText = new FlxText(0, 0, LABEL_WIDTH - 8, '', 12);
+      final label:FlxText = new HiResFlxText(0, 0, LABEL_WIDTH - 8, '', 13);
       label.color = FlxColor.WHITE;
       label.cameras = cameras;
       labels.push(label);
@@ -261,7 +262,7 @@ class ModchartTimelineView extends FlxSpriteGroup
   {
     while (rulerLabels.length <= index)
     {
-      final label:FlxText = new FlxText(0, 0, 0, '', 10);
+      final label:FlxText = new HiResFlxText(0, 0, 0, '', 11);
       label.color = 0xFFB0B0C8;
       label.cameras = cameras;
       rulerLabels.push(label);

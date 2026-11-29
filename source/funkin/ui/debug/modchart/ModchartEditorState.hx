@@ -33,6 +33,10 @@ import haxe.ui.containers.HBox;
 import haxe.ui.containers.ListView;
 import haxe.ui.containers.ScrollView;
 import haxe.ui.containers.VBox;
+import haxe.ui.containers.menus.Menu;
+import haxe.ui.containers.menus.MenuBar;
+import haxe.ui.containers.menus.MenuItem;
+import haxe.ui.containers.menus.MenuSeparator;
 import haxe.ui.core.Component;
 import haxe.ui.events.MouseEvent;
 import haxe.ui.events.UIEvent;
@@ -40,13 +44,15 @@ import haxe.ui.focus.FocusManager;
 
 class ModchartEditorState extends UIState
 {
-  static final PANEL_WIDTH:Int = 440;
+  static final PANEL_WIDTH:Int = 340;
+
+  static final MENU_HEIGHT:Int = 30;
 
   static final DEMO_BPM:Float = 120;
 
   static final DEMO_LENGTH_BEATS:Int = 256;
 
-  static final TIMELINE_HEIGHT:Int = 190;
+  static final TIMELINE_HEIGHT:Int = 220;
 
   static final MAX_UNDO:Int = 100;
 
@@ -198,8 +204,9 @@ class ModchartEditorState extends UIState
     root.scrollFactor.set();
 
     buildPanel();
+    buildMenuBar();
 
-    timelineView = new ModchartTimelineView(PANEL_WIDTH, FlxG.height - TIMELINE_HEIGHT, FlxG.width - PANEL_WIDTH, TIMELINE_HEIGHT);
+    timelineView = new ModchartTimelineView(0, FlxG.height - TIMELINE_HEIGHT, FlxG.width, TIMELINE_HEIGHT);
     timelineView.cameras = [camUI];
     timelineView.scrollFactor.set();
     add(timelineView);
@@ -211,7 +218,7 @@ class ModchartEditorState extends UIState
     selectEvent(data.events.length > 0 ? 0 : -1);
 
     #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - TIMELINE_HEIGHT - 160, FlxColor.WHITE, exitEditor, 0.5);
+    addBackButton(FlxG.width - PANEL_WIDTH - 130, FlxG.height - TIMELINE_HEIGHT - 120, FlxColor.WHITE, exitEditor, 0.5);
     #end
 
     Cursor.show();
@@ -223,25 +230,26 @@ class ModchartEditorState extends UIState
     final width:Float = FlxG.width;
     final height:Float = FlxG.height;
     final areaWidth:Float = width - PANEL_WIDTH;
-    final areaHeight:Float = height - TIMELINE_HEIGHT;
+    final areaHeight:Float = height - TIMELINE_HEIGHT - MENU_HEIGHT;
     final zoom:Float = Math.min(areaWidth / width, areaHeight / height);
-    final left:Float = PANEL_WIDTH + (areaWidth - width * zoom) / 2;
+    final left:Float = (areaWidth - width * zoom) / 2;
+    final top:Float = MENU_HEIGHT + (areaHeight - height * zoom) / 2;
     camPreview.zoom = zoom;
     camPreview.scroll.x = -left / zoom - (width / 2 - width / (2 * zoom));
-    camPreview.scroll.y = -(height / 2 - height / (2 * zoom));
+    camPreview.scroll.y = -top / zoom - (height / 2 - height / (2 * zoom));
   }
 
   function buildPanel():Void
   {
     final scroll:ScrollView = new ScrollView();
     scroll.width = PANEL_WIDTH;
-    scroll.height = FlxG.height;
+    scroll.height = FlxG.height - MENU_HEIGHT - TIMELINE_HEIGHT;
     scroll.percentContentWidth = 100;
     scroll.cameras = [camUI];
     scroll.scrollFactor.set();
     add(scroll);
-    scroll.x = 0;
-    scroll.y = 0;
+    scroll.x = FlxG.width - PANEL_WIDTH;
+    scroll.y = MENU_HEIGHT;
 
     final panel:VBox = new VBox();
     panel.percentWidth = 100;
@@ -250,8 +258,6 @@ class ModchartEditorState extends UIState
     panel.customStyle.paddingTop = 8;
     panel.customStyle.paddingBottom = 8;
     scroll.addComponent(panel);
-
-    panel.addComponent(makeTitle('Modchart Editor'));
 
     panel.addComponent(makeLabel('Song'));
     songDropDown = new DropDown();
@@ -353,15 +359,7 @@ class ModchartEditorState extends UIState
     eventButtons.addComponent(makeButton('Add', addEvent));
     eventButtons.addComponent(makeButton('Duplicate', duplicateEvent));
     eventButtons.addComponent(makeButton('Delete', deleteEvent));
-    eventButtons.addComponent(makeButton('Go To', goToSelectedEvent));
     panel.addComponent(eventButtons);
-
-    final editButtons:HBox = makeRow();
-    editButtons.addComponent(makeButton('Undo', undo));
-    editButtons.addComponent(makeButton('Redo', redo));
-    editButtons.addComponent(makeButton('Copy', copyEvent));
-    editButtons.addComponent(makeButton('Paste', pasteEvent));
-    panel.addComponent(editButtons);
 
     panel.addComponent(makeTitle('Selected Event'));
 
@@ -388,7 +386,7 @@ class ModchartEditorState extends UIState
     final valueRow:HBox = makeRow();
     valueStepper = makeStepper(0, -100000, 100000, 1, 3);
     valueStepper.percentWidth = null;
-    valueStepper.width = 200;
+    valueStepper.width = 130;
     valueRow.addComponent(valueStepper);
     valueRow.addComponent(makeButton('Default', () -> setValueField(ModchartData.getDefaultValue(getFieldModifier()))));
     valueRow.addComponent(makeButton('Suggested', () -> setValueField(ModchartData.getSuggestedValue(getFieldModifier()))));
@@ -434,21 +432,120 @@ class ModchartEditorState extends UIState
       control.onChange = (_) -> applyFieldsToEvent();
     }
 
-    panel.addComponent(makeTitle('File'));
-    final fileButtons:HBox = makeRow();
-    fileButtons.addComponent(makeButton('New', newModchart));
-    fileButtons.addComponent(makeButton('Open', openModchart));
-    fileButtons.addComponent(makeButton('Save', saveModchart));
-    fileButtons.addComponent(makeButton('Exit', exitEditor));
-    panel.addComponent(fileButtons);
-
     statusLabel = makeLabel('');
     statusLabel.percentWidth = 100;
     statusLabel.wordWrap = true;
     panel.addComponent(statusLabel);
 
-    panel.addComponent(makeLabel('Timeline: tap an event to select it, drag it to move it, tap empty space to seek.'));
-    panel.addComponent(makeLabel('Keys: Space play, Left/Right move, Ctrl+Z/Y undo/redo, Ctrl+C/V copy/paste, Delete remove.'));
+  }
+
+  function buildMenuBar():Void
+  {
+    final bar:MenuBar = new MenuBar();
+    bar.width = FlxG.width;
+    bar.height = MENU_HEIGHT;
+    bar.cameras = [camUI];
+    bar.scrollFactor.set();
+    add(bar);
+    bar.x = 0;
+    bar.y = 0;
+
+    bar.addComponent(makeMenu('File', [
+      {text: 'New', shortcut: 'Ctrl+N', action: newModchart},
+      {text: 'Open...', shortcut: 'Ctrl+O', action: openModchart},
+      {text: 'Save', shortcut: 'Ctrl+S', action: saveModchart},
+      null,
+      {text: 'Load Song', action: loadSelectedSong},
+      {text: 'Load Song Modchart', action: loadSongModchart},
+      {text: 'Use Demo Notes', action: useDemo},
+      null,
+      {text: 'Exit', shortcut: 'Esc', action: exitEditor}
+    ]));
+
+    bar.addComponent(makeMenu('Edit', [
+      {text: 'Undo', shortcut: 'Ctrl+Z', action: undo},
+      {text: 'Redo', shortcut: 'Ctrl+Y', action: redo},
+      null,
+      {text: 'Copy Event', shortcut: 'Ctrl+C', action: copyEvent},
+      {text: 'Paste Event', shortcut: 'Ctrl+V', action: pasteEvent},
+      {text: 'Duplicate Event', action: duplicateEvent},
+      {text: 'Delete Event', shortcut: 'Delete', action: deleteEvent},
+      null,
+      {text: 'Add Event at Playhead', action: addEvent}
+    ]));
+
+    bar.addComponent(makeMenu('Playback', [
+      {text: 'Play / Pause', shortcut: 'Space', action: togglePlayback},
+      {text: 'Stop', action: stopPlayback},
+      null,
+      {text: 'Back 1 Beat', shortcut: 'Left', action: () -> seekBeats(-1)},
+      {text: 'Forward 1 Beat', shortcut: 'Right', action: () -> seekBeats(1)},
+      {text: 'Back 1 Bar', action: () -> seekBeats(-4)},
+      {text: 'Forward 1 Bar', action: () -> seekBeats(4)},
+      null,
+      {text: 'Go to Selected Event', action: goToSelectedEvent},
+      {text: 'Go to Start', action: () -> seekToMs(0)}
+    ]));
+
+    bar.addComponent(makeMenu('View', [
+      {text: 'Zoom In', action: () -> setTimelineZoom(timelineView.beatsVisible / 2)},
+      {text: 'Zoom Out', action: () -> setTimelineZoom(timelineView.beatsVisible * 2)},
+      {text: 'Reset Zoom', action: () -> setTimelineZoom(16)},
+      null,
+      {text: 'Scroll Rows Up', action: () -> timelineView.rowScroll = Std.int(Math.max(0, timelineView.rowScroll - 1))},
+      {text: 'Scroll Rows Down', action: () -> timelineView.rowScroll++}
+    ]));
+
+    bar.addComponent(makeMenu('Presets', [
+      for (preset in PRESETS)
+        {
+          text: preset,
+          action: () -> {
+            selectById(presetDropDown, preset);
+            insertSelectedPreset();
+          }
+        }
+    ]));
+
+    bar.addComponent(makeMenu('Help', [
+      {
+        text: 'Controls',
+        action: () -> setStatus('Timeline: tap an event to select it, drag it to move it, tap empty space to seek. Space plays, Left/Right moves, Ctrl+Z/Y undo/redo, Ctrl+C/V copy/paste, Delete removes.')
+      }
+    ]));
+  }
+
+  function makeMenu(title:String, items:Array<Null<{text:String, ?shortcut:String, action:Void->Void}>>):Menu
+  {
+    final menu:Menu = new Menu();
+    menu.text = title;
+    for (item in items)
+    {
+      if (item == null)
+      {
+        menu.addComponent(new MenuSeparator());
+        continue;
+      }
+      final entry:MenuItem = new MenuItem();
+      entry.text = item.text;
+      if (item.shortcut != null) entry.shortcutText = item.shortcut;
+      final action:Void->Void = item.action;
+      entry.onClick = (_) -> haxe.ui.Toolkit.callLater(action);
+      menu.addComponent(entry);
+    }
+    return menu;
+  }
+
+  function setTimelineZoom(beats:Float):Void
+  {
+    final value:Float = Math.max(4, Math.min(128, beats));
+    timelineView.beatsVisible = value;
+    if (zoomStepper != null)
+    {
+      syncing = true;
+      zoomStepper.pos = value;
+      syncing = false;
+    }
   }
 
   function makeTitle(text:String):Label
@@ -1159,6 +1256,10 @@ class ModchartEditorState extends UIState
       if (FlxG.keys.justPressed.Y) redo();
       if (FlxG.keys.justPressed.C) copyEvent();
       if (FlxG.keys.justPressed.V) pasteEvent();
+      if (FlxG.keys.justPressed.S) saveModchart();
+      if (FlxG.keys.justPressed.O) openModchart();
+      if (FlxG.keys.justPressed.N) newModchart();
+      return;
     }
     if (FlxG.keys.justPressed.DELETE) deleteEvent();
     if (FlxG.keys.justPressed.SPACE) togglePlayback();
