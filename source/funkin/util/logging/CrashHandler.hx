@@ -93,6 +93,18 @@ class CrashHandler
   {
     trace('[CRASH] Critical error: ' + message);
 
+    if (AntiCrash.shouldThrowCritical(message))
+    {
+      #if sys
+      try
+      {
+        logErrorMessage(message, true);
+      }
+      catch (e:Dynamic) {}
+      #end
+      throw new haxe.Exception('Critical error caught by Anti-Crash: $message');
+    }
+
     try
     {
       trace(buildCrashReport(message));

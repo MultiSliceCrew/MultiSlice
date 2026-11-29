@@ -50,6 +50,22 @@ class AntiCrash
     return stateHistory.length == 0 ? 'None' : stateHistory.join(' -> ');
   }
 
+  static var criticalCount:Int = 0;
+
+  public static function resetErrors():Void
+  {
+    errorTimes = [];
+    lastBrokenState = null;
+    criticalCount = 0;
+  }
+
+  public static function shouldThrowCritical(message:String):Bool
+  {
+    if (!isEnabled() || recovering || SafeModeState.isOpen) return false;
+    criticalCount++;
+    return criticalCount <= MAX_ERRORS_IN_WINDOW * 2;
+  }
+
   public static function tryRecover(error:UncaughtErrorEvent, message:String):Bool
   {
     if (!isEnabled()) return false;
@@ -58,10 +74,12 @@ class AntiCrash
     final now:Float = haxe.Timer.stamp();
     errorTimes = errorTimes.filter(time -> now - time < ERROR_WINDOW);
     errorTimes.push(now);
-    if (errorTimes.length > MAX_ERRORS_IN_WINDOW) return false;
 
     final stateName:String = getStateName(FlxG.state);
-    if (stateName == lastBrokenState && isFallbackState(stateName)) return false;
+    if (errorTimes.length > MAX_ERRORS_IN_WINDOW || (stateName == lastBrokenState && isFallbackState(stateName)))
+    {
+      return enterSafeMode(error, message, stateName);
+    }
 
     recovering = true;
     try
@@ -81,6 +99,36 @@ class AntiCrash
       closeSubStates();
       switchToSafeState(stateName);
       showNotice('Anti-Crash: an error was caught in ${shortName(stateName)}.\nThe game recovered and a log was saved.');
+    }
+    catch (e:Dynamic)
+    {
+      recovering = false;
+      return false;
+    }
+    recovering = false;
+    return true;
+  }
+
+  static function enterSafeMode(error:UncaughtErrorEvent, message:String, stateName:String):Bool
+  {
+    if (SafeModeState.isOpen || stateName == 'funkin.util.logging.SafeModeState') return false;
+
+    recovering = true;
+    try
+    {
+      error.preventDefault();
+      error.stopImmediatePropagation();
+
+      #if sys
+      writeLog(message, stateName);
+      #end
+
+      stopAudio();
+      resetUIValidation();
+      closeSubStates();
+      errorTimes = [];
+      recoveredCount++;
+      FlxG.switchState(() -> new SafeModeState(message, stateName));
     }
     catch (e:Dynamic)
     {
@@ -183,6 +231,20 @@ class AntiCrash
         transition: None
       });
       return;
+    }
+
+    if (stateName.indexOf('PlayState') != -1 || stateName.indexOf('freeplay') != -1)
+    {
+      try
+      {
+        final params:funkin.ui.freeplay.FreeplayState.FreeplayStateParams = {skipDJIntro: true};
+        funkin.ui.transition.Transition.switchState(() -> funkin.ui.freeplay.FreeplayState.build(params), {
+          assetQuery: (type) -> funkin.ui.freeplay.FreeplayState.buildAssetQuery(type, params),
+          transition: None
+        });
+        return;
+      }
+      catch (e:Dynamic) {}
     }
 
     funkin.ui.transition.Transition.switchState(() -> new funkin.ui.mainmenu.MainMenuState(), {
