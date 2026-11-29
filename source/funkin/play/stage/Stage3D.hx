@@ -99,7 +99,41 @@ class Stage3D
     this.addSprite = addSprite;
     this.removeSprite = removeSprite;
     current = this;
+    #if FEATURE_FOXLITE
+    if (!rendererGuardAdded)
+    {
+      rendererGuardAdded = true;
+      FlxG.signals.preDraw.add(repairRenderer);
+    }
+    #end
   }
+
+  #if FEATURE_FOXLITE
+  static var rendererGuardAdded:Bool = false;
+
+  static function repairRenderer():Void
+  {
+    if (!foxlite.renderer.FoxRenderer.initialized || foxlite.renderer.FoxRenderer.context == null) return;
+    final black:Null<foxlite.texture.FoxTexture> = foxlite.renderer.FoxRenderer.BLACK_PIXEL;
+    if (black == null || black.glTexture == null)
+    {
+      final texture:foxlite.texture.FoxTexture = foxlite.texture.FoxTexture.wrapGL(foxlite.renderer.FoxRenderer.createTextureStorage(1, 1, 'r8'));
+      texture.filter = foxlite.texture.FoxTextureFilter.NEAREST;
+      foxlite.renderer.FoxRenderer.BLACK_PIXEL = texture;
+    }
+    final missing:Null<foxlite.texture.FoxTexture> = foxlite.renderer.FoxRenderer.MISSING_TEXTURE;
+    if (missing == null || missing.glTexture == null)
+    {
+      final texture:foxlite.texture.FoxTexture = foxlite.texture.FoxTexture.create(2, 2, 'rgba', 'UNSIGNED_SHORT_4_4_4_4');
+      texture.assetsKey = 'Missing texture';
+      texture.filter = foxlite.texture.FoxTextureFilter.NEAREST;
+      texture.wrapMode = foxlite.texture.FoxWrapMode.REPEAT;
+      foxlite.renderer.FoxRenderer.MISSING_TEXTURE = texture;
+      final material = foxlite.renderer.FoxRenderer.MISSING_MATERIAL;
+      if (material != null) material.textures.set('bitmap', texture);
+    }
+  }
+  #end
 
   public static function isSupported():Bool
   {
