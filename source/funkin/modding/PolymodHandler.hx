@@ -389,7 +389,13 @@ class PolymodHandler
       flixel.math.FlxMath,
       flixel.tweens.FlxTween,
       flixel.tweens.FlxEase,
-      flixel.util.FlxTimer
+      flixel.util.FlxTimer,
+      funkin.modding.HScript,
+      funkin.audio.AudioEngine,
+      funkin.graphics.AtlasLoader,
+      flixel.group.FlxSpriteGroup,
+      flixel.FlxObject,
+      flixel.FlxBasic
     ];
 
     for (cls in DEFAULT_IMPORTS)
