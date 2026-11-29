@@ -189,6 +189,7 @@ class FunkinPreloader extends FlxBasePreloader
       piece.graphics.beginFill(Constants.COLOR_PRELOADER_BAR);
       piece.graphics.drawRoundRect(0, 0, pieceWidth - pieceGap, BAR_HEIGHT, 4, 4);
       piece.graphics.endFill();
+      piece.filters = [makeGlow(6)];
 
       piece.x = i * (piece.width + pieceGap);
       piece.y = progressLines.y + 8;
@@ -206,6 +207,7 @@ class FunkinPreloader extends FlxBasePreloader
     progressLeftText = makeText(BAR_PADDING * ratio, progressLines.y, 'Downloading assets...', Constants.COLOR_PRELOADER_BAR);
     progressLeftText.defaultTextFormat = progressLeftTextFormat;
     progressLeftText.width = this._width - BAR_PADDING * 2;
+    progressLeftText.filters = [makeGlow(10)];
     addChild(progressLeftText);
     progressLeftText.y -= (progressLeftText.textHeight / ratio) * 2.5;
 
@@ -216,6 +218,7 @@ class FunkinPreloader extends FlxBasePreloader
     // but we should do a sweep online to make sure that there's no hole-punch style cameras on android that may block this
     progressRightText = makeText(BAR_PADDING, this._height - BAR_PADDING - BAR_HEIGHT - 16 - 4, '0%', Constants.COLOR_PRELOADER_BAR);
     progressRightText.defaultTextFormat = progressRightTextFormat;
+    progressRightText.filters = [makeGlow(6)];
     addChild(progressRightText);
 
     // note: on mobile we generally dont want to scale these texts down
@@ -251,6 +254,8 @@ class FunkinPreloader extends FlxBasePreloader
     stereoText.width = this._width;
     stereoText.height = 100;
     rTextGroup.addChild(stereoText);
+    stereoText.filters = [makeGlow(8)];
+    enhancedText.filters = [makeGlow(6)];
 
     // todo: check if these actually overlap the notch with some rect check thing
     // im making more sweeping assumptions rn because i only have iOS
@@ -288,6 +293,12 @@ class FunkinPreloader extends FlxBasePreloader
   {
     scaleX = lime.app.Application.current.window.width / this._width;
     scaleY = lime.app.Application.current.window.height / this._height;
+  }
+
+  function makeGlow(blur:Float):openfl.filters.GlowFilter
+  {
+    var size:Float = blur * Math.max(ratio, 0.5);
+    return new openfl.filters.GlowFilter(Constants.COLOR_PRELOADER_GLOW, 0.85, size, size, 2, 2);
   }
 
   function makeText(txtX:Float, txtY:Float, txt:String, color:Int):TextField

@@ -191,12 +191,17 @@ class Constants
   /**
    * Color for the preloader background
    */
-  public static final COLOR_PRELOADER_BG:FlxColor = 0xFF000000;
+  public static final COLOR_PRELOADER_BG:FlxColor = 0xFF07030F;
 
   /**
    * Color for the preloader progress bar
    */
-  public static final COLOR_PRELOADER_BAR:FlxColor = 0xFFA4FF11;
+  public static final COLOR_PRELOADER_BAR:FlxColor = 0xFFB98CFF;
+
+  /**
+   * Glow color for the preloader progress bar and text
+   */
+  public static final COLOR_PRELOADER_GLOW:FlxColor = 0xFF7B3FF2;
 
   /**
    * Color for the preloader site lock background
