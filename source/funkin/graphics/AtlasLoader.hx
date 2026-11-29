@@ -22,44 +22,20 @@ enum abstract AtlasFormat(String) from String to String
   var NONE = 'none';
 }
 
-/**
- * Quality settings for every image and atlas the game loads.
- */
 class AtlasQuality
 {
-  /**
-   * The quality of the filters drawn by Adobe Animate atlases.
-   */
   public static var animateFilterQuality:FilterQuality = #if mobile MEDIUM #else HIGH #end;
 
-  /**
-   * Whether atlas images are smoothed when they are scaled.
-   */
   public static var smoothing:Bool = true;
 
-  /**
-   * Pixels cut from the edges of every atlas frame, which hides the thin lines that show up
-   * when frames are packed without padding and the sprite is scaled.
-   */
   public static var frameInset:Float = 0;
 
-  /**
-   * Whether the bitmap data of atlas images is kept after they are sent to the GPU.
-   */
   public static var keepPixelData:Bool = false;
 }
 
-/**
- * Loads sprite sheets and atlases in any format: Sparrow and Starling XML, TexturePacker XML and JSON,
- * Aseprite JSON, Sprite Sheet Packer TXT, libGDX, Adobe Animate texture atlases and plain images.
- */
 @:nullSafety
 class AtlasLoader
 {
-  /**
-   * Find out which format an atlas was saved in.
-   * @param key The atlas path inside `assets/`, without an extension.
-   */
   public static function detect(key:String):AtlasFormat
   {
     if (funkin.Paths.exists('$key/Animation.json')) return ANIMATE;
@@ -76,12 +52,6 @@ class AtlasLoader
     return NONE;
   }
 
-  /**
-   * Load the frames of an atlas in whatever format it was saved.
-   * Adobe Animate atlases are not handled here, use `FunkinSprite.loadTextureAtlas()` for them.
-   * @param key The atlas path inside `assets/`, without an extension.
-   * @return The frames, or `null` if the atlas could not be found or read.
-   */
   public static function load(key:String, ?format:AtlasFormat):Null<FlxFramesCollection>
   {
     final kind:AtlasFormat = format ?? detect(key);
@@ -122,9 +92,6 @@ class AtlasLoader
     return applyInset(frames);
   }
 
-  /**
-   * Load an atlas image with the quality settings applied.
-   */
   public static function loadGraphic(key:String):Null<FlxGraphic>
   {
     final path:Null<String> = funkin.Paths.findFirst(key, funkin.Paths.IMAGE_EXTENSIONS);
@@ -148,9 +115,6 @@ class AtlasLoader
     }
   }
 
-  /**
-   * Remove the byte order mark and stray spaces that break the atlas parsers.
-   */
   public static function clean(text:Null<String>):String
   {
     if (text == null) return '';

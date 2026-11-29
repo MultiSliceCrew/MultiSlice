@@ -920,12 +920,6 @@ class FunkinSprite extends FlxAnimate
     return this;
   }
 
-  /**
-   * Load an atlas in whatever format it was saved: Adobe Animate, Sparrow, Starling, TexturePacker XML or JSON,
-   * Aseprite, Sprite Sheet Packer, libGDX or a plain image.
-   * @param key The atlas path inside `assets/`, without an extension.
-   * @return This sprite, for chaining.
-   */
   public function loadAnyAtlas(key:String, ?settings:AtlasSpriteSettings, modId:String = ''):FunkinSprite
   {
     final format:funkin.graphics.AtlasLoader.AtlasFormat = funkin.graphics.AtlasLoader.detect(key);

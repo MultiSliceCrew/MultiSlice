@@ -560,6 +560,12 @@ class Project extends HXProject
   static final FEATURE_SCREENSHOTS:FeatureFlag = "FEATURE_SCREENSHOTS";
 
   /**
+   * `-DFEATURE_VIDEO_RECORDING`
+   * If this flag is enabled, F9 records the game window to an MP4 video with FFmpeg.
+   */
+  static final FEATURE_VIDEO_RECORDING:FeatureFlag = "FEATURE_VIDEO_RECORDING";
+
+  /**
    * `-DFEATURE_HAXEUI`
    * If this flag is enabled, the game will enable the HaxeUI interface layer.
    * This can be used to provide menus, dialogs, and other UI components via HaxeUI.
@@ -1102,6 +1108,8 @@ class Project extends HXProject
     // Mobile has its own screenshot methods.
     // Web has it disabled due to performance cost of `preserveDrawingBuffer`.
     FEATURE_SCREENSHOTS.apply(this, isDesktop());
+
+    FEATURE_VIDEO_RECORDING.apply(this, isDesktop());
 
     // Should be true except on mobile builds.
     FEATURE_FILE_DROP.apply(this, !isMobile());

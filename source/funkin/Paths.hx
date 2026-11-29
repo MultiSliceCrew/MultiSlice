@@ -60,22 +60,13 @@ class Paths implements ConsoleClass
 
   static var pathCache:Map<String, String> = [];
 
-  /**
-   * Whether resolved asset paths are remembered, so the compatibility lookup only runs once per asset.
-   */
   public static var cacheEnabled:Bool = true;
 
-  /**
-   * Forget every resolved asset path. Called whenever mods are loaded again.
-   */
   public static function clearCache():Void
   {
     pathCache.clear();
   }
 
-  /**
-   * The amount of asset paths that are currently remembered.
-   */
   public static function cacheSize():Int
   {
     var count:Int = 0;
@@ -98,11 +89,6 @@ class Paths implements ConsoleClass
     return result;
   }
 
-  /**
-   * Resolve an asset path without the compatibility warnings.
-   * @param key The asset path inside `assets/`, including the extension.
-   * @return The resolved path, or `null` if the asset does not exist.
-   */
   public static function resolve(key:String, ?library:String):Null<String>
   {
     var cacheKey:String = library == null ? key : '$library:$key';
@@ -118,21 +104,11 @@ class Paths implements ConsoleClass
     return result;
   }
 
-  /**
-   * Whether an asset exists.
-   * @param key The asset path inside `assets/`, including the extension.
-   */
   public static function exists(key:String, ?library:String):Bool
   {
     return resolve(key, library) != null;
   }
 
-  /**
-   * Find the first extension that exists for an asset.
-   * @param key The asset path inside `assets/`, without the extension.
-   * @param extensions The extensions to try, in order.
-   * @return The resolved path, or `null` if none of them exist.
-   */
   public static function findFirst(key:String, extensions:Array<String>, ?library:String):Null<String>
   {
     for (ext in extensions)
@@ -143,9 +119,6 @@ class Paths implements ConsoleClass
     return null;
   }
 
-  /**
-   * Find every extension that exists for an asset.
-   */
   public static function findAll(key:String, extensions:Array<String>, ?library:String):Array<String>
   {
     var results:Array<String> = [];
@@ -182,43 +155,26 @@ class Paths implements ConsoleClass
     return findFirst(key, VIDEO_EXTENSIONS, library) != null;
   }
 
-  /**
-   * The path of an image in any supported format, preferring PNG.
-   */
   public static function anyImage(key:String, ?library:String):String
   {
     return findFirst(key, IMAGE_EXTENSIONS, library) ?? image(key, library);
   }
 
-  /**
-   * The path of a sound in any supported format, preferring OGG.
-   */
   public static function anySound(key:String, ?library:String):String
   {
     return findFirst(key, SOUND_EXTENSIONS, library) ?? sound(key, library);
   }
 
-  /**
-   * The path of a video in any supported format.
-   */
   public static function anyVideo(key:String, ?library:String):String
   {
     return findFirst(key, VIDEO_EXTENSIONS, library) ?? videos(key, library);
   }
 
-  /**
-   * The path of a script in any supported language.
-   */
   public static function script(key:String, ?library:String):Null<String>
   {
     return findFirst(key, SCRIPT_EXTENSIONS, library);
   }
 
-  /**
-   * Read a text asset.
-   * @param key The asset path inside `assets/`, including the extension.
-   * @return The text, or `null` if the asset does not exist.
-   */
   public static function getText(key:String, ?library:String):Null<String>
   {
     var path:Null<String> = resolve(key, library);
@@ -233,9 +189,6 @@ class Paths implements ConsoleClass
     }
   }
 
-  /**
-   * Read the lines of a text asset, without empty lines.
-   */
   public static function getLines(key:String, ?library:String):Array<String>
   {
     var text:Null<String> = getText(key, library);
@@ -249,11 +202,6 @@ class Paths implements ConsoleClass
     return lines;
   }
 
-  /**
-   * Read and parse a JSON asset.
-   * @param key The asset path inside `assets/`, without the `.json` extension.
-   * @return The parsed data, or `null` if the asset does not exist or is not valid JSON.
-   */
   public static function getJson(key:String, ?library:String):Dynamic
   {
     var text:Null<String> = getText('$key.json', library);
@@ -268,10 +216,6 @@ class Paths implements ConsoleClass
     }
   }
 
-  /**
-   * Read and parse an XML asset.
-   * @param key The asset path inside `assets/`, without the `.xml` extension.
-   */
   public static function getXml(key:String, ?library:String):Null<Xml>
   {
     var text:Null<String> = getText('$key.xml', library);
@@ -286,10 +230,6 @@ class Paths implements ConsoleClass
     }
   }
 
-  /**
-   * Read the bytes of an asset.
-   * @param key The asset path inside `assets/`, including the extension.
-   */
   public static function getBytes(key:String, ?library:String):Null<haxe.io.Bytes>
   {
     var path:Null<String> = resolve(key, library);
@@ -304,13 +244,6 @@ class Paths implements ConsoleClass
     }
   }
 
-  /**
-   * List the assets inside a folder.
-   * @param folder The folder inside `assets/`.
-   * @param extension Only list files with this extension.
-   * @param recursive Whether files in sub folders are listed too.
-   * @return The asset paths, sorted.
-   */
   public static function listFolder(folder:String, ?extension:String, recursive:Bool = true):Array<String>
   {
     var prefix:String = haxe.io.Path.addTrailingSlash(folder.startsWith('assets/') ? folder : 'assets/$folder');
@@ -329,18 +262,11 @@ class Paths implements ConsoleClass
     return results;
   }
 
-  /**
-   * List the names of the files inside a folder, without the folder or the extension.
-   */
   public static function listNames(folder:String, ?extension:String):Array<String>
   {
     return listFolder(folder, extension, false).map(path -> haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(path)));
   }
 
-  /**
-   * Turn a song name into the folder name used for its files, like Psych Engine does.
-   * `"Dad Battle"` becomes `"dad-battle"`.
-   */
   public static function formatToSongPath(name:String):String
   {
     var path:String = INVALID_SONG_CHARS.replace(name.trim().replace(' ', '-'), '-');
@@ -352,68 +278,44 @@ class Paths implements ConsoleClass
     return (variation == null || variation == '' || variation == Constants.DEFAULT_VARIATION) ? '' : '-$variation';
   }
 
-  /**
-   * The folder of a song.
-   */
   public static function songFolder(song:String):String
   {
     return 'gameplay/songs/${formatToSongPath(song)}';
   }
 
-  /**
-   * The chart of a song.
-   */
   public static function chart(song:String, ?variation:String):String
   {
     var id:String = formatToSongPath(song);
     return json('gameplay/songs/$id/$id-chart${variationSuffix(variation)}');
   }
 
-  /**
-   * The metadata of a song.
-   */
   public static function songMetadata(song:String, ?variation:String):String
   {
     var id:String = formatToSongPath(song);
     return json('gameplay/songs/$id/$id-metadata${variationSuffix(variation)}');
   }
 
-  /**
-   * Whether a song has a chart for a variation.
-   */
   public static function songExists(song:String, ?variation:String):Bool
   {
     var id:String = formatToSongPath(song);
     return exists('gameplay/songs/$id/$id-metadata${variationSuffix(variation)}.json');
   }
 
-  /**
-   * The data file of a character.
-   */
   public static function characterData(id:String):String
   {
     return json('gameplay/characters/$id/$id');
   }
 
-  /**
-   * The health icon image of a character.
-   */
   public static function healthIcon(id:String):String
   {
     return image('gameplay/characters/$id/icon-$id');
   }
 
-  /**
-   * The data file of a stage.
-   */
   public static function stageData(id:String):String
   {
     return json('gameplay/stages/$id/$id');
   }
 
-  /**
-   * The data file of a note style.
-   */
   public static function noteStyle(id:String):String
   {
     return json('gameplay/notestyles/$id/$id');
@@ -556,9 +458,6 @@ class Paths implements ConsoleClass
 
   // deprecated("Use funkin.assets.Assets.getSparrowAtlas() instead")
 
-  /**
-   * Load an atlas in whatever format it was saved: Sparrow XML, Sprite Sheet Packer TXT or a plain image.
-   */
   public static function getAtlas(key:String, ?library:String, modId:String = ''):Null<FlxAtlasFrames>
   {
     if (modId == '')

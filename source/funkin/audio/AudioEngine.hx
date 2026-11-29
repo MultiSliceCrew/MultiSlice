@@ -53,61 +53,27 @@ class ActiveAudio
   }
 }
 
-/**
- * MultiSlice's audio API. It plays sounds safely, limits how many play at once,
- * keeps the mix from clipping and recovers when the audio device stops responding.
- */
 @:nullSafety
 class AudioEngine
 {
-  /**
-   * The most sounds that play at the same time. The oldest sound that is not a priority stops first.
-   */
   public static var maxVoices:Int = 48;
 
-  /**
-   * The default amount of copies of the same sound that play at the same time.
-   */
   public static var defaultMaxInstances:Int = 4;
 
-  /**
-   * The default minimum time between two plays of the same sound, in milliseconds.
-   */
   public static var defaultCooldownMs:Float = 12;
 
-  /**
-   * The summed volume the sound effects may reach before the mix is turned down.
-   */
   public static var headroom:Float = 2.5;
 
-  /**
-   * Whether the mix is turned down when many loud sounds play together.
-   */
   public static var protectFromClipping:Bool = true;
 
-  /**
-   * Whether the audio device is restarted when the music stops moving.
-   */
   public static var recoverFromFailures:Bool = true;
 
-  /**
-   * How many times something failed to play.
-   */
   public static var failures(default, null):Int = 0;
 
-  /**
-   * The last error message.
-   */
   public static var lastError(default, null):String = '';
 
-  /**
-   * How many times the audio device was restarted.
-   */
   public static var recoveries(default, null):Int = 0;
 
-  /**
-   * The current gain of the clipping protection, from 0 to 1.
-   */
   public static var mixGain(default, null):Float = 1.0;
 
   static var initialized:Bool = false;
@@ -127,11 +93,6 @@ class AudioEngine
     FlxG.signals.preStateSwitch.add(onStateSwitch);
   }
 
-  /**
-   * Play a sound effect.
-   * @param key A sound key like `confirmMenu`, or a full asset path with its extension.
-   * @return The sound, or `null` if it could not play.
-   */
   public static function play(key:String, ?options:AudioPlayOptions):Null<FunkinSound>
   {
     init();
@@ -186,26 +147,16 @@ class AudioEngine
     }
   }
 
-  /**
-   * Play a sound effect with a random number at the end of its key, like `missnote1` to `missnote3`.
-   */
   public static function playRandom(key:String, min:Int, max:Int, ?options:AudioPlayOptions):Null<FunkinSound>
   {
     return play(key + FlxG.random.int(min, max), options);
   }
 
-  /**
-   * Play a menu sound on the UI bus.
-   */
   public static function playUI(key:String, volume:Float = 1.0):Null<FunkinSound>
   {
     return play(key, {volume: volume, bus: UI, maxInstances: 2});
   }
 
-  /**
-   * Play a music track safely.
-   * @return Whether the music started.
-   */
   public static function playMusic(key:String, ?options:AudioMusicOptions):Bool
   {
     init();
@@ -230,9 +181,6 @@ class AudioEngine
     }
   }
 
-  /**
-   * Whether a sound exists.
-   */
   public static function exists(key:String):Bool
   {
     return resolve(key) != null;
@@ -256,9 +204,6 @@ class AudioEngine
     return volume == null ? 1.0 : volume;
   }
 
-  /**
-   * Fade a bus to a volume.
-   */
   public static function fadeBus(bus:AudioBus, to:Float, duration:Float):Void
   {
     final previous:Null<FlxTween> = busTweens.get(bus);
@@ -296,17 +241,11 @@ class AudioEngine
       if (bus == null || entry.bus == bus) entry.sound.resume();
   }
 
-  /**
-   * How many sounds this API is playing.
-   */
   public static function playingCount():Int
   {
     return active.length;
   }
 
-  /**
-   * Restart the audio device. Useful after headphones are unplugged or the output device changes.
-   */
   public static function recover():Void
   {
     try

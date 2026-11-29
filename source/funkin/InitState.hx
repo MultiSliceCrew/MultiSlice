@@ -245,6 +245,9 @@ class InitState extends FlxState
       #if FEATURE_SCREENSHOTS
       funkin.util.plugins.ScreenshotPlugin.initialize();
       #end
+      #if FEATURE_VIDEO_RECORDING
+      funkin.util.plugins.RecordingPlugin.initialize();
+      #end
       #if FEATURE_NEWGROUNDS
       funkin.util.plugins.NewgroundsMedalPlugin.initialize();
       #end
