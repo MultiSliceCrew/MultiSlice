@@ -1944,9 +1944,50 @@ class Project extends HXProject
         addIcon('icons/desktop/icon$size.png', size);
       }
       addIcon("icons/desktop/iconOG.png");
+
+      if (isIOS() || isMac())
+      {
+        var iconTool:Null<String> = findIconComposerTool();
+        if (iconTool != null)
+        {
+          environment.set('ICTOOL_PATH', iconTool);
+          adaptiveIcon = new AdaptiveIcon('icons/MultiSlice.icon', true);
+          info('Using the Icon Composer icon with $iconTool');
+        }
+      }
     }
 
     info('Done configuring icons.');
+  }
+
+  function findIconComposerTool():Null<String>
+  {
+    if (Sys.systemName() != 'Mac') return null;
+
+    var candidates:Array<String> = [];
+    var custom:Null<String> = Sys.getEnv('ICTOOL_PATH');
+    if (custom != null && custom.length > 0) candidates.push(custom);
+
+    try
+    {
+      var process = new sys.io.Process('xcode-select', ['-p']);
+      var developer:String = StringTools.trim(process.stdout.readAll().toString());
+      process.close();
+      if (developer.length > 0)
+      {
+        candidates.push(Path.normalize(Path.join([developer, '..', 'Applications', 'Icon Composer.app', 'Contents', 'Executables', 'ictool'])));
+      }
+    }
+    catch (e:Dynamic) {}
+
+    candidates.push('/Applications/Icon Composer.app/Contents/Executables/ictool');
+    candidates.push('/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool');
+
+    for (candidate in candidates)
+    {
+      if (FileSystem.exists(candidate)) return candidate;
+    }
+    return null;
   }
 
   /**

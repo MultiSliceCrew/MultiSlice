@@ -63,6 +63,14 @@ class Main extends Sprite
 
   function setupGame():Void
   {
+    #if linux
+    try
+    {
+      if (lime.app.Application.current?.window != null) lime.app.Application.current.window.setIcon(new ApplicationIcon());
+    }
+    catch (e:Dynamic) {}
+    #end
+
     // addChild gets called by the user settings code.
     debugDisplay = new FunkinDebugDisplay(10, 10, 0xFFFFFF);
 
