@@ -2977,6 +2977,12 @@ class Project extends HXProject
 
   public function runASTCCompressor():Void
   {
+    if (Sys.getEnv('MULTISLICE_ASTC_READY') == '1' && !isCleanFlag())
+    {
+      info('ASTC textures were already compressed by tools/optimize_assets.py.');
+      return;
+    }
+
     info('Compressing ASTC textures...');
 
     var args:Array<String> = ['run', 'astc-compressor', 'compress-from-json'];

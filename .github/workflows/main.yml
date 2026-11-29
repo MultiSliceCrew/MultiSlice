@@ -436,6 +436,19 @@ jobs:
         if: steps.cache-lime.outputs.cache-hit != 'true'
         run: haxelib run lime rebuild ios -release -nocffi
 
+      - name: Read assets commit
+        id: assets
+        run: echo "ref=$(git -C assets rev-parse HEAD 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore ASTC cache
+        uses: actions/cache@v4
+        with:
+          path: astc-textures
+          key: astc-v3-ios-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-${{ steps.assets.outputs.ref }}
+          restore-keys: |
+            astc-v3-ios-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-
+            astc-v3-ios-
+
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
         with:

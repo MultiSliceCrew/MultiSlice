@@ -4,13 +4,16 @@ import hashlib
 import io
 import json
 import os
+import platform
+import posixpath
 import re
 import shutil
 import subprocess
 import tempfile
+import struct
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 
 try:
     import numpy as np
@@ -1305,6 +1308,208 @@ def human(size):
     return f"{size:.1f} TB"
 
 
+
+ASTC_EXTENSIONS = ("bmp", "jpg", "jpeg", "jpe", "jfif", "png", "tga", "hdr", "exr")
+ASTC_PLUGINS = {
+    ("Windows", "x64"): "plugins/Windows/x64/astcenc-sse2.exe",
+    ("Windows", "arm64"): "plugins/Windows/arm64/astcenc-neon.exe",
+    ("Linux", "x64"): "plugins/Linux/x64/astcenc-sse2",
+    ("Linux", "arm64"): "plugins/Linux/arm64/astcen-neon",
+    ("Darwin", "x64"): "plugins/MacOS/astcenc",
+    ("Darwin", "arm64"): "plugins/MacOS/astcenc",
+}
+
+
+def haxe_normalize(path):
+    path = path.replace("\\", "/")
+    target = []
+    for token in path.split("/"):
+        if token == ".." and target and target[-1] != "..":
+            target.pop()
+        elif token == "":
+            if target or path.startswith("/"):
+                target.append(token)
+        elif token != ".":
+            target.append(token)
+    result = "/".join(target)
+    while "//" in result:
+        result = result.replace("//", "/")
+    return result
+
+
+def haxe_join(*parts):
+    parts = [part for part in parts if part]
+    if not parts:
+        return ""
+    path = parts[0]
+    for part in parts[1:]:
+        if not path.endswith("/") and not path.endswith("\\"):
+            path += "/"
+        path += part
+    return haxe_normalize(path)
+
+
+def find_astc_encoder(explicit):
+    if explicit:
+        return explicit
+    env = os.environ.get("ASTCENC")
+    if env and os.path.isfile(env):
+        return env
+    machine = platform.machine().lower()
+    arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+    plugin = ASTC_PLUGINS.get((platform.system(), arch))
+    if plugin:
+        try:
+            base = subprocess.run(["haxelib", "libpath", "astc-compressor"], capture_output=True, text=True, timeout=60).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            base = ""
+        candidate = os.path.join(base, plugin) if base else ""
+        if candidate and os.path.isfile(candidate):
+            if os.name != "nt":
+                os.chmod(candidate, os.stat(candidate).st_mode | 0o111)
+            return candidate
+    for name in ("astcenc", "astcenc-avx2", "astcenc-sse4.1", "astcenc-sse2", "astcenc-neon"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def astc_excluded(path, excludes):
+    for exclusion in excludes:
+        if exclusion.endswith("/"):
+            if path.startswith(exclusion):
+                return True
+        elif exclusion.endswith("/*"):
+            if posixpath.dirname(path) == exclusion[:-2]:
+                return True
+        elif path == exclusion:
+            return True
+    return False
+
+
+def astc_custom(path, custom):
+    for asset, data in custom.items():
+        if asset.endswith("/"):
+            if haxe_normalize(path).startswith(haxe_normalize(asset[:-2])):
+                return data
+        elif asset.endswith("/*"):
+            if posixpath.dirname(haxe_normalize(path)) == haxe_normalize(asset):
+                return data
+        elif path == asset:
+            return data
+    return None
+
+
+def astc_hash(path, blocksize, quality, profile, premultiply, extra):
+    settings = "//".join([path, blocksize, quality, profile, "true" if premultiply else "false"] + list(extra))
+    with open(path, "rb") as handle:
+        source = hashlib.md5(handle.read()).hexdigest()
+    return source + hashlib.md5(settings.encode("utf-8")).hexdigest()
+
+
+def astc_hash_matches(output, digest):
+    hash_path = os.path.splitext(output)[0] + ".hash"
+    if not os.path.exists(output) or not os.path.exists(hash_path):
+        return False
+    try:
+        with open(hash_path, "rb") as handle:
+            length = struct.unpack("<i", handle.read(4))[0]
+            return handle.read(length).decode("utf-8").strip() == digest
+    except (OSError, struct.error, UnicodeDecodeError):
+        return False
+
+
+def astc_compress(encoder, task, threads):
+    path, output, blocksize, quality, profile, premultiply, extra, digest = task
+    os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
+    args = [encoder, "-" + profile, path, output, blocksize, "-" + quality, "-silent", "-j", str(threads)]
+    if premultiply:
+        args.append("-pp-premultiply")
+    args += list(extra)
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode != 0 or not os.path.exists(output):
+        raise RuntimeError((result.stderr or result.stdout or f"astcenc exited with {result.returncode}").strip())
+    data = digest.encode("utf-8")
+    with open(os.path.splitext(output)[0] + ".hash", "wb") as handle:
+        handle.write(struct.pack("<i", len(data)))
+        handle.write(data)
+    return os.path.getsize(path), os.path.getsize(output)
+
+
+def run_astc(options):
+    if not os.path.exists(options.astc_config):
+        print(f"ASTC config {options.astc_config} was not found, skipping ASTC")
+        return 0
+    with open(options.astc_config, "r", encoding="utf-8") as handle:
+        config = json.load(handle)
+
+    encoder = find_astc_encoder(options.astc_encoder)
+    if encoder is None:
+        print("astcenc was not found, skipping ASTC (install astc-compressor with haxelib or set ASTCENC)")
+        return 0
+
+    source = config["input"]
+    output = config.get("output") or ""
+    base = (config["blocksize"], config["quality"], config["colorprofile"], bool(config.get("premultiplyAlpha", False)), list(config.get("extraParams") or []))
+    custom = {entry["asset"]: entry for entry in config.get("custom") or []}
+    excludes = [item.strip() for item in config.get("excludes") or []]
+
+    if options.astc_clean and output and os.path.isdir(output):
+        shutil.rmtree(output)
+
+    tasks = []
+    total = 0
+    for root, _, files in os.walk(source):
+        for name in files:
+            extension = name.rsplit(".", 1)[-1] if "." in name else ""
+            if extension not in ASTC_EXTENSIONS:
+                continue
+            relative = os.path.relpath(os.path.join(root, name), source).replace(os.sep, "/")
+            path = haxe_join(source, relative)
+            if astc_excluded(path, excludes):
+                continue
+            total += 1
+            blocksize, quality, profile, premultiply, extra = base
+            data = astc_custom(path, custom)
+            if data is not None:
+                blocksize = data.get("blocksize") or blocksize
+                quality = data.get("quality") or quality
+                profile = data.get("colorprofile") or profile
+                premultiply = data["premultiplyAlpha"] if data.get("premultiplyAlpha") is not None else premultiply
+                extra = list(data.get("extraParams") or []) + extra if data.get("extraParams") is not None else extra
+            target = haxe_join(output, os.path.splitext(path)[0] + ".astc")
+            digest = astc_hash(path, blocksize, quality, profile, premultiply, extra)
+            if astc_hash_matches(target, digest):
+                continue
+            tasks.append((path, target, blocksize, quality, profile, premultiply, extra, digest))
+
+    print(f"ASTC: {total} textures, {len(tasks)} to compress with {os.path.basename(encoder)}")
+    if not tasks or options.dry_run:
+        return 0
+
+    tasks.sort(key=lambda task: os.path.getsize(task[0]), reverse=True)
+    cores = max(1, options.jobs)
+    threads = 2 if cores >= 4 else 1
+    workers = max(1, cores // threads)
+    started = time.time()
+    failed = 0
+    before = after = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        jobs = {pool.submit(astc_compress, encoder, task, threads): task[0] for task in tasks}
+        for index, job in enumerate(as_completed(jobs), 1):
+            try:
+                size_before, size_after = job.result()
+                before += size_before
+                after += size_after
+                if options.verbose:
+                    print(f"[ASTC {index}/{len(tasks)}] {jobs[job]}")
+            except Exception as error:
+                failed += 1
+                print(f"[ASTC {index}/{len(tasks)}] failed {jobs[job]}: {error}")
+    print(f"ASTC done in {time.time() - started:.0f}s: {len(tasks) - failed} compressed, {failed} failed, {human(before)} of PNG -> {human(after)} of ASTC")
+    return failed
+
 def main():
     parser = argparse.ArgumentParser(description="Optimize sprites, Sparrow atlases, audio, videos and data files for FPS Plus")
     parser.add_argument("paths", nargs="*", default=["assets"], help="Folders or PNG files to optimize")
@@ -1350,11 +1555,18 @@ def main():
     parser.add_argument("--shaders", action="store_true", help="Strip comments and blank space from GLSL shaders")
     parser.add_argument("--profile", choices=["mobile", "desktop", "small"], help="Preset: mobile keeps textures mobile friendly, desktop allows bigger atlases, small trades a little quality for the smallest size")
     parser.add_argument("--verbose", action="store_true", help="Print every optimized file")
+    parser.add_argument("--astc", action="store_true", help="Compress textures to ASTC after optimizing them, used by mobile builds")
+    parser.add_argument("--no-astc", dest="astc_off", action="store_true", help="Skip ASTC even when the mobile profile turns it on")
+    parser.add_argument("--astc-config", default="astc-compression-data.json", help="ASTC settings, the same file the astc-compressor haxelib reads")
+    parser.add_argument("--astc-encoder", help="Path of the astcenc executable")
+    parser.add_argument("--astc-clean", action="store_true", help="Delete every ASTC texture and compress them all again")
     options = parser.parse_args()
 
     if options.profile:
         options.spritemaps = options.trim = options.repack = True
         options.json = options.shaders = options.remove_junk = True
+        if options.profile == "mobile":
+            options.astc = True
         if options.profile == "desktop":
             options.atlas_limit = max(options.atlas_limit, 8192)
             options.spritemap_limit = max(options.spritemap_limit, 8192)
@@ -1519,6 +1731,9 @@ def main():
         report["total"] = {"before": total_before, "after": total_after, "failed": failed, "seconds": round(time.time() - started, 1)}
         with open(options.report, "w", encoding="utf-8") as handle:
             json.dump(report, handle, indent=1, sort_keys=True)
+
+    if options.astc and not options.astc_off:
+        failed += run_astc(options)
 
     saved = total_before - total_after
     percent = (saved / total_before * 100) if total_before else 0

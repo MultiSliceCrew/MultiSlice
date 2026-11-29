@@ -57,6 +57,7 @@ runs:
       run: |
         python -m pip install --quiet pillow numpy pyoxipng
         python tools/optimize_assets.py assets --profile ${{ inputs.profile }} --audio --audio-quality 8 --video --quantize --min-psnr 45 --report optimize-report-${{ inputs.platform }}.json --no-cache --store ~/asset-store --prune
+        if [ "${{ inputs.profile }}" = "mobile" ]; then echo "MULTISLICE_ASTC_READY=1" >> "$GITHUB_ENV"; fi
 
     - name: Save asset store
       if: steps.cache-assets.outputs.cache-hit != 'true'
