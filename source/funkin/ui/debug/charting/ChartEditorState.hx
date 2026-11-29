@@ -3351,6 +3351,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     // Setup the onClick listeners for the UI after it's been created.
     this.setupUIListeners();
+    funkin.ui.debug.charting.handlers.chart.ChartEditorToolsHandler.setupToolsMenu(this);
     this.setupTurboKeyHandlers();
 
     this.setupAutoSave();
@@ -3685,6 +3686,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     this.handleSelectables();
 
     this.handleListKeybinds();
+    funkin.ui.debug.charting.handlers.chart.ChartEditorToolsHandler.handleToolKeys(this);
     this.handleUndoRedoKeybinds();
     if (!(isHaxeUIFocused || isCursorOverHaxeUI))
     {
