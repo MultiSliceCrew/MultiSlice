@@ -356,7 +356,7 @@ class QuickPanelButton extends FunkinSpriteGroup
         icon.animation.play('idle-deselected');
 
       default:
-        icon.loadGraphic(Paths.image('ui/quick-panel/icons/${data.icon}'));
+        icon.loadGraphic(PanelEntry.iconPath(data.icon).toFlxGraphicAsset());
     }
 
     icon.antialiasing = true;

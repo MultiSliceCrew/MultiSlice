@@ -757,10 +757,7 @@ class ScriptEditorState extends UIState
   function exitEditor():Void
   {
     if (!confirmDiscard()) return;
-    Transition.switchState(() -> new funkin.ui.debug.DebugMenuState(), {
-      assetQuery: Transition.NO_ASSETS,
-      transition: None
-    });
+    funkin.ui.debug.DebugMenuState.leaveEditor();
   }
 }
 #end

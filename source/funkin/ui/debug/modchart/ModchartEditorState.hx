@@ -1509,10 +1509,7 @@ class ModchartEditorState extends UIState
   {
     pausePlayback();
     FlxG.sound.music?.stop();
-    Transition.switchState(() -> new funkin.ui.debug.DebugMenuState(), {
-      assetQuery: Transition.NO_ASSETS,
-      transition: None
-    });
+    funkin.ui.debug.DebugMenuState.leaveEditor();
   }
 
   function setStatus(text:String):Void

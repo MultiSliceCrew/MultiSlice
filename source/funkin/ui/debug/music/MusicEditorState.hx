@@ -1339,10 +1339,7 @@ class MusicEditorState extends UIState
   {
     stopAudio();
     destroyAudio();
-    Transition.switchState(() -> new funkin.ui.debug.DebugMenuState(), {
-      assetQuery: Transition.NO_ASSETS,
-      transition: None
-    });
+    funkin.ui.debug.DebugMenuState.leaveEditor();
   }
 
   override public function destroy():Void

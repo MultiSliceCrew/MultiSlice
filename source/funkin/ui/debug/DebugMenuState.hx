@@ -129,6 +129,14 @@ class DebugMenuState extends MusicBeatState
     });
   }
 
+  public static function leaveEditor():Void
+  {
+    Transition.switchState(() -> new MainMenuState(), {
+      assetQuery: MainMenuState.queryAssets,
+      transition: BlackScreen(None, None)
+    });
+  }
+
   function exit():Void
   {
     leaving = true;

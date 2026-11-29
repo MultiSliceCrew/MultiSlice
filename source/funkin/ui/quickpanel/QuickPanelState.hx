@@ -611,7 +611,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
         selectedIcon.animation.pause();
 
       default:
-        selectedIcon.loadGraphic(Paths.image('ui/quick-panel/icons/${data.icon}').toFlxGraphicAsset());
+        selectedIcon.loadGraphic(PanelEntry.iconPath(data.icon).toFlxGraphicAsset());
     }
 
     selectedIcon.scale.set(1.4, 1.4);
@@ -1591,7 +1591,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
         results.push(Paths.image('ui/boil_texture'));
         results.push(Paths.image('ui/quick-panel/splash'));
         results.push(Paths.image('ui/quick-panel/panel-bg'));
-        if (buttonData != null) for (data in buttonData) results.push(Paths.image('ui/quick-panel/icons/${data.icon}'));
+        if (buttonData != null) for (data in buttonData) results.push(PanelEntry.iconPath(data.icon));
 
       case XML:
         results.push(Paths.xml('ui/quick-panel/splash'));

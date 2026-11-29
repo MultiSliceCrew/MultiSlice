@@ -892,10 +892,7 @@ class ShaderEditorState extends UIState
   function exitEditor():Void
   {
     clearShaderTargets();
-    Transition.switchState(() -> new funkin.ui.debug.DebugMenuState(), {
-      assetQuery: Transition.NO_ASSETS,
-      transition: None
-    });
+    funkin.ui.debug.DebugMenuState.leaveEditor();
   }
 
   override public function update(elapsed:Float):Void

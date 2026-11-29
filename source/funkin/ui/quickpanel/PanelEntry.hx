@@ -24,7 +24,8 @@ class PanelEntry implements IRegistryEntry<PanelData>
   public function new(id:String, ?params:Dynamic)
   {
     this.id = id;
-    _data = _fetchData(id);
+    final provided:Null<PanelData> = params == null ? null : Reflect.field(params, 'data');
+    _data = provided != null ? provided : _fetchData(id);
 
     if (_data == null)
     {
@@ -40,10 +41,16 @@ class PanelEntry implements IRegistryEntry<PanelData>
     switch (type)
     {
       case IMAGE:
-        return [Paths.image('ui/quick-panel/icons/${entry.getIcon()}')];
+        return [iconPath(entry.getIcon())];
       default:
         return [];
     }
+  }
+
+  public static function iconPath(icon:String):AssetPath
+  {
+    if (StringTools.startsWith(icon, 'multi:')) return Paths.file('multi/images/quickpanel/' + icon.substr(6), 'png');
+    return Paths.image('ui/quick-panel/icons/$icon');
   }
 
   public function getText():String

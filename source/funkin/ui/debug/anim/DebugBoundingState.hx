@@ -537,10 +537,7 @@ class DebugBoundingState extends FlxState
   function exitToDebugMenu():Void
   {
     Cursor.hide();
-    funkin.ui.transition.Transition.switchState(() -> new funkin.ui.debug.DebugMenuState(), {
-      assetQuery: funkin.ui.transition.Transition.NO_ASSETS,
-      transition: BlackScreen(None, None)
-    });
+    funkin.ui.debug.DebugMenuState.leaveEditor();
   }
 
   static final TRACKPAD_PAN_SCALE:Float = 25.0;

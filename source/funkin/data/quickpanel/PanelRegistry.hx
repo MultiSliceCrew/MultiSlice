@@ -46,6 +46,13 @@ class PanelRegistry extends BaseRegistry<PanelEntry, PanelData, PanelEntryParams
       result.push(entry);
     }
 
+    for (entry in funkin.ui.quickpanel.EditorPanelEntries.list(panel))
+    {
+      var found:Bool = false;
+      for (existing in result) if (existing.id == entry.id) found = true;
+      if (!found) result.push(entry);
+    }
+
     var baseIds:Array<String> = listBaseGameEntryIds();
     result.sort((a, b) ->
     {
