@@ -497,7 +497,7 @@ jobs:
             (cd dist/MultiSlice-Windows && zip -qr -9 ../../release/MultiSlice-Windows.zip .)
           fi
           [ -f dist/MultiSlice-Linux/MultiSlice-Linux.tar.xz ] && cp dist/MultiSlice-Linux/MultiSlice-Linux.tar.xz release/
-          apk=$(find dist/MultiSlice-Android -name "*.apk" 2>/dev/null | head -n 1)
+          apk=$(find dist/MultiSlice-Android -name "*.apk" 2>/dev/null | head -n 1 || true)
           [ -n "$apk" ] && cp "$apk" release/MultiSlice-Android.apk
           [ -f dist/MultiSlice-macOS/MultiSlice-macOS.zip ] && cp dist/MultiSlice-macOS/MultiSlice-macOS.zip release/
           [ -f dist/MultiSlice-iOS/MultiSlice-iOS.ipa ] && cp dist/MultiSlice-iOS/MultiSlice-iOS.ipa release/
