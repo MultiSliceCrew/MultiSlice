@@ -32,6 +32,12 @@ class MobileOptionsMenu extends PreferencesMenu
       Preferences.chartEditorInPause = value;
     }, Preferences.chartEditorInPause);
     #end
+    #if (android && FEATURE_SCREENSHOTS)
+    createPrefItemCheckbox('Screenshot Button', 'Shows a camera button in the top right corner.\nTap it to save a screenshot to the gallery, hold it to share one.', function(value:Bool):Void
+    {
+      Preferences.screenshotButton = value;
+    }, Preferences.screenshotButton);
+    #end
     createPrefItemCheckbox('Touch Cursor', 'When enabled, Kevin and Michael follow your fingers on the screen.', function(value:Bool):Void
     {
       Preferences.touchCursor = value;
