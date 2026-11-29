@@ -65,7 +65,9 @@ class PsychLuaFunctions
     script.set('playbackRate', game.playbackRate);
     script.set('guitarHeroSustains', true);
     script.set('framerate', Preferences.framerate);
-    script.set('ghostTapping', true);
+    script.set('ghostTapping', Preferences.ghostTapping);
+    script.set('version', PSYCH_VERSION);
+    script.set('engineVersion', funkin.util.Constants.VERSION);
     script.set('hideHud', false);
     script.set('timeBarType', 'Time Left');
     script.set('scoreZoom', true);
@@ -228,6 +230,84 @@ class PsychLuaFunctions
 
   public static final NOT_FOUND:Dynamic = {};
 
+  static final DEPRECATED_ALIASES:Array<Array<String>> = [
+    ['setLuaSpriteScrollFactor', 'setScrollFactor'],
+    ['luaSpriteAddAnimationByPrefix', 'addAnimationByPrefix'],
+    ['luaSpriteAddAnimationByIndices', 'addAnimationByIndices'],
+    ['luaSpritePlayAnimation', 'playAnim'],
+    ['luaSpriteMakeGraphic', 'makeGraphic'],
+    ['setLuaSpriteCamera', 'setObjectCamera'],
+    ['scaleLuaSprite', 'scaleObject'],
+    ['addAnimationByIndicesLoop', 'addAnimationByIndices'],
+    ['objectPlayAnim', 'objectPlayAnimation']
+  ];
+
+  public static function registerDeprecated(script:LuaScript):Void
+  {
+    for (pair in DEPRECATED_ALIASES) script.aliasCallback(pair[0], pair[1]);
+    final setProperty:Null<Array<Dynamic>->Dynamic> = script.getCallback('setProperty');
+    final getProperty:Null<Array<Dynamic>->Dynamic> = script.getCallback('getProperty');
+    if (setProperty != null) script.addCallback('setPropertyLuaSprite', args -> setProperty([Std.string(args[0]) + '.' + Std.string(args[1]), args[2]]));
+    if (getProperty != null) script.addCallback('getPropertyLuaSprite', args -> getProperty([Std.string(args[0]) + '.' + Std.string(args[1])]));
+  }
+
+  public static function emulatedClassProperty(manager:LuaScriptManager, className:String, field:String):Dynamic
+  {
+    final game:PlayState = manager.game;
+    switch (className)
+    {
+      case 'ClientPrefs' | 'backend.ClientPrefs':
+        final name:String = StringTools.startsWith(field, 'data.') ? field.substr(5) : field;
+        return switch (name)
+        {
+          case 'sickWindow': 45;
+          case 'goodWindow': 90;
+          case 'badWindow': 135;
+          case 'safeFrames': 10;
+          case 'downScroll': Preferences.downscroll;
+          case 'middleScroll': Preferences.middlescroll;
+          case 'ghostTapping': Preferences.ghostTapping;
+          case 'flashing': Preferences.flashingLights;
+          case 'camZooms': Preferences.zoomCamera;
+          case 'framerate': Preferences.framerate;
+          case 'lowQuality': false;
+          case 'shaders': true;
+          case 'antialiasing' | 'globalAntialiasing': true;
+          case 'noteSplashes': true;
+          case 'splashAlpha': 0.6;
+          case 'hideHud': false;
+          case 'noteOffset': 0;
+          case 'healthBarAlpha': 1.0;
+          case 'timeBarType': 'Time Left';
+          case 'scoreZoom': true;
+          case 'noReset': false;
+          case 'guitarHeroSustains': true;
+          case 'cacheOnGPU': false;
+          case 'comboStacking': true;
+          case 'pauseMusic': 'Tea Time';
+          case 'checkForUpdates': false;
+          default: null;
+        }
+      case 'PlayState' | 'states.PlayState':
+        return switch (field)
+        {
+          case 'curStage': game.currentStageId;
+          case 'isStoryMode': funkin.play.PlayStatePlaylist.isStoryMode;
+          case 'chartingMode': game.isChartingMode;
+          case 'storyDifficulty': game.currentDifficulty;
+          case 'SONG.song': game.currentSong?.songName;
+          case 'SONG.arrowSkin', 'SONG.splashSkin': '';
+          case 'SONG.speed': game.playerStrumline?.scrollSpeed ?? 1.0;
+          case 'instance': game;
+          default:
+            final value:Dynamic = resolveAlias(manager, field);
+            value != NOT_FOUND ? value : LuaFunctions.getChain(game, field);
+        }
+      default:
+        return NOT_FOUND;
+    }
+  }
+
   public static function resolveAlias(manager:LuaScriptManager, name:String):Dynamic
   {
     final game:PlayState = manager.game;
@@ -249,10 +329,23 @@ class PsychLuaFunctions
       case 'songSpeed': game.playerStrumline?.scrollSpeed ?? 1.0;
       case 'inst': FlxG.sound.music;
       case 'notes': activeNotes(game);
+      case 'grpNoteSplashes': noteSplashes(game);
       case 'unspawnNotes': pendingNotes(game);
       case 'playerStrums' | 'opponentStrums' | 'strumLineNotes': strumGroup(game, name);
       default: NOT_FOUND;
     };
+  }
+
+  @:access(funkin.play.notes.Strumline)
+  static function noteSplashes(game:PlayState):Array<Dynamic>
+  {
+    final result:Array<Dynamic> = [];
+    for (strumline in [game.playerStrumline, game.opponentStrumline])
+    {
+      if (strumline == null || strumline.noteSplashes == null) continue;
+      for (splash in strumline.noteSplashes.members) if (splash != null) result.push(splash);
+    }
+    return result;
   }
 
   public static function setAlias(manager:LuaScriptManager, name:String, value:Dynamic):Bool
@@ -288,6 +381,11 @@ class PsychLuaFunctions
   {
     final strums:Null<Array<FlxSprite>> = strumGroup(game, group);
     if (strums != null) return index >= 0 && index < strums.length ? strums[index] : null;
+    if (group == 'grpNoteSplashes')
+    {
+      final splashes:Array<Dynamic> = noteSplashes(game);
+      return index >= 0 && index < splashes.length ? splashes[index] : null;
+    }
     if (group == 'notes')
     {
       final notes:Array<NoteSprite> = activeNotes(game);

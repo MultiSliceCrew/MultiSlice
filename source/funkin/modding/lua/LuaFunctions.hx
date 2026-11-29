@@ -37,6 +37,8 @@ class LuaFunctions
     });
     script.addCallback('getPropertyFromClass', function(args:Array<Dynamic>):Dynamic
     {
+      final emulated:Dynamic = PsychLuaFunctions.emulatedClassProperty(manager, Std.string(args[0]), Std.string(args[1]));
+      if (emulated != PsychLuaFunctions.NOT_FOUND) return emulated;
       final cls:Null<Class<Dynamic>> = resolveClass(Std.string(args[0]));
       return cls == null ? null : getChain(cls, Std.string(args[1]));
     });
@@ -569,6 +571,7 @@ class LuaFunctions
     });
 
     PsychLuaFunctions.register(script, manager);
+    PsychLuaFunctions.registerDeprecated(script);
   }
 
   public static function setPropertyPath(path:String, value:Dynamic):Void

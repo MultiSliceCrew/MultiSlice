@@ -80,6 +80,18 @@ class LuaScript
     }
   }
 
+  public function getCallback(name:String):Null<Array<Dynamic>->Dynamic>
+  {
+    final index:Null<Int> = callbackNames.get(name);
+    return index == null ? null : callbacks[index];
+  }
+
+  public function aliasCallback(alias:String, target:String):Void
+  {
+    final callback:Null<Array<Dynamic>->Dynamic> = getCallback(target);
+    if (callback != null && !callbackNames.exists(alias)) addCallback(alias, callback);
+  }
+
   public function addCallback(name:String, callback:Array<Dynamic>->Dynamic):Void
   {
     if (state == null) return;
