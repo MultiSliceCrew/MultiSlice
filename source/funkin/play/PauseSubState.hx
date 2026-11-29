@@ -1315,6 +1315,15 @@ class PauseSubState extends MusicBeatSubState
       forceSkipIntro: true
     }, FreeplayState.rememberedCharacterId);
 
+    #if (FEATURE_HAXEUI && sys)
+    if (funkin.ui.online.OnlineMatch.active)
+    {
+      funkin.ui.online.OnlineMatch.forfeit();
+      targetState = () -> new funkin.ui.online.OnlineState();
+      assetQuery = funkin.ui.online.OnlineState.queryAssets;
+    }
+    #end
+
     // Do this AFTER because this resets the value of isStoryMode!
     if (wasStoryMode)
     {

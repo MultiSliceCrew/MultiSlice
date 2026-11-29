@@ -1200,6 +1200,15 @@ class ResultState extends MusicBeatSubState
         }
       }
 
+      #if (FEATURE_HAXEUI && sys)
+      if (funkin.ui.online.OnlineMatch.leaveResults())
+      {
+        targetState = () -> new funkin.ui.online.OnlineState();
+        assetQuery = funkin.ui.online.OnlineState.queryAssets;
+        transition = Sticker(stickerPackId);
+      }
+      #end
+
       #if FEATURE_MOBILE_ADVERTISEMENTS
       // Shows a interstital ad on mobile devices each week victory.
       if (PlayStatePlaylist.isStoryMode || (AdMobUtil.PLAYING_COUNTER >= AdMobUtil.MAX_BEFORE_AD))

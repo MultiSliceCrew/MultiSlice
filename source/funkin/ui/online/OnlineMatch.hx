@@ -1,0 +1,169 @@
+package funkin.ui.online;
+
+#if sys
+import flixel.FlxG;
+import flixel.text.FlxText;
+import flixel.util.FlxColor;
+import funkin.Highscore;
+import funkin.data.song.SongRegistry;
+import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
+import funkin.play.song.Song;
+import funkin.ui.online.OnlineClient.OnlinePlayer;
+import funkin.ui.transition.Transition;
+
+class OnlineMatch
+{
+  static final SCORE_INTERVAL:Float = 0.5;
+
+  public static var active(default, null):Bool = false;
+
+  static var finishSent:Bool = false;
+
+  static var scoreTimer:Float = 0;
+
+  static var hud:Null<FlxText> = null;
+
+  static var hudOwner:Null<PlayState> = null;
+
+  public static function reset():Void
+  {
+    active = false;
+    finishSent = false;
+    scoreTimer = 0;
+    hud = null;
+    hudOwner = null;
+  }
+
+  public static function handle(type:String, message:Dynamic):Void
+  {
+    switch (type)
+    {
+      case 'start':
+        start(message);
+      case 'results':
+        active = false;
+      default:
+    }
+  }
+
+  static function start(message:Dynamic):Void
+  {
+    final client:OnlineClient = OnlineClient.instance;
+    final songId:String = message.song;
+    final variation:String = message.variation ?? Constants.DEFAULT_VARIATION;
+    final difficulty:String = message.difficulty ?? Constants.DEFAULT_DIFFICULTY;
+    final song:Null<Song> = SongRegistry.instance.fetchEntry(songId, {variation: variation});
+    if (song == null)
+    {
+      client.chat('I do not have the song "$songId" installed.');
+      client.send({type: 'finish', score: 0, accuracy: 0, misses: 0});
+      return;
+    }
+
+    active = true;
+    finishSent = false;
+    scoreTimer = 0;
+    hud = null;
+    hudOwner = null;
+
+    PlayStatePlaylist.isStoryMode = false;
+    PlayStatePlaylist.campaignId = null;
+    FlxG.sound.music?.stop();
+
+    Transition.openPlayState({
+      targetSong: song,
+      targetDifficulty: difficulty,
+      targetVariation: variation,
+      practiceMode: false,
+      minimalMode: false,
+      botPlayMode: false
+    }, {
+      transition: LoadingScreen(None, Fade(South)),
+      shouldStopMusic: true
+    }, false);
+  }
+
+  public static function update(state:PlayState, elapsed:Float):Void
+  {
+    if (!active || !OnlineClient.exists) return;
+    final client:OnlineClient = OnlineClient.instance;
+    if (!client.connected)
+    {
+      reset();
+      return;
+    }
+
+    if (hudOwner != state || hud == null)
+    {
+      hudOwner = state;
+      hud = new FlxText(16, 140, 320, '', 18);
+      hud.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 18, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
+      hud.borderSize = 2;
+      hud.cameras = [state.camHUD];
+      hud.scrollFactor.set();
+      state.add(hud);
+    }
+
+    if (finishSent) return;
+    scoreTimer += elapsed;
+    if (scoreTimer >= SCORE_INTERVAL)
+    {
+      scoreTimer = 0;
+      client.send(collect(state, 'score'));
+      refreshHud(client);
+    }
+  }
+
+  static function refreshHud(client:OnlineClient):Void
+  {
+    if (hud == null || client.room == null) return;
+    final players:Array<OnlinePlayer> = client.room.players.copy();
+    players.sort((a, b) -> b.score > a.score ? 1 : (b.score < a.score ? -1 : 0));
+    final lines:Array<String> = ['Room ${client.room.code}'];
+    for (index in 0...players.length)
+    {
+      final player:OnlinePlayer = players[index];
+      final marker:String = player.id == client.id ? '>' : ' ';
+      final done:String = player.finished ? ' (done)' : '';
+      lines.push('$marker${index + 1}. ${player.name}: ${Std.int(player.score)}$done');
+    }
+    hud.text = lines.join('\n');
+  }
+
+  static function collect(state:PlayState, type:String):Dynamic
+  {
+    final tallies:Tallies = Highscore.tallies;
+    final judged:Int = tallies.totalNotesHit + tallies.missed;
+    final accuracy:Float = judged <= 0 ? 100 : Math.round(tallies.totalNotesHit / judged * 10000) / 100;
+    return {
+      type: type,
+      score: Std.int(state.songScore),
+      accuracy: accuracy,
+      misses: tallies.missed,
+      combo: tallies.combo
+    };
+  }
+
+  public static function finish(state:PlayState):Void
+  {
+    if (!active || finishSent || !OnlineClient.exists) return;
+    finishSent = true;
+    OnlineClient.instance.send(collect(state, 'finish'));
+  }
+
+  public static function forfeit():Void
+  {
+    if (!active || !OnlineClient.exists) return;
+    if (!finishSent && PlayState.instance != null) finish(PlayState.instance);
+    active = false;
+  }
+
+  public static function leaveResults():Bool
+  {
+    if (!OnlineClient.exists || OnlineClient.instance.room == null) return false;
+    active = false;
+    return true;
+  }
+}
+#end

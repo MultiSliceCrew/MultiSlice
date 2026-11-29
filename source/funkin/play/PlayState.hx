@@ -1271,6 +1271,10 @@ class PlayState extends MusicBeatSubState
     updateHealthBar();
     updateScoreText();
 
+    #if (FEATURE_HAXEUI && sys)
+    funkin.ui.online.OnlineMatch.update(this, elapsed);
+    #end
+
     // Handle restarting the song when needed (player death or pressing Retry)
     if (needsReset)
     {
@@ -3992,6 +3996,10 @@ class PlayState extends MusicBeatSubState
     var event = ScriptEvent.get(SONG_END, true);
     dispatchEvent(event, false);
     if (event.eventCanceled) return;
+
+    #if (FEATURE_HAXEUI && sys)
+    funkin.ui.online.OnlineMatch.finish(this);
+    #end
 
     deathCounter = 0;
 
