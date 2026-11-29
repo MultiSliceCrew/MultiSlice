@@ -19,6 +19,7 @@ class FunkinDebugDisplay extends Sprite
   static final OUTER_RECT_DIMENSIONS:Array<Int> = [234, 201];
   static final OTHERS_OFFSET:Int = 8;
   static final BG_CORNER_WIDTH:Int = 20;
+  static final SIMPLE_ENGINE_LINE_HEIGHT:Int = 16;
 
   /**
    * Indicates whether the debug display is in advanced mode.
@@ -73,7 +74,7 @@ class FunkinDebugDisplay extends Sprite
   {
     removeChildren(0, numChildren);
 
-    var bgWidthMultiplier:Float = advanced ? 1 : 0.3;
+    var bgWidthMultiplier:Float = advanced ? 1 : 0.75;
 
     if (MemoryUtil.supportsGCMem() || MemoryUtil.supportsTaskMem())
     {
@@ -91,13 +92,15 @@ class FunkinDebugDisplay extends Sprite
       bgHeightMultiplier = advanced ? 0.7 : 0.2;
     }
 
+    var extraHeight:Float = advanced ? 0 : SIMPLE_ENGINE_LINE_HEIGHT;
+
     background = new Shape();
     background.graphics.beginFill(0x3D3F41, 1);
     background.graphics.drawRoundRect(
       0,
       0,
       (OUTER_RECT_DIMENSIONS[0] * bgWidthMultiplier) + (INNER_RECT_DIFF * 2),
-      (OUTER_RECT_DIMENSIONS[1] * bgHeightMultiplier) + (INNER_RECT_DIFF * 2),
+      (OUTER_RECT_DIMENSIONS[1] * bgHeightMultiplier) + extraHeight + (INNER_RECT_DIFF * 2),
       BG_CORNER_WIDTH
     );
     background.graphics.endFill();
@@ -106,7 +109,7 @@ class FunkinDebugDisplay extends Sprite
       INNER_RECT_DIFF,
       INNER_RECT_DIFF,
       OUTER_RECT_DIMENSIONS[0] * bgWidthMultiplier,
-      OUTER_RECT_DIMENSIONS[1] * bgHeightMultiplier,
+      (OUTER_RECT_DIMENSIONS[1] * bgHeightMultiplier) + extraHeight,
       BG_CORNER_WIDTH - (INNER_RECT_DIFF * 2)
     );
     background.graphics.endFill();
