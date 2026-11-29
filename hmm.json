@@ -31,6 +31,12 @@
       "url": "https://github.com/BrenninhoTools/android-manager"
     },
     {
+      "name": "extension-macro",
+      "type": "git",
+      "ref": "c6029029e856b3ecc2d5fdba4341af4a94fbd758",
+      "url": "https://github.com/MultiSliceCrew/extension-macro"
+    },
+    {
       "name": "extension-iostools",
       "type": "git",
       "ref": "f8f36f2b8d7e683e70a9db9649be95d0d38d22bd",
