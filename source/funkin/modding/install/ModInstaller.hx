@@ -973,14 +973,14 @@ class ModInstaller
 
     if (roots == null) throw 'Could not read that archive. It may be damaged, or packed in a format that isn\'t supported.';
 
-    if (roots.length == 0) throw 'There is no mod in that archive, it has no ${PolymodConfig.modMetadataFile} anywhere.';
+    if (roots.length == 0) throw 'There is no mod in that archive, it has no ${PolymodConfig.modMetadataFile} or Psych Engine mod folders anywhere.';
 
     final targets:Array<ExtractTarget> = [];
 
     for (root in roots)
     {
       // Metadata at the top means the whole archive is the mod, so it gets the name it was given instead.
-      final folderName:String = root == '' ? name : Path.withoutDirectory(root);
+      final folderName:String = root == '' || Path.withoutDirectory(root).toLowerCase() == 'mods' ? name : Path.withoutDirectory(root);
       final folder:String = uniquePath(Path.join([getModFolder(), sanitizeName(folderName)]));
 
       // Made straight away, so a second mod with the same folder name doesn't pick the same path.
@@ -1081,6 +1081,7 @@ class ModInstaller
 
       final suffix:String = '/${PolymodConfig.modMetadataFile}';
       final found:Array<String> = [];
+      final names:Array<String> = [];
 
       for (entry in readArchiveEntries(handle, FileUtil.getFileSize(archivePath)))
       {
@@ -1093,9 +1094,12 @@ class ModInstaller
         }
 
         if (name.endsWith(suffix)) found.push(name.substr(0, name.length - suffix.length));
+        names.push(name);
       }
 
       handle.close();
+
+      if (found.length == 0) return findPsychRoots(names);
 
       final roots:Array<String> = [];
 
@@ -1125,6 +1129,65 @@ class ModInstaller
 
       return null;
     }
+  }
+
+  static final PSYCH_FOLDERS:Array<String> = ['weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes', 'data', 'songs', 'images', 'scripts'];
+
+  static final PSYCH_STRONG_FOLDERS:Array<String> = ['weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes'];
+
+  static function findPsychRoots(names:Array<String>):Array<String>
+  {
+    final markers:Map<String, Array<String>> = new Map();
+    final mark = (root:String, marker:String) ->
+    {
+      var list:Null<Array<String>> = markers.get(root);
+      if (list == null)
+      {
+        list = [];
+        markers.set(root, list);
+      }
+      if (!list.contains(marker)) list.push(marker);
+    };
+
+    for (name in names)
+    {
+      final parts:Array<String> = [for (part in name.split('/')) if (part.length > 0) part];
+      if (parts.length == 0) continue;
+      if (parts[parts.length - 1].toLowerCase() == 'pack.json') mark(parts.slice(0, parts.length - 1).join('/'), 'pack.json');
+      for (i in 0...parts.length - 1)
+      {
+        final folder:String = parts[i].toLowerCase();
+        if (i > 0 && PSYCH_FOLDERS.contains(parts[i - 1].toLowerCase())) continue;
+        if (PSYCH_FOLDERS.contains(folder)) mark(parts.slice(0, i).join('/'), folder);
+      }
+    }
+
+    final candidates:Array<String> = [];
+    for (root => list in markers)
+    {
+      var strong:Bool = list.contains('pack.json') || (list.contains('data') && list.contains('songs'));
+      for (folder in PSYCH_STRONG_FOLDERS) if (list.contains(folder)) strong = true;
+      if (strong) candidates.push(root);
+    }
+
+    final roots:Array<String> = [];
+    for (root in candidates)
+    {
+      var keep:Bool = true;
+      for (other in candidates)
+      {
+        if (other == root) continue;
+        final otherIsModsFolder:Bool = Path.withoutDirectory(other).toLowerCase() == 'mods';
+        final rootIsModsFolder:Bool = Path.withoutDirectory(root).toLowerCase() == 'mods';
+        final insideOther:Bool = other == '' || root.startsWith('${other}/');
+        final containsOther:Bool = root == '' || other.startsWith('${root}/');
+        if (insideOther && !otherIsModsFolder) keep = false;
+        if (containsOther && rootIsModsFolder) keep = false;
+      }
+      if (keep && !roots.contains(root)) roots.push(root);
+    }
+    roots.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+    return roots;
   }
 
   /**
