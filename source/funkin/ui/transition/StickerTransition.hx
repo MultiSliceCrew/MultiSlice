@@ -86,6 +86,7 @@ class StickerTransition extends FlxTransition
 
     var future:Future<Array<Future<Bool>>> = funkin.assets.Assets.cacheAll(assets, true);
     cachedPacks.set(packId, future);
+    future.onComplete((_) -> prewarm(packId));
     future.onError((error) ->
     {
       //retry if the first load failed
@@ -95,12 +96,36 @@ class StickerTransition extends FlxTransition
     return future;
   }
 
+  static function prewarm(packId:String):Void
+  {
+    final bitmaps:Array<openfl.display.BitmapData> = [];
+    for (path in queryAssets(IMAGE, packId))
+    {
+      try
+      {
+        final bitmap:Null<openfl.display.BitmapData> = funkin.assets.Assets.getBitmapData(path);
+        if (bitmap != null) bitmaps.push(bitmap);
+      }
+      catch (e:Dynamic) {}
+    }
+    lime.addons.Prewarm.queueTextures(bitmaps);
+  }
+
   public static function ensureCached(?stickerPackId:String):Void
   {
     cacheAssets(stickerPackId);
   }
 
+  public static var placeDuration:Float = 0.35;
+  public static var removeDuration:Float = 0.3;
+  public static var soundInterval:Float = 0.03;
+
   var grpStickers:FlxTypedSpriteGroup<StickerSprite>;
+  var animating:TransitionStatus = NULL;
+  var clock:Float = 0;
+  var nextSticker:Int = 0;
+  var lastSoundAt:Float = -1;
+  var pops:Array<{sticker:StickerSprite, at:Float, last:Bool}> = [];
   var stickerPackId:String;
   var stickerPack:StickerPack;
   var sounds:Array<String> = [];
@@ -231,27 +256,84 @@ class StickerTransition extends FlxTransition
       return;
     }
 
+    final count:Int = grpStickers.members.length;
     for (ind => sticker in grpStickers.members)
+      sticker.timing = FlxMath.remapToRange(ind, 0, count, 0, removeDuration);
+
+    startAnimation(OUT);
+  }
+
+  function startAnimation(status:TransitionStatus):Void
+  {
+    animating = status;
+    clock = 0;
+    nextSticker = 0;
+    lastSoundAt = -1;
+    pops = [];
+  }
+
+  function stickerFeedback():Void
+  {
+    if (lastSoundAt >= 0 && clock - lastSoundAt < soundInterval) return;
+    lastSoundAt = clock;
+    funkin.audio.AudioEngine.play(FlxG.random.getObject(sounds), {bus: UI, maxInstances: 4, cooldownMs: 0});
+    HapticUtil.vibrate(0, 0.01, Constants.MIN_VIBRATION_AMPLITUDE * 0.5);
+  }
+
+  function updateAnimation(elapsed:Float):Void
+  {
+    if (animating != IN && animating != OUT) return;
+    if (grpStickers == null || grpStickers.members == null)
     {
-      new FlxTimer().start(sticker.timing, _ ->
+      animating = NULL;
+      return;
+    }
+
+    clock += elapsed;
+    final members:Array<StickerSprite> = grpStickers.members;
+    final count:Int = members.length;
+
+    while (nextSticker < count && members[nextSticker] != null && members[nextSticker].timing <= clock)
+    {
+      final index:Int = nextSticker++;
+      final sticker:StickerSprite = members[index];
+      final isLast:Bool = index == count - 1;
+
+      if (animating == OUT)
       {
-        var isLastSticker:Bool = grpStickers == null || ind == grpStickers.members.length - 1;
-
-        // Remove each sticker in turn.
         sticker.visible = false;
-
-        // Always play a sound.
-        var nextSound:String = FlxG.random.getObject(sounds);
-        FunkinSound.playOnce(nextSound);
-
-        // Do the small vibration each time sticker disappears.
-        HapticUtil.vibrate(0, 0.01, Constants.MIN_VIBRATION_AMPLITUDE * 0.5);
-
-        if (isLastSticker)
+        stickerFeedback();
+        if (isLast)
         {
+          animating = NULL;
           onLastStickerRemoved();
+          return;
         }
-      });
+        continue;
+      }
+
+      sticker.visible = true;
+      stickerFeedback();
+      var frameTimer:Int = isLast ? 2 : FlxG.random.int(0, 2);
+      pops.push({sticker: sticker, at: clock + frameTimer / 24, last: isLast});
+    }
+
+    if (animating == IN)
+    {
+      var i:Int = pops.length;
+      while (i-- > 0)
+      {
+        final pop = pops[i];
+        if (pop.at > clock) continue;
+        pops.splice(i, 1);
+        if (pop.sticker != null) pop.sticker.scale.x = pop.sticker.scale.y = FlxG.random.float(0.97, 1.02);
+        if (pop.last)
+        {
+          animating = NULL;
+          onLastStickerPlaced();
+          return;
+        }
+      }
     }
   }
 
@@ -316,50 +398,22 @@ class StickerTransition extends FlxTransition
     lastSticker.screenCenter();
     grpStickers.add(lastSticker);
 
-    // another damn for loop... apologies!!!
+    final count:Int = grpStickers.members.length;
     for (ind => sticker in grpStickers.members)
-    {
-      sticker.timing = FlxMath.remapToRange(ind, 0, grpStickers.members.length, 0, 0.9);
-
-      new FlxTimer().start(sticker.timing, _ ->
-      {
-        if (grpStickers == null) return;
-
-        sticker.visible = true;
-        var daSound:String = FlxG.random.getObject(sounds);
-        FunkinSound.playOnce(daSound);
-
-        // Do the small vibration each time sticker appears.
-        HapticUtil.vibrate(0, 0.01, Constants.MIN_VIBRATION_AMPLITUDE * 0.5);
-
-        var frameTimer:Int = FlxG.random.int(0, 2);
-
-        // always make the last one POP
-        if (ind == grpStickers.members.length - 1) frameTimer = 2;
-
-        new FlxTimer().start((1 / 24) * frameTimer, _ ->
-        {
-          if (sticker == null) return;
-
-          sticker.scale.x = sticker.scale.y = FlxG.random.float(0.97, 1.02);
-
-          if (ind == grpStickers.members.length - 1)
-          {
-            onLastStickerPlaced();
-          }
-        });
-      });
-    }
+      sticker.timing = FlxMath.remapToRange(ind, 0, count, 0, placeDuration);
 
     grpStickers.sort((ord, a, b) ->
     {
       return FlxSort.byValues(ord, a.timing, b.timing);
     });
+
+    startAnimation(IN);
   }
 
   override public function update(elapsed:Float):Void
   {
     super.update(elapsed);
+    updateAnimation(elapsed);
   }
 
   override public function destroy():Void
