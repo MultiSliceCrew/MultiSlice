@@ -22,7 +22,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 2;
+  static final MARKER_VERSION:Int = 3;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -147,7 +147,7 @@ class PsychModConverter
     for (file in listFiles(Path.join([dir, 'characters']), '.json'))
     {
       final charId:String = Path.withoutExtension(file);
-      write('data/characters/$charId.json', PsychDataConverter.character(charId, readJson(Path.join([dir, 'characters', file])), hasAtlas));
+      write('gameplay/characters/$charId/$charId.json', PsychDataConverter.character(charId, readJson(Path.join([dir, 'characters', file])), hasAtlas));
     }
 
     final customStages:Array<String> = [];
@@ -155,7 +155,7 @@ class PsychModConverter
     {
       final stageId:String = Path.withoutExtension(file);
       customStages.push(stageId);
-      write('data/stages/$stageId.json', PsychDataConverter.stage(stageId, readJson(Path.join([dir, 'stages', file]))));
+      write('gameplay/stages/$stageId/$stageId.json', PsychDataConverter.stage(stageId, readJson(Path.join([dir, 'stages', file]))));
     }
 
     final weekSongs:Array<String> = [];
@@ -178,7 +178,7 @@ class PsychModConverter
         }
       }
       final level:Null<String> = PsychDataConverter.level(weekId, week);
-      write('data/levels/$weekId.json', level);
+      write('ui/story-mode/levels/$weekId.json', level);
       if (level != null)
       {
         final parsed:Dynamic = Json.parse(level);
@@ -198,8 +198,8 @@ class PsychModConverter
         if (!FileSystem.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
         final converted = convertSong(folder, songDir, dir, customStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
         if (converted == null) continue;
-        write('data/songs/$folder/$folder-metadata.json', converted.metadata);
-        write('data/songs/$folder/$folder-chart.json', converted.chart);
+        write('gameplay/songs/$folder/$folder-metadata.json', converted.metadata);
+        write('gameplay/songs/$folder/$folder-chart.json', converted.chart);
         songs.push(folder);
         for (name in converted.events) if (!events.contains(name)) events.push(name);
         for (name in converted.noteTypes) if (!noteTypes.contains(name)) noteTypes.push(name);
@@ -210,7 +210,7 @@ class PsychModConverter
     if (loose.length > 0)
     {
       final levelId:String = PsychDataConverter.formatSongPath(id) + '-freeplay';
-      write('data/levels/$levelId.json', Json.stringify({
+      write('ui/story-mode/levels/$levelId.json', Json.stringify({
         version: '1.0.3',
         name: id,
         titleAsset: 'storymenu/$levelId',
