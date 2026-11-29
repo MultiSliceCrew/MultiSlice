@@ -97,3 +97,4 @@ runs:
         version: ${{ steps.refs.outputs.hxcpp }}
         path: ${{ github.workspace }}/.hxcpp_cache
         size-mb: '3072'
+        threads: ${{ inputs.platform == 'windows' && '6' || '' }}
