@@ -474,3 +474,81 @@ jobs:
         with:
           platform: ios
           hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
+
+  release:
+    name: Pre-release
+    needs: [windows, linux, android, macos, ios]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: MultiSlice-*
+          path: dist
+
+      - name: Prepare files
+        id: files
+        run: |
+          mkdir -p release
+          if [ -d dist/MultiSlice-Windows ]; then
+            (cd dist/MultiSlice-Windows && zip -qr -9 ../../release/MultiSlice-Windows.zip .)
+          fi
+          [ -f dist/MultiSlice-Linux/MultiSlice-Linux.tar.xz ] && cp dist/MultiSlice-Linux/MultiSlice-Linux.tar.xz release/
+          apk=$(find dist/MultiSlice-Android -name "*.apk" 2>/dev/null | head -n 1)
+          [ -n "$apk" ] && cp "$apk" release/MultiSlice-Android.apk
+          [ -f dist/MultiSlice-macOS/MultiSlice-macOS.zip ] && cp dist/MultiSlice-macOS/MultiSlice-macOS.zip release/
+          [ -f dist/MultiSlice-iOS/MultiSlice-iOS.ipa ] && cp dist/MultiSlice-iOS/MultiSlice-iOS.ipa release/
+          ls -la release
+          if [ -z "$(ls -A release)" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create pre-release
+        if: steps.files.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          BRANCH: ${{ github.ref_name }}
+          RESULTS: ${{ needs.windows.result }} ${{ needs.linux.result }} ${{ needs.android.result }} ${{ needs.macos.result }} ${{ needs.ios.result }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          tag="build-${GITHUB_RUN_NUMBER}-${short}"
+          read -r windows linux android macos ios <<< "$RESULTS"
+          {
+            echo "Automatic build of \`${short}\` on \`${BRANCH}\`."
+            echo
+            if [ -n "$COMMIT_MESSAGE" ]; then
+              echo "### Commit"
+              echo
+              echo "$COMMIT_MESSAGE"
+              echo
+            fi
+            echo "### Platforms"
+            echo
+            echo "| Platform | Result |"
+            echo "| --- | --- |"
+            echo "| Windows | $windows |"
+            echo "| Linux | $linux |"
+            echo "| Android | $android |"
+            echo "| macOS | $macos |"
+            echo "| iOS | $ios |"
+            echo
+            echo "[Workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+          } > notes.md
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "MultiSlice build #${GITHUB_RUN_NUMBER} (${short})" \
+              --notes-file notes.md \
+              --prerelease \
+              --latest=false
+          fi
