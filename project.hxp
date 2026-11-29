@@ -1925,20 +1925,15 @@ class Project extends HXProject
 
     if (isAndroid())
     {
-      // Adaptive icons
-      adaptiveIcon = new AdaptiveIcon('art/icons/android/', true);
-    }
-    else if (isIOS() || isMac())
-    {
-      // Adaptive icons
-      adaptiveIcon = new AdaptiveIcon('art/icons/bf-iOS.icon', true);
+      adaptiveIcon = new AdaptiveIcon('icons/android/', true);
     }
     else
     {
-      addIcon("art/icons/icon16.png", 16);
-      addIcon("art/icons/icon32.png", 32);
-      addIcon("art/icons/icon64.png", 64);
-      addIcon("art/icons/iconOG.png");
+      for (size in [16, 24, 32, 48, 64, 128, 256, 512])
+      {
+        addIcon('icons/desktop/icon$size.png', size);
+      }
+      addIcon("icons/desktop/iconOG.png");
     }
 
     info('Done configuring icons.');

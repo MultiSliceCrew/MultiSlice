@@ -3,7 +3,7 @@ package;
 #if linux
 import lime.graphics.Image;
 
-@:image('art/icons/iconOG.png')
+@:image('icons/desktop/icon256.png')
 class ApplicationIcon extends Image
 {
 }
