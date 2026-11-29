@@ -157,6 +157,18 @@ class ModchartEditorState extends UIState
 
   var laneDropDown:DropDown;
 
+  var laneButtons:Array<Button> = [];
+
+  static final LANE_NAMES:Array<String> = ['all', 'left', 'down', 'up', 'right'];
+
+  static final LANE_LABELS:Array<String> = ['All lanes', 'Left', 'Down', 'Up', 'Right'];
+
+  public static function laneIconPath(lane:Int, small:Bool):String
+  {
+    final index:Int = lane < 0 || lane >= LANE_NAMES.length - 1 ? 0 : lane + 1;
+    return 'assets/multi/images/modchart/lane-' + LANE_NAMES[index] + (small ? '-small' : '') + '.png';
+  }
+
   var modifierDropDown:DropDown;
 
   var valueStepper:NumberStepper;
@@ -405,14 +417,26 @@ class ModchartEditorState extends UIState
     panel.addComponent(targetDropDown);
 
     panel.addComponent(makeLabel('Lane'));
-    laneDropDown = makeDropDown([
-      {id: -1, text: 'All lanes'},
-      {id: 0, text: 'Left'},
-      {id: 1, text: 'Down'},
-      {id: 2, text: 'Up'},
-      {id: 3, text: 'Right'}
-    ]);
+    laneDropDown = makeDropDown([for (i in 0...LANE_LABELS.length) {id: i - 1, text: LANE_LABELS[i], icon: laneIconPath(i - 1, true)}]);
+    laneDropDown.hidden = true;
     panel.addComponent(laneDropDown);
+
+    final laneRow:HBox = makeRow();
+    for (i in 0...LANE_LABELS.length)
+    {
+      final lane:Int = i - 1;
+      final button:Button = new Button();
+      button.icon = laneIconPath(lane, true);
+      button.tooltip = LANE_LABELS[i];
+      button.toggle = true;
+      button.selected = lane == -1;
+      button.width = 52;
+      button.height = 44;
+      button.onClick = (_:MouseEvent) -> selectLane(lane);
+      laneButtons.push(button);
+      laneRow.addComponent(button);
+    }
+    panel.addComponent(laneRow);
 
     panel.addComponent(makeLabel('Ease'));
     easeDropDown = makeDropDown([for (ease in ModchartEase.NAMES) {id: ease, text: ease}]);
@@ -563,6 +587,19 @@ class ModchartEditorState extends UIState
     final label:Label = new Label();
     label.text = text;
     return label;
+  }
+
+  function selectLane(lane:Int):Void
+  {
+    selectById(laneDropDown, lane);
+    syncLaneButtons();
+    applyFieldsToEvent();
+  }
+
+  function syncLaneButtons():Void
+  {
+    final lane:Int = getFieldLane();
+    for (i => button in laneButtons) button.selected = i - 1 == lane;
   }
 
   function makeRow():HBox
@@ -873,6 +910,7 @@ class ModchartEditorState extends UIState
 
   override public function update(elapsed:Float):Void
   {
+    Main.reserveTopArea(MENU_HEIGHT);
     if (playing)
     {
       if (FlxG.sound.music != null && chart != null && FlxG.sound.music.playing)
@@ -1297,7 +1335,7 @@ class ModchartEditorState extends UIState
   {
     syncing = true;
     eventList.dataSource.clear();
-    for (event in data.events) eventList.dataSource.add({text: describeEvent(event)});
+    for (event in data.events) eventList.dataSource.add({text: describeEvent(event), icon: laneIconPath(event.lane, true)});
     eventList.selectedIndex = selectedEventIndex;
     syncing = false;
   }
@@ -1315,6 +1353,7 @@ class ModchartEditorState extends UIState
       valueStepper.pos = event.value;
       selectById(targetDropDown, event.target);
       selectById(laneDropDown, event.lane);
+      syncLaneButtons();
       selectById(categoryDropDown, getCategoryOf(event.modifier));
       populateModifiers(getCategoryOf(event.modifier), event.modifier);
       selectById(easeDropDown, event.ease);

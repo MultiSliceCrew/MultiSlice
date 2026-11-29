@@ -6,6 +6,7 @@ import flixel.text.FlxText;
 import haxe.ui.backend.flixel.HiResFlxText;
 import flixel.util.FlxColor;
 import funkin.play.modchart.ModchartData.ModchartEventData;
+import openfl.display.BitmapData;
 import openfl.geom.Rectangle;
 
 class ModchartTimelineView extends FlxSpriteGroup
@@ -49,6 +50,12 @@ class ModchartTimelineView extends FlxSpriteGroup
   var rulerLabels:Array<FlxText> = [];
 
   var rect:Rectangle = new Rectangle();
+
+  var iconMatrix:openfl.geom.Matrix = new openfl.geom.Matrix();
+
+  var laneIcons:Map<String, Null<BitmapData>> = new Map();
+
+  static final ICON_SIZE:Int = 16;
 
   public function new(x:Float, y:Float, width:Int, height:Int)
   {
@@ -202,6 +209,7 @@ class ModchartTimelineView extends FlxSpriteGroup
       if (event == selected) fill(start - 2, top - 2, width + 4, height + 4, COLOR_SELECTED);
       fill(start, top, width, height, color);
       fill(start, top, 3, height, color.getLightened(0.5));
+      drawLaneIcon(event.lane, start + 5, top + (height - ICON_SIZE) / 2, width - 6);
     }
 
     final playheadX:Float = xForBeat(currentBeat);
@@ -232,6 +240,28 @@ class ModchartTimelineView extends FlxSpriteGroup
       case 'both': 0xFFAB47BC;
       default: 0xFF4FC3F7;
     }
+  }
+
+  function drawLaneIcon(lane:Int, ix:Float, iy:Float, room:Float):Void
+  {
+    if (room < ICON_SIZE) return;
+    final icon:Null<BitmapData> = getLaneIcon(lane);
+    if (icon == null) return;
+    final scale:Float = ICON_SIZE / icon.width;
+    iconMatrix.identity();
+    iconMatrix.scale(scale, scale);
+    iconMatrix.translate(Math.round(ix), Math.round(iy));
+    rect.setTo(0, 0, viewWidth, viewHeight);
+    canvas.pixels.draw(icon, iconMatrix, null, null, rect, true);
+  }
+
+  function getLaneIcon(lane:Int):Null<BitmapData>
+  {
+    final path:String = ModchartEditorState.laneIconPath(lane, false);
+    if (laneIcons.exists(path)) return laneIcons.get(path);
+    final bitmap:Null<BitmapData> = openfl.utils.Assets.exists(path, IMAGE) ? openfl.utils.Assets.getBitmapData(path) : null;
+    laneIcons.set(path, bitmap);
+    return bitmap;
   }
 
   function fill(fx:Float, fy:Float, fw:Float, fh:Float, color:FlxColor):Void
