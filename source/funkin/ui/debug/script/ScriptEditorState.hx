@@ -29,9 +29,17 @@ class ScriptEditorState extends UIState
 
   static final DIRTY_CHECK_INTERVAL:Float = 0.4;
 
-  static final FILTERS:Array<String> = ['All', 'HScript', 'Lua', 'Luau'];
+  static final FILTERS:Array<String> = ['All', 'HScript', 'Lua', 'Luau', 'MultiScript'];
 
-  static final FILE_FILTER_SCRIPTS:FileFilter = new FileFilter('Scripts', '*.hxc;*.hx;*.hxs;*.hscript;*.lua;*.luau');
+  static final FILE_FILTER_SCRIPTS:FileFilter = new FileFilter('Scripts', '*.hxc;*.hx;*.hxs;*.hscript;*.lua;*.luau;*.ms');
+
+  static final AI_LANGUAGES:Array<String> = ['Current', 'HScript', 'Lua', 'Luau', 'MultiScript'];
+
+  var aiPrompt:TextArea;
+
+  var aiLanguage:DropDown;
+
+  var aiExamples:DropDown;
 
   var camUI:FunkinCamera;
 
@@ -151,8 +159,26 @@ class ScriptEditorState extends UIState
     panel.addComponent(EditorUI.labeled('Id', templateIdField, 60));
     panel.addComponent(EditorUI.button('Create from Template', newFromTemplate));
 
+    panel.addComponent(EditorUI.title(funkin.ui.debug.script.ai.SliceAI.NAME));
+    panel.addComponent(EditorUI.wrapLabel('Describe what the script should do, in English or Portuguese. Quote image, sound, text and character names.'));
+    aiPrompt = new TextArea();
+    aiPrompt.percentWidth = 100;
+    aiPrompt.height = 90;
+    aiPrompt.placeholder = 'Every 2 beats zoom the camera...';
+    panel.addComponent(aiPrompt);
+    aiLanguage = EditorUI.dropDown(AI_LANGUAGES);
+    panel.addComponent(EditorUI.labeled('Language', aiLanguage, 80));
+    aiExamples = EditorUI.dropDown(['Examples...'].concat(funkin.ui.debug.script.ai.SliceAI.EXAMPLES));
+    aiExamples.onChange = _ ->
+    {
+      final index:Int = aiExamples.selectedIndex;
+      if (index > 0) aiPrompt.text = funkin.ui.debug.script.ai.SliceAI.EXAMPLES[index - 1];
+    };
+    panel.addComponent(aiExamples);
+    panel.addComponent(EditorUI.button('Generate Script', generateWithAI));
+
     panel.addComponent(EditorUI.title('Shortcuts'));
-    panel.addComponent(EditorUI.wrapLabel('Ctrl+S save, Ctrl+Shift+S save as, F7 check, F8 run Lua, Ctrl+F find next, Ctrl+G go to line, Esc leave the editor (when not typing).'));
+    panel.addComponent(EditorUI.wrapLabel('Ctrl+S save, Ctrl+Shift+S save as, F7 check, F8 run Lua or MultiScript, Ctrl+F find next, Ctrl+G go to line, Esc leave the editor (when not typing).'));
   }
 
   function buildEditor():Void
@@ -176,7 +202,7 @@ class ScriptEditorState extends UIState
     toolbar.addComponent(EditorUI.button('Save', save));
     toolbar.addComponent(EditorUI.button('Save As', saveAs));
     toolbar.addComponent(EditorUI.button('Check', checkSyntax));
-    toolbar.addComponent(EditorUI.button('Run Lua', runLua));
+    toolbar.addComponent(EditorUI.button('Run', runLua));
     toolbar.addComponent(EditorUI.button('Copy', () -> lime.system.Clipboard.text = editor.text ?? ''));
     toolbar.addComponent(EditorUI.button('Exit', exitEditor));
     area.addComponent(toolbar);
@@ -330,6 +356,45 @@ class ScriptEditorState extends UIState
     refreshTitle();
   }
 
+  function generateWithAI():Void
+  {
+    final prompt:String = (aiPrompt.text ?? '').trim();
+    if (prompt.length == 0)
+    {
+      log('Write what the script should do first.');
+      return;
+    }
+    final choice:String = EditorUI.selectedId(aiLanguage, 'Current');
+    final target:ScriptLanguage = switch (choice)
+    {
+      case 'HScript': HSCRIPT;
+      case 'Lua': LUA;
+      case 'Luau': LUAU;
+      case 'MultiScript': MULTISCRIPT;
+      default: language;
+    }
+    final id:String = (templateIdField.text ?? '').trim();
+    final result = funkin.ui.debug.script.ai.SliceAI.generate(prompt, target, id.length > 0 ? id : 'ai-script');
+    if (!result.understood)
+    {
+      log('${funkin.ui.debug.script.ai.SliceAI.NAME} could not find anything to do in that request. Try words like zoom, shake, flash, sprite, text, move, fade, health, sound, wave or spin, with a moment like every beat, on note hit or when the song starts.');
+      return;
+    }
+    if (!confirmDiscard())
+    {
+      log('Press Generate Script again to replace the unsaved document.');
+      return;
+    }
+    assetId = null;
+    diskPath = null;
+    setDocument(result.fileName, result.code);
+    savedText = '';
+    dirty = true;
+    refreshTitle();
+    log('${funkin.ui.debug.script.ai.SliceAI.NAME} generated ${result.fileName}:');
+    for (line in result.summary) log('  - $line');
+  }
+
   var pendingDiscard:Bool = false;
 
   function confirmDiscard():Bool
@@ -428,6 +493,26 @@ class ScriptEditorState extends UIState
   function checkSyntax():Bool
   {
     final text:String = currentText();
+    if (language == MULTISCRIPT)
+    {
+      #if FEATURE_MULTISCRIPT
+      try
+      {
+        multiscript.MultiScript.parse(text, fileName);
+        log('No syntax errors found in $fileName.');
+        return true;
+      }
+      catch (e:multiscript.MSError)
+      {
+        reportError(e.reason, e.line);
+        return false;
+      }
+      #else
+      log('MultiScript is not enabled on this platform.');
+      return false;
+      #end
+    }
+
     if (language == HSCRIPT)
     {
       try
@@ -484,6 +569,11 @@ class ScriptEditorState extends UIState
 
   function runLua():Void
   {
+    if (language == MULTISCRIPT)
+    {
+      runMultiScript();
+      return;
+    }
     #if FEATURE_LUA
     if (language == HSCRIPT)
     {
@@ -544,6 +634,42 @@ class ScriptEditorState extends UIState
     log('--- finished ---');
     #else
     log('Lua support is not enabled on this platform.');
+    #end
+  }
+
+  function runMultiScript():Void
+  {
+    #if FEATURE_MULTISCRIPT
+    if (!checkSyntax()) return;
+    log('--- running $fileName ---');
+    try
+    {
+      final script:multiscript.MultiScript = multiscript.MultiScript.fromSource(currentText(), fileName);
+      script.onPrint = text -> log(text);
+      script.blockedTypes = funkin.modding.multiscript.MultiScriptManager.BLOCKED_TYPES;
+      script.set('game', null);
+      script.execute();
+      for (callback in ['main', 'onCreate'])
+      {
+        if (script.exists(callback))
+        {
+          log('calling $callback()');
+          final result:Dynamic = script.call(callback);
+          if (result != null) log('= ' + script.runtime.stringify(result));
+        }
+      }
+    }
+    catch (e:multiscript.MSError)
+    {
+      reportError(e.reason, e.line);
+    }
+    catch (e:haxe.Exception)
+    {
+      log('ERROR: ${e.message}');
+    }
+    log('--- finished ---');
+    #else
+    log('MultiScript is not enabled on this platform.');
     #end
   }
 

@@ -5,11 +5,13 @@ enum abstract ScriptLanguage(String) to String
   var HSCRIPT = 'HScript';
   var LUA = 'Lua';
   var LUAU = 'Luau';
+  var MULTISCRIPT = 'MultiScript';
 
   public static function fromPath(path:String):ScriptLanguage
   {
     final lower:String = path.toLowerCase();
     if (lower.endsWith('.luau')) return LUAU;
+    if (lower.endsWith('.ms') || lower.endsWith('.mss')) return MULTISCRIPT;
     if (lower.endsWith('.lua')) return LUA;
     return HSCRIPT;
   }
@@ -20,6 +22,7 @@ enum abstract ScriptLanguage(String) to String
     {
       case LUA: 'lua';
       case LUAU: 'luau';
+      case MULTISCRIPT: 'ms';
       default: 'hxc';
     };
   }
@@ -27,7 +30,7 @@ enum abstract ScriptLanguage(String) to String
 
 class ScriptTemplates
 {
-  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau'];
+  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.ms'];
 
   public static final NAMES:Array<String> = [
     'HScript Song',
@@ -36,7 +39,25 @@ class ScriptTemplates
     'HScript Character',
     'Lua Song Script',
     'Lua Stage Script',
-    'Luau Song Script'
+    'Luau Song Script',
+    'MultiScript Song Script'
+  ];
+
+  public static final MULTISCRIPT_CALLBACKS:Array<{name:String, args:String}> = [
+    {name: 'onCreate', args: ''},
+    {name: 'onCreatePost', args: ''},
+    {name: 'onUpdate', args: 'elapsed'},
+    {name: 'onUpdatePost', args: 'elapsed'},
+    {name: 'onBeatHit', args: 'beat'},
+    {name: 'onStepHit', args: 'step'},
+    {name: 'onNoteHit', args: 'event'},
+    {name: 'onNoteMiss', args: 'event'},
+    {name: 'onSongStart', args: 'event'},
+    {name: 'onSongEnd', args: 'event'},
+    {name: 'onCountdownStart', args: 'event'},
+    {name: 'onPause', args: 'event'},
+    {name: 'onGameOver', args: 'event'},
+    {name: 'onDestroy', args: ''}
   ];
 
   public static final API_FUNCTION_NAMES:Array<String> = [
@@ -104,6 +125,7 @@ class ScriptTemplates
   public static function language(name:String):ScriptLanguage
   {
     if (name.startsWith('Luau')) return LUAU;
+    if (name.startsWith('MultiScript')) return MULTISCRIPT;
     if (name.startsWith('Lua')) return LUA;
     return HSCRIPT;
   }
@@ -113,6 +135,20 @@ class ScriptTemplates
     final className:String = toClassName(id);
     return switch (name)
     {
+      case 'MultiScript Song Script': 'fun onCreate() {
+  print("Loaded ${id} with MultiScript")
+}
+
+fun onBeatHit(beat) {
+  if (beat % 4 == 0) game.cameraBopMultiplier += 0.02
+}
+
+fun onNoteHit(event) {
+}
+
+fun onNoteMiss(event) {
+}
+';
       case 'HScript Module': 'import funkin.modding.module.Module;
 import funkin.modding.events.ScriptEvent;
 
@@ -234,6 +270,7 @@ class ${className}Song extends Song
     return switch (language)
     {
       case HSCRIPT: [for (entry in HSCRIPT_CALLBACKS) entry.name];
+      case MULTISCRIPT: [for (entry in MULTISCRIPT_CALLBACKS) entry.name];
       default: [for (entry in CALLBACK_LIST_LUA) entry.name];
     };
   }
@@ -246,6 +283,11 @@ class ${className}Song extends Song
       {
         if (entry.name == name) return '\n  override function $name(event:${entry.event}):Void\n  {\n    super.$name(event);\n  }\n';
       }
+      return '';
+    }
+    if (language == MULTISCRIPT)
+    {
+      for (entry in MULTISCRIPT_CALLBACKS) if (entry.name == name) return '\nfun $name(${entry.args}) {\n}\n';
       return '';
     }
     for (entry in CALLBACK_LIST_LUA)
