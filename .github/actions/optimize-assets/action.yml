@@ -12,15 +12,20 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Read assets commit
+      id: assets
+      shell: bash
+      run: echo "ref=$(git -C assets rev-parse HEAD 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
+
     - name: Restore asset store
       id: cache-assets
       uses: actions/cache/restore@v4
       with:
         path: ~/asset-store
-        key: assets-v2-${{ inputs.platform }}-${{ hashFiles('tools/optimize_assets.py') }}-${{ hashFiles('assets/**/*.png', 'assets/**/*.xml', 'assets/**/*.ogg', 'assets/**/*.json', 'assets/**/*.mp4', 'assets/**/*.frag', 'assets/**/*.vert') }}
+        key: assets-v3-${{ inputs.platform }}-${{ hashFiles('tools/optimize_assets.py') }}-${{ steps.assets.outputs.ref }}
         restore-keys: |
-          assets-v2-${{ inputs.platform }}-${{ hashFiles('tools/optimize_assets.py') }}-
-          assets-v2-${{ inputs.platform }}-
+          assets-v3-${{ inputs.platform }}-${{ hashFiles('tools/optimize_assets.py') }}-
+          assets-v3-${{ inputs.platform }}-
 
     - name: Setup Python
       uses: actions/setup-python@v5

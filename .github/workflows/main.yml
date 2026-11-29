@@ -67,13 +67,16 @@ jobs:
         run: haxelib run lime build windows -release -64 -DGITHUB_BUILD
         timeout-minutes: 300
 
+      - name: Shrink build
+        run: node tools/shrink_build.mjs export/release/windows/bin --platform windows
+
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: MultiSlice-Windows
           path: export/release/windows/bin
           if-no-files-found: error
-          compression-level: 0
+          compression-level: 6
 
       - name: Save compile cache
         if: always()
@@ -132,14 +135,17 @@ jobs:
         run: haxelib run lime build linux -release -64 -DGITHUB_BUILD
         timeout-minutes: 300
 
+      - name: Shrink build
+        run: node tools/shrink_build.mjs export/release/linux/bin --platform linux
+
       - name: Package build
-        run: tar -czf MultiSlice-Linux.tar.gz -C export/release/linux/bin .
+        run: tar -cf - -C export/release/linux/bin . | xz -T0 -6 > MultiSlice-Linux.tar.xz
 
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: MultiSlice-Linux
-          path: MultiSlice-Linux.tar.gz
+          path: MultiSlice-Linux.tar.xz
           if-no-files-found: error
           compression-level: 0
 
@@ -269,14 +275,18 @@ jobs:
           restore-keys: |
             gradle-v2-android-
 
+      - name: Read assets commit
+        id: assets
+        run: echo "ref=$(git -C assets rev-parse HEAD 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
+
       - name: Restore ASTC cache
         uses: actions/cache@v4
         with:
           path: astc-textures
-          key: astc-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-${{ hashFiles('assets/**/*.png') }}
+          key: astc-v2-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-${{ steps.assets.outputs.ref }}
           restore-keys: |
-            astc-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-
-            astc-
+            astc-v2-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-
+            astc-v2-
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
