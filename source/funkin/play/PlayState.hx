@@ -1121,6 +1121,16 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
+    #if FEATURE_MULTISCRIPT
+    if (!isMinimalMode)
+    {
+      multiScripts = new funkin.modding.multiscript.MultiScriptManager(this);
+      multiScripts.loadForSong();
+      multiScripts.callAll('onCreate');
+      multiScripts.callAll('onCreatePost');
+    }
+    #end
+
     if (!playCustomCutscene('start', startCountdown)) startCountdown();
 
     // Create the pause button.
@@ -1594,6 +1604,10 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_LUA
     luaScripts?.callAll('onUpdatePost', [elapsed]);
     #end
+
+    #if FEATURE_MULTISCRIPT
+    multiScripts?.callAll('onUpdatePost', [elapsed]);
+    #end
   }
 
   /**
@@ -1780,6 +1794,10 @@ class PlayState extends MusicBeatSubState
 
     #if FEATURE_LUA
     luaScripts?.onScriptEvent(event);
+    #end
+
+    #if FEATURE_MULTISCRIPT
+    multiScripts?.onScriptEvent(event);
     #end
 
     funkin.modding.MultiSlice.emitScriptEvent(event);
@@ -2188,6 +2206,11 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_LUA
     luaScripts?.destroy();
     luaScripts = null;
+    #end
+
+    #if FEATURE_MULTISCRIPT
+    multiScripts?.destroy();
+    multiScripts = null;
     #end
 
     performCleanup();
@@ -3806,6 +3829,10 @@ class PlayState extends MusicBeatSubState
 
   #if FEATURE_LUA
   public var luaScripts:Null<funkin.modding.lua.LuaScriptManager> = null;
+  #end
+
+  #if FEATURE_MULTISCRIPT
+  public var multiScripts:Null<funkin.modding.multiscript.MultiScriptManager> = null;
   #end
 
   var customEndCutscenePlayed:Bool = false;

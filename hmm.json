@@ -215,6 +215,12 @@
       "url": "https://github.com/FunkinCrew/lime"
     },
     {
+      "name": "multiscript",
+      "type": "git",
+      "ref": "6ba15aab6723c2480dcba00ca33edace054abf75",
+      "url": "https://github.com/MultiSliceCrew/multiscript"
+    },
+    {
       "name": "lime-addons",
       "type": "git",
       "ref": "7c1a4d02c39268418566bcac2afd492b4a830ec9",

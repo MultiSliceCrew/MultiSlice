@@ -379,6 +379,12 @@ class Project extends HXProject
   static final FEATURE_LUA:FeatureFlag = "FEATURE_LUA";
 
   /**
+   * `-DFEATURE_MULTISCRIPT`
+   * If this flag is enabled, mods can use MultiScript (.ms) and compiled MultiScript (.mss) scripts.
+   */
+  static final FEATURE_MULTISCRIPT:FeatureFlag = "FEATURE_MULTISCRIPT";
+
+  /**
    * `-DFEATURE_GHOST_TAPPING`
    * If this flag is enabled, misses will not be counted when it is not the player's turn.
    * Misses are still counted when the player has notes to hit.
@@ -1050,6 +1056,7 @@ class Project extends HXProject
     FEATURE_GIFS.apply(this, true);
 
     FEATURE_LUA.apply(this, isCPP());
+    FEATURE_MULTISCRIPT.apply(this, true);
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
     FEATURE_NATIVE_CRASH_HANDLER.apply(this, isDesktop() && isCPP());
@@ -1724,6 +1731,11 @@ class Project extends HXProject
     if (FEATURE_LUA.isEnabled(this))
     {
       addHaxelib('hxlua'); // Lua scripting
+    }
+
+    if (FEATURE_MULTISCRIPT.isEnabled(this))
+    {
+      addHaxelib('multiscript'); // MultiScript scripting
     }
 
     if (FEATURE_FUNKVIS.isEnabled(this))
