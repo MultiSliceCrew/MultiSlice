@@ -103,9 +103,11 @@ class ScreenshotPlugin extends FlxBasic
 
   public var capturing(get, never):Bool;
 
+  var androidPending:Bool = false;
+
   function get_capturing():Bool
   {
-    return screenshotTakenFrame > 0;
+    return screenshotTakenFrame > 0 || androidPending || touchRequested;
   }
 
   public function requestCapture(share:Bool = false):Void
@@ -342,45 +344,40 @@ class ScreenshotPlugin extends FlxBasic
   {
     final share:Bool = touchShare;
     touchShare = false;
+    androidPending = true;
 
-    var image:Null<lime.graphics.Image> = null;
-    try
+    androidmanager.view.Screenshot.readGamePixels(function(image:Null<lime.graphics.Image>):Void
     {
-      image = FlxG.stage.window.readPixels();
-    }
-    catch (e:Dynamic)
-    {
-      image = null;
-    }
-
-    if (image == null)
-    {
-      androidMessage('Could not read the screen');
-      return;
-    }
-
-    final shot:Bitmap = new Bitmap(BitmapData.fromImage(image.clone()));
-    showCaptureFeedback();
-    if (Preferences.fancyPreview) showFancyPreview(shot);
-
-    androidmanager.view.Screenshot.saveImage(image,
+      androidPending = false;
+      if (image == null)
       {
-        format: PNG,
-        album: GALLERY_ALBUM,
-        fileName: 'screenshot-${DateUtil.generateTimestamp()}.png',
-        share: share,
-        shareTitle: 'Share screenshot'
-      }, function(result, ?error) {
-        if (result == null)
-        {
-          funkin.util.HapticUtil.vibrate(0, 0.2, 0.2);
-          androidMessage('Screenshot failed' + (error != null && error.length > 0 ? ': $error' : ''));
-          return;
-        }
-        if (!share) androidMessage('Screenshot saved to the gallery');
-      });
+        androidMessage('Could not read the screen');
+        return;
+      }
 
-    onPostScreenshot.dispatch(shot);
+      final shot:Bitmap = new Bitmap(BitmapData.fromImage(image.clone()));
+      showCaptureFeedback();
+      if (Preferences.fancyPreview) showFancyPreview(shot);
+
+      androidmanager.view.Screenshot.saveImage(image,
+        {
+          format: PNG,
+          album: GALLERY_ALBUM,
+          fileName: 'screenshot-${DateUtil.generateTimestamp()}.png',
+          share: share,
+          shareTitle: 'Share screenshot'
+        }, function(result, ?error) {
+          if (result == null)
+          {
+            funkin.util.HapticUtil.vibrate(0, 0.2, 0.2);
+            androidMessage('Screenshot failed' + (error != null && error.length > 0 ? ': $error' : ''));
+            return;
+          }
+          if (!share) androidMessage('Screenshot saved to the gallery');
+        });
+
+      onPostScreenshot.dispatch(shot);
+    });
   }
 
   function androidMessage(text:String):Void
