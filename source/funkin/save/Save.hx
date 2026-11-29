@@ -172,6 +172,7 @@ class Save implements ConsoleClass implements ISerializable
           shouldHideMouse: true,
           fancyPreview: true,
           previewOnSave: true,
+          showButton: false,
         },
         controls: {
           // Leave controls blank so defaults are loaded.
@@ -1738,6 +1739,7 @@ typedef SaveDataOptions =
       var shouldHideMouse:Bool;
       var fancyPreview:Bool;
       var previewOnSave:Bool;
+      @:optional var showButton:Bool;
     };
 
   var controls:

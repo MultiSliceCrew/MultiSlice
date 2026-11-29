@@ -622,6 +622,21 @@ class Preferences
     return value;
   }
 
+  public static var screenshotButton(get, set):Bool;
+
+  static function get_screenshotButton():Bool
+  {
+    return Save?.instance?.options?.screenshot?.showButton ?? false;
+  }
+
+  static function set_screenshotButton(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.screenshot.showButton = value;
+    Save.system.flush();
+    return value;
+  }
+
   /**
    * Loads the user's preferences from the save data and apply them.
    */

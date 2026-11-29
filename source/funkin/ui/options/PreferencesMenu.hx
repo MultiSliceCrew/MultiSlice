@@ -269,6 +269,12 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     #end
 
     #if FEATURE_SCREENSHOTS
+    #if android
+    createPrefItemCheckbox('Screenshot Button', 'Shows a camera button in the top right corner.\nTap it to save a screenshot to the gallery, hold it to share one.', function(value:Bool):Void
+    {
+      Preferences.screenshotButton = value;
+    }, Preferences.screenshotButton);
+    #end
     createPrefItemCheckbox('Hide Mouse', 'When enabled, the mouse is hidden while taking a screenshot.', function(value:Bool):Void
     {
       Preferences.shouldHideMouse = value;

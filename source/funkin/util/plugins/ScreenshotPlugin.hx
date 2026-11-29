@@ -96,6 +96,24 @@ class ScreenshotPlugin extends FlxBasic
   var previewFadeInTween:Null<FlxTween> = null;
   var previewFadeOutTween:Null<FlxTween> = null;
   var asyncLoop:Null<FlxAsyncLoop> = null;
+  var touchRequested:Bool = false;
+  var touchShare:Bool = false;
+
+  public static final GALLERY_ALBUM:String = 'MultiSlice';
+
+  public var capturing(get, never):Bool;
+
+  function get_capturing():Bool
+  {
+    return screenshotTakenFrame > 0;
+  }
+
+  public function requestCapture(share:Bool = false):Void
+  {
+    if (screenshotTakenFrame > 0) return;
+    touchRequested = true;
+    touchShare = share;
+  }
 
   public function new(params:ScreenshotPluginParams)
   {
@@ -231,8 +249,10 @@ class ScreenshotPlugin extends FlxBasic
    */
   public static function initialize():Void
   {
-    FlxG.plugins.addPlugin(new ScreenshotPlugin({
-    }));
+    FlxG.plugins.addPlugin(instance);
+    #if android
+    funkin.touch.ui.ScreenshotButton.init();
+    #end
   }
 
   /**
@@ -240,6 +260,11 @@ class ScreenshotPlugin extends FlxBasic
    */
   public function hasPressedScreenshot():Bool
   {
+    if (touchRequested)
+    {
+      touchRequested = false;
+      return true;
+    }
     #if FEATURE_SCREENSHOTS
     return PlayerSettings.player1.controls.WINDOW_SCREENSHOT;
     #else
@@ -265,6 +290,11 @@ class ScreenshotPlugin extends FlxBasic
     #end
 
     onPreScreenshot.dispatch();
+
+    #if android
+    captureAndroid();
+    return;
+    #end
 
     var shot:Bitmap = new Bitmap(BitmapData.fromImage(FlxG.stage.window.readPixels()));
     if (screenshotBeingSpammed)
@@ -306,6 +336,62 @@ class ScreenshotPlugin extends FlxBasic
     }
     onPostScreenshot.dispatch(shot);
   }
+
+  #if android
+  function captureAndroid():Void
+  {
+    final share:Bool = touchShare;
+    touchShare = false;
+
+    var image:Null<lime.graphics.Image> = null;
+    try
+    {
+      image = FlxG.stage.window.readPixels();
+    }
+    catch (e:Dynamic)
+    {
+      image = null;
+    }
+
+    if (image == null)
+    {
+      androidMessage('Could not read the screen');
+      return;
+    }
+
+    final shot:Bitmap = new Bitmap(BitmapData.fromImage(image.clone()));
+    showCaptureFeedback();
+    if (Preferences.fancyPreview) showFancyPreview(shot);
+
+    androidmanager.view.Screenshot.saveImage(image,
+      {
+        format: PNG,
+        album: GALLERY_ALBUM,
+        fileName: 'screenshot-${DateUtil.generateTimestamp()}.png',
+        share: share,
+        shareTitle: 'Share screenshot'
+      }, function(result, ?error) {
+        if (result == null)
+        {
+          funkin.util.HapticUtil.vibrate(0, 0.2, 0.2);
+          androidMessage('Screenshot failed' + (error != null && error.length > 0 ? ': $error' : ''));
+          return;
+        }
+        if (!share) androidMessage('Screenshot saved to the gallery');
+      });
+
+    onPostScreenshot.dispatch(shot);
+  }
+
+  function androidMessage(text:String):Void
+  {
+    try
+    {
+      androidmanager.content.Interface.showToast(text);
+    }
+    catch (e:Dynamic) {}
+  }
+  #end
 
   static final CAMERA_FLASH_DURATION:Float = 0.25;
 
@@ -439,6 +525,9 @@ class ScreenshotPlugin extends FlxBasic
   function previewSpriteOpenScreenshotsFolder(e:MouseEvent):Void
   {
     if (previewSprite.alpha <= 0) return;
+    #if android
+    return;
+    #end
     openScreenshotsFolder();
   }
 

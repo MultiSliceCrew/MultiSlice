@@ -1107,7 +1107,7 @@ class Project extends HXProject
     // Should be true only on Desktop builds.
     // Mobile has its own screenshot methods.
     // Web has it disabled due to performance cost of `preserveDrawingBuffer`.
-    FEATURE_SCREENSHOTS.apply(this, isDesktop());
+    FEATURE_SCREENSHOTS.apply(this, isDesktop() || isAndroid());
 
     FEATURE_VIDEO_RECORDING.apply(this, isDesktop());
 
@@ -1804,6 +1804,8 @@ class Project extends HXProject
     // Font assets
     var shouldEmbedFonts = true;
     addAssetPath("assets/ui/fonts", null, "default", ["*"], exclude, shouldEmbedFonts, "assets");
+
+    addAssetPath("multi-assets", "assets/multi", "default", ["*"], exclude, shouldEmbedDefault, "assets");
 
     // Art asset library (where README and CHANGELOG pull from)
     var shouldEmbedArt = false;
