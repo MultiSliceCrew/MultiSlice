@@ -243,6 +243,8 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
         case WindowVSyncMode.ADAPTIVE:
           "Adaptive";
       });
+    #end
+    #if !web
     createPrefItemCheckbox(
       'Unlocked Framerate',
       'When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!',
@@ -262,19 +264,13 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       null,
       Preferences.framerate,
       30,
-      500,
+      #if mobile 240 #else 500 #end,
       5,
       0
     );
     #end
 
     #if FEATURE_SCREENSHOTS
-    #if android
-    createPrefItemCheckbox('Screenshot Button', 'Shows a camera button in the top right corner.\nTap it to save a screenshot to the gallery, hold it to share one.', function(value:Bool):Void
-    {
-      Preferences.screenshotButton = value;
-    }, Preferences.screenshotButton);
-    #end
     createPrefItemCheckbox('Hide Mouse', 'When enabled, the mouse is hidden while taking a screenshot.', function(value:Bool):Void
     {
       Preferences.shouldHideMouse = value;

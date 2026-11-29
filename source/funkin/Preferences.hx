@@ -32,11 +32,10 @@ class Preferences
     #if web
     return 60;
     #elseif mobile
+    var saved:Null<Int> = Save?.instance?.options?.framerate;
+    if (saved != null && saved >= 30) return saved;
     var refreshRate:Int = FlxG.stage.window.displayMode.refreshRate;
-
-    if (refreshRate < 60) refreshRate = 60;
-
-    return refreshRate;
+    return refreshRate < 60 ? 60 : refreshRate;
     #else
     return Save?.instance?.options?.framerate ?? 60;
     #end
@@ -46,12 +45,6 @@ class Preferences
   {
     #if web
     return 60;
-    #elseif mobile
-    var refreshRate:Int = FlxG.stage.window.displayMode.refreshRate;
-
-    if (refreshRate < 60) refreshRate = 60;
-
-    return refreshRate;
     #else
     var save:Save = Save.instance;
     save.options.framerate = value;
@@ -481,7 +474,7 @@ class Preferences
 
   static function get_unlockedFramerate():Bool
   {
-    #if (mobile || web)
+    #if web
     return false;
     #else
     return Save?.instance?.options?.unlockedFramerate ?? false;
@@ -490,7 +483,7 @@ class Preferences
 
   static function set_unlockedFramerate(value:Bool):Bool
   {
-    #if (mobile || web)
+    #if web
     return false;
     #else
     if (value != Save.instance.options.unlockedFramerate)
@@ -660,7 +653,7 @@ class Preferences
 
   static function toggleFramerateCap(unlocked:Bool):Void
   {
-    #if !(mobile || web)
+    #if !web
     FlxG.drawFramerate = unlocked ? 0 : framerate;
     FlxG.updateFramerate = unlocked ? 0 : framerate;
     #end
