@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/brenocooler98/MultiSlice/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/brenocooler98/MultiSlice/main.yml?label=Build" alt="Build status">
+  <a href="https://github.com/MultiSliceCrew/MultiSlice/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/MultiSliceCrew/MultiSlice/main.yml?label=Build" alt="Build status">
   </a>
-  <a href="https://github.com/brenocooler98/MultiSlice">
-    <img src="https://img.shields.io/github/last-commit/brenocooler98/MultiSlice" alt="Last commit">
+  <a href="https://github.com/MultiSliceCrew/MultiSlice">
+    <img src="https://img.shields.io/github/last-commit/MultiSliceCrew/MultiSlice" alt="Last commit">
   </a>
-  <a href="https://github.com/brenocooler98/MultiSlice/issues">
-    <img src="https://img.shields.io/github/issues/brenocooler98/MultiSlice" alt="Issues">
+  <a href="https://github.com/MultiSliceCrew/MultiSlice/issues">
+    <img src="https://img.shields.io/github/issues/MultiSliceCrew/MultiSlice" alt="Issues">
   </a>
 </p>
 
@@ -63,9 +63,9 @@ MultiSlice is built with Haxe and the HaxeFlixel ecosystem, following the founda
 
 ### Downloads
 
-Check the project's [GitHub Releases](https://github.com/brenocooler98/MultiSlice/releases) for available builds.
+Check the project's [GitHub Releases](https://github.com/MultiSliceCrew/MultiSlice/releases) for available builds.
 
-Development builds may also be available through [GitHub Actions](https://github.com/brenocooler98/MultiSlice/actions).
+Development builds may also be available through [GitHub Actions](https://github.com/MultiSliceCrew/MultiSlice/actions).
 
 ### Building from source
 
