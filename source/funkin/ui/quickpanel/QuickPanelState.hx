@@ -364,6 +364,14 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
 
   var buttonData:Array<QuickPanelButtonData> = [];
 
+  var allButtonData:Array<QuickPanelButtonData> = [];
+
+  static var editorPage:Int = 0;
+
+  public static inline final PAGED_PANEL:String = 'mainmenu';
+
+  public static inline final EDITORS_PER_PAGE:Int = 4;
+
   /**
    * Makes a new QuickPanel.
    */
@@ -392,7 +400,8 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     createCamera();
     buildBackdrop();
 
-    buttonData = PanelRegistry.instance.listButtonData(panelId);
+    allButtonData = PanelRegistry.instance.listButtonData(panelId);
+    buttonData = pagedButtonData();
     panel = new QuickPanelGroup(buttonData, onButtonTapped, !pullTabEnabled);
     add(panel);
 
@@ -1070,6 +1079,44 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
   {
     if (lock || !uiState.canInteract()) return;
     changeSelection(button.curIndex, true);
+  }
+
+  function pageCount():Int
+  {
+    if (panelId != PAGED_PANEL || allButtonData.length <= EDITORS_PER_PAGE + 1) return 1;
+    return Math.ceil(allButtonData.length / EDITORS_PER_PAGE);
+  }
+
+  function pagedButtonData():Array<QuickPanelButtonData>
+  {
+    final pages:Int = pageCount();
+    if (pages <= 1) return allButtonData;
+    editorPage = editorPage % pages;
+    final start:Int = editorPage * EDITORS_PER_PAGE;
+    final result:Array<QuickPanelButtonData> = allButtonData.slice(start, start + EDITORS_PER_PAGE);
+    final nextPage:Int = (editorPage + 1) % pages + 1;
+    result.push({
+      id: 'moreEditors',
+      text: 'More Editors',
+      callback: showNextPage,
+      callbackSelect: null,
+      callbackUnselect: null,
+      icon: 'multi:more-editors',
+      disabled: false,
+      description: 'Page ${editorPage + 1} of $pages. Go to page $nextPage.',
+      transitioning: false
+    });
+    return result;
+  }
+
+  function showNextPage():Void
+  {
+    editorPage = (editorPage + 1) % pageCount();
+    buttonData = pagedButtonData();
+    panel.replaceButtons(buttonData);
+    forEach(obj -> obj.cameras = [panelCam]);
+    curSelected = buttonData.length - 1;
+    changeSelection();
   }
 
   /**

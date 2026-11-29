@@ -333,6 +333,40 @@ class QuickPanelGroup extends FunkinSpriteGroup
     refresh();
   }
 
+  public function replaceButtons(data:Array<QuickPanelButtonData>):Void
+  {
+    buttonData = data;
+    if (!bodyBuilt) return;
+
+    for (button in buttons)
+    {
+      grpButtons.remove(button, true);
+      button.destroy();
+    }
+    buttons = [];
+    buttonTargets = [];
+    windowStart = 0;
+
+    for (index => entry in data)
+    {
+      var button = new QuickPanelButton(entry);
+      button.curIndex = index;
+      button.onTapped = onButtonTapped;
+      grpButtons.add(button);
+      buttons.push(button);
+      buttonTargets.push({
+        x: 0,
+        y: 0,
+        angle: 0,
+        alpha: 1
+      });
+    }
+
+    setSide(left);
+    layoutButtons(true);
+    refresh();
+  }
+
   /**
    * Mirrors every member for the given screen edge.
    * @param left Whether to mirror left or right
