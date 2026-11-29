@@ -149,6 +149,7 @@ class Save implements ConsoleClass implements ISerializable
         middlescroll: false,
         hitsoundVolume: 0,
         opponentNotes: true,
+        ghostTapping: false,
         modcharts: true,
         flashingLights: true,
         zoomCamera: true,
@@ -1623,6 +1624,8 @@ typedef SaveDataOptions =
   var ?hitsoundVolume:Int;
 
   var ?opponentNotes:Bool;
+
+  var ?ghostTapping:Bool;
 
   var ?modcharts:Bool;
 

@@ -3408,9 +3408,11 @@ class PlayState extends MusicBeatSubState
       var notesInDirection:Array<NoteSprite> = notesByDirection[input.noteDirection];
 
       #if FEATURE_GHOST_TAPPING
-      if ((#if FEATURE_TOUCH_CONTROLS inFourLanesTouchMode || #end !playerStrumline.mayGhostTap()) && notesInDirection.length == 0)
+      if (!Preferences.ghostTapping
+        && (#if FEATURE_TOUCH_CONTROLS inFourLanesTouchMode || #end !playerStrumline.mayGhostTap())
+        && notesInDirection.length == 0)
       #else
-      if (notesInDirection.length == 0)
+      if (!Preferences.ghostTapping && notesInDirection.length == 0)
       #end
       {
         // Pressed a wrong key with no notes nearby.

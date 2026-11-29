@@ -132,6 +132,10 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.opponentNotes = value;
     }, Preferences.opponentNotes);
+    createPrefItemCheckbox('Ghost Tapping', 'When enabled, pressing a direction with no notes to hit does not count as a miss.', function(value:Bool):Void
+    {
+      Preferences.ghostTapping = value;
+    }, Preferences.ghostTapping);
     createPrefItemCheckbox('Modcharts', 'When enabled, songs with a modchart move and transform the notes.', function(value:Bool):Void
     {
       Preferences.modcharts = value;

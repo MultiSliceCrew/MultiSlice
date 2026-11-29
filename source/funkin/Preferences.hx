@@ -182,6 +182,21 @@ class Preferences
     return value;
   }
 
+  public static var ghostTapping(get, set):Bool;
+
+  static function get_ghostTapping():Bool
+  {
+    return Save?.instance?.options?.ghostTapping ?? false;
+  }
+
+  static function set_ghostTapping(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.ghostTapping = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var middlescroll(get, set):Bool;
 
   static function get_middlescroll():Bool
