@@ -19,6 +19,7 @@ import flixel.input.touch.FlxTouch;
 #end
 import flixel.input.mouse.FlxMouse;
 import flixel.math.FlxPoint;
+import haxe.Int64;
 
 /**
  * Utility class for handling touch input within the FlxG context.
@@ -137,7 +138,7 @@ class TouchUtil
    */
   public static function pressAction(?object:FlxBasic, ?camera:FlxCamera, useOverlapsComplex:Bool = true):Bool
   {
-    if (TouchUtil.touch == null || TouchUtil.touch.ticksDeltaSincePress > TAP_MAX_TICKS) return false;
+    if (TouchUtil.touch == null || TouchUtil.touch.ticksDeltaSincePress > tapMaxTicks) return false;
 
     if (multiTouchSincePress()) return false;
 
@@ -179,10 +180,19 @@ class TouchUtil
     FlxG.signals.preStateSwitch.add(blockActiveTouches);
     FlxG.signals.preUpdate.add(onPreUpdate);
     FlxG.signals.postUpdate.add(onPostUpdate);
+    FlxG.signals.gameResized.add((_, _) -> cachedSlop = -1);
+    #if mobile
+    FlxG.stage.addEventListener(openfl.events.TouchEvent.TOUCH_BEGIN, onTouchBegin, false, 1000);
+    FlxG.stage.addEventListener(openfl.events.TouchEvent.TOUCH_END, onTouchEnd, false, 1000);
+    #end
   }
 
   public static function blockActiveTouches():Void
   {
+    trackedID = -1;
+    trackPressed = false;
+    gestureAxis = NONE;
+    lastTapTicks = -1;
     #if mobile
     for (current in FlxG.touches.list)
     {
@@ -205,6 +215,11 @@ class TouchUtil
   {
     frame++;
     if (touchCount > 1) lastMultiTouchTicks = FlxG.game.ticks;
+    #if mobile
+    previousFrameStamp = frameStamp;
+    frameStamp = funkin.input.PreciseInputManager.getCurrentTimestamp();
+    #end
+    track();
   }
 
   static function onPostUpdate():Void
@@ -234,14 +249,7 @@ class TouchUtil
 
   public static function isTap():Bool
   {
-    final current = touch;
-    if (current == null || !current.justReleased) return false;
-    if (current.ticksDeltaSincePress > TAP_MAX_TICKS) return false;
-    if (multiTouchSincePress()) return false;
-    #if mobile
-    if (movedSincePress(current)) return false;
-    #end
-    return true;
+    return justTapped;
   }
 
   public static function pinchDistance():Float
@@ -270,25 +278,16 @@ class TouchUtil
 
   public static function dragDistance():Float
   {
-    #if mobile
-    final current:Null<FlxTouch> = touch;
-    if (current == null) return 0;
-    final dx:Float = current.viewX - current.justPressedPosition.x;
-    final dy:Float = current.viewY - current.justPressedPosition.y;
+    if (trackedID == -1) return 0;
+    final dx:Float = trackX - startX;
+    final dy:Float = trackY - startY;
     return Math.sqrt(dx * dx + dy * dy);
-    #else
-    return 0;
-    #end
   }
 
   public static function isHorizontalGesture():Bool
   {
     #if mobile
-    final current:Null<FlxTouch> = touch;
-    if (current == null || !current.pressed || isMultiTouch) return false;
-    final distanceX:Float = Math.abs(current.viewX - current.justPressedPosition.x);
-    final distanceY:Float = Math.abs(current.viewY - current.justPressedPosition.y);
-    return distanceX > TAP_SLOP && distanceX > distanceY * 1.5;
+    return trackedID != -1 && trackPressed && !isMultiTouch && gestureAxis == HORIZONTAL;
     #else
     return false;
     #end
@@ -297,28 +296,395 @@ class TouchUtil
   public static function isVerticalGesture():Bool
   {
     #if mobile
-    final current:Null<FlxTouch> = touch;
-    if (current == null || !current.pressed || isMultiTouch) return false;
-    final distanceX:Float = Math.abs(current.viewX - current.justPressedPosition.x);
-    final distanceY:Float = Math.abs(current.viewY - current.justPressedPosition.y);
-    return distanceY > TAP_SLOP && distanceY > distanceX * 1.5;
+    return trackedID != -1 && trackPressed && !isMultiTouch && gestureAxis == VERTICAL;
     #else
     return false;
     #end
   }
 
-  static final TAP_MAX_TICKS:Float = 400;
+  public static var tapSlop(get, never):Float;
+
+  public static var tapMaxTicks:Float = 400;
+
+  public static var longPressTicks:Float = 500;
+
+  public static var doubleTapTicks:Float = 300;
+
+  public static var swipeMaxTicks:Float = 650;
+
+  public static var flingVelocity:Float = 1300;
+
+  public static var justTapped(default, null):Bool = false;
+
+  public static var justDoubleTapped(default, null):Bool = false;
+
+  public static var justLongPressed(default, null):Bool = false;
+
+  public static var isLongPressing(get, never):Bool;
+
+  public static var justSwiped(default, null):TouchSwipe = NONE;
+
+  public static var justFlung(default, null):Bool = false;
+
+  public static var gestureAxis(default, null):TouchAxis = NONE;
+
+  public static var velocityX(default, null):Float = 0;
+
+  public static var velocityY(default, null):Float = 0;
+
+  public static var speed(get, never):Float;
+
+  public static var pressDuration(get, never):Float;
+
+  public static var dragX(get, never):Float;
+
+  public static var dragY(get, never):Float;
+
+  public static var pinching(default, null):Bool = false;
+
+  public static var pinchScale(default, null):Float = 1;
+
+  public static var pinchDelta(default, null):Float = 0;
+
+  public static var pinchCenter(default, null):FlxPoint = FlxPoint.get();
+
+  static var trackedID:Int = -1;
+
+  static var trackPressed:Bool = false;
+
+  static var startX:Float = 0;
+
+  static var startY:Float = 0;
+
+  static var trackX:Float = 0;
+
+  static var trackY:Float = 0;
+
+  static var startTicks:Float = 0;
+
+  static var maxDistanceSq:Float = 0;
+
+  static var hadMultiTouch:Bool = false;
+
+  static var longPressFired:Bool = false;
+
+  static var lastTapTicks:Float = -1;
+
+  static var lastTapX:Float = 0;
+
+  static var lastTapY:Float = 0;
+
+  static var pinchStartDistance:Float = 0;
+
+  static var pinchLastDistance:Float = 0;
+
+  static var cachedSlop:Float = -1;
+
+  static final TAP_SLOP_DP:Float = 16;
+
+  static final MIN_SLOP:Float = 14;
+
+  static final MAX_SLOP:Float = 48;
+
+  static final AXIS_BIAS:Float = 1.2;
+
+  static final VELOCITY_SMOOTHING:Float = 18;
+
+  static var pressStamps:Map<Int, Int64> = new Map();
+
+  static var releaseStamps:Map<Int, Int64> = new Map();
+
+  static var frameStamp:Int64 = 0;
+
+  static var previousFrameStamp:Int64 = 0;
+
+  public static function pressTimestamp(id:Int):Null<Int64>
+  {
+    return freshStamp(pressStamps, id);
+  }
+
+  public static function releaseTimestamp(id:Int):Null<Int64>
+  {
+    return freshStamp(releaseStamps, id);
+  }
+
+  static function freshStamp(map:Map<Int, Int64>, id:Int):Null<Int64>
+  {
+    if (id < 0 || !map.exists(id)) return null;
+    final stamp:Int64 = map.get(id);
+    return stamp > previousFrameStamp ? stamp : null;
+  }
+
+  public static function swipedTo(direction:TouchSwipe):Bool
+  {
+    return justSwiped == direction;
+  }
+
+  static function track():Void
+  {
+    justTapped = false;
+    justDoubleTapped = false;
+    justLongPressed = false;
+    justSwiped = NONE;
+    justFlung = false;
+
+    #if mobile
+    final current:Null<FlxTouch> = touch;
+    final id:Int = current == null ? -1 : current.touchPointID;
+    final isDown:Bool = current != null && current.pressed;
+    final down:Bool = current != null && current.justPressed;
+    final up:Bool = current != null && current.justReleased;
+    final x:Float = current == null ? 0 : current.viewX;
+    final y:Float = current == null ? 0 : current.viewY;
+    #else
+    final mouse:FlxMouse = FlxG.mouse;
+    final id:Int = 0;
+    final isDown:Bool = !mouseBlocked && mouse.pressed;
+    final down:Bool = !mouseBlocked && mouse.justPressed;
+    final up:Bool = !mouseBlocked && mouse.justReleased;
+    final x:Float = mouse.viewX;
+    final y:Float = mouse.viewY;
+    #end
+
+    if (down || (isDown && id != trackedID)) beginTrack(id, x, y);
+
+    if (trackedID != -1 && id == trackedID)
+    {
+      if (isDown) updateTrack(x, y);
+      if (up) endTrack(x, y);
+    }
+    else if (trackedID != -1 && !isDown)
+    {
+      trackedID = -1;
+      trackPressed = false;
+      gestureAxis = NONE;
+    }
+
+    updatePinch();
+  }
+
+  static function beginTrack(id:Int, x:Float, y:Float):Void
+  {
+    trackedID = id;
+    trackPressed = true;
+    startX = trackX = x;
+    startY = trackY = y;
+    startTicks = FlxG.game.ticks;
+    maxDistanceSq = 0;
+    velocityX = velocityY = 0;
+    gestureAxis = NONE;
+    hadMultiTouch = touchCount > 1;
+    longPressFired = false;
+  }
+
+  static function updateTrack(x:Float, y:Float):Void
+  {
+    final elapsed:Float = FlxG.elapsed;
+    if (elapsed > 0)
+    {
+      final blend:Float = 1 - Math.exp(-elapsed * VELOCITY_SMOOTHING);
+      velocityX += ((x - trackX) / elapsed - velocityX) * blend;
+      velocityY += ((y - trackY) / elapsed - velocityY) * blend;
+    }
+
+    trackX = x;
+    trackY = y;
+    if (touchCount > 1) hadMultiTouch = true;
+
+    final dx:Float = x - startX;
+    final dy:Float = y - startY;
+    final distanceSq:Float = dx * dx + dy * dy;
+    if (distanceSq > maxDistanceSq) maxDistanceSq = distanceSq;
+
+    final slop:Float = tapSlop;
+    if (gestureAxis == NONE && distanceSq > slop * slop)
+    {
+      final ax:Float = Math.abs(dx);
+      final ay:Float = Math.abs(dy);
+      if (ax > ay * AXIS_BIAS) gestureAxis = HORIZONTAL;
+      else if (ay > ax * AXIS_BIAS) gestureAxis = VERTICAL;
+    }
+
+    if (!longPressFired && !hadMultiTouch && maxDistanceSq <= slop * slop && FlxG.game.ticks - startTicks >= longPressTicks)
+    {
+      longPressFired = true;
+      justLongPressed = true;
+    }
+  }
+
+  static function endTrack(x:Float, y:Float):Void
+  {
+    trackX = x;
+    trackY = y;
+    trackPressed = false;
+
+    final now:Float = FlxG.game.ticks;
+    final duration:Float = now - startTicks;
+    final slop:Float = tapSlop;
+    final moved:Bool = maxDistanceSq > slop * slop;
+
+    if (!moved && !hadMultiTouch && !longPressFired && duration <= tapMaxTicks)
+    {
+      justTapped = true;
+      final tdx:Float = x - lastTapX;
+      final tdy:Float = y - lastTapY;
+      final near:Bool = tdx * tdx + tdy * tdy <= slop * slop * 4;
+      if (lastTapTicks >= 0 && now - lastTapTicks <= doubleTapTicks && near)
+      {
+        justDoubleTapped = true;
+        lastTapTicks = -1;
+      }
+      else
+      {
+        lastTapTicks = now;
+        lastTapX = x;
+        lastTapY = y;
+      }
+    }
+    else if (moved && !hadMultiTouch)
+    {
+      final dx:Float = x - startX;
+      final dy:Float = y - startY;
+      final distance:Float = Math.sqrt(dx * dx + dy * dy);
+      final flung:Bool = speed >= flingVelocity;
+      if (flung || (distance >= Math.max(slop * 4, 90) && duration <= swipeMaxTicks))
+      {
+        justFlung = flung;
+        final useVelocity:Bool = flung && gestureAxis == NONE;
+        final sx:Float = useVelocity ? velocityX : dx;
+        final sy:Float = useVelocity ? velocityY : dy;
+        final horizontal:Bool = gestureAxis == HORIZONTAL || (gestureAxis == NONE && Math.abs(sx) >= Math.abs(sy));
+        justSwiped = horizontal ? (sx < 0 ? LEFT : RIGHT) : (sy < 0 ? UP : DOWN);
+      }
+    }
+
+    trackedID = -1;
+  }
+
+  static function updatePinch():Void
+  {
+    #if mobile
+    var first:Null<FlxTouch> = null;
+    var second:Null<FlxTouch> = null;
+    for (current in FlxG.touches.list)
+    {
+      if (current == null || !current.pressed || isBlocked(current)) continue;
+      if (first == null) first = current;
+      else
+      {
+        second = current;
+        break;
+      }
+    }
+
+    if (first == null || second == null)
+    {
+      pinching = false;
+      pinchScale = 1;
+      pinchDelta = 0;
+      return;
+    }
+
+    final dx:Float = first.viewX - second.viewX;
+    final dy:Float = first.viewY - second.viewY;
+    final distance:Float = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+    pinchCenter.set((first.viewX + second.viewX) * 0.5, (first.viewY + second.viewY) * 0.5);
+
+    if (!pinching)
+    {
+      pinching = true;
+      pinchStartDistance = pinchLastDistance = distance;
+    }
+
+    pinchDelta = distance - pinchLastDistance;
+    pinchLastDistance = distance;
+    pinchScale = distance / pinchStartDistance;
+    #end
+  }
+
+  #if mobile
+  static function onTouchBegin(event:openfl.events.TouchEvent):Void
+  {
+    final stamp:Int64 = funkin.input.PreciseInputManager.getCurrentTimestamp();
+    pressStamps.set(event.touchPointID, stamp);
+    releaseStamps.remove(event.touchPointID);
+  }
+
+  static function onTouchEnd(event:openfl.events.TouchEvent):Void
+  {
+    releaseStamps.set(event.touchPointID, funkin.input.PreciseInputManager.getCurrentTimestamp());
+  }
+  #end
+
+  static function computeSlop():Float
+  {
+    #if mobile
+    final window = FlxG.stage.window;
+    var dpi:Float = 160;
+    if (window != null && window.display != null && window.display.dpi > 0) dpi = window.display.dpi;
+    final screenWidth:Float = Math.max(FlxG.stage.stageWidth, 1);
+    final slop:Float = TAP_SLOP_DP * (dpi / 160) * (FlxG.width / screenWidth);
+    return Math.min(Math.max(slop, MIN_SLOP), MAX_SLOP);
+    #else
+    return TAP_SLOP;
+    #end
+  }
 
   static final TAP_SLOP:Float = 32;
 
   #if mobile
   static function movedSincePress(touch:FlxTouch):Bool
   {
+    final slop:Float = tapSlop;
+    if (touch.touchPointID == trackedID || (touch.justReleased && maxDistanceSq > 0)) return maxDistanceSq > slop * slop;
     final distanceX:Float = touch.viewX - touch.justPressedPosition.x;
     final distanceY:Float = touch.viewY - touch.justPressedPosition.y;
-    return distanceX * distanceX + distanceY * distanceY > TAP_SLOP * TAP_SLOP;
+    return distanceX * distanceX + distanceY * distanceY > slop * slop;
   }
   #end
+
+  @:noCompletion
+  static function get_tapSlop():Float
+  {
+    if (cachedSlop < 0) cachedSlop = computeSlop();
+    return cachedSlop;
+  }
+
+  @:noCompletion
+  static function get_isLongPressing():Bool
+  {
+    return trackPressed && longPressFired;
+  }
+
+  @:noCompletion
+  static function get_speed():Float
+  {
+    return Math.sqrt(velocityX * velocityX + velocityY * velocityY);
+  }
+
+  @:noCompletion
+  static function get_pressDuration():Float
+  {
+    return trackPressed ? (FlxG.game.ticks - startTicks) / 1000 : 0;
+  }
+
+  @:noCompletion
+  static function get_dragX():Float
+  {
+    if (!trackPressed) return 0;
+    final dx:Float = trackX - startX;
+    final slop:Float = tapSlop;
+    return dx > slop ? dx - slop : (dx < -slop ? dx + slop : 0);
+  }
+
+  @:noCompletion
+  static function get_dragY():Float
+  {
+    if (!trackPressed) return 0;
+    final dy:Float = trackY - startY;
+    final slop:Float = tapSlop;
+    return dy > slop ? dy - slop : (dy < -slop ? dy + slop : 0);
+  }
 
   // weird mix between "looks weird" and "looks neat" but i'll keep it for now -Zack
 
@@ -400,4 +766,20 @@ class TouchUtil
     return FlxG.mouse;
   }
   #end
+}
+
+enum abstract TouchSwipe(Int)
+{
+  var NONE = 0;
+  var LEFT = 1;
+  var RIGHT = 2;
+  var UP = 3;
+  var DOWN = 4;
+}
+
+enum abstract TouchAxis(Int)
+{
+  var NONE = 0;
+  var HORIZONTAL = 1;
+  var VERTICAL = 2;
 }

@@ -30,7 +30,7 @@ class PreciseInputHandler
    */
   static function handleHintDown(hint:FunkinHint):Void
   {
-    final timestamp:Int64 = PreciseInputManager.getCurrentTimestamp();
+    final timestamp:Int64 = funkin.util.TouchUtil.pressTimestamp(hint.lastTouchID) ?? PreciseInputManager.getCurrentTimestamp();
     @:privateAccess
     if (hint.input?.justPressed ?? false)
     {
@@ -50,7 +50,7 @@ class PreciseInputHandler
    */
   static function handleHintUp(hint:FunkinHint):Void
   {
-    final timestamp:Int64 = PreciseInputManager.getCurrentTimestamp();
+    final timestamp:Int64 = funkin.util.TouchUtil.releaseTimestamp(hint.lastTouchID) ?? PreciseInputManager.getCurrentTimestamp();
     @:privateAccess
     if (hint.input?.justReleased ?? false)
     {

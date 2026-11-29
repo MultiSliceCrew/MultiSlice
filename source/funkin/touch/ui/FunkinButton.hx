@@ -121,6 +121,8 @@ class FunkinButton extends FunkinSprite implements IFlxInput
    */
   var touchID:Int = -1;
 
+  public var lastTouchID(default, null):Int = -1;
+
   /**
    * Whether the button should skip calling onDownHandler() on touch.pressed.
    */
@@ -199,6 +201,9 @@ class FunkinButton extends FunkinSprite implements IFlxInput
     {
       for (touch in touches)
       {
+        #if mobile
+        if (funkin.util.TouchUtil.isBlocked(touch)) continue;
+        #end
         final worldPos:FlxPoint = touch.getWorldPosition(camera, _point);
 
         for (zone in deadZones)
@@ -209,6 +214,7 @@ class FunkinButton extends FunkinSprite implements IFlxInput
         function updateTouchID():Void
         {
           touchID = touch.touchPointID;
+          lastTouchID = touchID;
           if (buttonsTouchID.exists(touchID) && buttonsTouchID.get(touchID) != this)
           {
             final prevButton:Null<FunkinButton> = buttonsTouchID.get(touchID);
