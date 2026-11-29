@@ -5,6 +5,7 @@ import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.ui.debug.charting.commands.notes.ReplaceNotesCommand;
 import funkin.ui.debug.charting.commands.selection.SetItemSelectionCommand;
+import haxe.ui.components.Button;
 import haxe.ui.containers.menus.Menu;
 import haxe.ui.containers.menus.MenuItem;
 import haxe.ui.containers.menus.MenuSeparator;
@@ -74,16 +75,25 @@ class ChartEditorToolsHandler
       {text: 'Find Problems', tooltip: 'Look for stacked notes, overlapping holds and notes past the end of the song.', action: findProblems}
     ]));
 
-    var index:Int = bar.childComponents.length;
+    bar.addComponent(tools);
+
+    var toolsButton:Null<Button> = null;
+    var helpIndex:Int = -1;
     for (i => child in bar.childComponents)
     {
-      if (Std.isOfType(child, Menu) && cast(child, Menu).text == 'Help')
-      {
-        index = i;
-        break;
-      }
+      if (!Std.isOfType(child, Button)) continue;
+      final button:Button = cast child;
+      if (button.text == 'Help' && helpIndex < 0) helpIndex = i;
+      if (button.text == 'Tools') toolsButton = button;
     }
-    bar.addComponentAt(tools, index);
+    if (toolsButton != null && helpIndex >= 0) bar.setComponentIndex(toolsButton, helpIndex);
+  }
+
+  public static function reserveDebugArea(state:ChartEditorState):Void
+  {
+    final bar = state.menubar;
+    if (bar == null) return;
+    Main.reserveTopArea(bar.screenTop + bar.height);
   }
 
   public static function handleToolKeys(state:ChartEditorState):Void

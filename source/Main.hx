@@ -61,6 +61,14 @@ class Main extends Sprite
    */
   public static var debugDisplay:FunkinDebugDisplay;
 
+  public static var debugDisplayMinY:Float = 0;
+
+  public static function reserveTopArea(gameBottom:Float):Void
+  {
+    if (FlxG.game == null || FlxG.scaleMode == null) return;
+    debugDisplayMinY = gameBottom * FlxG.scaleMode.scale.y + FlxG.game.y;
+  }
+
   function setupGame():Void
   {
     #if linux
@@ -83,6 +91,7 @@ class Main extends Sprite
 
     // Add this signal so we can reposition and resize the memory and fps counter.
     FlxG.signals.preUpdate.add(repositionCounters.bind(true));
+    FlxG.signals.preStateSwitch.add(() -> debugDisplayMinY = 0);
 
     // Force a `FunkinCamera` to be the default camera.
     // This allows the blend mode shader to work everywhere.
@@ -166,7 +175,8 @@ class Main extends Sprite
           debugDisplay.x = thypos;
         }
 
-        debugDisplay.y = 10 * scale;
+        final targetY:Float = debugDisplayMinY > 0 ? debugDisplayMinY + 6 * scale : 10 * scale;
+        debugDisplay.y = lerp ? flixel.math.FlxMath.lerp(debugDisplay.y, targetY, Math.min(FlxG.elapsed * 12, 1)) : targetY;
       }
     }
   }

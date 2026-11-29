@@ -3687,6 +3687,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     this.handleListKeybinds();
     funkin.ui.debug.charting.handlers.chart.ChartEditorToolsHandler.handleToolKeys(this);
+    funkin.ui.debug.charting.handlers.chart.ChartEditorToolsHandler.reserveDebugArea(this);
     this.handleUndoRedoKeybinds();
     if (!(isHaxeUIFocused || isCursorOverHaxeUI))
     {
