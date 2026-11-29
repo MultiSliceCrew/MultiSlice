@@ -22,7 +22,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 1;
+  static final MARKER_VERSION:Int = 2;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -159,10 +159,24 @@ class PsychModConverter
     }
 
     final weekSongs:Array<String> = [];
+    final weekDifficulties:Map<String, Array<String>> = [];
     for (file in listFiles(Path.join([dir, 'weeks']), '.json'))
     {
       final weekId:String = Path.withoutExtension(file);
       final week:Dynamic = readJson(Path.join([dir, 'weeks', file]));
+      final difficulties:Array<String> = parseDifficulties(week == null ? null : Reflect.field(week, 'difficulties'));
+      if (difficulties.length > 0)
+      {
+        final rawSongs:Dynamic = Reflect.field(week, 'songs');
+        if (Std.isOfType(rawSongs, Array))
+        {
+          for (entry in (rawSongs : Array<Dynamic>))
+          {
+            final name:String = Std.isOfType(entry, Array) ? Std.string((entry : Array<Dynamic>)[0]) : Std.string(entry);
+            weekDifficulties.set(PsychDataConverter.formatSongPath(name), difficulties);
+          }
+        }
+      }
       final level:Null<String> = PsychDataConverter.level(weekId, week);
       write('data/levels/$weekId.json', level);
       if (level != null)
@@ -182,7 +196,7 @@ class PsychModConverter
       {
         final songDir:String = Path.join([dataDir, folder]);
         if (!FileSystem.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
-        final converted = convertSong(folder, songDir, dir, customStages);
+        final converted = convertSong(folder, songDir, dir, customStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
         if (converted == null) continue;
         write('data/songs/$folder/$folder-metadata.json', converted.metadata);
         write('data/songs/$folder/$folder-chart.json', converted.chart);
@@ -255,7 +269,20 @@ class PsychModConverter
     }, null, '  ');
   }
 
-  static function convertSong(folder:String, songDir:String, modDir:String, customStages:Array<String>)
+  static function parseDifficulties(value:Dynamic):Array<String>
+  {
+    if (value == null) return [];
+    final parts:Array<String> = Std.isOfType(value, Array) ? [for (item in (value : Array<Dynamic>)) Std.string(item)] : Std.string(value).split(',');
+    final result:Array<String> = [];
+    for (part in parts)
+    {
+      final name:String = part.trim().toLowerCase();
+      if (name.length > 0 && !result.contains(name)) result.push(name);
+    }
+    return result;
+  }
+
+  static function convertSong(folder:String, songDir:String, modDir:String, customStages:Array<String>, weekOrder:Array<String>)
   {
     final charts:Array<PsychChartFile> = [];
     for (file in listFiles(songDir, '.json'))
@@ -274,6 +301,11 @@ class PsychModConverter
     if (charts.length == 0) return null;
     charts.sort((a, b) ->
     {
+      final wa:Int = weekOrder.indexOf(a.difficulty);
+      final wb:Int = weekOrder.indexOf(b.difficulty);
+      if (wa >= 0 && wb >= 0) return wa - wb;
+      if (wa >= 0) return -1;
+      if (wb >= 0) return 1;
       final ia:Int = DIFFICULTY_ORDER.indexOf(a.difficulty);
       final ib:Int = DIFFICULTY_ORDER.indexOf(b.difficulty);
       if (ia >= 0 && ib >= 0) return ia - ib;
@@ -282,7 +314,7 @@ class PsychModConverter
       return Reflect.compare(a.difficulty, b.difficulty);
     });
     final normalIndex:Int = [for (chart in charts) chart.difficulty].indexOf('normal');
-    if (normalIndex > 0) charts.unshift(charts.splice(normalIndex, 1)[0]);
+    if (normalIndex > 0 && weekOrder.length == 0) charts.unshift(charts.splice(normalIndex, 1)[0]);
 
     final extraEvents:Array<Dynamic> = [];
     final eventsPath:String = Path.join([songDir, 'events.json']);

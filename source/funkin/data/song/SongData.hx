@@ -27,9 +27,9 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
   @:jcustomparse(funkin.data.DataParse.semverVersion) @:jcustomwrite(funkin.data.DataWrite.semverVersion)
   public var version:Version;
 
-  @:default("Unknown")
+  @:optional @:default("Unknown")
   public var songName:String;
-  @:default("Unknown")
+  @:optional @:default("Unknown")
   public var artist:String;
   @:optional
   public var charter:Null<String> = null;

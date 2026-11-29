@@ -123,7 +123,8 @@ class PsychChartConverter
       characters.opponentVocals = [];
     }
 
-    final metadata:SongMetadata = new SongMetadata(songName, 'Unknown');
+    final charter:String = stringField(main, 'charter', '');
+    final metadata:SongMetadata = new SongMetadata(songName, stringField(main, 'artist', 'Unknown'), charter.length > 0 ? charter : null);
     metadata.generatedBy = GENERATED_BY;
     metadata.timeChanges = timeChanges;
     metadata.playData.difficulties = difficulties;
@@ -136,8 +137,8 @@ class PsychChartConverter
     chart.generatedBy = GENERATED_BY;
 
     return {
-      metadata: metadata.serialize(true),
-      chart: chart.serialize(true),
+      metadata: metadata.serialize(true, {ignoreNullOptionals: true, ignoreDefaults: false}),
+      chart: chart.serialize(true, {ignoreNullOptionals: true, ignoreDefaults: false}),
       events: eventNames,
       noteTypes: noteTypes
     };
