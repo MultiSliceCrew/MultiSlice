@@ -64,5 +64,8 @@
   </files>
   <target id="haxe">
     <files id="multislice-unrar" />
+    <lib name="shell32.lib" if="windows" />
+    <lib name="ole32.lib" if="windows" />
+    <lib name="advapi32.lib" if="windows" />
   </target>
 </xml>
