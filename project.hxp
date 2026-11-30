@@ -1825,8 +1825,6 @@ class Project extends HXProject
     var shouldEmbedFonts = true;
     addAssetPath("assets/ui/fonts", null, "default", ["*"], exclude, shouldEmbedFonts, "assets");
 
-    addAssetPath("multi-assets", "assets/multi", "default", ["*"], exclude, shouldEmbedDefault, "assets");
-
     // Art asset library (where README and CHANGELOG pull from)
     var shouldEmbedArt = false;
     var shouldPreloadArt = false;

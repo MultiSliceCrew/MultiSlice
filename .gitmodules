@@ -1,6 +1,7 @@
 [submodule "assets"]
 	path = assets
-	url = https://github.com/FunkinCrew/Funkin.assets
+	url = https://github.com/MultiSliceCrew/multi.assets
+	branch = multislice
 [submodule "art"]
 	path = art
 	url = https://github.com/FunkinCrew/Funkin.art
