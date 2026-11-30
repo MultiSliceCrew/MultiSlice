@@ -39,6 +39,8 @@ class PsychEventSongEvent extends SongEvent
         final duration:Float = parseFloat(value2, 0.6);
         if (target != 'gf') cheer(stage?.getBoyfriend(), ['hey', 'singUP'], duration);
         if (target != 'bf') cheer(stage?.getGirlfriend(), ['cheer', 'hey'], duration);
+      case 'Camera Follow Pos':
+        if (value1.trim().length == 0 && value2.trim().length == 0) game.isCameraOnForcedPos = false;
       case 'Set GF Speed':
         final speed:Int = Std.int(Math.max(1, parseFloat(value1, 1)));
         final gf:Null<BaseCharacter> = stage?.getGirlfriend();

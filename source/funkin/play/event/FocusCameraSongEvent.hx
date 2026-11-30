@@ -70,7 +70,10 @@ class FocusCameraSongEvent extends SongEvent
     // Does nothing if we are minimal mode.
     if (PlayState.instance.isMinimalMode) return;
 
+    final psychName:Dynamic = data.value == null ? null : Reflect.field(data.value, 'psychName');
+    if (psychName == 'Camera Follow Pos') PlayState.instance.isCameraOnForcedPos = false;
     if (PlayState.instance.isCameraOnForcedPos) return;
+    if (psychName == 'Camera Follow Pos') PlayState.instance.isCameraOnForcedPos = true;
 
     var posX:Null<Float> = data.getFloat('x');
     if (posX == null) posX = DEFAULT_X_POSITION;

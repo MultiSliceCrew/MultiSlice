@@ -85,13 +85,13 @@ class LuaScript
     final chunk:String = isLuau ? LuauTranspiler.convert(source) : source;
     if (LuaL.loadbuffer(state, chunk, haxe.io.Bytes.ofString(chunk).length, '@' + path) != Lua.OK)
     {
-      reportError('Could not load: ' + popString());
+      reportError('Could not load: ' + popString(), true);
       close();
       return;
     }
     if (Lua.pcall(state, 0, 0, 0) != Lua.OK)
     {
-      reportError('Error while running: ' + popString());
+      reportError('Error while running: ' + popString(), true);
       close();
     }
   }
@@ -206,11 +206,25 @@ class LuaScript
     return null;
   }
 
-  public function reportError(message:String):Void
+  public function reportError(message:String, force:Bool = false):Void
   {
     final text:String = '[${haxe.io.Path.withoutDirectory(path)}] $message';
     lime.utils.Log.warn(text);
+    if (!force && !debugMode()) return;
     if (onError != null) onError(this, text);
+  }
+
+  function debugMode():Bool
+  {
+    if (state == null || closed) return false;
+    try
+    {
+      return get('luaDebugMode') == true;
+    }
+    catch (e:Dynamic)
+    {
+      return false;
+    }
   }
 
   public function close():Void

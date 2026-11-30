@@ -386,6 +386,18 @@ class LuaFunctions
     });
     script.addCallback('triggerEvent', function(args:Array<Dynamic>):Dynamic
     {
+      final eventName:String = Std.string(args[0]);
+      if (funkin.data.event.SongEventRegistry.getEvent(eventName) == null || args.length > 2)
+      {
+        final value1:String = args[1] == null ? '' : Std.string(args[1]);
+        final value2:String = args[2] == null ? '' : Std.string(args[2]);
+        final time:Float = Conductor.instance.songPosition;
+        final converted:Null<funkin.data.song.SongData.SongEventData> = funkin.modding.psych.PsychChartConverter.convertEvent(time, eventName, value1, value2,
+          null);
+        if (converted != null) funkin.data.event.SongEventRegistry.handleEvent(converted);
+        manager.callAll('onEvent', [eventName, value1, value2, time]);
+        return true;
+      }
       var value:Dynamic = args[1];
       if (Std.isOfType(value, String)) value = funkin.util.JsonUtil.parse(value) ?? value;
       final data:funkin.data.song.SongData.SongEventData = new funkin.data.song.SongData.SongEventData(Conductor.instance.songPosition, Std.string(args[0]),
