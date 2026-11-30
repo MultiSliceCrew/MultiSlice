@@ -29,7 +29,7 @@ import polymod.PolymodConfig;
 import polymod.format.ParseRules.TextFileFormat;
 import thx.semver.VersionRule;
 #if sys
-import polymod.fs.ZipFileSystem as PolymodFileSystem;
+import funkin.modding.ModFileSystem as PolymodFileSystem;
 #else
 import polymod.fs.MemoryZipFileSystem as PolymodFileSystem;
 #end
@@ -105,6 +105,28 @@ class PolymodHandler
   public static function createModRoot():Void
   {
     FileUtil.createDirIfNotExists(MOD_FOLDER);
+    #if sys
+    PolymodConfig.archiveModExt = funkin.modding.archive.ArchiveMods.EXTENSIONS.copy();
+    #end
+  }
+
+  public static function readModFile(path:String):Null<String>
+  {
+    try
+    {
+      var fileSystem:Null<PolymodFileSystem> = modFileSystem;
+      if (fileSystem == null)
+      {
+        fileSystem = buildFileSystem();
+        modFileSystem = fileSystem;
+      }
+      if (!fileSystem.exists(path) || fileSystem.isDirectory(path)) return null;
+      return fileSystem.getFileContent(path);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
   }
 
   /**
@@ -909,6 +931,7 @@ class PolymodHandler
       entries.sort(Reflect.compare);
       for (entry in entries)
       {
+        if (StringTools.startsWith(entry, '.')) continue;
         final path:String = haxe.io.Path.join([MOD_FOLDER, entry]);
         final stat = sys.FileSystem.stat(path);
         var part:String = '${entry}:${stat.mtime.getTime()}:${stat.size}';
@@ -941,6 +964,7 @@ class PolymodHandler
     #if sys
     if (force || signature == null || signature != scanSignature)
     {
+      funkin.modding.archive.ArchiveMods.refresh(MOD_FOLDER, force);
       funkin.modding.psych.PsychModConverter.convertAll(MOD_FOLDER);
       signature = buildScanSignature();
     }

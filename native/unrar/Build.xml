@@ -1,0 +1,68 @@
+<xml>
+  <files id="multislice-unrar" dir="${this_dir}">
+    <compilerflag value="-I${this_dir}" />
+    <compilerflag value="-DRARDLL" />
+    <compilerflag value="-DSILENT" />
+    <compilerflag value="-DUNRAR" if="windows" />
+    <compilerflag value="-D_FILE_OFFSET_BITS=64" unless="windows" />
+    <compilerflag value="-D_LARGEFILE_SOURCE" unless="windows" />
+    <compilerflag value="-w" unless="windows" />
+    <compilerflag value="-fexceptions" unless="windows" />
+    <compilerflag value="/EHsc" if="windows" />
+    <compilerflag value="/wd4996" if="windows" />
+    <file name="rar.cpp" />
+    <file name="strlist.cpp" />
+    <file name="strfn.cpp" />
+    <file name="pathfn.cpp" />
+    <file name="smallfn.cpp" />
+    <file name="global.cpp" />
+    <file name="file.cpp" />
+    <file name="filefn.cpp" />
+    <file name="filcreat.cpp" />
+    <file name="archive.cpp" />
+    <file name="arcread.cpp" />
+    <file name="unicode.cpp" />
+    <file name="system.cpp" />
+    <file name="crypt.cpp" />
+    <file name="crc.cpp" />
+    <file name="rawread.cpp" />
+    <file name="encname.cpp" />
+    <file name="resource.cpp" />
+    <file name="match.cpp" />
+    <file name="timefn.cpp" />
+    <file name="rdwrfn.cpp" />
+    <file name="consio.cpp" />
+    <file name="options.cpp" />
+    <file name="errhnd.cpp" />
+    <file name="rarvm.cpp" />
+    <file name="secpassword.cpp" />
+    <file name="rijndael.cpp" />
+    <file name="getbits.cpp" />
+    <file name="sha1.cpp" />
+    <file name="sha256.cpp" />
+    <file name="blake2s.cpp" />
+    <file name="hash.cpp" />
+    <file name="extinfo.cpp" />
+    <file name="extract.cpp" />
+    <file name="volume.cpp" />
+    <file name="list.cpp" />
+    <file name="find.cpp" />
+    <file name="unpack.cpp" />
+    <file name="headers.cpp" />
+    <file name="threadpool.cpp" />
+    <file name="rs16.cpp" />
+    <file name="cmddata.cpp" />
+    <file name="ui.cpp" />
+    <file name="largepage.cpp" />
+    <file name="filestr.cpp" />
+    <file name="scantree.cpp" />
+    <file name="dll.cpp" />
+    <file name="qopen.cpp" />
+    <file name="isnt.cpp" if="windows" />
+    <file name="motw.cpp" if="windows" />
+    <file name="ms_rar.cpp" />
+  </files>
+  <target id="haxe">
+    <files id="multislice-unrar" />
+  </target>
+</xml>

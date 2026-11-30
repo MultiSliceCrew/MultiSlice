@@ -1,6 +1,9 @@
 package funkin.modding.psych;
 
 #if sys
+import funkin.modding.archive.ArchiveMods;
+import funkin.modding.archive.DirectoryStorage;
+import funkin.modding.archive.ModStorage;
 import funkin.modding.psych.PsychChartConverter.PsychChartFile;
 import funkin.util.JsonUtil;
 import haxe.Json;
@@ -33,36 +36,50 @@ class PsychModConverter
     if (!FileSystem.exists(modRoot) || !FileSystem.isDirectory(modRoot)) return;
     for (entry in FileSystem.readDirectory(modRoot))
     {
+      if (entry.startsWith('.')) continue;
       final dir:String = Path.join([modRoot, entry]);
-      if (!FileSystem.isDirectory(dir) || !isPsychMod(dir)) continue;
-      try
-      {
-        convertMod(entry, dir);
-      }
-      catch (e:Dynamic)
-      {
-        lime.utils.Log.warn('Could not convert the Psych Engine mod $entry: $e');
-      }
+      if (!FileSystem.isDirectory(dir)) continue;
+      convertSafely(entry, new DirectoryStorage(dir));
+    }
+    for (mount in ArchiveMods.mounts) convertSafely(mount.id, mount);
+  }
+
+  static function convertSafely(id:String, storage:ModStorage):Void
+  {
+    if (!isPsychStorage(storage)) return;
+    try
+    {
+      convertMod(id, storage);
+    }
+    catch (e:Dynamic)
+    {
+      lime.utils.Log.warn('Could not convert the Psych Engine mod $id: $e');
     }
   }
 
   public static function isPsychMod(dir:String):Bool
   {
-    if (FileSystem.exists(Path.join([dir, MARKER_FILE]))) return true;
-    if (FileSystem.exists(Path.join([dir, 'pack.json']))) return true;
-    if (FileSystem.exists(Path.join([dir, polymod.PolymodConfig.modMetadataFile]))) return false;
+    return isPsychStorage(new DirectoryStorage(dir));
+  }
+
+  public static function isPsychStorage(storage:ModStorage):Bool
+  {
+    if (storage.exists(MARKER_FILE)) return true;
+    if (storage.exists('pack.json')) return true;
+    if (storage.exists(polymod.PolymodConfig.modMetadataFile)) return false;
     for (folder in ['weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes'])
     {
-      if (FileSystem.exists(Path.join([dir, folder])) && FileSystem.isDirectory(Path.join([dir, folder]))) return true;
+      if (storage.isDirectory(folder)) return true;
     }
     return false;
   }
 
-  static function readJson(path:String):Dynamic
+  static function readJson(storage:ModStorage, path:String):Dynamic
   {
     try
     {
-      return Json.parse(JsonUtil.clean(File.getContent(path)));
+      final content:Null<String> = storage.getContent(path);
+      return content == null ? null : Json.parse(JsonUtil.clean(content));
     }
     catch (e:Dynamic)
     {
@@ -70,51 +87,58 @@ class PsychModConverter
     }
   }
 
-  static function listFiles(dir:String, extension:String):Array<String>
+  static function join(parts:Array<String>):String
   {
-    if (!FileSystem.exists(dir) || !FileSystem.isDirectory(dir)) return [];
-    final result:Array<String> = [for (file in FileSystem.readDirectory(dir)) if (file.toLowerCase().endsWith(extension)) file];
+    return [for (part in parts) if (part.length > 0) part].join('/');
+  }
+
+  static function listFiles(storage:ModStorage, dir:String, extension:String):Array<String>
+  {
+    if (!storage.isDirectory(dir)) return [];
+    final result:Array<String> = [for (file in storage.readDirectory(dir)) if (file.toLowerCase().endsWith(extension) && storage.isFile(join([dir, file]))) file];
     result.sort(Reflect.compare);
     return result;
   }
 
-  static function signatureOf(dir:String):String
+  static function signatureOf(storage:ModStorage):String
   {
     final parts:Array<String> = ['v$MARKER_VERSION'];
     final add = (path:String) ->
     {
-      if (!FileSystem.exists(path)) return;
-      final stat = FileSystem.stat(path);
-      parts.push('$path:${stat.size}:${stat.mtime.getTime()}');
+      if (!storage.exists(path)) return;
+      parts.push('$path:${storage.stamp(path)}');
     };
-    add(Path.join([dir, 'pack.json']));
+    add('pack.json');
     for (folder in ['characters', 'stages', 'weeks'])
     {
-      for (file in listFiles(Path.join([dir, folder]), '.json')) add(Path.join([dir, folder, file]));
+      for (file in listFiles(storage, folder, '.json')) add(join([folder, file]));
     }
-    final dataDir:String = Path.join([dir, 'data']);
-    if (FileSystem.exists(dataDir) && FileSystem.isDirectory(dataDir))
+    if (storage.isDirectory('data'))
     {
-      for (song in FileSystem.readDirectory(dataDir))
+      for (song in storage.readDirectory('data'))
       {
-        final songDir:String = Path.join([dataDir, song]);
-        if (!FileSystem.isDirectory(songDir) || song == 'songs' || song == 'characters' || song == 'stages' || song == 'levels') continue;
-        for (file in listFiles(songDir, '.json')) add(Path.join([songDir, file]));
+        final songDir:String = join(['data', song]);
+        if (!storage.isDirectory(songDir) || song == 'songs' || song == 'characters' || song == 'stages' || song == 'levels') continue;
+        for (file in listFiles(storage, songDir, '.json')) add(join([songDir, file]));
       }
     }
-    final songsDir:String = Path.join([dir, 'songs']);
-    if (FileSystem.exists(songsDir) && FileSystem.isDirectory(songsDir))
+    if (storage.isDirectory('songs'))
     {
-      for (song in FileSystem.readDirectory(songsDir)) add(Path.join([songsDir, song]));
+      for (song in storage.readDirectory('songs'))
+      {
+        final songDir:String = join(['songs', song]);
+        if (storage.isDirectory(songDir)) for (file in storage.readDirectory(songDir)) add(join([songDir, file]));
+        else
+          add(songDir);
+      }
     }
     return haxe.crypto.Md5.encode(parts.join('|'));
   }
 
-  static function convertMod(id:String, dir:String):Void
+  static function convertMod(id:String, storage:ModStorage):Void
   {
-    final markerPath:String = Path.join([dir, MARKER_FILE]);
-    final marker:Dynamic = FileSystem.exists(markerPath) ? readJson(markerPath) : null;
-    final signature:String = signatureOf(dir);
+    final marker:Dynamic = storage.isFile(MARKER_FILE) ? readJson(storage, MARKER_FILE) : null;
+    final signature:String = signatureOf(storage);
 
     if (marker != null && marker.signature == signature && marker.version == MARKER_VERSION)
     {
@@ -132,38 +156,36 @@ class PsychModConverter
     final write = (relative:String, content:Null<String>) ->
     {
       if (content == null) return;
-      final path:String = Path.join([dir, relative]);
-      FileSystem.createDirectory(Path.directory(path));
-      if (!FileSystem.exists(path) || File.getContent(path) != content) File.saveContent(path, content);
+      storage.write(relative, content);
       written.push(relative);
     };
 
-    final metaPath:String = Path.join([dir, polymod.PolymodConfig.modMetadataFile]);
-    final ownsMeta:Bool = !FileSystem.exists(metaPath) || (marker != null && marker.ownsMeta == true);
-    if (ownsMeta) write(polymod.PolymodConfig.modMetadataFile, buildMeta(id, dir));
+    final metaPath:String = polymod.PolymodConfig.modMetadataFile;
+    final ownsMeta:Bool = !storage.exists(metaPath) || (marker != null && marker.ownsMeta == true);
+    if (ownsMeta) write(metaPath, buildMeta(id, storage));
 
-    final hasAtlas = (relative:String) -> FileSystem.exists(Path.join([dir, relative]));
+    final hasAtlas = (relative:String) -> storage.exists(relative);
 
-    for (file in listFiles(Path.join([dir, 'characters']), '.json'))
+    for (file in listFiles(storage, 'characters', '.json'))
     {
       final charId:String = Path.withoutExtension(file);
-      write('gameplay/characters/$charId/$charId.json', PsychDataConverter.character(charId, readJson(Path.join([dir, 'characters', file])), hasAtlas));
+      write('gameplay/characters/$charId/$charId.json', PsychDataConverter.character(charId, readJson(storage, join(['characters', file])), hasAtlas));
     }
 
     final customStages:Array<String> = [];
-    for (file in listFiles(Path.join([dir, 'stages']), '.json'))
+    for (file in listFiles(storage, 'stages', '.json'))
     {
       final stageId:String = Path.withoutExtension(file);
       customStages.push(stageId);
-      write('gameplay/stages/$stageId/$stageId.json', PsychDataConverter.stage(stageId, readJson(Path.join([dir, 'stages', file]))));
+      write('gameplay/stages/$stageId/$stageId.json', PsychDataConverter.stage(stageId, readJson(storage, join(['stages', file]))));
     }
 
     final weekSongs:Array<String> = [];
     final weekDifficulties:Map<String, Array<String>> = [];
-    for (file in listFiles(Path.join([dir, 'weeks']), '.json'))
+    for (file in listFiles(storage, 'weeks', '.json'))
     {
       final weekId:String = Path.withoutExtension(file);
-      final week:Dynamic = readJson(Path.join([dir, 'weeks', file]));
+      final week:Dynamic = readJson(storage, join(['weeks', file]));
       final difficulties:Array<String> = parseDifficulties(week == null ? null : Reflect.field(week, 'difficulties'));
       if (difficulties.length > 0)
       {
@@ -189,14 +211,13 @@ class PsychModConverter
     final songs:Array<String> = [];
     final events:Array<String> = [];
     final noteTypes:Array<String> = [];
-    final dataDir:String = Path.join([dir, 'data']);
-    if (FileSystem.exists(dataDir) && FileSystem.isDirectory(dataDir))
+    if (storage.isDirectory('data'))
     {
-      for (folder in FileSystem.readDirectory(dataDir))
+      for (folder in storage.readDirectory('data'))
       {
-        final songDir:String = Path.join([dataDir, folder]);
-        if (!FileSystem.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
-        final converted = convertSong(folder, songDir, dir, customStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
+        final songDir:String = join(['data', folder]);
+        if (!storage.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
+        final converted = convertSong(storage, folder, songDir, customStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
         if (converted == null) continue;
         write('gameplay/songs/$folder/$folder-metadata.json', converted.metadata);
         write('gameplay/songs/$folder/$folder-chart.json', converted.chart);
@@ -223,9 +244,7 @@ class PsychModConverter
 
     for (relative in previous)
     {
-      if (written.contains(relative)) continue;
-      final path:String = Path.join([dir, relative]);
-      if (FileSystem.exists(path) && !FileSystem.isDirectory(path)) FileSystem.deleteFile(path);
+      if (!written.contains(relative)) storage.delete(relative);
     }
 
     final info:PsychModInfo = {
@@ -236,9 +255,9 @@ class PsychModConverter
     };
     mods.set(id, info);
 
-    File.saveContent(markerPath, Json.stringify({
+    storage.write(MARKER_FILE, Json.stringify({
       version: MARKER_VERSION,
-      signature: signatureOf(dir),
+      signature: signatureOf(storage),
       ownsMeta: ownsMeta,
       files: written,
       songs: songs,
@@ -253,9 +272,9 @@ class PsychModConverter
     return [for (item in (value : Array<Dynamic>)) Std.string(item)];
   }
 
-  static function buildMeta(id:String, dir:String):String
+  static function buildMeta(id:String, storage:ModStorage):String
   {
-    final pack:Dynamic = readJson(Path.join([dir, 'pack.json']));
+    final pack:Dynamic = readJson(storage, 'pack.json');
     final title:String = PsychChartConverter.stringField(pack, 'name', id);
     final description:String = PsychChartConverter.stringField(pack, 'description', 'Psych Engine mod');
     return Json.stringify({
@@ -282,10 +301,10 @@ class PsychModConverter
     return result;
   }
 
-  static function convertSong(folder:String, songDir:String, modDir:String, customStages:Array<String>, weekOrder:Array<String>)
+  static function convertSong(storage:ModStorage, folder:String, songDir:String, customStages:Array<String>, weekOrder:Array<String>)
   {
     final charts:Array<PsychChartFile> = [];
-    for (file in listFiles(songDir, '.json'))
+    for (file in listFiles(storage, songDir, '.json'))
     {
       final name:String = Path.withoutExtension(file);
       if (name == 'events') continue;
@@ -293,7 +312,7 @@ class PsychModConverter
       if (name == folder) difficulty = 'normal';
       else if (name.startsWith('$folder-')) difficulty = name.substr(folder.length + 1).toLowerCase();
       if (difficulty == null) continue;
-      final data:Dynamic = readJson(Path.join([songDir, file]));
+      final data:Dynamic = readJson(storage, join([songDir, file]));
       if (data == null || PsychChartConverter.songBody(data) == null) continue;
       if (Reflect.field(PsychChartConverter.songBody(data), 'notes') == null) continue;
       charts.push({difficulty: difficulty, data: data});
@@ -317,10 +336,10 @@ class PsychModConverter
     if (normalIndex > 0 && weekOrder.length == 0) charts.unshift(charts.splice(normalIndex, 1)[0]);
 
     final extraEvents:Array<Dynamic> = [];
-    final eventsPath:String = Path.join([songDir, 'events.json']);
-    if (FileSystem.exists(eventsPath))
+    final eventsPath:String = join([songDir, 'events.json']);
+    if (storage.isFile(eventsPath))
     {
-      final body:Dynamic = PsychChartConverter.songBody(readJson(eventsPath));
+      final body:Dynamic = PsychChartConverter.songBody(readJson(storage, eventsPath));
       final list:Dynamic = body == null ? null : Reflect.field(body, 'events');
       if (Std.isOfType(list, Array)) for (entry in (list : Array<Dynamic>)) extraEvents.push(entry);
       final sections:Dynamic = body == null ? null : Reflect.field(body, 'notes');
@@ -342,12 +361,12 @@ class PsychModConverter
       }
     }
 
-    final audioDir:String = Path.join([modDir, 'songs', folder]);
-    final split:Bool = FileSystem.exists(Path.join([audioDir, 'Voices-Player.ogg']));
+    final audioDir:String = join(['songs', folder]);
+    final split:Bool = storage.isFile(join([audioDir, 'Voices-Player.ogg']));
     final vocals = {
-      player: FileSystem.exists(Path.join([audioDir, 'Voices-Opponent.ogg'])),
+      player: storage.isFile(join([audioDir, 'Voices-Opponent.ogg'])),
       split: split,
-      single: FileSystem.exists(Path.join([audioDir, 'Voices.ogg']))
+      single: storage.isFile(join([audioDir, 'Voices.ogg']))
     };
     return PsychChartConverter.convert(folder, charts, extraEvents, vocals, customStages);
   }

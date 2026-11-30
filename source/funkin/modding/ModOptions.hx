@@ -52,11 +52,8 @@ class ModOptions
     if (dirName != null && dirName != '') candidates.push(haxe.io.Path.join([PolymodHandler.MOD_FOLDER, dirName, FILE_NAME]));
     for (path in candidates)
     {
-      try
-      {
-        if (sys.FileSystem.exists(path) && !sys.FileSystem.isDirectory(path)) return sys.io.File.getContent(path);
-      }
-      catch (e:Dynamic) {}
+      final content:Null<String> = PolymodHandler.readModFile(path);
+      if (content != null) return content;
     }
     #end
     final assetPath:String = 'assets/data/mod-options/$modId.json';

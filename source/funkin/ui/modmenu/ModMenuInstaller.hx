@@ -304,6 +304,23 @@ class ModMenuInstaller
     final name:String = pathInfo.file;
     final extension:String = pathInfo.ext;
 
+    #if sys
+    if (extension != null && extension.toLowerCase() == 'rar')
+    {
+      try
+      {
+        sys.io.File.copy(path, Path.join([PolymodHandler.MOD_FOLDER, '$name.rar']));
+      }
+      catch (e:Dynamic)
+      {
+        openFailedPrompt();
+        return;
+      }
+      onInstalled();
+      return;
+    }
+    #end
+
     #if (FEATURE_ONE_CLICK_INSTALL && sys)
     if (archiveInstallActive || (popup.isBlocking() && popup.state != Result))
     {

@@ -433,12 +433,9 @@ class MultiSlice
     final mod = PolymodHandler.getMetadataByModId(modId);
     if (mod == null) return null;
     final fullPath:String = haxe.io.Path.join([mod.modPath ?? haxe.io.Path.join([PolymodHandler.MOD_FOLDER, mod.dirName]), path]);
-    try
-    {
-      if (sys.FileSystem.exists(fullPath) && !sys.FileSystem.isDirectory(fullPath)) return sys.io.File.getContent(fullPath);
-    }
-    catch (e:Dynamic) {}
-    #end
+    return PolymodHandler.readModFile(fullPath);
+    #else
     return null;
+    #end
   }
 }

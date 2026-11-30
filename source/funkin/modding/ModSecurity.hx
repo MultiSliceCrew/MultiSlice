@@ -225,6 +225,27 @@ class ModSecurity
     };
 
     #if sys
+    final mount:Null<funkin.modding.archive.ArchiveMount> = path == null ? null : ModFileSystem.mountOf(path);
+    if (mount != null)
+    {
+      final previous:Null<ModSecurityReport> = reports.get(modId);
+      if (previous != null && previous.signature == mount.signature)
+      {
+        previous.userTrusted = report.userTrusted;
+        return previous;
+      }
+      report.signature = mount.signature;
+      final files:Array<String> = mount.listFiles();
+      if (!files.contains('_polymod_meta.json')) addIssue(report, CAUTION, '_polymod_meta.json', 'has no metadata file');
+      for (file in files)
+      {
+        report.scannedFiles++;
+        checkFile(report, file, () -> mount.getBytes(file));
+      }
+      reports.set(modId, report);
+      return report;
+    }
+
     if (path == null || !FileSystem.exists(path))
     {
       reports.set(modId, report);
