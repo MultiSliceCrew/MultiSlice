@@ -380,6 +380,20 @@ class Preferences
     return value;
   }
 
+  public static var loadingScreen(get, set):String;
+
+  static function get_loadingScreen():String
+  {
+    return Save?.instance?.options?.loadingScreen ?? 'Funkay';
+  }
+
+  static function set_loadingScreen(value:String):String
+  {
+    Save.instance.options.loadingScreen = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var hapticsFeel(get, set):String;
 
   static function get_hapticsFeel():String

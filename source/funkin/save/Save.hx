@@ -1698,6 +1698,8 @@ typedef SaveDataOptions =
 
   var ?botplayMode:Bool;
 
+  var ?loadingScreen:String;
+
   var ?noteColors:Array<Int>;
 
   /**

@@ -101,6 +101,22 @@ class Transition
    */
   static var pendingReplacement:Bool = false;
 
+  static function preferredTransition(type:TransitionType):TransitionType
+  {
+    return switch (type)
+    {
+      case LoadingScreen(fadeIn, fadeOut):
+        switch (Preferences.loadingScreen)
+        {
+          case 'Throbber': BlackWithThrobber(fadeIn, fadeOut);
+          case 'Black': BlackScreen(fadeIn, fadeOut);
+          case 'None': None;
+          default: type;
+        }
+      default: type;
+    };
+  }
+
   public static function isTransitionActive():Bool
   {
     var topState:Null<FlxState> = FlxStateUtil.getTopmostSubState(FlxG.state, false);
@@ -207,7 +223,7 @@ class Transition
       };
     }
 
-    var transitionType:TransitionType = params?.transition ?? TransitionType.BlackScreen(FadeType.None, FadeType.None);
+    var transitionType:TransitionType = preferredTransition(params?.transition ?? TransitionType.BlackScreen(FadeType.None, FadeType.None));
 
     switch (transitionType)
     {
@@ -322,7 +338,7 @@ class Transition
       };
     }
 
-    var transitionType:TransitionType = params?.transition ?? TransitionType.BlackScreen(FadeType.None, FadeType.None);
+    var transitionType:TransitionType = preferredTransition(params?.transition ?? TransitionType.BlackScreen(FadeType.None, FadeType.None));
 
     switch (transitionType)
     {
