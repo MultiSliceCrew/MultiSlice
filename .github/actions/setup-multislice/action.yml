@@ -91,7 +91,7 @@ runs:
         done || true
 
     - name: Restore compile cache
-      uses: BrenninhoTools/lime-addons/actions/restore@main
+      uses: MultiSliceCrew/lime-addons/actions/restore@main
       with:
         key: multislice-${{ inputs.platform }}
         version: ${{ steps.refs.outputs.hxcpp }}

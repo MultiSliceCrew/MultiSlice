@@ -13,7 +13,7 @@ runs:
   using: composite
   steps:
     - name: Save compile cache
-      uses: BrenninhoTools/lime-addons/actions/save@main
+      uses: MultiSliceCrew/lime-addons/actions/save@main
       with:
         key: multislice-${{ inputs.platform }}
         version: ${{ inputs.hxcpp-ref }}

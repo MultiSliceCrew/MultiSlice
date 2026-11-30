@@ -98,8 +98,8 @@
     {
       "name": "haxe-gifsupport",
       "type": "git",
-      "ref": "01ff83e34fc4ab7982790b3227d2feec3d712b9c",
-      "url": "https://github.com/BrenninhoTools/haxe-gifsupport"
+      "ref": "74eddd01780ebb0516aaf9a4fe6525731c54f00c",
+      "url": "https://github.com/MultiSliceCrew/haxe-gifsupport"
     },
     {
       "name": "hxlua",
@@ -224,8 +224,8 @@
     {
       "name": "lime-addons",
       "type": "git",
-      "ref": "7c1a4d02c39268418566bcac2afd492b4a830ec9",
-      "url": "https://github.com/BrenninhoTools/lime-addons"
+      "ref": "60b40c4bd81393b601a97f6948a6847284774b97",
+      "url": "https://github.com/MultiSliceCrew/lime-addons"
     },
     {
       "name": "miniaudio",
