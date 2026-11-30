@@ -77,6 +77,11 @@ class CodenameInterp extends Interp
   override function get(o:Dynamic, f:String):Null<Dynamic>
   {
     if (Std.isOfType(o, CodenameCustomShader)) return (o : CodenameCustomShader).hget(f);
+    if (f == 'setFilters' && Std.isOfType(o, flixel.FlxCamera))
+    {
+      final camera:flixel.FlxCamera = cast o;
+      return (list:Null<Array<openfl.filters.BitmapFilter>>) -> camera.filters = list;
+    }
     return super.get(o, f);
   }
 

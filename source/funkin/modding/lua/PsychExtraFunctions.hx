@@ -42,6 +42,8 @@ class PsychExtraFunctions
     script.addCallback('setNoteStyle', args -> game.setNoteStyle(Std.string(args[0]), args[1] == null ? 'both' : Std.string(args[1])));
     script.addCallback('getNoteStyle', args -> game.getNoteStyle(args[0] == null ? 'player' : Std.string(args[0])));
     script.addCallback('getNoteStyles', args -> game.listNoteStyles());
+    script.addCallback('setNoteSplashAlpha', args -> game.setNoteSplashAlpha(LuaFunctions.toFloat(args[0], 1), args[1] == null ? 'both' : Std.string(args[1])));
+    script.addCallback('getNoteSplashAlpha', args -> game.getNoteSplashAlpha(args[0] == null ? 'player' : Std.string(args[0])));
     script.addCallback('noteStyleExists', args -> funkin.data.notestyle.NoteStyleRegistry.instance.hasEntry(Std.string(args[0])));
     script.addCallback('getGlobals', args -> null);
     script.addCallback('getGlobalFromScript', function(args:Array<Dynamic>):Dynamic

@@ -1338,6 +1338,8 @@ class Strumline extends FlxSpriteGroup
    * Play a note splash for a given direction.
    * @param direction The direction of the note to play the splash animation for.
    */
+  public var noteSplashAlpha:Float = 1.0;
+
   public function playNoteSplash(direction:NoteDirection):Void
   {
     if (!showNotesplash) return;
@@ -1348,6 +1350,7 @@ class Strumline extends FlxSpriteGroup
     if (splash != null)
     {
       splash.play(direction);
+      splash.alpha = noteSplashAlpha;
 
       splash.x = this.x;
       splash.x += getXPos(direction);

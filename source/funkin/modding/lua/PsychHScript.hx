@@ -329,6 +329,17 @@ class PsychInterp extends Interp
     };
   }
 
+  public static function cameraField(camera:flixel.FlxCamera, f:String):Dynamic
+  {
+    return switch (f)
+    {
+      case 'setFilters': (list:Null<Array<openfl.filters.BitmapFilter>>) -> camera.filters = list;
+      case 'getFilters': () -> camera.filters;
+      case '_filters': camera.filters;
+      default: PsychLuaFunctions.NOT_FOUND;
+    };
+  }
+
   override function get(o:Dynamic, f:String):Null<Dynamic>
   {
     if (o != null)
@@ -341,6 +352,11 @@ class PsychInterp extends Interp
       else if (Std.isOfType(o, funkin.play.notes.NoteSprite))
       {
         final value:Dynamic = noteField(cast o, f);
+        if (value != PsychLuaFunctions.NOT_FOUND) return value;
+      }
+      else if (Std.isOfType(o, flixel.FlxCamera))
+      {
+        final value:Dynamic = cameraField(cast o, f);
         if (value != PsychLuaFunctions.NOT_FOUND) return value;
       }
       else if (o == funkin.play.PlayState)
@@ -370,6 +386,11 @@ class PsychInterp extends Interp
       return v;
     }
     if (o != null && Std.isOfType(o, funkin.play.notes.NoteSprite) && noteField(cast o, f) != PsychLuaFunctions.NOT_FOUND && f != 'multAlpha') return v;
+    if (o != null && f == '_filters' && Std.isOfType(o, flixel.FlxCamera))
+    {
+      (o : flixel.FlxCamera).filters = v;
+      return v;
+    }
     return super.set(o, f, v);
   }
 }

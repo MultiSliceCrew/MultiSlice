@@ -3957,6 +3957,24 @@ class PlayState extends MusicBeatSubState
     return player || opponent;
   }
 
+  public function setNoteSplashAlpha(alpha:Float, target:String = 'both'):Bool
+  {
+    final which:String = (target ?? 'both').toLowerCase();
+    final player:Bool = ['both', 'all', 'player', 'bf', 'boyfriend', '1', ''].contains(which);
+    final opponent:Bool = ['both', 'all', 'opponent', 'dad', 'cpu', '0', ''].contains(which);
+    final value:Float = Math.isNaN(alpha) ? 1.0 : Math.max(0, Math.min(1, alpha));
+    if (player && playerStrumline != null) playerStrumline.noteSplashAlpha = value;
+    if (opponent && opponentStrumline != null) opponentStrumline.noteSplashAlpha = value;
+    return player || opponent;
+  }
+
+  public function getNoteSplashAlpha(target:String = 'player'):Float
+  {
+    final which:String = (target ?? 'player').toLowerCase();
+    final line = ['opponent', 'dad', 'cpu', '0'].contains(which) ? opponentStrumline : playerStrumline;
+    return line?.noteSplashAlpha ?? 1.0;
+  }
+
   public function getNoteStyle(target:String = 'player'):String
   {
     final which:String = (target ?? 'player').toLowerCase();
