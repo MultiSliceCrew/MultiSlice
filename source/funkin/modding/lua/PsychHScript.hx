@@ -24,7 +24,11 @@ class PsychHScript
 
   final manager:LuaScriptManager;
 
-  final script:LuaScript;
+  final script:Null<LuaScript>;
+
+  public final name:String;
+
+  public var closed(default, null):Bool = false;
 
   final parser:Parser;
 
@@ -32,10 +36,11 @@ class PsychHScript
 
   final decl:ClassDecl;
 
-  public function new(manager:LuaScriptManager, script:LuaScript)
+  public function new(manager:LuaScriptManager, ?script:LuaScript, ?name:String)
   {
     this.manager = manager;
     this.script = script;
+    this.name = name ?? (script == null ? 'hscript' : script.path);
     parser = new Parser();
     parser.allowTypes = true;
     parser.allowJSON = true;
@@ -106,14 +111,85 @@ class PsychHScript
     });
     vars.set('createCallback', (name:String, func:Dynamic, ?target:LuaScript) ->
     {
-      (target ?? script).addCallback(name, args -> Reflect.callMethod(null, func, args));
+      final owner:Null<LuaScript> = target ?? script;
+      if (owner != null) owner.addCallback(name, args -> Reflect.callMethod(null, func, args));
+      else
+        for (other in manager.scripts) other.addCallback(name, args -> Reflect.callMethod(null, func, args));
       return null;
     });
+    vars.set('add', (object:flixel.FlxBasic) -> game.add(object));
+    vars.set('insert', (position:Int, object:flixel.FlxBasic) -> game.insert(position, object));
+    vars.set('remove', (object:flixel.FlxBasic, splice:Bool = false) -> game.remove(object, splice));
+    vars.set('addBehindGF', (object:flixel.FlxBasic) -> insertBehind(game.gf, object));
+    vars.set('addBehindBF', (object:flixel.FlxBasic) -> insertBehind(game.boyfriend, object));
+    vars.set('addBehindDad', (object:flixel.FlxBasic) -> insertBehind(game.dad, object));
+    vars.set('close', () ->
+    {
+      closed = true;
+      return null;
+    });
+    vars.set('scriptName', this.name);
+    vars.set('modFolder', '');
+    vars.set('callOnLuas', (funcName:String, ?args:Array<Dynamic>) -> manager.callLuaOnly(funcName, args ?? []));
+    vars.set('setOnLuas', (varName:String, value:Dynamic) ->
+    {
+      for (other in manager.scripts) other.set(varName, value);
+      return null;
+    });
+    vars.set('callOnHScript', (funcName:String, ?args:Array<Dynamic>) -> manager.callHScriptOnly(funcName, args ?? []));
     vars.set('addHaxeLibrary', (name:String, ?pkg:String) ->
     {
       addLibrary(name, pkg);
       return null;
     });
+  }
+
+  function insertBehind(target:Null<flixel.FlxBasic>, object:flixel.FlxBasic):flixel.FlxBasic
+  {
+    final game:PlayState = manager.game;
+    final stage = game.currentStage;
+    if (target != null && stage != null && Std.isOfType(object, flixel.FlxSprite) && Std.isOfType(target, flixel.FlxSprite)
+      && stage.members.contains(cast target))
+    {
+      final sprite:flixel.FlxSprite = cast object;
+      sprite.zIndex = (cast target : flixel.FlxSprite).zIndex - 1;
+      stage.add(sprite);
+      stage.refresh();
+      return object;
+    }
+    final index:Int = target == null ? -1 : game.members.indexOf(target);
+    return index < 0 ? game.add(object) : game.insert(index, object);
+  }
+
+  public function exists(funcName:String):Bool
+  {
+    final func:Dynamic = interp.variables.get(funcName);
+    return func != null && Reflect.isFunction(func);
+  }
+
+  public function set(varName:String, value:Dynamic):Void
+  {
+    interp.variables.set(varName, value);
+  }
+
+  public function execute(source:String):Bool
+  {
+    final cleaned:String = IMPORT.map(source, rule ->
+    {
+      addImport(rule.matched(1), rule.matched(2));
+      return '';
+    });
+    try
+    {
+      interp.execute(parser.parseString(cleaned, name));
+      return true;
+    }
+    catch (e:Dynamic)
+    {
+      LuaScriptManager.showMessage('$name: ${Std.string(e)}', FlxColor.RED);
+      closed = true;
+      return false;
+    }
   }
 
   public function addLibrary(name:String, ?pkg:String):Bool
@@ -163,14 +239,14 @@ class PsychHScript
     });
     try
     {
-      final program:Expr = parser.parseString(source, script.path + ':runHaxeCode');
+      final program:Expr = parser.parseString(source, name + ':runHaxeCode');
       final result:Dynamic = interp.execute(program);
       if (funcName == null || funcName.length == 0) return result;
       return call(funcName, funcArgs ?? []);
     }
     catch (e:Dynamic)
     {
-      LuaScriptManager.showMessage('${script.path}:runHaxeCode: ${Std.string(e)}', FlxColor.RED);
+      LuaScriptManager.showMessage('$name:runHaxeCode: ${Std.string(e)}', FlxColor.RED);
       return null;
     }
   }
@@ -185,7 +261,7 @@ class PsychHScript
     }
     catch (e:Dynamic)
     {
-      LuaScriptManager.showMessage('${script.path}:runHaxeFunction $funcName: ${Std.string(e)}', FlxColor.RED);
+      LuaScriptManager.showMessage('$name: $funcName: ${Std.string(e)}', FlxColor.RED);
       return null;
     }
   }

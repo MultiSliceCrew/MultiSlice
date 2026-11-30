@@ -15,6 +15,10 @@ class LuaScriptManager
 {
   public static final EXTENSIONS:Array<String> = ['.lua', '.luau'];
 
+  public static final HSCRIPT_EXTENSIONS:Array<String> = ['.hx', '.hscript', '.hxs'];
+
+  public final hscripts:Array<PsychHScript> = [];
+
   public static var current(default, null):Null<LuaScriptManager> = null;
 
   public final game:PlayState;
@@ -52,8 +56,9 @@ class LuaScriptManager
     LuaScript.onError = (_, text) -> showMessage(text, FlxColor.RED);
   }
 
-  public static function listScriptPaths(folders:Array<String>):Array<String>
+  public static function listScriptPaths(folders:Array<String>, ?extensions:Array<String>):Array<String>
   {
+    final wanted:Array<String> = extensions ?? EXTENSIONS;
     final result:Array<String> = [];
     final all:Array<String> = openfl.utils.Assets.list();
     for (folder in folders)
@@ -66,7 +71,7 @@ class LuaScriptManager
         final rest:String = path.substr(prefix.length);
         if (rest.indexOf('/') >= 0) continue;
         final lower:String = path.toLowerCase();
-        if (!EXTENSIONS.exists(ext -> lower.endsWith(ext))) continue;
+        if (!wanted.exists(ext -> lower.endsWith(ext))) continue;
         if (!found.contains(path) && !result.contains(path)) found.push(path);
       }
       found.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
@@ -100,6 +105,107 @@ class LuaScriptManager
       for (name in usedNoteTypes()) addUnique(paths, 'assets/custom_notetypes/$name$extension');
     }
     for (path in paths) load(path);
+
+    final hxPaths:Array<String> = listScriptPaths(folders, HSCRIPT_EXTENSIONS);
+    for (extension in HSCRIPT_EXTENSIONS)
+    {
+      if (stageId != '') addUnique(hxPaths, 'assets/stages/$stageId$extension');
+      for (name in usedEventNames()) addUnique(hxPaths, 'assets/custom_events/$name$extension');
+      for (name in usedNoteTypes()) addUnique(hxPaths, 'assets/custom_notetypes/$name$extension');
+    }
+    for (path in hxPaths) loadHScript(path);
+  }
+
+  public function loadHScript(path:String):Null<PsychHScript>
+  {
+    var source:Null<String> = null;
+    try
+    {
+      source = openfl.utils.Assets.getText(path);
+    }
+    catch (e:Dynamic)
+    {
+      source = null;
+    }
+    if (source == null) return null;
+    final script:PsychHScript = new PsychHScript(this, null, path);
+    for (name => value in hscriptGlobals) script.set(name, value);
+    if (!script.execute(source)) return null;
+    hscripts.push(script);
+    return script;
+  }
+
+  final hscriptGlobals:Map<String, Dynamic> = [];
+
+  public function findHScript(path:String):Null<PsychHScript>
+  {
+    final clean:String = path.startsWith('assets/') ? path : 'assets/$path';
+    for (script in hscripts)
+    {
+      if (script.closed) continue;
+      if (script.name == path || script.name == clean || script.name == '$clean.hx' || script.name == 'assets/scripts/$path' || script.name == 'assets/scripts/$path.hx') return script;
+    }
+    return null;
+  }
+
+  public function addHScriptFile(path:String):Bool
+  {
+    final clean:String = path.startsWith('assets/') ? path.substr(7) : path;
+    for (candidate in ['assets/$clean', 'assets/$clean.hx', 'assets/scripts/$clean', 'assets/scripts/$clean.hx'])
+    {
+      if (!openfl.utils.Assets.exists(candidate)) continue;
+      if (findHScript(candidate) != null) return false;
+      final script:Null<PsychHScript> = loadHScript(candidate);
+      if (script == null) return false;
+      if (started)
+      {
+        script.call('onCreate', []);
+        script.call('onCreatePost', []);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  public function removeHScriptFile(path:String):Bool
+  {
+    final script:Null<PsychHScript> = findHScript(path);
+    if (script == null) return false;
+    if (script.exists('onDestroy')) script.call('onDestroy', []);
+    hscripts.remove(script);
+    return true;
+  }
+
+  public function callLuaOnly(name:String, args:Array<Dynamic>):Dynamic
+  {
+    var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
+    for (script in scripts)
+    {
+      if (script.closed) continue;
+      final value:Dynamic = script.call(name, args);
+      if (value == LuaScript.FUNCTION_STOP || value == false) result = LuaScript.FUNCTION_STOP;
+    }
+    return result;
+  }
+
+  public function callHScriptOnly(name:String, args:Array<Dynamic>):Dynamic
+  {
+    var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
+    var i:Int = 0;
+    while (i < hscripts.length)
+    {
+      final script:PsychHScript = hscripts[i];
+      if (script.closed)
+      {
+        hscripts.splice(i, 1);
+        continue;
+      }
+      i++;
+      if (!script.exists(name)) continue;
+      final value:Dynamic = script.call(name, args);
+      if (value == LuaScript.FUNCTION_STOP || value == false) result = LuaScript.FUNCTION_STOP;
+    }
+    return result;
   }
 
   static function addUnique(paths:Array<String>, path:String):Void
@@ -209,10 +315,13 @@ class LuaScriptManager
   public function setAll(name:String, value:Dynamic):Void
   {
     for (script in scripts) script.set(name, value);
+    hscriptGlobals.set(name, value);
+    for (script in hscripts) script.set(name, value);
   }
 
-  public function callAll(name:String, ?args:Array<Dynamic>):Dynamic
+  public function callAll(name:String, ?args:Array<Dynamic>, ?hscriptArgs:Array<Dynamic>):Dynamic
   {
+    final hscriptResult:Dynamic = hscripts.length > 0 ? callHScriptOnly(name, hscriptArgs ?? args ?? []) : LuaScript.FUNCTION_CONTINUE;
     var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
     var i:Int = 0;
     while (i < scripts.length)
@@ -229,12 +338,13 @@ class LuaScriptManager
       if (value == LuaScript.FUNCTION_STOP || value == false) result = LuaScript.FUNCTION_STOP;
     }
     if (name == 'onCreatePost') started = true;
+    if (hscriptResult == LuaScript.FUNCTION_STOP) result = LuaScript.FUNCTION_STOP;
     return result;
   }
 
   public function onScriptEvent(event:ScriptEvent):Void
   {
-    if (scripts.length == 0) return;
+    if (scripts.length == 0 && hscripts.length == 0) return;
     var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
     switch (event.type)
     {
@@ -270,7 +380,7 @@ class LuaScriptManager
             false,
             hit.judgement ?? ''
           ];
-          result = note.noteData.getMustHitNote() ? callAll('goodNoteHit', args) : callAll('opponentNoteHit', args);
+          result = note.noteData.getMustHitNote() ? callAll('goodNoteHit', args, [note]) : callAll('opponentNoteHit', args, [note]);
           if (note.noteData.getMustHitNote()) refreshScore(false);
         }
       case NOTE_MISS:
@@ -282,7 +392,7 @@ class LuaScriptManager
             miss.note.noteData.getDirection(),
             miss.note.noteData.kind ?? '',
             false
-          ]);
+          ], [miss.note]);
           refreshScore(true);
         }
       case NOTE_GHOST_MISS:
@@ -413,6 +523,8 @@ class LuaScriptManager
   public function destroy():Void
   {
     callAll('onDestroy');
+    hscripts.resize(0);
+    hscriptGlobals.clear();
     for (sound in sounds) sound.stop();
     sounds.clear();
     for (name in registeredModifiers) funkin.play.modchart.ModchartManager.unregisterModifier(name);

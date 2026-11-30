@@ -580,6 +580,7 @@ class LuaFunctions
 
     PsychLuaFunctions.register(script, manager);
     PsychLuaFunctions.registerDeprecated(script);
+    PsychExtraFunctions.register(script, manager);
   }
 
   public static function setPropertyPath(path:String, value:Dynamic):Void

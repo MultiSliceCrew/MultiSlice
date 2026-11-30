@@ -979,7 +979,6 @@ class PsychLuaFunctions
       final name:String = Std.string(args[0]);
       return args[1] == null ? '$INSTANCE_PREFIX::$name' : '$INSTANCE_PREFIX::$name::${Std.string(args[1])}';
     });
-    script.addCallback('addHScript', _ -> false);
 
     script.addCallback('playSound', function(args:Array<Dynamic>):Dynamic
     {
