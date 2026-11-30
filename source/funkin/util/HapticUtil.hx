@@ -39,9 +39,14 @@ class HapticUtil
     if (!HapticUtil.hapticsAvailable) return;
 
     final hapticsModes:Array<HapticsMode> = targetHapticsModes ?? [HapticsMode.ALL];
-    if (!hapticsModes.contains(Preferences.hapticsMode)) return;
+    if (!allowed(hapticsModes.contains(HapticsMode.NOTES_ONLY))) return;
+
+    final now:Float = haxe.Timer.stamp();
+    if (period <= 0 && duration <= 0.02 && now - lastVibration < MIN_INTERVAL) return;
+    lastVibration = now;
 
     final amplitudeValue = (amplitude * Preferences.hapticsIntensityMultiplier).clamp(0, Constants.MAX_VIBRATION_AMPLITUDE);
+    sharpness = (sharpness * feelMultiplier()).clamp(0, 1);
 
     if (period > 0)
     {
@@ -64,6 +69,45 @@ class HapticUtil
     {
       Haptic.vibrateOneShot(duration, amplitudeValue, sharpness);
     }
+    #end
+  }
+
+  static final MIN_INTERVAL:Float = 0.012;
+
+  static var lastVibration:Float = 0;
+
+  public static function allowed(gameplay:Bool):Bool
+  {
+    return switch (Preferences.hapticsMode)
+    {
+      case HapticsMode.NONE: false;
+      case HapticsMode.NOTES_ONLY: gameplay;
+      case HapticsMode.MENUS_ONLY: !gameplay;
+      default: true;
+    };
+  }
+
+  static function feelMultiplier():Float
+  {
+    return switch (Preferences.hapticsFeel)
+    {
+      case 'Soft': 0.5;
+      case 'Sharp': 1.6;
+      default: 1;
+    };
+  }
+
+  public static function gameplay(duration:Float, amplitude:Float, sharpness:Float = 1):Void
+  {
+    vibrate(0, duration, amplitude, sharpness, [HapticsMode.ALL, HapticsMode.NOTES_ONLY]);
+  }
+
+  public static function preview():Void
+  {
+    #if FEATURE_HAPTICS
+    if (Preferences.hapticsMode == HapticsMode.NONE) return;
+    lastVibration = 0;
+    Haptic.vibrateOneShot(0.08, (0.5 * Preferences.hapticsIntensityMultiplier).clamp(0, Constants.MAX_VIBRATION_AMPLITUDE), (0.6 * feelMultiplier()).clamp(0, 1));
     #end
   }
 
@@ -172,4 +216,6 @@ enum abstract HapticsMode(Int) from Int to Int
    * All the haptics are enabled.
    */
   public var ALL:Int = 2;
+
+  public var MENUS_ONLY:Int = 3;
 }

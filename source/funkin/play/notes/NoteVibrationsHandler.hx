@@ -70,7 +70,7 @@ class NoteVibrationsHandler
    */
   public function tryHoldNoteVibration(holdNoteEnded:Bool = false):Void
   {
-    if (noteStatuses == null || !HapticUtil.hapticsAvailable) return;
+    if (noteStatuses == null || !HapticUtil.hapticsAvailable || !Preferences.hapticsHoldNotes) return;
 
     var stackingAmplitude:Float = 0;
 

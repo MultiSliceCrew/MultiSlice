@@ -1672,6 +1672,14 @@ typedef SaveDataOptions =
    */
   var hapticsIntensityMultiplier:Float;
 
+  var ?hapticsFeel:String;
+
+  var ?hapticsHoldNotes:Bool;
+
+  var ?hapticsOnMiss:Bool;
+
+  var ?hapticsOpponent:Bool;
+
   /**
    * Controls scheme for the hitbox.
    * @default `Arrows`

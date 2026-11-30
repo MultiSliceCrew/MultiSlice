@@ -3249,6 +3249,7 @@ class PlayState extends MusicBeatSubState
         // Command the opponent to hit the note on time.
         // NOTE: This is what handles the strumline and cleaning up the note itself!
         opponentStrumline.hitNote(note);
+        if (Preferences.hapticsOpponent) funkin.util.HapticUtil.gameplay(0.01, 0.25, 0.8);
 
         if (note.holdNoteSprite != null)
         {
@@ -3666,6 +3667,7 @@ class PlayState extends MusicBeatSubState
     }
 
     applyScore(Scoring.getMissScore(), 'miss', healthChange, true);
+    if (Preferences.hapticsOnMiss) funkin.util.HapticUtil.gameplay(0.06, 0.6, 0.3);
 
     if (playSound)
     {

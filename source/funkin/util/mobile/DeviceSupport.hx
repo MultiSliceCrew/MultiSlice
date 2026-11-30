@@ -85,7 +85,7 @@ class DeviceSupport
 
   public static function haptic(kind:UIHaptic):Void
   {
-    if (Preferences.hapticsMode != funkin.util.HapticUtil.HapticsMode.ALL) return;
+    if (!funkin.util.HapticUtil.allowed(false)) return;
     #if android
     try
     {
@@ -107,7 +107,7 @@ class DeviceSupport
       case CONFIRM: 0.02;
       default: 0.01;
     };
-    funkin.util.HapticUtil.vibrate(0, duration, 0.4, 0.5, [funkin.util.HapticUtil.HapticsMode.ALL]);
+    funkin.util.HapticUtil.vibrate(0, duration, 0.4, 0.5, [funkin.util.HapticUtil.HapticsMode.ALL, funkin.util.HapticUtil.HapticsMode.MENUS_ONLY]);
     #end
   }
 

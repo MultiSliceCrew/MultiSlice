@@ -332,6 +332,8 @@ class Preferences
         HapticsMode.NONE;
       case 'Notes Only':
         HapticsMode.NOTES_ONLY;
+      case 'Menus Only':
+        HapticsMode.MENUS_ONLY;
       default:
         HapticsMode.ALL;
     };
@@ -347,6 +349,8 @@ class Preferences
         string = 'None';
       case HapticsMode.NOTES_ONLY:
         string = 'Notes Only';
+      case HapticsMode.MENUS_ONLY:
+        string = 'Menus Only';
       default:
         string = 'All';
     };
@@ -372,6 +376,62 @@ class Preferences
   {
     var save:Save = Save.instance;
     save.options.hapticsIntensityMultiplier = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var hapticsFeel(get, set):String;
+
+  static function get_hapticsFeel():String
+  {
+    return Save?.instance?.options?.hapticsFeel ?? 'Normal';
+  }
+
+  static function set_hapticsFeel(value:String):String
+  {
+    Save.instance.options.hapticsFeel = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var hapticsHoldNotes(get, set):Bool;
+
+  static function get_hapticsHoldNotes():Bool
+  {
+    return Save?.instance?.options?.hapticsHoldNotes ?? true;
+  }
+
+  static function set_hapticsHoldNotes(value:Bool):Bool
+  {
+    Save.instance.options.hapticsHoldNotes = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var hapticsOnMiss(get, set):Bool;
+
+  static function get_hapticsOnMiss():Bool
+  {
+    return Save?.instance?.options?.hapticsOnMiss ?? false;
+  }
+
+  static function set_hapticsOnMiss(value:Bool):Bool
+  {
+    Save.instance.options.hapticsOnMiss = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var hapticsOpponent(get, set):Bool;
+
+  static function get_hapticsOpponent():Bool
+  {
+    return Save?.instance?.options?.hapticsOpponent ?? false;
+  }
+
+  static function set_hapticsOpponent(value:Bool):Bool
+  {
+    Save.instance.options.hapticsOpponent = value;
     Save.system.flush();
     return value;
   }
