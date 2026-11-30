@@ -209,6 +209,7 @@ class ModchartTimelineView extends FlxSpriteGroup
       if (event == selected) fill(start - 2, top - 2, width + 4, height + 4, COLOR_SELECTED);
       fill(start, top, width, height, color);
       fill(start, top, 3, height, color.getLightened(0.5));
+      drawEaseCurve(event.ease, start, top, width, height, color.getDarkened(0.45));
       drawLaneIcon(event.lane, start + 5, top + (height - ICON_SIZE) / 2, width - 6);
     }
 
@@ -239,6 +240,21 @@ class ModchartTimelineView extends FlxSpriteGroup
       case 'opponent': 0xFFEF5350;
       case 'both': 0xFFAB47BC;
       default: 0xFF4FC3F7;
+    }
+  }
+
+  function drawEaseCurve(ease:String, left:Float, top:Float, width:Float, height:Float, color:FlxColor):Void
+  {
+    if (width < 24 || ease == 'instant') return;
+    final func = funkin.play.modchart.ModchartEase.get(ease);
+    final inner:Float = height - 4;
+    final step:Float = 2;
+    var px:Float = 0;
+    while (px <= width)
+    {
+      final eased:Float = Math.max(-0.2, Math.min(1.2, func(px / width)));
+      fill(left + px, top + 2 + inner * (1 - eased), step, 2, color);
+      px += step;
     }
   }
 

@@ -64,6 +64,8 @@ class ModchartEditorState extends UIState
     {text: 'Off', value: 0}
   ];
 
+  static final RATES:Array<Float> = [0.25, 0.5, 0.75, 1, 1.25, 1.5];
+
   static final PRESETS:Array<String> = [
     'Drunk Wave', 'Tipsy Groove', 'Tornado', 'Wavy Path', 'Zig Zag', 'Beat Bounce', 'Spin Receptors', 'Strumline Spin', 'Dizzy Notes', 'Swap Sides',
     'Flip Lanes', 'Invert Lanes', 'Reverse Scroll', 'Hide Notes', 'Hidden + Sudden', 'Speed Up', 'Big Notes', 'Fade Out Lanes', 'Reset All'
@@ -136,6 +138,18 @@ class ModchartEditorState extends UIState
   var draggingSlider:Bool = false;
 
   var lastSavedName:String = 'modchart';
+
+  var loadedVariation:String = Constants.DEFAULT_VARIATION;
+
+  var loadedDifficulty:String = Constants.DEFAULT_DIFFICULTY;
+
+  var playbackRate:Float = 1;
+
+  var rateDropDown:DropDown;
+
+  var botplayCheck:haxe.ui.components.CheckBox;
+
+  var testing:Bool = false;
 
   var songDropDown:DropDown;
 
@@ -303,6 +317,21 @@ class ModchartEditorState extends UIState
     playback.addComponent(makeButton('+1 Beat', () -> seekBeats(1)));
     panel.addComponent(playback);
 
+    final rateRow:HBox = makeRow();
+    rateRow.addComponent(makeLabel('Rate'));
+    rateDropDown = makeDropDown([for (rate in RATES) {id: rate, text: '${rate}x'}]);
+    rateDropDown.percentWidth = null;
+    rateDropDown.width = 90;
+    selectById(rateDropDown, 1.0);
+    rateDropDown.onChange = function(_):Void
+    {
+      if (rateDropDown.selectedItem != null) setPlaybackRate(rateDropDown.selectedItem.id);
+    };
+    rateRow.addComponent(rateDropDown);
+    rateRow.addComponent(makeButton('-1 Bar', () -> seekBeats(-4)));
+    rateRow.addComponent(makeButton('+1 Bar', () -> seekBeats(4)));
+    panel.addComponent(rateRow);
+
     timeLabel = makeLabel('');
     panel.addComponent(timeLabel);
 
@@ -345,6 +374,16 @@ class ModchartEditorState extends UIState
     };
     viewRow.addComponent(zoomStepper);
     panel.addComponent(viewRow);
+
+    panel.addComponent(makeTitle('Test'));
+    final testRow:HBox = makeRow();
+    testRow.addComponent(makeButton('Test in Game', testInGame));
+    botplayCheck = new haxe.ui.components.CheckBox();
+    botplayCheck.text = 'Botplay';
+    botplayCheck.selected = true;
+    testRow.addComponent(botplayCheck);
+    panel.addComponent(testRow);
+    panel.addComponent(makeLabel('Starts the loaded song at the playhead with this modchart.'));
 
     panel.addComponent(makeTitle('Quick Presets'));
     presetDropDown = makeDropDown([for (preset in PRESETS) {id: preset, text: preset}]);
@@ -495,7 +534,11 @@ class ModchartEditorState extends UIState
       {text: 'Duplicate Event', action: duplicateEvent},
       {text: 'Delete Event', shortcut: 'Delete', action: deleteEvent},
       null,
-      {text: 'Add Event at Playhead', action: addEvent}
+      {text: 'Add Event at Playhead', action: addEvent},
+      null,
+      {text: 'Shift Later Events +1 Beat', action: () -> shiftEventsAfterPlayhead(1)},
+      {text: 'Shift Later Events -1 Beat', action: () -> shiftEventsAfterPlayhead(-1)},
+      {text: 'Delete Events of This Modifier', action: deleteModifierRow}
     ]));
 
     bar.addComponent(makeMenu('Playback', [
@@ -508,7 +551,11 @@ class ModchartEditorState extends UIState
       {text: 'Forward 1 Bar', action: () -> seekBeats(4)},
       null,
       {text: 'Go to Selected Event', action: goToSelectedEvent},
-      {text: 'Go to Start', action: () -> seekToMs(0)}
+      {text: 'Go to Start', action: () -> seekToMs(0)},
+      {text: 'Previous Event', shortcut: 'Up', action: () -> jumpToEvent(-1)},
+      {text: 'Next Event', shortcut: 'Down', action: () -> jumpToEvent(1)},
+      null,
+      {text: 'Test in Game', shortcut: 'Enter', action: testInGame}
     ]));
 
     bar.addComponent(makeMenu('View', [
@@ -534,7 +581,7 @@ class ModchartEditorState extends UIState
     bar.addComponent(makeMenu('Help', [
       {
         text: 'Controls',
-        action: () -> setStatus('Timeline: tap an event to select it, drag it to move it, tap empty space to seek. Space plays, Left/Right moves, Ctrl+Z/Y undo/redo, Ctrl+C/V copy/paste, Delete removes.')
+        action: () -> setStatus('Timeline: tap an event to select it, drag it to move it, tap empty space to seek, Ctrl+wheel zooms. Space plays, Left/Right moves, Up/Down jumps between events, Enter tests in game, Ctrl+Z/Y undo/redo, Ctrl+C/V copy/paste, Delete removes.')
       }
     ]));
   }
@@ -711,6 +758,8 @@ class ModchartEditorState extends UIState
 
     song = selection.song;
     chart = difficulty;
+    loadedVariation = selection.variation;
+    loadedDifficulty = selection.difficulty;
     lastSavedName = '${song.id}${ModchartData.FILE_SUFFIX}' + (selection.variation == Constants.DEFAULT_VARIATION ? '' : '-${selection.variation}');
 
     conductor.forceBPM(null);
@@ -723,6 +772,7 @@ class ModchartEditorState extends UIState
       difficulty.cacheInst();
       difficulty.playInst();
       FlxG.sound.music?.pause();
+      applyMusicRate();
     }
     catch (e:Dynamic)
     {
@@ -871,6 +921,177 @@ class ModchartEditorState extends UIState
     {
       FlxG.sound.music.time = songTime;
       FlxG.sound.music.play(false, songTime);
+      applyMusicRate();
+    }
+  }
+
+  function setPlaybackRate(rate:Float):Void
+  {
+    playbackRate = Math.max(0.05, rate);
+    applyMusicRate();
+    setStatus('Playback rate ${playbackRate}x.');
+  }
+
+  function applyMusicRate():Void
+  {
+    #if FLX_PITCH
+    if (FlxG.sound.music != null && chart != null) FlxG.sound.music.pitch = playbackRate;
+    #end
+  }
+
+  function jumpToEvent(direction:Int):Void
+  {
+    if (data.events.length == 0) return;
+    final current:Float = conductor.currentBeatTime;
+    var target:Null<ModchartEventData> = null;
+    if (direction > 0)
+    {
+      for (event in data.events)
+      {
+        if (event.beat > current + 0.001)
+        {
+          target = event;
+          break;
+        }
+      }
+    }
+    else
+    {
+      var i:Int = data.events.length - 1;
+      while (i >= 0)
+      {
+        if (data.events[i].beat < current - 0.001)
+        {
+          target = data.events[i];
+          break;
+        }
+        i--;
+      }
+    }
+    if (target == null) return;
+    if (playing) pausePlayback();
+    selectEvent(data.events.indexOf(target));
+    seekToBeat(target.beat);
+  }
+
+  function shiftEventsAfterPlayhead(beats:Float):Void
+  {
+    final from:Float = conductor.currentBeatTime - 0.001;
+    final moved:Array<ModchartEventData> = [for (event in data.events) if (event.beat >= from) event];
+    if (moved.length == 0)
+    {
+      setStatus('No events after the playhead.');
+      return;
+    }
+    pushUndo(true);
+    for (event in moved) event.beat = Math.max(0, event.beat + beats);
+    commitEvents(getSelectedEvent());
+    setStatus('Shifted ${moved.length} events by ${beats > 0 ? '+' : ''}$beats beat.');
+  }
+
+  function deleteModifierRow():Void
+  {
+    final event:Null<ModchartEventData> = getSelectedEvent();
+    if (event == null) return;
+    final modifier:String = event.modifier;
+    final removed:Array<ModchartEventData> = [for (entry in data.events) if (entry.modifier == modifier) entry];
+    pushUndo(true);
+    for (entry in removed) data.events.remove(entry);
+    commitEvents();
+    selectEvent(Std.int(Math.min(selectedEventIndex, data.events.length - 1)));
+    setStatus('Deleted ${removed.length} "$modifier" events.');
+  }
+
+  function testInGame():Void
+  {
+    if (testing) return;
+    final testSong:Null<Song> = song;
+    if (testSong == null || chart == null)
+    {
+      setStatus('Load a song first to test the modchart in game.');
+      return;
+    }
+    pausePlayback();
+    closeOpenDropdowns();
+    FlxG.sound.music?.stop();
+
+    ModchartData.playtestData = ModchartData.parse(ModchartData.serialize(data, false));
+    funkin.play.PlayStatePlaylist.reset();
+    funkin.play.GameOverSubState.reset();
+    funkin.play.PauseSubState.reset();
+
+    testing = true;
+    subStateClosed.remove(onTestClosed);
+    subStateClosed.add(onTestClosed);
+
+    camUI.kill();
+    camPreview.kill();
+    FlxG.cameras.remove(camUI, false);
+    FlxG.cameras.remove(camPreview, false);
+    FlxG.cameras.reset(new FunkinCamera('modchartTest'));
+    persistentUpdate = false;
+    persistentDraw = false;
+    Cursor.hide();
+
+    Transition.openPlayState({
+      targetSong: testSong,
+      targetDifficulty: loadedDifficulty,
+      targetVariation: loadedVariation,
+      practiceMode: true,
+      botPlayMode: botplayCheck.selected,
+      startTimestamp: songTime,
+      playbackRate: playbackRate
+    }, {
+      transition: Throbber,
+      shouldStopMusic: true
+    }, true);
+  }
+
+  function onTestClosed(closed:flixel.FlxSubState):Void
+  {
+    if (closed != null && (funkin.util.FlxStateUtil.isTransition(closed) || funkin.util.FlxStateUtil.isLoadingState(closed))) return;
+    subStateClosed.remove(onTestClosed);
+    testing = false;
+    ModchartData.playtestData = null;
+    FlxG.sound.music?.stop();
+
+    camPreview.revive();
+    camUI.revive();
+    FlxG.cameras.reset(camPreview);
+    FlxG.cameras.add(camUI, false);
+    FlxG.cameras.setDefaultDrawTarget(camPreview, true);
+    fitPreviewCamera();
+    if (!members.contains(root)) add(root);
+    persistentUpdate = true;
+    persistentDraw = true;
+    Cursor.show();
+
+    if (chart != null)
+    {
+      try
+      {
+        chart.cacheInst();
+        chart.playInst();
+        FlxG.sound.music?.pause();
+        applyMusicRate();
+      }
+      catch (e:Dynamic) {}
+    }
+    seekToMs(songTime);
+    setStatus('Back from the test.');
+  }
+
+  function closeOpenDropdowns():Void
+  {
+    for (component in haxe.ui.core.Screen.instance.rootComponents.copy())
+    {
+      if (component is Menu)
+      {
+        if (cast(component, Menu).menuBar != null) component.dispatch(new UIEvent(UIEvent.CLOSE));
+        else
+          haxe.ui.core.Screen.instance.removeComponent(component, false);
+      }
+      for (dropDown in component.findComponents(null, DropDown, -1)) dropDown.hideDropDown();
     }
   }
 
@@ -910,6 +1131,11 @@ class ModchartEditorState extends UIState
 
   override public function update(elapsed:Float):Void
   {
+    if (testing)
+    {
+      super.update(elapsed);
+      return;
+    }
     Main.reserveTopArea(MENU_HEIGHT);
     if (playing)
     {
@@ -919,7 +1145,7 @@ class ModchartEditorState extends UIState
       }
       else
       {
-        songTime += elapsed * 1000;
+        songTime += elapsed * 1000 * playbackRate;
       }
       if (songTime >= songLength)
       {
@@ -957,7 +1183,9 @@ class ModchartEditorState extends UIState
     #if FLX_MOUSE
     if (FlxG.mouse.wheel != 0 && timelineView.containsPoint(px, py))
     {
-      timelineView.rowScroll -= FlxG.mouse.wheel > 0 ? 1 : -1;
+      if (FlxG.keys.pressed.CONTROL) setTimelineZoom(timelineView.beatsVisible * (FlxG.mouse.wheel > 0 ? 0.5 : 2));
+      else
+        timelineView.rowScroll -= FlxG.mouse.wheel > 0 ? 1 : -1;
     }
     #end
 
@@ -1303,6 +1531,9 @@ class ModchartEditorState extends UIState
     if (FlxG.keys.justPressed.SPACE) togglePlayback();
     if (FlxG.keys.justPressed.LEFT) seekBeats(-1);
     if (FlxG.keys.justPressed.RIGHT) seekBeats(1);
+    if (FlxG.keys.justPressed.UP) jumpToEvent(-1);
+    if (FlxG.keys.justPressed.DOWN) jumpToEvent(1);
+    if (FlxG.keys.justPressed.ENTER) testInGame();
     if (FlxG.keys.justPressed.ESCAPE) exitEditor();
     #if android
     if (FlxG.android.justReleased.BACK) exitEditor();

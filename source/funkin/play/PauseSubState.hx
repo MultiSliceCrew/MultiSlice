@@ -985,6 +985,15 @@ class PauseSubState extends MusicBeatSubState
         currentMenuEntries = PAUSE_MENU_ENTRIES_STANDARD.clone();
       case PauseMode.Charting:
         currentMenuEntries = PAUSE_MENU_ENTRIES_CHARTING.clone();
+        #if FEATURE_HAXEUI
+        if (PlayState.instance != null && Std.isOfType(@:privateAccess PlayState.instance._parentState, funkin.ui.debug.modchart.ModchartEditorState))
+        {
+          currentMenuEntries = [
+            for (entry in currentMenuEntries)
+              entry.text == 'Return to Chart Editor' ? {text: 'Return to Modchart Editor', callback: entry.callback} : entry
+          ];
+        }
+        #end
       case PauseMode.Difficulty:
         // Prepend the difficulties.
         var entries:Array<PauseMenuEntry> = [];

@@ -494,7 +494,8 @@ class PlayState extends MusicBeatSubState
   function get_isChartingMode():Bool
   {
     #if FEATURE_CHART_EDITOR
-    return this._parentState != null && Std.isOfType(this._parentState, ChartEditorState);
+    return this._parentState != null
+      && (Std.isOfType(this._parentState, ChartEditorState) #if FEATURE_HAXEUI || Std.isOfType(this._parentState, funkin.ui.debug.modchart.ModchartEditorState) #end);
     #else
     return false;
     #end
@@ -2644,6 +2645,14 @@ class PlayState extends MusicBeatSubState
   function initModchart():Void
   {
     modchart = null;
+    #if FEATURE_HAXEUI
+    final testData:Null<ModchartFileData> = ModchartData.playtestData;
+    if (testData != null && isSubState && Std.isOfType(this._parentState, funkin.ui.debug.modchart.ModchartEditorState))
+    {
+      modchart = new ModchartManager(testData, opponentStrumline, playerStrumline);
+      return;
+    }
+    #end
     if (!Preferences.modcharts || currentSong == null) return;
     final data = ModchartData.load(currentSong.id, currentVariation);
     if (data == null || data.events.length == 0) return;

@@ -24,6 +24,8 @@ class ModchartData
 
   public static final FILE_SUFFIX:String = '-modchart';
 
+  public static var playtestData:Null<ModchartFileData> = null;
+
   public static final TARGETS:Array<String> = ['player', 'opponent', 'both'];
 
   public static final MODIFIERS:Array<String> = [
