@@ -27,7 +27,7 @@
     {
       "name": "android-manager",
       "type": "git",
-      "ref": "5986cd6e747e8f9052e55b38adf92eb8cafd8e88",
+      "ref": "11d282369b6a1562ff15030ea3fa58971a29f01d",
       "url": "https://github.com/MultiSliceCrew/android-manager"
     },
     {
@@ -190,7 +190,7 @@
     {
       "name": "hxp",
       "type": "git",
-      "ref": "f497157e6d9e53e11ca34da642be2728638bdfa2",
+      "ref": "768f1ad94641e7ba6defaf4a66a65ed0812ab94b",
       "url": "https://github.com/MultiSliceCrew/hxp"
     },
     {
