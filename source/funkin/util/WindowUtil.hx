@@ -110,6 +110,17 @@ class WindowUtil
       windowExit.dispatch(exitCode);
     });
 
+    #if mobile
+    lime.system.Lifecycle.onBackground.add(function():Void
+    {
+      try
+      {
+        funkin.save.Save.system?.flush();
+      }
+      catch (_:Dynamic) {}
+    });
+    #end
+
     #if (desktop || html5)
     openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_DOWN, (e:openfl.events.KeyboardEvent) ->
     {
