@@ -64,6 +64,7 @@ class StrumlineNote extends FunkinSprite
     this.direction = direction;
 
     setup(noteStyle);
+    this.shader = NoteColors.shaderFor(direction);
 
     this.animation.onFrameChange.add(onAnimationFrame);
     this.animation.onFinish.add(onAnimationFinished);

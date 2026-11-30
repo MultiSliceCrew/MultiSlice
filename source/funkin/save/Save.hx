@@ -1690,6 +1690,8 @@ typedef SaveDataOptions =
 
   var ?botplayMode:Bool;
 
+  var ?noteColors:Array<Int>;
+
   /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.
    * @default `Off`

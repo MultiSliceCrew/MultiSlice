@@ -103,6 +103,7 @@ class NoteSprite extends FunkinSprite
     playNoteAnimation(value);
 
     this.direction = value;
+    if (NoteColors.isNoteColorShader(this.shader)) this.shader = NoteColors.shaderFor(value);
     return this.direction;
   }
 
@@ -249,6 +250,12 @@ class NoteSprite extends FunkinSprite
 
   public function desaturate():Void
   {
+    final colorShader:Null<NoteColors.NoteColorShader> = NoteColors.desaturatedShaderFor(this.direction);
+    if (colorShader != null)
+    {
+      this.shader = colorShader;
+      return;
+    }
     this.hsvShader.saturation = 0.2;
     this.shader = this.hsvShader;
   }

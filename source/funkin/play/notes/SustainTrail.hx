@@ -554,7 +554,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
         getScreenPosition(_point, camera).subtract(offset);
       }
 
-      camera.drawTriangles(graphic, vertices, indices, uvtData, vertexColors, _point, blend, true, antialiasing, colorTransform, shader);
+      camera.drawTriangles(graphic, vertices, indices, uvtData, vertexColors, _point, blend, true, antialiasing, colorTransform, shader ?? NoteColors.shaderFor(noteDirection));
     }
 
     #if FLX_DEBUG

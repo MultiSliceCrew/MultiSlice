@@ -50,6 +50,7 @@ class NoteSplash extends funkin.graphics.FunkinSprite
 
     // splashUP0, splashUP1, splashRIGHT0, etc.
     // the animations are processed via `NoteStyle.fetchSplashAnimationData()` in this format
+    if (NoteColors.isNoteColorShader(this.shader)) this.shader = NoteColors.shaderFor(direction);
     this.playAnimation('splash${direction.nameUpper}${variant}');
 
     if (animation.curAnim == null) return;

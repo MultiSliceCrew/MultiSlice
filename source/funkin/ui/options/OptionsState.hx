@@ -76,6 +76,7 @@ class OptionsState extends MusicBeatState
     #if mobile
     var mobileOptions:MobileOptionsMenu = optionsCodex.addPage(MobileOptions, new MobileOptionsMenu());
     #end
+    var noteColors:NoteColorsMenu = optionsCodex.addPage(Colors, new NoteColorsMenu());
     var preferences:PreferencesMenu = optionsCodex.addPage(Preferences, new PreferencesMenu());
     var gameplay:GameplayMenu = optionsCodex.addPage(Gameplay, new GameplayMenu());
     var modOptions:Null<ModOptionsMenu> = ModOptionsMenu.hasOptions() ? optionsCodex.addPage(ModOptions, new ModOptionsMenu()) : null;
@@ -94,6 +95,7 @@ class OptionsState extends MusicBeatState
       controls.onExit.add(exitControls);
       preferences.onExit.add(optionsCodex.switchPage.bind(Options));
       gameplay.onExit.add(optionsCodex.switchPage.bind(Options));
+      noteColors.onExit.add(optionsCodex.switchPage.bind(Options));
       if (modOptions != null) modOptions.onExit.add(optionsCodex.switchPage.bind(Options));
       #if mobile
       mobileOptions.onExit.add(optionsCodex.switchPage.bind(Options));
@@ -279,6 +281,7 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     #if mobile
     createItem('MOBILE OPTIONS', function() codex.switchPage(MobileOptions));
     #end
+    createItem('NOTE COLORS', function() codex.switchPage(Colors));
     createItem('PREFERENCES', function() codex.switchPage(Preferences));
     createItem('GAMEPLAY', function() codex.switchPage(Gameplay));
     if (ModOptionsMenu.hasOptions()) createItem('MOD OPTIONS', function() codex.switchPage(ModOptions));
