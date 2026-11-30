@@ -1336,7 +1336,7 @@ class Save implements ConsoleClass implements ISerializable
     }
   }
 
-  public static function saveGameToFile(?onSave:String->Void, ?onCancel:Void->Void):Void
+  public static function saveGameToFile(?onSave:String->Void, ?onCancel:Void->Void, chooseFolder:Bool = false):Void
   {
     if (_instance == null)
     {
@@ -1344,7 +1344,11 @@ class Save implements ConsoleClass implements ISerializable
       return;
     }
     final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(_instance.exportMultiSliceSave());
+    #if android
+    funkin.external.android.FileDialogUtil.saveBytesIntoFolder(MULTISLICE_SAVE_FILE, bytes, onSave, onCancel, chooseFolder);
+    #else
     FileUtil.saveFile('Save Game', bytes, [FileUtil.FILE_FILTER_MULTISLICE_SAVE], onSave, onCancel, MULTISLICE_SAVE_FILE);
+    #end
   }
 
   public static function loadGameFromFile(onLoad:Void->Void, onError:String->Void, ?onCancel:Void->Void):Void

@@ -27,6 +27,9 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
     practiceItem = createItem(practiceLabel(), togglePracticeMode, true);
     botplayItem = createItem(botplayLabel(), toggleBotplayMode, true);
     createItem('SAVE GAME', saveGame);
+    #if android
+    createItem('SAVE FOLDER', changeSaveFolder);
+    #end
     createItem('LOAD GAME', loadGame);
     createItem('EXIT', exit);
   }
@@ -73,6 +76,16 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
 
   function saveGame():Void
   {
+    writeSave(false);
+  }
+
+  function changeSaveFolder():Void
+  {
+    writeSave(true);
+  }
+
+  function writeSave(chooseFolder:Bool):Void
+  {
     if (busy) return;
     busy = true;
     Save.saveGameToFile(function(path:String):Void
@@ -82,7 +95,7 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
     }, function():Void
     {
       busy = false;
-    });
+    }, chooseFolder);
   }
 
   function loadGame():Void

@@ -23,8 +23,10 @@ public class FileDialogExtension extends Extension
   private static final int REQUEST_SAVE_FILE = 0x4601;
   private static final int REQUEST_OPEN_FILE = 0x4602;
   private static final int REQUEST_SAVE_FOLDER = 0x4603;
+  private static final int REQUEST_SAVE_INTO_FOLDER = 0x4604;
 
   private static String pendingSourcePath = null;
+  private static String pendingFileName = null;
 
   public static void saveFile(String sourcePath, String fileName, String mimeType)
   {
@@ -44,6 +46,78 @@ public class FileDialogExtension extends Extension
     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
     intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
     start(intent, REQUEST_SAVE_FOLDER, "onFileSaveCancelled");
+  }
+
+  public static void saveFileIntoFolder(String sourcePath, String fileName)
+  {
+    pendingSourcePath = sourcePath;
+    pendingFileName = fileName;
+
+    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+    intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    start(intent, REQUEST_SAVE_INTO_FOLDER, "onFileSaveCancelled");
+  }
+
+  public static String writeToFolder(String sourcePath, String fileName, String treeUriString)
+  {
+    if (sourcePath == null || fileName == null || treeUriString == null || treeUriString.isEmpty()) return null;
+
+    try
+    {
+      ContentResolver resolver = mainContext.getContentResolver();
+      Uri tree = Uri.parse(treeUriString);
+      String treeId = DocumentsContract.getTreeDocumentId(tree);
+      Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId);
+      File source = new File(sourcePath);
+
+      Uri existing = findChild(resolver, tree, treeId, fileName);
+      if (existing != null)
+      {
+        try
+        {
+          copyFileToUri(source, existing);
+          return existing.toString();
+        }
+        catch (Exception e)
+        {
+          try
+          {
+            DocumentsContract.deleteDocument(resolver, existing);
+          }
+          catch (Exception ignored)
+          {
+          }
+        }
+      }
+
+      Uri created = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", fileName);
+      if (created == null) return null;
+      copyFileToUri(source, created);
+      return created.toString();
+    }
+    catch (Exception e)
+    {
+      Log.e("FileDialogExtension", "Could not write into the folder", e);
+      return null;
+    }
+  }
+
+  private static Uri findChild(ContentResolver resolver, Uri tree, String treeId, String name)
+  {
+    Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId);
+    String[] columns = new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+    try (Cursor cursor = resolver.query(children, columns, null, null, null))
+    {
+      while (cursor != null && cursor.moveToNext())
+      {
+        if (name.equals(cursor.getString(1))) return DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
+      }
+    }
+    catch (Exception e)
+    {
+      Log.e("FileDialogExtension", "Could not list the folder", e);
+    }
+    return null;
   }
 
   public static void openFile(String mimeType)
@@ -91,11 +165,13 @@ public class FileDialogExtension extends Extension
   @Override
   public boolean onActivityResult(int requestCode, int resultCode, Intent data)
   {
-    if (requestCode != REQUEST_SAVE_FILE && requestCode != REQUEST_OPEN_FILE && requestCode != REQUEST_SAVE_FOLDER) return true;
+    if (requestCode != REQUEST_SAVE_FILE && requestCode != REQUEST_OPEN_FILE && requestCode != REQUEST_SAVE_FOLDER && requestCode != REQUEST_SAVE_INTO_FOLDER) return true;
 
     final Uri uri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
     final String sourcePath = pendingSourcePath;
+    final String fileName = pendingFileName;
     pendingSourcePath = null;
+    pendingFileName = null;
 
     switch (requestCode)
     {
@@ -114,6 +190,29 @@ public class FileDialogExtension extends Extension
         {
           Log.e("FileDialogExtension", "Could not save the file", e);
           CallbackUtil.callMethod("onFileSaveFailed", String.valueOf(e.getMessage()));
+        }
+        break;
+
+      case REQUEST_SAVE_INTO_FOLDER:
+        if (uri == null || sourcePath == null || fileName == null)
+        {
+          CallbackUtil.callMethod("onFileSaveCancelled");
+          break;
+        }
+        try
+        {
+          mainContext.getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        }
+        catch (Exception ignored)
+        {
+        }
+        if (writeToFolder(sourcePath, fileName, uri.toString()) != null)
+        {
+          CallbackUtil.callMethod("onFileSaved", uri.toString());
+        }
+        else
+        {
+          CallbackUtil.callMethod("onFileSaveFailed", "Could not write " + fileName);
         }
         break;
 

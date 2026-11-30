@@ -37,6 +37,82 @@ class FileDialogUtil
     saveFileJNI(source, Path.withoutDirectory(fileName), mimeType ?? 'application/octet-stream');
   }
 
+  public static function saveBytesIntoFolder(fileName:String, data:Bytes, ?onSave:String->Void, ?onCancel:Void->Void, pickFolder:Bool = false):Void
+  {
+    init();
+
+    final name:String = Path.withoutDirectory(fileName);
+    final source:String = Path.join([tempFolder('save'), name]);
+    File.saveBytes(source, data);
+
+    final folder:Null<String> = pickFolder ? null : rememberedFolder();
+    if (folder != null)
+    {
+      final writeJNI:Null<Dynamic> = JNIUtil.createStaticMethod(CLASS_NAME, 'writeToFolder', '(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;');
+      final written:Null<String> = writeJNI != null ? writeJNI(source, name, folder) : null;
+      if (written != null)
+      {
+        if (onSave != null) onSave(written);
+        return;
+      }
+    }
+
+    pendingSave = function(treeUri:String):Void
+    {
+      rememberFolder(treeUri);
+      if (onSave != null) onSave(treeUri);
+    };
+    pendingSaveCancel = onCancel;
+
+    final pickJNI:Null<Dynamic> = JNIUtil.createStaticMethod(CLASS_NAME, 'saveFileIntoFolder', '(Ljava/lang/String;Ljava/lang/String;)V');
+    if (pickJNI == null)
+    {
+      finishSave(null);
+      return;
+    }
+    pickJNI(source, name);
+  }
+
+  public static function forgetFolder():Void
+  {
+    try
+    {
+      final file:String = folderMemoryPath();
+      if (FileSystem.exists(file)) FileSystem.deleteFile(file);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  static function rememberedFolder():Null<String>
+  {
+    try
+    {
+      final file:String = folderMemoryPath();
+      if (!FileSystem.exists(file)) return null;
+      final value:String = StringTools.trim(File.getContent(file));
+      return value.length > 0 ? value : null;
+    }
+    catch (_:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static function rememberFolder(treeUri:String):Void
+  {
+    try
+    {
+      File.saveContent(folderMemoryPath(), treeUri);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  static function folderMemoryPath():String
+  {
+    final root:String = androidmanager.content.Context.getFilesDir() ?? Sys.getCwd();
+    return Path.join([root, 'save-folder.txt']);
+  }
+
   public static function saveEntries(entries:Array<Entry>, ?onSave:String->Void, ?onCancel:Void->Void):Void
   {
     init();
