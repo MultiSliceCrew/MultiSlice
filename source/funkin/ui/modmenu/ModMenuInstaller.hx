@@ -398,6 +398,8 @@ class ModMenuInstaller
     else
     {
       popup.showResult(name, 'Installed!');
+      funkin.util.mobile.DeviceSupport.toast('$name installed');
+      funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
     }
 
     archiveInstallErrors = [];

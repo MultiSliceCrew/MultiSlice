@@ -71,6 +71,7 @@ class LoadingState extends MusicBeatSubState
 
   override public function create():Void
   {
+    funkin.util.mobile.DeviceSupport.setLoading(true);
     previousPersistentUpdate = FlxG.state.persistentUpdate;
     previousPersistentDraw = FlxG.state.persistentDraw;
 
@@ -132,6 +133,7 @@ class LoadingState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    funkin.util.mobile.DeviceSupport.setLoading(false);
     if (!completionStarted && !transitionCancelled)
     {
       transitionCancelled = true;

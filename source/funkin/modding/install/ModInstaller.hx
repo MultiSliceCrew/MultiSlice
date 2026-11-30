@@ -246,8 +246,19 @@ class ModInstaller
    * @param onSuccess Called with the path of the downloaded archive, which the caller owns.
    * @param onError Called with a human readable reason.
    */
-  public static function download(mod:OneClickMod, onProgress:Int->Int->Void, onSuccess:String->Void, onError:String->Void):Void
+  public static function download(mod:OneClickMod, onProgress:Int->Int->Void, onFinished:String->Void, onFailed:String->Void):Void
   {
+    funkin.util.mobile.DeviceSupport.keepScreenOn('mod-download', true);
+    final onSuccess = (path:String) ->
+    {
+      funkin.util.mobile.DeviceSupport.keepScreenOn('mod-download', false);
+      onFinished(path);
+    };
+    final onError = (reason:String) ->
+    {
+      funkin.util.mobile.DeviceSupport.keepScreenOn('mod-download', false);
+      onFailed(reason);
+    };
     if (!isHostAllowed(mod.downloadUrl))
     {
       onError('The download link points somewhere we don\'t trust.');
