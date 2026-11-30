@@ -311,7 +311,7 @@ class InitState extends FlxState
   {
     if (FlxG.sound.muted || FlxG.sound.volume == 0 || FlxG.autoPause) return;
     _lastFocusVolume = FlxG.sound.volume;
-    FlxG.sound.volume *= Constants.LOST_FOCUS_VOLUME_MULTIPLIER;
+    funkin.util.plugins.VolumePlugin.setGlobalVolume(FlxG.sound.volume * Constants.LOST_FOCUS_VOLUME_MULTIPLIER);
   }
   #end
 
@@ -332,7 +332,7 @@ class InitState extends FlxState
 
     #if FEATURE_LOST_FOCUS_VOLUME
     if (FlxG.sound.muted || FlxG.sound.volume == 0 || FlxG.autoPause) return;
-    if (_lastFocusVolume != null) FlxG.sound.volume = _lastFocusVolume;
+    if (_lastFocusVolume != null) funkin.util.plugins.VolumePlugin.setGlobalVolume(_lastFocusVolume);
     #end
   }
 
