@@ -47,6 +47,8 @@ class PsychModConverter
     {
       if (mount.isFile(MARKER_FILE)) ModIdClaims.registerMarker(mount.id, mount.getContent(MARKER_FILE));
     }
+    final rootStorage:DirectoryStorage = new DirectoryStorage(modRoot);
+    if (rootStorage.isFile(MARKER_FILE)) ModIdClaims.registerMarker(funkin.modding.RootMod.DIR, rootStorage.getContent(MARKER_FILE));
   }
 
   public static function convertAll(modRoot:String):Void
@@ -60,6 +62,7 @@ class PsychModConverter
       convertSafely(entry, new DirectoryStorage(dir));
     }
     for (mount in ArchiveMods.mounts) convertSafely(mount.id, mount);
+    if (funkin.modding.RootMod.hasContent(modRoot)) convertSafely(funkin.modding.RootMod.DIR, new DirectoryStorage(modRoot));
   }
 
   static function convertSafely(id:String, storage:ModStorage):Void

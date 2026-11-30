@@ -1009,9 +1009,31 @@ class PolymodHandler
       return [];
     }
     trace('Found ${modMetadata.length} mods when scanning.');
+    #if sys
+    enableGlobalModOnce(modMetadata);
+    #end
     if (signature != null) scanCache.set(cacheKey, modMetadata.copy());
     return modMetadata;
   }
+
+  #if sys
+  static function enableGlobalModOnce(mods:Array<ModMetadata>):Void
+  {
+    var found:Bool = false;
+    for (mod in mods) if (mod.id == RootMod.DIR) found = true;
+    if (!found) return;
+    try
+    {
+      final flagDir:String = haxe.io.Path.join([MOD_FOLDER, '.multislice']);
+      final flag:String = haxe.io.Path.join([flagDir, 'global-mod-enabled']);
+      if (sys.FileSystem.exists(flag)) return;
+      if (!sys.FileSystem.exists(flagDir)) sys.FileSystem.createDirectory(flagDir);
+      sys.io.File.saveContent(flag, '1');
+      enableMod(RootMod.DIR);
+    }
+    catch (e:Dynamic) {}
+  }
+  #end
 
   /**
    * Check if a mod is compatible with the current API version.
