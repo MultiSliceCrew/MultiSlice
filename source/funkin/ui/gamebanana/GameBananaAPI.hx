@@ -40,6 +40,7 @@ typedef GameBananaMod =
   likes:Int,
   views:Int,
   dateAdded:Float,
+  dateModified:Float,
   tags:Array<String>,
   mature:Bool,
   hasFiles:Bool,
@@ -89,13 +90,23 @@ class GameBananaAPI
 
   static final CACHE_SECONDS:Float = 300;
 
-  static final MAX_PARALLEL:Int = 6;
+  static final DISK_FRESH_SECONDS:Float = 600;
+
+  static final DISK_STALE_SECONDS:Float = 7 * 24 * 60 * 60;
+
+  static final MAX_PARALLEL:Int = 8;
+
+  static final MAX_MEMORY_IMAGES:Int = 300;
 
   static final cache:Map<String, {time:Float, data:Dynamic}> = [];
 
   static final imageCache:Map<String, ByteArray> = [];
 
-  static final pending:Array<{url:String, format:URLLoaderDataFormat, onSuccess:Dynamic->Void, onError:String->Void}> = [];
+  static final imageOrder:Array<String> = [];
+
+  static final inFlight:Map<String, Array<{onSuccess:Dynamic->Void, onError:String->Void}>> = [];
+
+  static final pending:Array<Array<{url:String, format:URLLoaderDataFormat, onSuccess:Dynamic->Void, onError:String->Void}>> = [[], [], []];
 
   static var running:Int = 0;
 
@@ -221,24 +232,104 @@ class GameBananaAPI
       onSuccess(cached);
       return;
     }
-    request(url, BINARY, data ->
+    #if sys
+    final path:Null<String> = diskPath('images', url, '.bin');
+    final stored:Null<haxe.io.Bytes> = path == null ? null : readDisk(path, -1);
+    if (stored != null)
+    {
+      final bytes:ByteArray = ByteArray.fromBytes(stored);
+      rememberImage(url, bytes);
+      onSuccess(bytes);
+      return;
+    }
+    #end
+    request(url, BINARY, 1, data ->
     {
       final bytes:ByteArray = data;
-      imageCache.set(url, bytes);
+      rememberImage(url, bytes);
+      #if sys
+      if (path != null) writeDisk(path, bytes);
+      #end
       onSuccess(bytes);
     }, onError ?? (_ -> {}));
   }
 
+  static function rememberImage(url:String, bytes:ByteArray):Void
+  {
+    if (!imageCache.exists(url)) imageOrder.push(url);
+    imageCache.set(url, bytes);
+    while (imageOrder.length > MAX_MEMORY_IMAGES) imageCache.remove(imageOrder.shift());
+  }
+
   public static function cancelImages():Void
   {
-    var i:Int = pending.length;
-    while (i-- > 0)
+    pending[1].resize(0);
+  }
+
+  public static function prefetchPage(page:Int, sort:GameBananaSort, categoryId:Int, ?query:String):Void
+  {
+    final url:String = query != null && query.length > 0 ? searchUrl(query, page) : browseUrl(page, sort, categoryId);
+    requestJson(url, _ -> {}, _ -> {}, 2);
+  }
+
+  public static function prefetchDetails(id:Int):Void
+  {
+    requestJson('$BASE_URL/Mod/$id/ProfilePage', _ -> {}, _ -> {}, 2);
+  }
+
+  #if sys
+  static function diskPath(kind:String, url:String, extension:String):Null<String>
+  {
+    try
     {
-      if (pending[i].format == BINARY) pending.splice(i, 1);
+      final root:String = haxe.io.Path.join([lime.system.System.applicationStorageDirectory, 'gamebanana', kind]);
+      if (!sys.FileSystem.exists(root)) sys.FileSystem.createDirectory(root);
+      return haxe.io.Path.join([root, haxe.crypto.Md5.encode(url) + extension]);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
     }
   }
 
-  static function requestJson(url:String, onSuccess:Dynamic->Void, onError:String->Void):Void
+  static function diskAge(path:String):Float
+  {
+    try
+    {
+      if (!sys.FileSystem.exists(path)) return -1;
+      return (Date.now().getTime() - sys.FileSystem.stat(path).mtime.getTime()) / 1000;
+    }
+    catch (e:Dynamic)
+    {
+      return -1;
+    }
+  }
+
+  static function readDisk(path:String, maxAge:Float):Null<haxe.io.Bytes>
+  {
+    final age:Float = diskAge(path);
+    if (age < 0 || (maxAge >= 0 && age > maxAge)) return null;
+    try
+    {
+      return sys.io.File.getBytes(path);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static function writeDisk(path:String, bytes:haxe.io.Bytes):Void
+  {
+    try
+    {
+      sys.io.File.saveBytes(path, bytes);
+    }
+    catch (e:Dynamic) {}
+  }
+  #end
+
+  static function requestJson(url:String, onSuccess:Dynamic->Void, onError:String->Void, priority:Int = 0):Void
   {
     final cached = cache.get(url);
     if (cached != null && haxe.Timer.stamp() - cached.time < CACHE_SECONDS)
@@ -246,8 +337,62 @@ class GameBananaAPI
       onSuccess(cached.data);
       return;
     }
-    request(url, TEXT, raw ->
+    #if sys
+    final path:Null<String> = diskPath('api', url, '.json');
+    if (path != null)
     {
+      final fresh:Null<haxe.io.Bytes> = readDisk(path, DISK_FRESH_SECONDS);
+      if (fresh != null)
+      {
+        try
+        {
+          final data:Dynamic = Json.parse(fresh.toString());
+          cache.set(url, {time: haxe.Timer.stamp(), data: data});
+          onSuccess(data);
+          return;
+        }
+        catch (e:Dynamic) {}
+      }
+    }
+    final fallback = (reason:String) ->
+    {
+      final stale:Null<haxe.io.Bytes> = path == null ? null : readDisk(path, DISK_STALE_SECONDS);
+      if (stale != null)
+      {
+        try
+        {
+          onSuccess(Json.parse(stale.toString()));
+          return;
+        }
+        catch (e:Dynamic) {}
+      }
+      onError(reason);
+    };
+    #else
+    final fallback = onError;
+    #end
+    final waiting = inFlight.get(url);
+    if (waiting != null)
+    {
+      waiting.push({onSuccess: onSuccess, onError: fallback});
+      return;
+    }
+    inFlight.set(url, [{onSuccess: onSuccess, onError: fallback}]);
+    final finishAll = (data:Dynamic, reason:Null<String>) ->
+    {
+      final listeners = inFlight.get(url) ?? [];
+      inFlight.remove(url);
+      for (listener in listeners)
+      {
+        if (reason == null) listener.onSuccess(data);
+        else
+          listener.onError(reason);
+      }
+    };
+    request(url, TEXT, priority, raw ->
+    {
+      final onSuccess = (data:Dynamic) -> finishAll(data, null);
+      final onError = (reason:String) -> finishAll(null, reason);
       var data:Dynamic = null;
       try
       {
@@ -264,23 +409,34 @@ class GameBananaAPI
         return;
       }
       cache.set(url, {time: haxe.Timer.stamp(), data: data});
+      #if sys
+      if (path != null) writeDisk(path, haxe.io.Bytes.ofString(Std.string(raw)));
+      #end
       onSuccess(data);
-    }, onError);
+    }, reason -> finishAll(null, reason));
   }
 
-  static function request(url:String, format:URLLoaderDataFormat, onSuccess:Dynamic->Void, onError:String->Void):Void
+  static function request(url:String, format:URLLoaderDataFormat, priority:Int, onSuccess:Dynamic->Void, onError:String->Void):Void
   {
-    if (format == TEXT) pending.unshift({url: url, format: format, onSuccess: onSuccess, onError: onError});
-    else
-      pending.push({url: url, format: format, onSuccess: onSuccess, onError: onError});
+    pending[Std.int(Math.max(0, Math.min(2, priority)))].push({url: url, format: format, onSuccess: onSuccess, onError: onError});
     pump();
+  }
+
+  static function nextJob()
+  {
+    for (queue in pending)
+    {
+      if (queue.length > 0) return queue.shift();
+    }
+    return null;
   }
 
   static function pump():Void
   {
-    while (running < MAX_PARALLEL && pending.length > 0)
+    while (running < MAX_PARALLEL)
     {
-      final job = pending.shift();
+      final job = nextJob();
+      if (job == null) break;
       running++;
       start(job.url, job.format, data ->
       {
@@ -378,6 +534,7 @@ class GameBananaAPI
       likes: int(Reflect.field(record, '_nLikeCount')),
       views: int(Reflect.field(record, '_nViewCount')),
       dateAdded: float(Reflect.field(record, '_tsDateAdded')),
+      dateModified: Math.max(float(Reflect.field(record, '_tsDateModified')), float(Reflect.field(record, '_tsDateUpdated'))),
       tags: parseTags(Reflect.field(record, '_aTags')),
       mature: visibility != 'show' || Reflect.field(record, '_bHasContentRatings') == true,
       hasFiles: Reflect.field(record, '_bHasFiles') != false,
