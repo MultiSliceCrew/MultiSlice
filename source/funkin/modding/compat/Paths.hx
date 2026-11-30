@@ -3531,6 +3531,9 @@ class Paths
 
     if (!useCompatibility) return filePath;
 
+    final codenamePath:Null<String> = funkin.modding.codename.CodenameSongs.redirect(filePath);
+    if (codenamePath != null) return codenamePath;
+
     // If the path doesn't exist, it might be a mod backwards compatibility issue.
 
     // Check the list of known paths.

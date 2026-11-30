@@ -1175,6 +1175,14 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
+    if (!isMinimalMode)
+    {
+      codenameScripts = funkin.modding.codename.CodenameScriptManager.forGame(this);
+      codenameScripts?.loadForSong();
+      codenameScripts?.callAll('create');
+      codenameScripts?.callAll('postCreate');
+    }
+
     if (!playCustomCutscene('start', startCountdown)) startCountdown();
 
     // Create the pause button.
@@ -1656,6 +1664,8 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_MULTISCRIPT
     multiScripts?.callAll('onUpdatePost', [elapsed]);
     #end
+
+    codenameScripts?.callAll('postUpdate', [elapsed]);
   }
 
   /**
@@ -1847,6 +1857,8 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_MULTISCRIPT
     multiScripts?.onScriptEvent(event);
     #end
+
+    codenameScripts?.onScriptEvent(event);
 
     funkin.modding.MultiSlice.emitScriptEvent(event);
 
@@ -2262,6 +2274,8 @@ class PlayState extends MusicBeatSubState
     multiScripts?.destroy();
     multiScripts = null;
     #end
+    codenameScripts?.destroy();
+    codenameScripts = null;
 
     performCleanup();
 
@@ -3884,6 +3898,8 @@ class PlayState extends MusicBeatSubState
    * @param elapsed Time elapsed since last game update.
    */
   public var customCutscene:Null<funkin.play.cutscene.custom.CutscenePlayer> = null;
+
+  public var codenameScripts:Null<funkin.modding.codename.CodenameScriptManager> = null;
 
   #if FEATURE_LUA
   public var luaScripts:Null<funkin.modding.lua.LuaScriptManager> = null;

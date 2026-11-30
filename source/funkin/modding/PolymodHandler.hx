@@ -965,6 +965,7 @@ class PolymodHandler
     if (force || signature == null || signature != scanSignature)
     {
       funkin.modding.archive.ArchiveMods.refresh(MOD_FOLDER, force);
+      funkin.modding.codename.CodenameModConverter.convertAll(MOD_FOLDER);
       funkin.modding.psych.PsychModConverter.convertAll(MOD_FOLDER);
       signature = buildScanSignature();
     }
