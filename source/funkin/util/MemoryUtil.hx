@@ -73,7 +73,7 @@ class MemoryUtil
     #if (windows && cpp)
     return funkin.external.windows.WinAPI.getProcessMemoryWorkingSetSize();
     #elseif ((ios || macos) && cpp)
-    return funkin.external.apple.MemoryUtil.getCurrentProcessRss();
+    return extension.macro.apple.Device.memoryUsage();
     #elseif (linux || android)
     try
     {

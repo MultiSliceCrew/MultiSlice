@@ -1,8 +1,6 @@
 package funkin.util.mobile;
 
-#if ios
-import funkin.external.apple.ScreenUtil as NativeScreenUtil;
-#elseif android
+#if android
 import funkin.external.android.ScreenUtil as NativeScreenUtil;
 #end
 import lime.system.System;
@@ -58,20 +56,14 @@ class ScreenUtil
       }
     }
     #elseif ios
-    var topInset:Float = -1;
-    var leftInset:Float = -1;
-    var rightInset:Float = -1;
-    var bottomInset:Float = -1;
-    var deviceWidth:Float = -1;
-    var deviceHeight:Float = -1;
-
-    NativeScreenUtil.getSafeAreaInsets(
-      cpp.RawPointer.addressOf(topInset),
-      cpp.RawPointer.addressOf(bottomInset),
-      cpp.RawPointer.addressOf(leftInset),
-      cpp.RawPointer.addressOf(rightInset)
-    );
-    NativeScreenUtil.getScreenSize(cpp.RawPointer.addressOf(deviceWidth), cpp.RawPointer.addressOf(deviceHeight));
+    final insets = extension.macro.apple.Screen.safeAreaNativePixels();
+    final size = extension.macro.apple.Screen.sizePixels();
+    final topInset:Float = insets.top;
+    final leftInset:Float = insets.left;
+    final rightInset:Float = insets.right;
+    final bottomInset:Float = insets.bottom;
+    final deviceWidth:Float = size.width;
+    final deviceHeight:Float = size.height;
 
     // Calculate the rectangle dimensions for the notch
     // Note: iOS only spits out *insets* for "safe areas", so we can only get a broad position for the notch

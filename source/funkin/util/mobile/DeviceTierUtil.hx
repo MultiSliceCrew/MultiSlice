@@ -1,8 +1,6 @@
 package funkin.util.mobile;
 
-#if ios
-import funkin.external.apple.MemoryUtil;
-#elseif android
+#if android
 import funkin.external.android.DeviceUtil;
 #end
 import lime.graphics.opengl.GL;
@@ -52,7 +50,7 @@ class DeviceTierUtil
   static function detect(renderer:String):DeviceTier
   {
     #if ios
-    return capTier(appleGpuTier(renderer), ramTier(MemoryUtil.getPhysicalMemory(), 2500, 3500));
+    return capTier(appleGpuTier(renderer), ramTier(Std.int(extension.macro.apple.Device.memoryMB()), 2500, 3500));
     #elseif android
     final gpu:Null<DeviceTier> = androidGpuTier(renderer);
     return capTier(gpu ?? performanceClassTier(DeviceUtil.getPerformanceClass()), ramTier(DeviceUtil.getTotalMemory(), 3500, 5000));

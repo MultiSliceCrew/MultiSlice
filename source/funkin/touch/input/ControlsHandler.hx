@@ -10,8 +10,6 @@ import funkin.touch.ui.FunkinHitbox;
 import funkin.play.notes.NoteDirection;
 #if android
 import funkin.external.android.KeyboardUtil;
-#elseif ios
-import funkin.external.apple.KeyboardUtil;
 #end
 import lime.ui.Gamepad as LimeGamepad;
 import openfl.events.KeyboardEvent;
@@ -154,7 +152,7 @@ class ControlsHandler
   static function get_hasExternalInputDevice():Bool
   {
     var gamepads:Bool = FlxG.gamepads.numActiveGamepads > 0;
-    var keyboards:Bool = #if android KeyboardUtil.keyboardConnected #elseif ios KeyboardUtil.isKeyboardConnected() #else false #end;
+    var keyboards:Bool = #if android KeyboardUtil.keyboardConnected #elseif ios extension.macro.apple.Device.hardwareKeyboard() #else false #end;
     var chromebook:Bool = #if android androidmanager.Tools.isChromebook() #else false #end;
 
     return gamepads || keyboards || chromebook;

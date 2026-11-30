@@ -1114,7 +1114,7 @@ class FileUtil
     tempDir = Path.addTrailingSlash(androidmanager.content.Context.getCacheDir() ?? '');
     return tempDir;
     #elseif ios
-    tempDir = Path.addTrailingSlash(funkin.external.apple.PathsUtil.getCacheDirectory());
+    tempDir = Path.addTrailingSlash(extension.macro.apple.Paths.caches());
     return tempDir;
     #else
     tempDir = '/tmp/funkin/';
