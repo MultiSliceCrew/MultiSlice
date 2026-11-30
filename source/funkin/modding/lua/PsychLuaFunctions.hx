@@ -579,6 +579,10 @@ class PsychLuaFunctions
       case 'songMisses': Highscore.tallies.missed;
       case 'songHits': Highscore.tallies.totalNotesHit;
       case 'combo': Highscore.tallies.combo;
+      case 'sicks': Highscore.tallies.sick;
+      case 'goods': Highscore.tallies.good;
+      case 'bads': Highscore.tallies.bad;
+      case 'shits': Highscore.tallies.shit;
       case 'cpuControlled': game.isBotPlayMode;
       case 'practiceMode': game.isPracticeMode;
       case 'inCutscene': game.isInCutscene;

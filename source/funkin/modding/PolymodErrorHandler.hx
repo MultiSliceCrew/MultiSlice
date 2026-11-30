@@ -183,6 +183,7 @@ class PolymodErrorHandler
       case SCRIPT_PARSE_FAILED:
         // A syntax error when parsing a script.
         trace(' ERROR '.error() + ' ' + error.message);
+        if (isLooseScript(error.message)) return;
         // Notify the user via popup.
         funkin.util.WindowUtil.showError('Script Parsing Error', error.message);
 
@@ -258,6 +259,25 @@ class PolymodErrorHandler
           case DEBUG:
             // trace(' DEBUG '.bg_white() + error.message);
         }
+    }
+  }
+
+  static final LOOSE_PATH:EReg = ~/([^\s"']+\.(?:hx|hscript|hxs))[#:]/;
+
+  static final CLASS_DECLARATION:EReg = ~/^[ \t]*(?:@:?[A-Za-z_][^\n]*\s+)*(?:(?:private|final|abstract|extern)[ \t]+)*(?:class|interface|enum|typedef)[ \t]+[A-Za-z_]/m;
+
+  static function isLooseScript(message:Null<String>):Bool
+  {
+    if (message == null || !LOOSE_PATH.match(message)) return false;
+    final path:String = LOOSE_PATH.matched(1);
+    try
+    {
+      final source:Null<String> = openfl.utils.Assets.exists(path) ? openfl.utils.Assets.getText(path) : null;
+      return source != null && !CLASS_DECLARATION.match(source);
+    }
+    catch (e:Dynamic)
+    {
+      return false;
     }
   }
 }
