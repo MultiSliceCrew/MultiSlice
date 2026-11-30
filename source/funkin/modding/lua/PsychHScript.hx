@@ -63,6 +63,7 @@ class PsychHScript
       usingsToValidate: new Map<String, ClassImport>()
     };
     @:privateAccess interp._classDeclOverride = decl;
+    @:privateAccess if (!Interp._scriptClassDescriptors.exists('PsychHScript')) Interp._scriptClassDescriptors.set('PsychHScript', decl);
     for (path in DEFAULT_CLASSES) addImport(path);
     for (alias => path in PsychLuaFunctions.CLASS_ALIASES)
     {
@@ -349,6 +350,16 @@ class PsychInterp extends Interp
       }
     }
     return super.get(o, f);
+  }
+
+  override function setVar(id:String, v:Dynamic):Dynamic
+  {
+    if (!variables.exists(id))
+    {
+      variables.set(id, v);
+      return v;
+    }
+    return super.setVar(id, v);
   }
 
   override function set(o:Dynamic, f:String, v:Dynamic):Null<Dynamic>

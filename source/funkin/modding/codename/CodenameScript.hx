@@ -174,6 +174,7 @@ class CodenameScript
       usingsToValidate: new Map<String, ClassImport>()
     };
     @:privateAccess interp._classDeclOverride = decl;
+    @:privateAccess if (!Interp._scriptClassDescriptors.exists('CodenameScript')) Interp._scriptClassDescriptors.set('CodenameScript', decl);
     for (path in DEFAULT_CLASSES) addImport(path, path.split('.').pop());
     addImport('funkin.modding.codename.CodenameCoolUtil', 'CoolUtil');
     addImport('funkin.modding.codename.CodenameScript.CodenameCustomShader', 'CustomShader');

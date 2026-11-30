@@ -45,6 +45,8 @@ class LuaScriptManager
 
   public var countdownStarted:Bool = false;
 
+  public final atlasCache:Map<String, flixel.graphics.frames.FlxAtlasFrames> = [];
+
   public final sounds:Map<String, funkin.audio.FunkinSound> = [];
 
   public var backLayerCount:Int = 0;
@@ -573,6 +575,11 @@ class LuaScriptManager
 
   public function destroy():Void
   {
+    for (frames in atlasCache)
+    {
+      if (frames != null && frames.parent != null) frames.parent.destroyOnNoUse = true;
+    }
+    atlasCache.clear();
     callAll('onDestroy');
     hscripts.resize(0);
     hscriptGlobals.clear();

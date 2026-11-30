@@ -85,7 +85,19 @@ class LuaFunctions
     {
       final tag:String = Std.string(args[0]);
       final sprite:FunkinSprite = new FunkinSprite(toFloat(args[2]), toFloat(args[3]));
-      sprite.loadSparrow(Std.string(args[1]));
+      final key:String = Std.string(args[1]);
+      final cached:Null<flixel.graphics.frames.FlxAtlasFrames> = manager.atlasCache.get(key);
+      if (cached != null && cached.parent != null && cached.parent.bitmap != null) sprite.frames = cached;
+      else
+      {
+        sprite.loadSparrow(key);
+        final loaded:Null<flixel.graphics.frames.FlxAtlasFrames> = Std.downcast(sprite.frames, flixel.graphics.frames.FlxAtlasFrames);
+        if (loaded != null && loaded.parent != null)
+        {
+          loaded.parent.destroyOnNoUse = false;
+          manager.atlasCache.set(key, loaded);
+        }
+      }
       replaceSprite(manager, tag, sprite);
       return true;
     });
