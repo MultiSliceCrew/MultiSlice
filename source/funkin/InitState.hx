@@ -114,6 +114,10 @@ class InitState extends FlxState
 
       funkin.util.mobile.DeviceSupport.init();
 
+      #if FEATURE_HAXEUI
+      funkin.ui.haxeui.HaxeUITouch.init();
+      #end
+
       #if (FEATURE_HAXEUI && sys)
       funkin.ui.online.OnlineClient.startAutoConnect();
       #end

@@ -899,6 +899,19 @@ class ShaderEditorState extends UIState
   {
     super.update(elapsed);
 
+    #if FLX_TOUCH
+    if (funkin.util.TouchGestureUtil.update() && zoomStepper != null)
+    {
+      if (funkin.util.TouchGestureUtil.zoomRatio != 1)
+      {
+        zoomStepper.pos = Math.min(4, Math.max(0.1, EditorUI.stepperValue(zoomStepper, 1) * funkin.util.TouchGestureUtil.zoomRatio));
+        applyZoom();
+      }
+      camGame.scroll.x -= funkin.util.TouchGestureUtil.panX / camGame.zoom;
+      camGame.scroll.y -= funkin.util.TouchGestureUtil.panY / camGame.zoom;
+    }
+    #end
+
     if (!pauseTimeCheck.selected) shaderTime += elapsed * EditorUI.stepperValue(timeSpeedStepper, 1);
     timeLabel.text = 'iTime: ${EditorUI.formatNumber(shaderTime, 2)}';
     pushAutoUniforms();

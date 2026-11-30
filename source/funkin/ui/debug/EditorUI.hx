@@ -53,6 +53,7 @@ class EditorUI
     final result:Button = new Button();
     result.text = text;
     result.onClick = (_:MouseEvent) -> callback();
+    funkin.ui.haxeui.HaxeUITouch.applyTouchSize(result);
     return result;
   }
 
@@ -62,6 +63,7 @@ class EditorUI
     result.text = text;
     result.selected = selected;
     if (onChange != null) result.onChange = _ -> onChange(result.selected);
+    funkin.ui.haxeui.HaxeUITouch.applyTouchSize(result);
     return result;
   }
 
@@ -71,6 +73,7 @@ class EditorUI
     field.percentWidth = 100;
     field.text = text;
     if (placeholder != null) field.placeholder = placeholder;
+    funkin.ui.haxeui.HaxeUITouch.applyTouchSize(field);
     return field;
   }
 
@@ -98,6 +101,7 @@ class EditorUI
     result.percentWidth = 100;
     result.searchable = searchable;
     setItems(result, ids);
+    funkin.ui.haxeui.HaxeUITouch.applyTouchSize(result);
     return result;
   }
 
@@ -145,6 +149,7 @@ class EditorUI
     scroll.width = width;
     scroll.height = height;
     scroll.percentContentWidth = 100;
+    if (funkin.ui.haxeui.HaxeUITouch.enabled) scroll.scrollMode = haxe.ui.constants.ScrollMode.INERTIAL;
     final content:VBox = new VBox();
     content.percentWidth = 100;
     content.customStyle.paddingLeft = 8;
