@@ -1,5 +1,7 @@
 package funkin.ui.modmenu;
 
+import flixel.FlxSprite;
+
 import flixel.FlxG;
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.math.FlxPoint;
@@ -121,6 +123,10 @@ class ModMenuState extends MusicBeatState
    * For some reason back to menu button's hitbox is bigger than the graphics.
    */
   var hitboxOpenFolder:FunkinSprite;
+
+  var buttonGameBanana:Null<FlxSprite> = null;
+
+  var gameBananaSelected:Bool = false;
 
   /**
    * Handles the overall state of the menu, and so what can be interacted with.
@@ -388,6 +394,20 @@ class ModMenuState extends MusicBeatState
 
     openFolderAnimator = buttonOpenFolder.createPressAnimator(0.65, 0.72);
     doneButtonAnimator = buttonDone.createPressAnimator(0.65, 0.72);
+
+    #if (FEATURE_HAXEUI && FEATURE_ONE_CLICK_INSTALL && sys)
+    final gameBanana:FlxSprite = new FlxSprite().loadGraphic(funkin.assets.Paths.file('multi/images/gamebanana/button', 'png').toFlxGraphicAsset());
+    gameBanana.scale.set(0.75, 0.75);
+    gameBanana.updateHitbox();
+    final rowLeft:Float = buttonOpenFolder.x + buttonOpenFolder.width;
+    final rowRight:Float = buttonDone.x;
+    gameBanana.x = rowRight - rowLeft > gameBanana.width + 20 ? rowLeft + (rowRight - rowLeft - gameBanana.width) / 2 : rightRectangle.x + rightRectangle.width - gameBanana.width;
+    gameBanana.y = rowRight - rowLeft > gameBanana.width + 20 ? buttonOpenFolder.y + (buttonOpenFolder.height - gameBanana.height) / 2 : FlxG.height * 0.1;
+    gameBanana.camera = camHUD;
+    gameBanana.zIndex = 1000;
+    add(gameBanana);
+    buttonGameBanana = gameBanana;
+    #end
 
     installer = new ModMenuInstaller(highlightNewMod, (enabled) ->
     {
@@ -684,6 +704,10 @@ class ModMenuState extends MusicBeatState
       {
         openModsFolder();
       }
+      else if (buttonGameBanana != null && buttonGameBanana.visible && buttonGameBanana.overlapsPoint(target, true, camHUD))
+      {
+        openGameBanana();
+      }
       else if (buttonDone.overlapsPoint(target))
       {
         applyModlist();
@@ -758,6 +782,15 @@ class ModMenuState extends MusicBeatState
       case [OpenModsFolder, FlxDirection.LEFT]:
         [EnabledModList, DisabledModList];
       case [OpenModsFolder, FlxDirection.RIGHT]:
+        [GameBanana, Done];
+
+      case [GameBanana, FlxDirection.UP]:
+        [EnabledModList, DisabledModList, BackToMenu];
+      case [GameBanana, FlxDirection.DOWN]:
+        [BackToMenu];
+      case [GameBanana, FlxDirection.LEFT]:
+        [OpenModsFolder];
+      case [GameBanana, FlxDirection.RIGHT]:
         [Done];
 
       case [Done, FlxDirection.UP]:
@@ -765,7 +798,7 @@ class ModMenuState extends MusicBeatState
       case [Done, FlxDirection.DOWN]:
         [BackToMenu];
       case [Done, FlxDirection.LEFT]:
-        [OpenModsFolder];
+        [GameBanana, OpenModsFolder];
       case [Done, FlxDirection.RIGHT]:
         [DisabledModList, EnabledModList];
 
@@ -980,6 +1013,8 @@ class ModMenuState extends MusicBeatState
         case OpenModsFolder:
           openFolderAnimator.playAnimation('accept');
           openFolderAnimator.onFinish = openModsFolder;
+        case GameBanana:
+          openGameBanana();
         case Done:
           playElectrocutionSequence();
         case BackToMenu:
@@ -992,6 +1027,7 @@ class ModMenuState extends MusicBeatState
     }
 
     if (FlxG.keys.justPressed.T) toggleSelectedTrust();
+    if (FlxG.keys.justPressed.G) openGameBanana();
 
     if (acceptDelay > 0) acceptDelay -= elapsed;
     if (oldSelection != selection) handleSelection();
@@ -1227,6 +1263,11 @@ class ModMenuState extends MusicBeatState
       };
     }
 
+    if (buttonGameBanana != null && buttonGameBanana.visible && TouchUtil.pressAction(buttonGameBanana))
+    {
+      openGameBanana();
+    }
+
     if (TouchUtil.pressAction(buttonDone))
     {
       FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
@@ -1288,6 +1329,7 @@ class ModMenuState extends MusicBeatState
     enabledModItems.deselect();
 
     if (openFolderAnimator.curAnim == 'select' && selection != OpenModsFolder) openFolderAnimator.playAnimation('deselect');
+    if (selection != GameBanana) setGameBananaSelected(false);
     if (doneButtonAnimator.curAnim == 'select' && selection != Done) doneButtonAnimator.playAnimation('deselect');
 
     if (disabledModItems.modItems.length == 0 && selection == DisabledModList) selection = EnabledModList;
@@ -1333,6 +1375,8 @@ class ModMenuState extends MusicBeatState
         }
       case OpenModsFolder:
         openFolderAnimator.playAnimation('select');
+      case GameBanana:
+        setGameBananaSelected(true);
       case Done:
         doneButtonAnimator.playAnimation('select');
       case BackToMenu:
@@ -1502,6 +1546,34 @@ class ModMenuState extends MusicBeatState
     return Math.sqrt(dx * dx + dy * dy);
   }
 
+  function setGameBananaSelected(value:Bool):Void
+  {
+    final button:Null<FlxSprite> = buttonGameBanana;
+    if (button == null || gameBananaSelected == value) return;
+    gameBananaSelected = value;
+    final graphic:String = value ? 'button-highlighted' : 'button';
+    button.loadGraphic(funkin.assets.Paths.file('multi/images/gamebanana/$graphic', 'png').toFlxGraphicAsset());
+    final scale:Float = value ? 0.82 : 0.75;
+    final centerX:Float = button.x + button.width / 2;
+    final centerY:Float = button.y + button.height / 2;
+    button.scale.set(scale, scale);
+    button.updateHitbox();
+    button.x = centerX - button.width / 2;
+    button.y = centerY - button.height / 2;
+  }
+
+  function openGameBanana():Void
+  {
+    #if (FEATURE_HAXEUI && FEATURE_ONE_CLICK_INSTALL && sys)
+    if (!uiState.canInteract() || installer.isInstalling()) return;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'), 0.6);
+    Transition.switchState(() -> new funkin.ui.gamebanana.GameBananaState(), {
+      assetQuery: funkin.ui.gamebanana.GameBananaState.queryAssets,
+      transition: None
+    });
+    #end
+  }
+
   /**
    * Open the folder where the user's mods are stored.
    */
@@ -1619,5 +1691,6 @@ enum ModMenuSelection
   EnabledModList;
   BackToMenu;
   OpenModsFolder;
+  GameBanana;
   Done;
 }
