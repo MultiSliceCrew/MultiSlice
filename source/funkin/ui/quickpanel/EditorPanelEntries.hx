@@ -73,6 +73,13 @@ class EditorPanelEntries
       description: 'Edit note styles with a live preview of notes, strums and splashes.',
       open: () -> openEditor(() -> new funkin.ui.debug.noteskin.NoteSkinEditorState(), Transition.NO_ASSETS)
     });
+    result.push({
+      id: 'toolPlayerEditor',
+      text: 'Player Editor',
+      icon: 'multi:player-editor',
+      description: 'Edit playable characters and where they sit in Character Select.',
+      open: () -> openEditor(() -> new funkin.ui.debug.player.PlayerEditorState(), funkin.ui.PixelatedIcon.queryAssets)
+    });
     #end
     return result;
   }
