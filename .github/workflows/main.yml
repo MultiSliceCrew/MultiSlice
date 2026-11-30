@@ -22,6 +22,9 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: write
     defaults:
       run:
         shell: bash
@@ -95,6 +98,17 @@ jobs:
           if-no-files-found: error
           compression-level: 1
 
+      - name: Package pre-release
+        if: github.event_name != 'pull_request'
+        run: (cd export/release/windows/bin && 7z a -tzip -mx=9 -bso0 "$GITHUB_WORKSPACE/MultiSlice-Windows.zip" .)
+
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        uses: ./.github/actions/publish-prerelease
+        with:
+          file: MultiSlice-Windows.zip
+          platform: Windows
+
       - name: Save compile cache
         if: always()
         uses: ./.github/actions/save-compile-cache
@@ -105,6 +119,9 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -166,6 +183,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        uses: ./.github/actions/publish-prerelease
+        with:
+          file: MultiSlice-Linux.tar.xz
+          platform: Linux
+
       - name: Save compile cache
         if: always()
         uses: ./.github/actions/save-compile-cache
@@ -176,6 +200,9 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     env:
       NDK_VERSION: 29.0.13113456
     steps:
@@ -323,6 +350,19 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Package pre-release
+        if: github.event_name != 'pull_request'
+        run: |
+          apk=$(find export/release/android/bin/app/build/outputs/apk -name "*.apk" | head -n 1)
+          [ -n "$apk" ] && cp "$apk" MultiSlice-Android.apk
+
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        uses: ./.github/actions/publish-prerelease
+        with:
+          file: MultiSlice-Android.apk
+          platform: Android
+
       - name: Save compile cache
         if: always()
         uses: ./.github/actions/save-compile-cache
@@ -333,6 +373,9 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-15
+    permissions:
+      contents: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -394,6 +437,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        uses: ./.github/actions/publish-prerelease
+        with:
+          file: MultiSlice-macOS.zip
+          platform: macOS
+
       - name: Save compile cache
         if: always()
         uses: ./.github/actions/save-compile-cache
@@ -404,6 +454,9 @@ jobs:
   ios:
     name: iOS
     runs-on: macos-15
+    permissions:
+      contents: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -498,6 +551,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        uses: ./.github/actions/publish-prerelease
+        with:
+          file: MultiSlice-iOS.ipa
+          platform: iOS
+
       - name: Save compile cache
         if: always()
         uses: ./.github/actions/save-compile-cache
@@ -513,33 +573,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download builds
-        uses: actions/download-artifact@v4
-        with:
-          pattern: MultiSlice-*
-          path: dist
-
-      - name: Prepare files
-        id: files
-        run: |
-          mkdir -p release
-          if [ -d dist/MultiSlice-Windows ]; then
-            (cd dist/MultiSlice-Windows && zip -qr -9 ../../release/MultiSlice-Windows.zip .)
-          fi
-          [ -f dist/MultiSlice-Linux/MultiSlice-Linux.tar.xz ] && cp dist/MultiSlice-Linux/MultiSlice-Linux.tar.xz release/
-          apk=$(find dist/MultiSlice-Android -name "*.apk" 2>/dev/null | head -n 1 || true)
-          [ -n "$apk" ] && cp "$apk" release/MultiSlice-Android.apk
-          [ -f dist/MultiSlice-macOS/MultiSlice-macOS.zip ] && cp dist/MultiSlice-macOS/MultiSlice-macOS.zip release/
-          [ -f dist/MultiSlice-iOS/MultiSlice-iOS.ipa ] && cp dist/MultiSlice-iOS/MultiSlice-iOS.ipa release/
-          ls -la release
-          if [ -z "$(ls -A release)" ]; then
-            echo "found=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Create pre-release
-        if: steps.files.outputs.found == 'true'
+      - name: Update pre-release notes
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
@@ -548,6 +582,10 @@ jobs:
         run: |
           short="${GITHUB_SHA::7}"
           tag="build-${GITHUB_RUN_NUMBER}-${short}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "No platform finished, so there is no pre-release to update."
+            exit 0
+          fi
           read -r windows linux android macos ios <<< "$RESULTS"
           {
             echo "Automatic build of \`${short}\` on \`${BRANCH}\`."
@@ -570,15 +608,4 @@ jobs:
             echo
             echo "[Workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
           } > notes.md
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" release/* --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$tag" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$tag" release/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "MultiSlice build #${GITHUB_RUN_NUMBER} (${short})" \
-              --notes-file notes.md \
-              --prerelease \
-              --latest=false
-          fi
+          gh release edit "$tag" --notes-file notes.md --repo "$GITHUB_REPOSITORY"

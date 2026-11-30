@@ -1,0 +1,62 @@
+name: Publish Pre-release
+description: Adds one finished build to the pre-release of this workflow run, creating the pre-release when it is the first build to finish.
+
+inputs:
+  file:
+    description: Path of the file to attach.
+    required: true
+  platform:
+    description: Name of the platform that finished.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Publish ${{ inputs.platform }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        FILE: ${{ inputs.file }}
+        PLATFORM: ${{ inputs.platform }}
+        BRANCH: ${{ github.ref_name }}
+        COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      run: |
+        if [ ! -f "$FILE" ]; then
+          echo "$FILE was not found, skipping the pre-release upload."
+          exit 0
+        fi
+        short="${GITHUB_SHA::7}"
+        tag="build-${GITHUB_RUN_NUMBER}-${short}"
+        notes="$RUNNER_TEMP/prerelease-notes.md"
+        {
+          echo "Automatic build of \`${short}\` on \`${BRANCH}\`."
+          echo
+          if [ -n "$COMMIT_MESSAGE" ]; then
+            echo "### Commit"
+            echo
+            echo "$COMMIT_MESSAGE"
+            echo
+          fi
+          echo "Builds are added here as each platform finishes."
+          echo
+          echo "[Workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+        } > "$notes"
+        for attempt in 1 2 3 4 5 6; do
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh release upload "$tag" "$FILE" --clobber --repo "$GITHUB_REPOSITORY"; then
+              echo "$PLATFORM was added to $tag."
+              exit 0
+            fi
+          elif gh release create "$tag" "$FILE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "MultiSlice build #${GITHUB_RUN_NUMBER} (${short})" \
+            --notes-file "$notes" \
+            --prerelease \
+            --latest=false; then
+            echo "$tag was created with $PLATFORM."
+            exit 0
+          fi
+          sleep $((attempt * 5))
+        done
+        echo "::warning::Could not publish $PLATFORM to the pre-release."
