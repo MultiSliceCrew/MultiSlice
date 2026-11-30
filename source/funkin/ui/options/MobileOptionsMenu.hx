@@ -40,6 +40,15 @@ class MobileOptionsMenu extends PreferencesMenu
       Preferences.screenshotButton = value;
     }, Preferences.screenshotButton);
     #end
+    #if android
+    createPrefItemEnum('Volume Buttons', 'Game uses the FNF volume tray, System uses the phone volume bar.', [
+      "Game" => "Game",
+      "System" => "System"
+    ], function(key:String, value:String):Void
+    {
+      Preferences.volumeButtons = value;
+    }, Preferences.volumeButtons);
+    #end
     #if FEATURE_HAPTICS
     createPrefItemEnum('Haptics', 'Choose where the phone vibrates.', [
       "All" => HapticsMode.ALL,

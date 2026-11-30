@@ -122,6 +122,23 @@ class Preferences
     return value;
   }
 
+  public static var volumeButtons(get, set):String;
+
+  static function get_volumeButtons():String
+  {
+    return Save?.instance?.options?.volumeButtons ?? 'Game';
+  }
+
+  static function set_volumeButtons(value:String):String
+  {
+    Save.instance.options.volumeButtons = value;
+    Save.system.flush();
+    #if android
+    funkin.external.android.VolumeKeyUtil.setEnabled(value == 'Game');
+    #end
+    return value;
+  }
+
   public static var musicVolume(get, set):Int;
 
   static function get_musicVolume():Int

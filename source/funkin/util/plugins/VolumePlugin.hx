@@ -30,6 +30,16 @@ class VolumePlugin extends FlxBasic
   {
     super.update(elapsed);
 
+    #if android
+    if (funkin.external.android.VolumeKeyUtil.consumeMute()) FlxG.sound.toggleMuted();
+    final steps:Int = funkin.external.android.VolumeKeyUtil.consumeSteps();
+    if (steps != 0)
+    {
+      if (FlxG.sound.muted && steps > 0) FlxG.sound.muted = false;
+      FlxG.sound.changeVolume(0.1 * steps);
+    }
+    #end
+
     if (ignoreWithControl && (FlxG.keys.pressed.CONTROL || FlxG.keys.pressed.WINDOWS)) return;
 
     var isHaxeUIFocused:Bool = funkin.util.HaxeUIFocusUtil.isFocused();

@@ -264,8 +264,12 @@ class InitState extends FlxState
       funkin.util.plugins.EvacuateDebugPlugin.initialize();
       funkin.util.plugins.ForceCrashPlugin.initialize();
       funkin.util.plugins.ReloadAssetsDebugPlugin.initialize();
-      #if !mobile
+      #if (!mobile || android)
       funkin.util.plugins.VolumePlugin.initialize();
+      #end
+      #if android
+      funkin.external.android.VolumeKeyUtil.install();
+      funkin.external.android.VolumeKeyUtil.setEnabled(Preferences.volumeButtons == 'Game');
       #end
       #if FLX_DEBUG
       funkin.util.plugins.WatchPlugin.initialize();
