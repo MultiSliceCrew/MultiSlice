@@ -1,0 +1,349 @@
+package funkin.modding.lua;
+
+#if FEATURE_LUA
+import extension.language.Language;
+import extension.language.Text;
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxColor;
+import funkin.play.PlayState;
+
+@:access(funkin.modding.lua.LuaFunctions)
+class MultiSliceLuaFunctions
+{
+  public static function register(script:LuaScript, manager:LuaScriptManager):Void
+  {
+    final game:PlayState = manager.game;
+
+    registerLanguage(script);
+    registerMath(script);
+    registerStrings(script);
+    registerData(script);
+    registerDevice(script);
+    registerEffects(script, manager, game);
+    registerGame(script, manager, game);
+  }
+
+  static function registerLanguage(script:LuaScript):Void
+  {
+    script.addCallback('getLanguage', args -> (Language.current : String));
+    script.addCallback('getLanguageName', args -> Language.nativeName());
+    script.addCallback('getLanguages', args -> [for (option in Translations.LANGUAGES) option.code]);
+    script.addCallback('setLanguage', function(args:Array<Dynamic>):Dynamic
+    {
+      final code:String = Std.string(args[0]);
+      if (!Language.supports(code)) return false;
+      Preferences.language = code;
+      return true;
+    });
+    script.addCallback('translate', function(args:Array<Dynamic>):Dynamic
+    {
+      return Language.get(Std.string(args[0]), args[1], args[2] == null ? null : Std.string(args[2]));
+    });
+    script.addCallback('translatePlural', function(args:Array<Dynamic>):Dynamic
+    {
+      return Language.plural(Std.string(args[0]), LuaFunctions.toFloat(args[1]), args[2], args[3] == null ? null : Std.string(args[3]));
+    });
+    script.addCallback('hasTranslation', args -> Language.has(Std.string(args[0])));
+    script.addCallback('addTranslations', function(args:Array<Dynamic>):Dynamic
+    {
+      final locale:String = args[0] == null ? (Language.current : String) : Std.string(args[0]);
+      final values:Dynamic = args[1];
+      if (values == null) return false;
+      final dictionary = Language.dictionary(locale, true);
+      for (field in Reflect.fields(values))
+        dictionary.set(field, Std.string(Reflect.field(values, field)));
+      Language.set(Language.current);
+      return true;
+    });
+    script.addCallback('formatNumber', function(args:Array<Dynamic>):Dynamic
+    {
+      return Language.formatNumber(LuaFunctions.toFloat(args[0]), args[1] == null ? -1 : Std.int(LuaFunctions.toFloat(args[1])));
+    });
+    script.addCallback('formatPercent', function(args:Array<Dynamic>):Dynamic
+    {
+      return Language.formatPercent(LuaFunctions.toFloat(args[0]), args[1] == null ? 0 : Std.int(LuaFunctions.toFloat(args[1])));
+    });
+    script.addCallback('removeAccents', args -> Text.fold(args[0] == null ? '' : Std.string(args[0])));
+  }
+
+  static function registerMath(script:LuaScript):Void
+  {
+    script.addCallback('lerp', function(args:Array<Dynamic>):Dynamic
+    {
+      final a:Float = LuaFunctions.toFloat(args[0]);
+      return a + (LuaFunctions.toFloat(args[1]) - a) * LuaFunctions.toFloat(args[2]);
+    });
+    script.addCallback('clamp', function(args:Array<Dynamic>):Dynamic
+    {
+      final value:Float = LuaFunctions.toFloat(args[0]);
+      final min:Float = LuaFunctions.toFloat(args[1]);
+      final max:Float = LuaFunctions.toFloat(args[2], 1);
+      return value < min ? min : (value > max ? max : value);
+    });
+    script.addCallback('remap', function(args:Array<Dynamic>):Dynamic
+    {
+      final value:Float = LuaFunctions.toFloat(args[0]);
+      final start1:Float = LuaFunctions.toFloat(args[1]);
+      final stop1:Float = LuaFunctions.toFloat(args[2], 1);
+      final start2:Float = LuaFunctions.toFloat(args[3]);
+      final stop2:Float = LuaFunctions.toFloat(args[4], 1);
+      if (stop1 == start1) return start2;
+      return start2 + (stop2 - start2) * ((value - start1) / (stop1 - start1));
+    });
+    script.addCallback('roundDecimal', function(args:Array<Dynamic>):Dynamic
+    {
+      final power:Float = Math.pow(10, Std.int(LuaFunctions.toFloat(args[1])));
+      return Math.round(LuaFunctions.toFloat(args[0]) * power) / power;
+    });
+    script.addCallback('snapTo', function(args:Array<Dynamic>):Dynamic
+    {
+      final step:Float = LuaFunctions.toFloat(args[1], 1);
+      final value:Float = LuaFunctions.toFloat(args[0]);
+      return step == 0 ? value : Math.round(value / step) * step;
+    });
+    script.addCallback('pingPong', function(args:Array<Dynamic>):Dynamic
+    {
+      final length:Float = LuaFunctions.toFloat(args[1], 1);
+      if (length <= 0) return 0;
+      final value:Float = Math.abs(LuaFunctions.toFloat(args[0])) % (length * 2);
+      return value > length ? length * 2 - value : value;
+    });
+    script.addCallback('smoothStep', function(args:Array<Dynamic>):Dynamic
+    {
+      final edge0:Float = LuaFunctions.toFloat(args[0]);
+      final edge1:Float = LuaFunctions.toFloat(args[1], 1);
+      if (edge1 == edge0) return 0;
+      var t:Float = (LuaFunctions.toFloat(args[2]) - edge0) / (edge1 - edge0);
+      t = t < 0 ? 0 : (t > 1 ? 1 : t);
+      return t * t * (3 - 2 * t);
+    });
+    script.addCallback('distance', function(args:Array<Dynamic>):Dynamic
+    {
+      final dx:Float = LuaFunctions.toFloat(args[2]) - LuaFunctions.toFloat(args[0]);
+      final dy:Float = LuaFunctions.toFloat(args[3]) - LuaFunctions.toFloat(args[1]);
+      return Math.sqrt(dx * dx + dy * dy);
+    });
+    script.addCallback('angleBetween', function(args:Array<Dynamic>):Dynamic
+    {
+      final dx:Float = LuaFunctions.toFloat(args[2]) - LuaFunctions.toFloat(args[0]);
+      final dy:Float = LuaFunctions.toFloat(args[3]) - LuaFunctions.toFloat(args[1]);
+      return Math.atan2(dy, dx) * 180 / Math.PI;
+    });
+  }
+
+  static function registerStrings(script:LuaScript):Void
+  {
+    script.addCallback('stringReplace', function(args:Array<Dynamic>):Dynamic
+    {
+      return StringTools.replace(Std.string(args[0] ?? ''), Std.string(args[1] ?? ''), Std.string(args[2] ?? ''));
+    });
+    script.addCallback('stringContains', args -> Std.string(args[0] ?? '').indexOf(Std.string(args[1] ?? '')) >= 0);
+    script.addCallback('stringUpper', args -> Text.upper(Std.string(args[0] ?? ''), Language.current));
+    script.addCallback('stringLower', args -> Text.lower(Std.string(args[0] ?? ''), Language.current));
+    script.addCallback('stringCapitalize', args -> Text.capitalize(Std.string(args[0] ?? ''), Language.current));
+    script.addCallback('stringLength', args -> Text.length(Std.string(args[0] ?? '')));
+    script.addCallback('stringFormat', args -> Language.format(Std.string(args[0] ?? ''), args[1]));
+    script.addCallback('stringPad', function(args:Array<Dynamic>):Dynamic
+    {
+      final text:String = Std.string(args[0] ?? '');
+      final length:Int = Std.int(LuaFunctions.toFloat(args[1]));
+      final fill:String = args[2] == null || Std.string(args[2]) == '' ? ' ' : Std.string(args[2]);
+      return args[3] == true ? StringTools.rpad(text, fill, length) : StringTools.lpad(text, fill, length);
+    });
+  }
+
+  static function registerData(script:LuaScript):Void
+  {
+    script.addCallback('jsonEncode', function(args:Array<Dynamic>):Dynamic
+    {
+      try
+      {
+        return haxe.Json.stringify(args[0], null, args[1] == true ? '  ' : null);
+      }
+      catch (_:Dynamic)
+      {
+        return null;
+      }
+    });
+    script.addCallback('jsonDecode', function(args:Array<Dynamic>):Dynamic
+    {
+      try
+      {
+        return haxe.Json.parse(Std.string(args[0] ?? ''));
+      }
+      catch (_:Dynamic)
+      {
+        return null;
+      }
+    });
+    script.addCallback('getClipboard', function(args:Array<Dynamic>):Dynamic
+    {
+      try
+      {
+        return lime.system.Clipboard.text ?? '';
+      }
+      catch (_:Dynamic)
+      {
+        return '';
+      }
+    });
+    script.addCallback('setClipboard', function(args:Array<Dynamic>):Dynamic
+    {
+      try
+      {
+        lime.system.Clipboard.text = Std.string(args[0] ?? '');
+        return true;
+      }
+      catch (_:Dynamic)
+      {
+        return false;
+      }
+    });
+  }
+
+  static function registerDevice(script:LuaScript):Void
+  {
+    script.addCallback('getFPS', args -> FlxG.elapsed > 0 ? Math.round(1 / FlxG.elapsed) : 0);
+    script.addCallback('getFramerateCap', args -> FlxG.drawFramerate);
+    script.addCallback('getMemoryMB', function(args:Array<Dynamic>):Dynamic
+    {
+      #if cpp
+      return Math.round(funkin.util.MemoryUtil.getGCMemory() / 1048576 * 10) / 10;
+      #else
+      return 0;
+      #end
+    });
+    script.addCallback('getBatteryLevel', function(args:Array<Dynamic>):Dynamic
+    {
+      try
+      {
+        return lime.system.Battery.hasBattery ? lime.system.Battery.percent : -1;
+      }
+      catch (_:Dynamic)
+      {
+        return -1;
+      }
+    });
+    script.addCallback('isCharging', function(args:Array<Dynamic>):Dynamic
+    {
+      try
+      {
+        return lime.system.Battery.charging;
+      }
+      catch (_:Dynamic)
+      {
+        return false;
+      }
+    });
+    script.addCallback('isInBackground', args -> lime.system.Lifecycle.inBackground);
+    script.addCallback('vibrate', function(args:Array<Dynamic>):Dynamic
+    {
+      final duration:Float = LuaFunctions.toFloat(args[0], 0.1);
+      final amplitude:Float = LuaFunctions.toFloat(args[1], 0.5);
+      funkin.util.HapticUtil.gameplay(duration, amplitude);
+      return null;
+    });
+    script.addCallback('getWindowTitle', function(args:Array<Dynamic>):Dynamic
+    {
+      return FlxG.stage?.window?.title ?? '';
+    });
+    script.addCallback('setWindowTitle', function(args:Array<Dynamic>):Dynamic
+    {
+      #if desktop
+      if (FlxG.stage?.window != null) FlxG.stage.window.title = Std.string(args[0] ?? '');
+      #end
+      return null;
+    });
+    script.addCallback('getTimestamp', args -> Date.now().getTime() / 1000);
+  }
+
+  static function registerEffects(script:LuaScript, manager:LuaScriptManager, game:PlayState):Void
+  {
+    script.addCallback('doTweenScale', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Dynamic = LuaFunctions.getPath(manager, Std.string(args[1]));
+      if (!Std.isOfType(target, FlxSprite)) return false;
+      final sprite:FlxSprite = target;
+      final value:Float = LuaFunctions.toFloat(args[2], 1);
+      final valueY:Float = args[5] == null ? value : LuaFunctions.toFloat(args[5], 1);
+      return LuaFunctions.startTween(manager, Std.string(args[0]), sprite.scale, {x: value, y: valueY}, LuaFunctions.toFloat(args[3], 1), args[4]);
+    });
+    script.addCallback('doTweenCameraScroll', function(args:Array<Dynamic>):Dynamic
+    {
+      final camera:FlxCamera = manager.getCamera(args[1]);
+      if (camera == null) return false;
+      return LuaFunctions.startTween(manager, Std.string(args[0]), camera.scroll, {x: LuaFunctions.toFloat(args[2]), y: LuaFunctions.toFloat(args[3])},
+        LuaFunctions.toFloat(args[4], 1), args[5]);
+    });
+    script.addCallback('doTweenCameraAngle', function(args:Array<Dynamic>):Dynamic
+    {
+      final camera:FlxCamera = manager.getCamera(args[1]);
+      if (camera == null) return false;
+      return LuaFunctions.startTween(manager, Std.string(args[0]), camera, {angle: LuaFunctions.toFloat(args[2])}, LuaFunctions.toFloat(args[3], 1), args[4]);
+    });
+    script.addCallback('doTweenCameraAlpha', function(args:Array<Dynamic>):Dynamic
+    {
+      final camera:FlxCamera = manager.getCamera(args[1]);
+      if (camera == null) return false;
+      return LuaFunctions.startTween(manager, Std.string(args[0]), camera, {alpha: LuaFunctions.toFloat(args[2], 1)}, LuaFunctions.toFloat(args[3], 1), args[4]);
+    });
+    script.addCallback('objectShake', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      if (sprite == null) return false;
+      FlxTween.shake(sprite, LuaFunctions.toFloat(args[1], 0.05), LuaFunctions.toFloat(args[2], 0.3));
+      return true;
+    });
+    script.addCallback('objectFlash', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      if (sprite == null) return false;
+      final original:FlxColor = sprite.color;
+      FlxTween.color(sprite, LuaFunctions.toFloat(args[2], 0.3), LuaFunctions.parseColor(args[1], FlxColor.WHITE), original);
+      return true;
+    });
+    script.addCallback('objectPop', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
+      if (sprite == null) return false;
+      final baseX:Float = sprite.scale.x;
+      final baseY:Float = sprite.scale.y;
+      final amount:Float = LuaFunctions.toFloat(args[1], 1.1);
+      final duration:Float = LuaFunctions.toFloat(args[2], 0.2);
+      sprite.scale.set(baseX * amount, baseY * amount);
+      FlxTween.tween(sprite.scale, {x: baseX, y: baseY}, duration, {ease: LuaFunctions.getEase(args[3] ?? 'quadOut')});
+      return true;
+    });
+    script.addCallback('objectExists', args -> LuaFunctions.getBasic(manager, Std.string(args[0])) != null);
+    script.addCallback('setObjectVisible', function(args:Array<Dynamic>):Dynamic
+    {
+      final object = LuaFunctions.getBasic(manager, Std.string(args[0]));
+      if (object == null) return false;
+      object.visible = args[1] != false;
+      return true;
+    });
+  }
+
+  static function registerGame(script:LuaScript, manager:LuaScriptManager, game:PlayState):Void
+  {
+    script.addCallback('getAccuracy', function(args:Array<Dynamic>):Dynamic
+    {
+      final tallies = funkin.Highscore.tallies;
+      final total:Int = tallies.totalNotesHit + tallies.missed;
+      return total == 0 ? 0 : (tallies.sick + tallies.good * 0.67 + tallies.bad * 0.34) / total;
+    });
+    script.addCallback('getSongProgress', function(args:Array<Dynamic>):Dynamic
+    {
+      final length:Float = FlxG.sound.music?.length ?? 0;
+      return length <= 0 ? 0 : (funkin.Conductor.instance.songPosition / length);
+    });
+    script.addCallback('isBotPlay', args -> game.isBotPlayMode);
+    script.addCallback('isPracticeMode', args -> game.isPracticeMode);
+    script.addCallback('isStoryMode', args -> funkin.play.PlayStatePlaylist.isStoryMode);
+    script.addCallback('getCurrentDifficulty', args -> game.currentDifficulty);
+    script.addCallback('getCurrentVariation', args -> game.currentVariation);
+  }
+}
+#end

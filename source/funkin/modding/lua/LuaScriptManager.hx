@@ -58,6 +58,24 @@ class LuaScriptManager
     this.game = game;
     current = this;
     LuaScript.onError = (_, text) -> showMessage(text, FlxColor.RED);
+    extension.language.Language.onChange.add(onLanguageChange);
+    lime.system.Lifecycle.onBackground.add(onAppBackground);
+    lime.system.Lifecycle.onForeground.add(onAppForeground);
+  }
+
+  function onLanguageChange(locale:extension.language.Locale):Void
+  {
+    callAll('onLanguageChange', [(locale : String)]);
+  }
+
+  function onAppBackground():Void
+  {
+    callAll('onAppBackground');
+  }
+
+  function onAppForeground(seconds:Float):Void
+  {
+    callAll('onAppForeground', [seconds]);
   }
 
   public static function listScriptPaths(folders:Array<String>, ?extensions:Array<String>):Array<String>
@@ -581,6 +599,9 @@ class LuaScriptManager
     }
     atlasCache.clear();
     callAll('onDestroy');
+    extension.language.Language.onChange.remove(onLanguageChange);
+    lime.system.Lifecycle.onBackground.remove(onAppBackground);
+    lime.system.Lifecycle.onForeground.remove(onAppForeground);
     hscripts.resize(0);
     hscriptGlobals.clear();
     for (sound in sounds) sound.stop();
