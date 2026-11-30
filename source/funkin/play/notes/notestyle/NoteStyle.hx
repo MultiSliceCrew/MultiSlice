@@ -986,7 +986,18 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
   public function buildSplashSprite(target:NoteSplash):Void
   {
+    final inherited:Null<NoteStyle> = fallback;
+    if (_data.assets.noteSplash == null && inherited != null)
+    {
+      inherited.buildSplashSprite(target);
+      return;
+    }
     var atlas:Null<FlxAtlasFrames> = buildSplashFrames(false);
+    if (atlas == null && inherited != null)
+    {
+      inherited.buildSplashSprite(target);
+      return;
+    }
 
     if (atlas == null)
     {
@@ -1113,9 +1124,20 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
   public function buildHoldCoverSprite(target:NoteHoldCover):Void
   {
+    final inherited:Null<NoteStyle> = fallback;
+    if (_data.assets.holdNoteCover == null && inherited != null)
+    {
+      inherited.buildHoldCoverSprite(target);
+      return;
+    }
     // NoteHoldCover has "glow" and "sparks". Right now it only implements "glow"
     // but "sparks" I believe is meant to be used for the ending of the hold note
     var glowAtlas:Null<FlxFramesCollection> = buildHoldCoverFrames(false);
+    if (glowAtlas == null && inherited != null)
+    {
+      inherited.buildHoldCoverSprite(target);
+      return;
+    }
     if (glowAtlas == null)
     {
       throw 'Could not load spritesheet for note style: $id';
