@@ -115,6 +115,15 @@ class Main extends Sprite
 
     addChild(game);
 
+    #if mobile
+    if (game.soundTray == null)
+    {
+      final tray = new funkin.ui.options.FunkinSoundTray();
+      @:privateAccess game.soundTray = tray;
+      game.addChild(tray);
+    }
+    #end
+
     #if FEATURE_DEBUG_FUNCTIONS
     #if !FLX_NO_DEBUG game.debugger.interaction.addTool(new funkin.util.TrackerToolButtonUtil()); #end
     funkin.util.macro.ConsoleMacro.init();
