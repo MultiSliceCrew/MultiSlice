@@ -22,6 +22,7 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
+    timeout-minutes: 360
     permissions:
       contents: write
       actions: write
@@ -85,7 +86,6 @@ jobs:
 
       - name: Build
         run: haxelib run lime build windows -release -64 -DGITHUB_BUILD
-        timeout-minutes: 300
 
       - name: Shrink build
         run: node tools/shrink_build.mjs export/release/windows/bin --platform windows
@@ -100,7 +100,7 @@ jobs:
 
       - name: Package pre-release
         if: github.event_name != 'pull_request'
-        run: (cd export/release/windows/bin && 7z a -tzip -mx=9 -bso0 "$GITHUB_WORKSPACE/MultiSlice-Windows.zip" .)
+        run: (cd export/release/windows/bin && 7z a -tzip -mx=7 -mmt=on -bso0 "$GITHUB_WORKSPACE/MultiSlice-Windows.zip" .)
 
       - name: Publish pre-release
         if: github.event_name != 'pull_request'
@@ -119,6 +119,7 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     permissions:
       contents: write
       actions: write
@@ -130,6 +131,7 @@ jobs:
 
       - name: Install native dependencies
         run: |
+          sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
@@ -167,7 +169,6 @@ jobs:
 
       - name: Build
         run: haxelib run lime build linux -release -64 -DGITHUB_BUILD
-        timeout-minutes: 300
 
       - name: Shrink build
         run: node tools/shrink_build.mjs export/release/linux/bin --platform linux
@@ -200,6 +201,7 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     permissions:
       contents: write
       actions: write
@@ -246,6 +248,7 @@ jobs:
       - name: Install native dependencies
         if: steps.cache-lime.outputs.cache-hit != 'true'
         run: |
+          sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
@@ -304,6 +307,9 @@ jobs:
             echo "org.gradle.parallel=true"
             echo "org.gradle.daemon=false"
             echo "org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
+            echo "org.gradle.vfs.watch=false"
+            echo "org.gradle.workers.max=$(nproc)"
+            echo "kotlin.incremental=true"
           } >> ~/.gradle/gradle.properties
 
       - name: Restore Gradle cache
@@ -340,7 +346,6 @@ jobs:
 
       - name: Build
         run: haxelib run lime build android -release -arm64 -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
-        timeout-minutes: 300
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -373,6 +378,7 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-15
+    timeout-minutes: 360
     permissions:
       contents: write
       actions: write
@@ -418,7 +424,6 @@ jobs:
 
       - name: Build
         run: haxelib run lime build mac -release -DGITHUB_BUILD
-        timeout-minutes: 300
 
       - name: Package build
         run: |
@@ -454,6 +459,7 @@ jobs:
   ios:
     name: iOS
     runs-on: macos-15
+    timeout-minutes: 360
     permissions:
       contents: write
       actions: write
@@ -529,7 +535,6 @@ jobs:
 
       - name: Build
         run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP $IOS_EXTRA_FLAGS
-        timeout-minutes: 300
 
       - name: Package IPA
         run: |
