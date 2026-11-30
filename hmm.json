@@ -183,8 +183,9 @@
     },
     {
       "name": "hxp",
-      "type": "haxelib",
-      "version": "1.3.0"
+      "type": "git",
+      "ref": "16e6295edef93943c8dfca82d8003ab9b9bd23ef",
+      "url": "https://github.com/MultiSliceCrew/hxp"
     },
     {
       "name": "hxvlc",

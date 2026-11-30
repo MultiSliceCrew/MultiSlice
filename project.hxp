@@ -1910,38 +1910,12 @@ class Project extends HXProject
     {
       info('Deleting assets folder from export folder ($assetsPath)');
 
-      // this is fucking shitty i know but you can't just delete the whole assets folder with `sys.FileSystem.deleteDirectory`
-      // this is because the assets folder is usually not empty.....deleting a folder that isn't empty throws an error i fucking hate lime......grrr......
-      deleteDirectoryRecursive(assetsPath);
+      System.removeDirectory(assetsPath);
     }
     else
     {
       info('Assets folder does not exist ($assetsPath)');
     }
-  }
-
-  /**
-   * Recursively delete a directory and its contents.
-   * @param path The path to the directory to delete.
-   */
-  function deleteDirectoryRecursive(path:String):Void
-  {
-    if (!sys.FileSystem.exists(path)) return;
-
-    for (file in sys.FileSystem.readDirectory(path))
-    {
-      var fullPath:String = Path.join([path, file]);
-      if (sys.FileSystem.isDirectory(fullPath))
-      {
-        deleteDirectoryRecursive(fullPath);
-      }
-      else
-      {
-        sys.FileSystem.deleteFile(fullPath);
-      }
-    }
-
-    sys.FileSystem.deleteDirectory(path);
   }
 
   /**
@@ -1985,6 +1959,9 @@ class Project extends HXProject
     var candidates:Array<String> = [];
     var custom:Null<String> = Sys.getEnv('ICTOOL_PATH');
     if (custom != null && custom.length > 0) candidates.push(custom);
+
+    var onPath:Null<String> = System.which('ictool');
+    if (onPath != null) candidates.push(onPath);
 
     try
     {
@@ -2652,9 +2629,7 @@ class Project extends HXProject
     {
       if (path == null || path.length <= 0 || !FileSystem.exists(Path.join([path, '.git']))) return '';
 
-      var gitProccess = new sys.io.Process("git", ["-C", path].concat(args));
-      gitProccess.exitCode(true);
-      return gitProccess.stdout.readAll().toString().trim();
+      return Git.run(path, args);
     }
 
     var out:String = _execGit(getLibraryGitPath(libraryName));
