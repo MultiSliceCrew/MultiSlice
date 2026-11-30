@@ -116,6 +116,16 @@ class StickerTransition extends FlxTransition
     cacheAssets(stickerPackId);
   }
 
+  public static function speedMultiplier():Float
+  {
+    return switch (Preferences.stickerSpeed)
+    {
+      case 'Slower': 0.6;
+      case 'Faster': 1.7;
+      default: 1;
+    };
+  }
+
   public static var placeDuration:Float = 0.35;
   public static var removeDuration:Float = 0.3;
   public static var soundInterval:Float = 0.03;
@@ -289,7 +299,7 @@ class StickerTransition extends FlxTransition
       return;
     }
 
-    clock += elapsed;
+    clock += elapsed * speedMultiplier();
     final members:Array<StickerSprite> = grpStickers.members;
     final count:Int = members.length;
 

@@ -1700,6 +1700,8 @@ typedef SaveDataOptions =
 
   var ?loadingScreen:String;
 
+  var ?stickerSpeed:String;
+
   var ?noteColors:Array<Int>;
 
   /**

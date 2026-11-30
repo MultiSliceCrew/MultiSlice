@@ -380,6 +380,20 @@ class Preferences
     return value;
   }
 
+  public static var stickerSpeed(get, set):String;
+
+  static function get_stickerSpeed():String
+  {
+    return Save?.instance?.options?.stickerSpeed ?? 'Normal';
+  }
+
+  static function set_stickerSpeed(value:String):String
+  {
+    Save.instance.options.stickerSpeed = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var loadingScreen(get, set):String;
 
   static function get_loadingScreen():String

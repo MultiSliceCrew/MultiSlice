@@ -8,7 +8,11 @@ class VisualsMenu extends Page<OptionsState.OptionsMenuPageName>
 
   var items:TextMenuList;
 
+  public static final STICKER_SPEEDS:Array<String> = ['Slower', 'Normal', 'Faster'];
+
   var loadingItem:Null<TextMenuItem> = null;
+
+  var stickerItem:Null<TextMenuItem> = null;
 
   public function new()
   {
@@ -17,6 +21,7 @@ class VisualsMenu extends Page<OptionsState.OptionsMenuPageName>
     add(items = new TextMenuList());
 
     loadingItem = createItem(loadingLabel(), () -> cycleLoadingScreen(1), true);
+    stickerItem = createItem(stickerLabel(), () -> cycleStickerSpeed(1), true);
     createItem('EXIT', exit);
   }
 
@@ -46,11 +51,31 @@ class VisualsMenu extends Page<OptionsState.OptionsMenuPageName>
     }
   }
 
+  function stickerLabel():String
+  {
+    return 'STICKERS: ' + Preferences.stickerSpeed.toUpperCase();
+  }
+
+  function cycleStickerSpeed(change:Int):Void
+  {
+    var index:Int = STICKER_SPEEDS.indexOf(Preferences.stickerSpeed);
+    if (index < 0) index = 1;
+    index = (index + change + STICKER_SPEEDS.length) % STICKER_SPEEDS.length;
+    Preferences.stickerSpeed = STICKER_SPEEDS[index];
+    if (stickerItem != null)
+    {
+      stickerItem.setItem(stickerLabel());
+      stickerItem.screenCenter(X);
+    }
+  }
+
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
-    if (!enabled || loadingItem == null || items.selectedItem != loadingItem) return;
-    if (controls.UI_LEFT_P) cycleLoadingScreen(-1);
-    if (controls.UI_RIGHT_P) cycleLoadingScreen(1);
+    if (!enabled) return;
+    final change:Int = controls.UI_LEFT_P ? -1 : (controls.UI_RIGHT_P ? 1 : 0);
+    if (change == 0) return;
+    if (loadingItem != null && items.selectedItem == loadingItem) cycleLoadingScreen(change);
+    else if (stickerItem != null && items.selectedItem == stickerItem) cycleStickerSpeed(change);
   }
 }

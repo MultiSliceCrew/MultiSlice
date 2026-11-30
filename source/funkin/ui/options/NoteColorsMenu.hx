@@ -66,6 +66,29 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
 
   var resetAllButton:FlxSprite;
 
+  var presetButton:FlxSprite;
+
+  var paletteSwatches:Array<FlxSprite> = [];
+
+  var presetIndex:Int = -1;
+
+  static final PALETTE:Array<FlxColor> = [
+    0xFFF9393F, 0xFFFF8A1E, 0xFFFFE135, 0xFF9BFF3B, 0xFF12FA05, 0xFF1EE8C8, 0xFF00FFFF, 0xFF3BA7FF, 0xFF2E4BFF, 0xFFC24B99, 0xFF8A3BFF,
+    0xFFFF5CCB, 0xFFEDEDED, 0xFF8C8C8C, 0xFF2A2A2A, 0xFF8B5A2B
+  ];
+
+  static final PRESETS:Array<{name:String, colors:Array<FlxColor>}> = [
+    {name: 'Default', colors: [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F]},
+    {name: 'Pastel', colors: [0xFFE6A0FF, 0xFFA0E8FF, 0xFFA8FFA0, 0xFFFFA0A8]},
+    {name: 'Neon', colors: [0xFFFF00FF, 0xFF00E5FF, 0xFF39FF14, 0xFFFF073A]},
+    {name: 'Ocean', colors: [0xFF3B5BFF, 0xFF1EC8E8, 0xFF2EE8A0, 0xFF6B8BFF]},
+    {name: 'Sunset', colors: [0xFFFF5C8A, 0xFFFF8A1E, 0xFFFFD23B, 0xFFFF3B3B]},
+    {name: 'Forest', colors: [0xFF6B8E23, 0xFF2E8B57, 0xFF9ACD32, 0xFF8B5A2B]},
+    {name: 'Candy', colors: [0xFFFF5CCB, 0xFF8AE3FF, 0xFFFFF27A, 0xFFFF8AA8]},
+    {name: 'Mono', colors: [0xFFBBBBBB, 0xFFDDDDDD, 0xFF999999, 0xFFFFFFFF]},
+    {name: 'Inverted', colors: [0xFF3DB466, 0xFFFF0000, 0xFFED05FA, 0xFF06C6C0]}
+  ];
+
   var selected:Int = 0;
 
   var hue:Float = 0;
@@ -123,15 +146,26 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     hexText.alignment = CENTER;
     add(hexText);
 
-    resetButton = makeButton(130, 520, 200, 'RESET');
-    resetAllButton = makeButton(350, 520, 200, 'RESET ALL');
+    resetButton = makeButton(60, 520, 170, 'RESET');
+    resetAllButton = makeButton(255, 520, 170, 'RESET ALL');
+    presetButton = makeButton(450, 520, 170, 'PRESETS');
 
-    hintText = makeText(0, 600, FlxG.width, '', 20);
+    final paletteWidth:Float = PALETTE.length * 34 - 4;
+    final paletteX:Float = 670 + (570 - paletteWidth) / 2;
+    for (i in 0...PALETTE.length)
+    {
+      final swatch:FlxSprite = new FlxSprite(paletteX + i * 34, 596).makeGraphic(30, 30, FlxColor.WHITE);
+      swatch.color = PALETTE[i];
+      add(swatch);
+      paletteSwatches.push(swatch);
+    }
+
+    hintText = makeText(0, 650, FlxG.width, '', 20);
     hintText.alignment = CENTER;
     #if FEATURE_TOUCH_CONTROLS
-    hintText.text = 'Tap an arrow to pick it, then drag on the circle and the bar.';
+    hintText.text = 'Tap an arrow, then drag the circle and bar or tap a color below.';
     #else
-    hintText.text = 'LEFT/RIGHT pick an arrow, drag the circle, UP/DOWN change brightness, R resets.';
+    hintText.text = 'LEFT/RIGHT pick an arrow, UP/DOWN brightness, C next color, P next preset, R resets.';
     #end
     add(hintText);
 
@@ -356,6 +390,8 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     if (controls.UI_UP_R || controls.UI_DOWN_R) save();
     #if FLX_KEYBOARD
     if (FlxG.keys.justPressed.R) resetSelected();
+    if (FlxG.keys.justPressed.P) applyNextPreset();
+    if (FlxG.keys.justPressed.C) applyPaletteStep();
     #end
 
     handlePointer();
@@ -373,6 +409,33 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     NoteColors.reset(selected);
     FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.6);
     select(selected);
+  }
+
+  function applyPaletteColor(color:FlxColor):Void
+  {
+    NoteColors.set(selected, color, true);
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    select(selected);
+  }
+
+  function applyPaletteStep():Void
+  {
+    final current:FlxColor = NoteColors.get(selected);
+    var index:Int = -1;
+    for (i in 0...PALETTE.length)
+      if ((PALETTE[i] & 0xFFFFFF) == (current & 0xFFFFFF)) index = i;
+    applyPaletteColor(PALETTE[(index + 1) % PALETTE.length]);
+  }
+
+  function applyNextPreset():Void
+  {
+    presetIndex = (presetIndex + 1) % PRESETS.length;
+    final preset = PRESETS[presetIndex];
+    for (i in 0...4) NoteColors.set(i, preset.colors[i]);
+    NoteColors.flush();
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'), 0.5);
+    select(selected);
+    hexText.text = 'PRESET: ' + preset.name.toUpperCase();
   }
 
   function resetAll():Void
@@ -400,6 +463,19 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
       {
         resetAll();
         return;
+      }
+      if (inside(presetButton, px, py))
+      {
+        applyNextPreset();
+        return;
+      }
+      for (i in 0...paletteSwatches.length)
+      {
+        if (inside(paletteSwatches[i], px, py))
+        {
+          applyPaletteColor(PALETTE[i]);
+          return;
+        }
       }
       for (i in 0...4)
       {
