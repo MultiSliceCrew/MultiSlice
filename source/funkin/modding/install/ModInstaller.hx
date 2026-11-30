@@ -992,7 +992,7 @@ class ModInstaller
 
     if (roots == null) throw 'Could not read that archive. It may be damaged, or packed in a format that isn\'t supported.';
 
-    if (roots.length == 0) throw 'There is no mod in that archive, it has no ${PolymodConfig.modMetadataFile} or Psych Engine mod folders anywhere.';
+    if (roots.length == 0) throw 'That archive is empty, there are no files to install.';
 
     final targets:Array<ExtractTarget> = [];
 
@@ -1137,7 +1137,11 @@ class ModInstaller
 
       handle.close();
 
-      if (found.length == 0) return findPsychRoots(names);
+      if (found.length == 0)
+      {
+        final psychRoots:Array<String> = findPsychRoots(names);
+        return psychRoots.length > 0 ? psychRoots : fallbackRoots(names);
+      }
 
       final roots:Array<String> = [];
 
@@ -1167,6 +1171,22 @@ class ModInstaller
 
       return null;
     }
+  }
+
+  static function fallbackRoots(names:Array<String>):Array<String>
+  {
+    final files:Array<String> = [for (name in names) if (name.length > 0 && !name.endsWith('/')) name];
+    if (files.length == 0) return [];
+    var common:Null<String> = null;
+    for (name in files)
+    {
+      final slash:Int = name.indexOf('/');
+      if (slash <= 0) return [''];
+      final top:String = name.substr(0, slash);
+      if (common == null) common = top;
+      else if (common != top) return [''];
+    }
+    return [common ?? ''];
   }
 
   static final PSYCH_FOLDERS:Array<String> = ['weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes', 'data', 'songs', 'images', 'scripts'];

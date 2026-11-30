@@ -30,9 +30,87 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
 
   public override function exists(path:String):Bool
   {
+    if (realExists(path)) return true;
+    return virtualMetadataDir(path) != null || virtualIconSource(path) != null;
+  }
+
+  function realExists(path:String):Bool
+  {
     final target = ArchiveMods.resolve(path);
     if (target != null) return target.mount.exists(target.relative);
     return super.exists(path);
+  }
+
+  static function cleanPath(path:String):String
+  {
+    return haxe.io.Path.removeTrailingSlashes(haxe.io.Path.normalize(path.replace('\\', '/')));
+  }
+
+  function modDirOf(path:String, fileName:String):Null<String>
+  {
+    final clean:String = cleanPath(path);
+    if (haxe.io.Path.withoutDirectory(clean) != fileName) return null;
+    final dir:String = haxe.io.Path.directory(clean);
+    if (cleanPath(haxe.io.Path.directory(dir)) != cleanPath(modRoot)) return null;
+    final name:String = haxe.io.Path.withoutDirectory(dir);
+    if (name.length == 0 || name.startsWith('.') || name.startsWith('_')) return null;
+    if (!isDirectory(dir)) return null;
+    return dir;
+  }
+
+  function virtualMetadataDir(path:String):Null<String>
+  {
+    final dir:Null<String> = modDirOf(path, PolymodConfig.modMetadataFile);
+    if (dir == null || realExists(path)) return null;
+    return dir;
+  }
+
+  function virtualIconSource(path:String):Null<String>
+  {
+    for (iconFile in PolymodConfig.modIconFile)
+    {
+      final dir:Null<String> = modDirOf(path, iconFile);
+      if (dir == null) continue;
+      if (realExists(path)) return null;
+      for (candidate in ['pack.png', 'icon.png', 'modIcon.png'])
+      {
+        final source:String = haxe.io.Path.join([dir, candidate]);
+        if (realExists(source)) return source;
+      }
+    }
+    return null;
+  }
+
+  function buildVirtualMetadata(dir:String):String
+  {
+    final name:String = haxe.io.Path.withoutDirectory(dir);
+    var title:String = name;
+    var description:String = '';
+    final packText:Null<String> = readRealContent(haxe.io.Path.join([dir, 'pack.json']));
+    final pack:Dynamic = packText == null ? null : try Json.parse(JsonUtil.clean(packText)) catch (e:Dynamic) null;
+    if (pack != null)
+    {
+      final packName:Dynamic = Reflect.field(pack, 'name');
+      final packDescription:Dynamic = Reflect.field(pack, 'description');
+      if (packName != null && Std.string(packName).trim().length > 0) title = Std.string(packName).trim();
+      if (packDescription != null) description = Std.string(packDescription);
+    }
+    return Json.stringify({
+      title: title,
+      description: description,
+      api_version: PolymodHandler.API_VERSION,
+      mod_version: '1.0.0',
+      license: '',
+      homepage: '',
+      contributors: []
+    });
+  }
+
+  function readRealContent(path:String):Null<String>
+  {
+    if (!realExists(path)) return null;
+    final target = ArchiveMods.resolve(path);
+    return target != null ? target.mount.getContent(target.relative) : super.getFileContent(path);
   }
 
   public override function isDirectory(path:String):Bool
@@ -62,6 +140,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
 
   public override function getFileBytes(path:String):Null<haxe.io.Bytes>
   {
+    final iconSource:Null<String> = virtualIconSource(path);
+    if (iconSource != null) path = iconSource;
     final target = ArchiveMods.resolve(path);
     if (target != null) return target.mount.getBytes(target.relative);
     return super.getFileBytes(path);
@@ -70,13 +150,21 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
   public override function onLoadMod(modId:String):Void
   {
     if (isArchiveMod(modId)) return;
+    if (!hasRealMetadata(modId)) return;
     super.onLoadMod(modId);
   }
 
   public override function onUnloadMod(modId:String):Void
   {
     if (isArchiveMod(modId)) return;
+    if (!hasRealMetadata(modId)) return;
     super.onUnloadMod(modId);
+  }
+
+  function hasRealMetadata(modId:String):Bool
+  {
+    final dir:String = modMetadataLocations.get(modId) ?? modId;
+    return realExists(haxe.io.Path.join([modRoot, dir, PolymodConfig.modMetadataFile]));
   }
 
   function isArchiveMod(modId:String):Bool
@@ -95,6 +183,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
   override public function getFileContent(path:String):Null<String>
   {
     #if sys
+    final virtualDir:Null<String> = virtualMetadataDir(path);
+    if (virtualDir != null) return normalizeMetadata(buildVirtualMetadata(virtualDir));
     final target = ArchiveMods.resolve(path);
     final content:Null<String> = target != null ? target.mount.getContent(target.relative) : super.getFileContent(path);
     #else
