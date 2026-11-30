@@ -95,7 +95,7 @@ class ApplicationMain
 
     #if (FEATURE_ONE_CLICK_INSTALL && macos && cpp)
     // Claim the apple event that carries incoming URLs.
-    funkin.external.apple.URLSchemeExtern.installHandler();
+    funkin.external.apple.AppleURLScheme.installHandler();
     #end
 
     // Set the window's vsync.
