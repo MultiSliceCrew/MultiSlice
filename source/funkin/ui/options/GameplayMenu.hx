@@ -16,6 +16,8 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
 
   var practiceItem:Null<TextMenuItem> = null;
 
+  var botplayItem:Null<TextMenuItem> = null;
+
   public function new()
   {
     super();
@@ -23,6 +25,7 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
     add(items = new TextMenuList());
 
     practiceItem = createItem(practiceLabel(), togglePracticeMode, true);
+    botplayItem = createItem(botplayLabel(), toggleBotplayMode, true);
     createItem('SAVE GAME', saveGame);
     createItem('LOAD GAME', loadGame);
     createItem('EXIT', exit);
@@ -49,6 +52,22 @@ class GameplayMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       practiceItem.setItem(practiceLabel());
       practiceItem.screenCenter(X);
+    }
+  }
+
+  function botplayLabel():String
+  {
+    return 'BOTPLAY MODE: ' + (Preferences.botplayMode ? 'ON' : 'OFF');
+  }
+
+  function toggleBotplayMode():Void
+  {
+    if (busy) return;
+    Preferences.botplayMode = !Preferences.botplayMode;
+    if (botplayItem != null)
+    {
+      botplayItem.setItem(botplayLabel());
+      botplayItem.screenCenter(X);
     }
   }
 

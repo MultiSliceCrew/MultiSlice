@@ -162,6 +162,7 @@ class Save implements ConsoleClass implements ISerializable
         autoPause: true,
         antiCrash: true,
         practiceMode: false,
+        botplayMode: false,
         vsyncMode: 'Off',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
@@ -1686,6 +1687,8 @@ typedef SaveDataOptions =
   var ?antiCrash:Bool;
 
   var ?practiceMode:Bool;
+
+  var ?botplayMode:Bool;
 
   /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.

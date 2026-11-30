@@ -137,6 +137,21 @@ class Preferences
     return value;
   }
 
+  public static var botplayMode(get, set):Bool;
+
+  static function get_botplayMode():Bool
+  {
+    return Save?.instance?.options?.botplayMode ?? false;
+  }
+
+  static function set_botplayMode(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.botplayMode = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var antiCrash(get, set):Bool;
 
   static function get_antiCrash():Bool
