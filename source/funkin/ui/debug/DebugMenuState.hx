@@ -57,6 +57,7 @@ class DebugMenuState extends MusicBeatState
     createItem('SCRIPT EDITOR', () -> openEditor(() -> new funkin.ui.debug.script.ScriptEditorState(), Transition.NO_ASSETS));
     createItem('MODCHART EDITOR', () -> openEditor(() -> new funkin.ui.debug.modchart.ModchartEditorState(), Transition.NO_ASSETS));
     createItem('CUTSCENE EDITOR', () -> openEditor(() -> new funkin.ui.debug.cutscene.CutsceneEditorState(), Transition.NO_ASSETS));
+    createItem('NOTE SKIN EDITOR', () -> openEditor(() -> new funkin.ui.debug.noteskin.NoteSkinEditorState(), Transition.NO_ASSETS));
     #end
     #if FEATURE_CAMERA_EDITOR
     createItem('CAMERA EDITOR', () -> openEditor(() -> new funkin.ui.debug.cameraeditor.CameraEditorState(), Transition.NO_ASSETS));

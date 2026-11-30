@@ -66,6 +66,13 @@ class EditorPanelEntries
       description: 'Build cutscenes with characters, cameras and dialogue.',
       open: () -> openEditor(() -> new funkin.ui.debug.cutscene.CutsceneEditorState(), Transition.NO_ASSETS)
     });
+    result.push({
+      id: 'toolNoteSkinEditor',
+      text: 'Note Skin Editor',
+      icon: 'multi:note-skin-editor',
+      description: 'Edit note styles with a live preview of notes, strums and splashes.',
+      open: () -> openEditor(() -> new funkin.ui.debug.noteskin.NoteSkinEditorState(), Transition.NO_ASSETS)
+    });
     #end
     return result;
   }
