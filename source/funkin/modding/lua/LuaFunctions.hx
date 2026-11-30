@@ -32,7 +32,7 @@ class LuaFunctions
     script.addCallback('getProperty', args -> getPath(manager, Std.string(args[0])));
     script.addCallback('setProperty', function(args:Array<Dynamic>):Dynamic
     {
-      setPath(manager, Std.string(args[0]), args[1]);
+      setPath(manager, Std.string(args[0]), PsychLuaFunctions.resolveInstances(manager, args[1]));
       return null;
     });
     script.addCallback('getPropertyFromClass', function(args:Array<Dynamic>):Dynamic
@@ -45,7 +45,7 @@ class LuaFunctions
     script.addCallback('setPropertyFromClass', function(args:Array<Dynamic>):Dynamic
     {
       final cls:Null<Class<Dynamic>> = resolveClass(Std.string(args[0]));
-      if (cls != null) setChain(cls, Std.string(args[1]), args[2]);
+      if (cls != null) setChain(cls, Std.string(args[1]), PsychLuaFunctions.resolveInstances(manager, args[2]));
       return null;
     });
     script.addCallback('callMethod', function(args:Array<Dynamic>):Dynamic
@@ -54,12 +54,20 @@ class LuaFunctions
       final dot:Int = path.lastIndexOf('.');
       final owner:Dynamic = dot < 0 ? game : getPath(manager, path.substr(0, dot));
       final name:String = dot < 0 ? path : path.substr(dot + 1);
-      return invoke(owner, name, args[1]);
+      return invoke(owner, name, PsychLuaFunctions.resolveInstances(manager, args[1]));
     });
     script.addCallback('callMethodFromClass', function(args:Array<Dynamic>):Dynamic
     {
-      final cls:Null<Class<Dynamic>> = resolveClass(Std.string(args[0]));
-      return cls == null ? null : invoke(cls, Std.string(args[1]), args[2]);
+      final className:String = Std.string(args[0]);
+      final method:String = Std.string(args[1]);
+      final callArgs:Dynamic = PsychLuaFunctions.resolveInstances(manager, args[2]);
+      final emulated:Dynamic = PsychLuaFunctions.emulatedClassMethod(manager, className, method, callArgs);
+      if (emulated != PsychLuaFunctions.NOT_FOUND) return emulated;
+      final cls:Null<Class<Dynamic>> = resolveClass(className);
+      if (cls == null) return null;
+      final dot:Int = method.lastIndexOf('.');
+      final owner:Dynamic = dot < 0 ? cls : getChain(cls, method.substr(0, dot));
+      return invoke(owner, dot < 0 ? method : method.substr(dot + 1), callArgs);
     });
 
     script.addCallback('makeLuaSprite', function(args:Array<Dynamic>):Dynamic
@@ -809,7 +817,9 @@ class LuaFunctions
     if (prop != null) return prop;
     final alias:Dynamic = PsychLuaFunctions.resolveAlias(manager, name);
     if (alias != PsychLuaFunctions.NOT_FOUND) return alias;
-    return Reflect.getProperty(manager.game, name);
+    final value:Dynamic = Reflect.getProperty(manager.game, name);
+    if (value == null && MultiSlice.hasGlobal('lua:' + name)) return MultiSlice.getGlobal('lua:' + name);
+    return value;
   }
 
   static function getPath(manager:LuaScriptManager, path:String):Dynamic
@@ -832,6 +842,11 @@ class LuaFunctions
     if (parts.length == 1)
     {
       if (PsychLuaFunctions.setAlias(manager, parts[0], value)) return;
+      if (MultiSlice.hasGlobal('lua:' + parts[0]) && !Type.getInstanceFields(Type.getClass(manager.game)).contains(parts[0]))
+      {
+        MultiSlice.setGlobal('lua:' + parts[0], value);
+        return;
+      }
       Reflect.setProperty(manager.game, parts[0], value);
       return;
     }
@@ -881,6 +896,11 @@ class LuaFunctions
       final members:Array<Dynamic> = (cast target : flixel.group.FlxGroup.FlxTypedGroup<Dynamic>).members;
       return index >= 0 && index < members.length ? members[index] : null;
     }
+    if (Std.isOfType(target, BaseCharacter))
+    {
+      final extra:Dynamic = PsychLuaFunctions.characterField(target, key);
+      if (extra != PsychLuaFunctions.NOT_FOUND) return extra;
+    }
     return Reflect.getProperty(target, key);
   }
 
@@ -905,8 +925,9 @@ class LuaFunctions
     return Reflect.callMethod(owner, method, list);
   }
 
-  static function resolveClass(name:String):Null<Class<Dynamic>>
+  static function resolveClass(rawName:String):Null<Class<Dynamic>>
   {
+    final name:String = PsychLuaFunctions.CLASS_ALIASES.get(rawName) ?? rawName;
     for (prefix in BLOCKED_CLASS_PREFIXES)
     {
       if (name == prefix || name.startsWith(prefix)) return null;

@@ -23,8 +23,6 @@ class PsychLuaFunctions
 {
   public static final PSYCH_VERSION:String = '1.0.4';
 
-  static var warnedHaxe:Bool = false;
-
   public static function setGlobals(script:LuaScript, game:PlayState):Void
   {
     script.set('Function_Stop', LuaScript.FUNCTION_STOP);
@@ -230,6 +228,240 @@ class PsychLuaFunctions
 
   public static final NOT_FOUND:Dynamic = {};
 
+  public static final INSTANCE_PREFIX:String = '##PSYCHLUA_STRINGTOOBJ';
+
+  public static final CLASS_ALIASES:Map<String, String> = [
+    'PlayState' => 'funkin.play.PlayState',
+    'states.PlayState' => 'funkin.play.PlayState',
+    'Conductor' => 'funkin.Conductor',
+    'backend.Conductor' => 'funkin.Conductor',
+    'Paths' => 'funkin.Paths',
+    'backend.Paths' => 'funkin.Paths',
+    'Character' => 'funkin.play.character.BaseCharacter',
+    'objects.Character' => 'funkin.play.character.BaseCharacter',
+    'HealthIcon' => 'funkin.play.components.HealthIcon',
+    'objects.HealthIcon' => 'funkin.play.components.HealthIcon',
+    'MusicBeatState' => 'funkin.ui.MusicBeatState',
+    'backend.MusicBeatState' => 'funkin.ui.MusicBeatState',
+    'MusicBeatSubstate' => 'funkin.ui.MusicBeatSubState',
+    'backend.MusicBeatSubstate' => 'funkin.ui.MusicBeatSubState',
+    'GameOverSubstate' => 'funkin.play.GameOverSubState',
+    'substates.GameOverSubstate' => 'funkin.play.GameOverSubState',
+    'PauseSubState' => 'funkin.play.PauseSubState',
+    'substates.PauseSubState' => 'funkin.play.PauseSubState',
+    'Note' => 'funkin.play.notes.NoteSprite',
+    'objects.Note' => 'funkin.play.notes.NoteSprite',
+    'StrumNote' => 'funkin.play.notes.StrumlineNote',
+    'objects.StrumNote' => 'funkin.play.notes.StrumlineNote',
+    'FlxG' => 'flixel.FlxG',
+    'FlxSprite' => 'flixel.FlxSprite',
+    'FlxText' => 'flixel.text.FlxText',
+    'FlxTween' => 'flixel.tweens.FlxTween',
+    'FlxEase' => 'flixel.tweens.FlxEase',
+    'FlxTimer' => 'flixel.util.FlxTimer',
+    'FlxCamera' => 'flixel.FlxCamera',
+    'FlxMath' => 'flixel.math.FlxMath'
+  ];
+
+  static final characterCache:Map<String, Dynamic> = [];
+
+  static final stageCache:Map<String, Dynamic> = [];
+
+  static var cacheOwner:Null<LuaScriptManager> = null;
+
+  static function checkCache(manager:LuaScriptManager):Void
+  {
+    if (cacheOwner == manager) return;
+    cacheOwner = manager;
+    characterCache.clear();
+    stageCache.clear();
+  }
+
+  static function readAssetJson(paths:Array<String>):Dynamic
+  {
+    for (path in paths)
+    {
+      try
+      {
+        if (!openfl.utils.Assets.exists(path)) continue;
+        return haxe.Json.parse(funkin.util.JsonUtil.clean(openfl.utils.Assets.getText(path)));
+      }
+      catch (e:Dynamic) {}
+    }
+    return null;
+  }
+
+  public static function resolveInstances(manager:LuaScriptManager, value:Dynamic):Dynamic
+  {
+    if (Std.isOfType(value, String))
+    {
+      final text:String = value;
+      if (!text.startsWith(INSTANCE_PREFIX)) return value;
+      final parts:Array<String> = text.substr(INSTANCE_PREFIX.length).split('::').filter(part -> part.length > 0);
+      if (parts.length == 0) return null;
+      if (parts.length > 1)
+      {
+        final cls:Null<Class<Dynamic>> = LuaFunctions.resolveClass(parts[1]);
+        return cls == null ? null : LuaFunctions.getChain(cls, parts[0]);
+      }
+      return LuaFunctions.getPath(manager, parts[0]);
+    }
+    if (Std.isOfType(value, Array))
+    {
+      return [for (item in (value : Array<Dynamic>)) resolveInstances(manager, item)];
+    }
+    return value;
+  }
+
+  public static function stageFile(manager:LuaScriptManager, ?stageId:String):Dynamic
+  {
+    checkCache(manager);
+    final game:PlayState = manager.game;
+    final id:String = stageId == null || stageId.length == 0 ? game.currentStageId : stageId;
+    final cached:Dynamic = stageCache.get(id);
+    if (cached != null) return cached;
+    final result:Dynamic = {
+      directory: '',
+      defaultZoom: id == game.currentStageId ? (game.currentStage?.camZoom ?? 1.05) : 1.05,
+      isPixelStage: false,
+      stageUI: 'normal',
+      boyfriend: [770.0, 100.0],
+      girlfriend: [400.0, 130.0],
+      opponent: [100.0, 100.0],
+      hide_girlfriend: false,
+      camera_boyfriend: [0.0, 0.0],
+      camera_opponent: [0.0, 0.0],
+      camera_girlfriend: [0.0, 0.0],
+      camera_speed: 1.0
+    };
+    final raw:Dynamic = readAssetJson(['assets/stages/$id.json', 'assets/data/stages/$id.json']);
+    if (raw != null && Reflect.isObject(raw))
+    {
+      for (field in Reflect.fields(raw)) Reflect.setField(result, field, Reflect.field(raw, field));
+    }
+    stageCache.set(id, result);
+    return result;
+  }
+
+  public static function clientPrefs():Dynamic
+  {
+    return {
+      downScroll: Preferences.downscroll,
+      middleScroll: Preferences.middlescroll,
+      ghostTapping: Preferences.ghostTapping,
+      flashing: Preferences.flashingLights,
+      camZooms: Preferences.zoomCamera,
+      framerate: Preferences.framerate,
+      lowQuality: false,
+      shaders: true,
+      antialiasing: true,
+      globalAntialiasing: true,
+      noteSplashes: true,
+      splashAlpha: 0.6,
+      hideHud: false,
+      noteOffset: 0,
+      healthBarAlpha: 1.0,
+      timeBarType: 'Time Left',
+      scoreZoom: true,
+      noReset: false,
+      guitarHeroSustains: true,
+      comboStacking: true,
+      pauseMusic: 'Tea Time',
+      checkForUpdates: false,
+      cacheOnGPU: false,
+      sickWindow: 45,
+      goodWindow: 90,
+      badWindow: 135,
+      safeFrames: 10
+    };
+  }
+
+  static function characterJson(character:BaseCharacter):Dynamic
+  {
+    final manager:Null<LuaScriptManager> = LuaScriptManager.current;
+    if (manager != null) checkCache(manager);
+    final id:String = character.characterId;
+    if (characterCache.exists(id)) return characterCache.get(id);
+    final raw:Dynamic = readAssetJson(['assets/characters/$id.json', 'assets/data/characters/$id.json']);
+    characterCache.set(id, raw);
+    return raw;
+  }
+
+  static function floatArray(value:Dynamic, fallback:Array<Float>):Array<Float>
+  {
+    if (!Std.isOfType(value, Array)) return fallback.copy();
+    final list:Array<Dynamic> = value;
+    return [for (i in 0...fallback.length) i < list.length ? LuaFunctions.toFloat(list[i], fallback[i]) : fallback[i]];
+  }
+
+  @:access(funkin.play.character.BaseCharacter)
+  public static function characterField(character:BaseCharacter, field:String):Dynamic
+  {
+    switch (field)
+    {
+      case 'healthColorArray' | 'cameraPosition' | 'positionArray' | 'singDuration' | 'healthIcon' | 'curCharacter' | 'isPlayer' | 'jsonScale'
+        | 'imageFile' | 'originalFlipX' | 'noAntialiasing' | 'idleSuffix' | 'danceIdle' | 'stunned' | 'specialAnim' | 'skipDance' | 'hasMissAnimations'
+        | 'vocalsFile':
+      default:
+        return NOT_FOUND;
+    }
+    final raw:Dynamic = characterJson(character);
+    final rawField:String->Dynamic = (name:String) -> raw == null ? null : Reflect.field(raw, name);
+    final result:Dynamic = switch (field)
+    {
+      case 'healthColorArray': ([for (value in floatArray(rawField('healthbar_colors'), [161, 161, 161])) Std.int(value)] : Dynamic);
+      case 'cameraPosition': floatArray(rawField('camera_position'), [character._data.cameraOffsets[0], character._data.cameraOffsets[1]]);
+      case 'positionArray': floatArray(rawField('position'), [0, 0]);
+      case 'singDuration': LuaFunctions.toFloat(rawField('sing_duration'), 4);
+      case 'healthIcon': rawField('healthicon') ?? character._data.healthIcon?.id ?? character.characterId;
+      case 'curCharacter': character.characterId;
+      case 'isPlayer': Std.string(character.characterType) == 'BF';
+      case 'jsonScale': LuaFunctions.toFloat(rawField('scale'), character._data.scale ?? 1);
+      case 'imageFile': rawField('image') ?? character._data.assetPath;
+      case 'originalFlipX': rawField('flip_x') == true;
+      case 'noAntialiasing': rawField('no_antialiasing') == true;
+      case 'idleSuffix': '';
+      case 'danceIdle': character.hasAnimation('danceLeft');
+      case 'stunned' | 'specialAnim' | 'skipDance': false;
+      case 'hasMissAnimations': character.hasAnimation('singLEFTmiss');
+      case 'vocalsFile': rawField('vocals_file') ?? '';
+      default: NOT_FOUND;
+    };
+    return result;
+  }
+
+  public static function emulatedClassMethod(manager:LuaScriptManager, className:String, method:String, args:Dynamic):Dynamic
+  {
+    final list:Array<Dynamic> = Std.isOfType(args, Array) ? args : (args == null ? [] : [args]);
+    switch (className)
+    {
+      case 'StageData' | 'backend.StageData':
+        return switch (method)
+        {
+          case 'getStageFile': stageFile(manager, list.length > 0 && list[0] != null ? Std.string(list[0]) : null);
+          case 'vanillaSongStage': 'stage';
+          default: null;
+        };
+      case 'Paths' | 'backend.Paths':
+        if (method == 'formatToSongPath') return funkin.modding.psych.PsychDataConverter.formatSongPath(Std.string(list[0]));
+        return NOT_FOUND;
+      case 'CoolUtil' | 'backend.CoolUtil':
+        return switch (method)
+        {
+          case 'boundTo': Math.max(LuaFunctions.toFloat(list[1]), Math.min(LuaFunctions.toFloat(list[2]), LuaFunctions.toFloat(list[0])));
+          case 'floorDecimal':
+            final factor:Float = Math.pow(10, LuaFunctions.toFloat(list[1]));
+            Math.floor(LuaFunctions.toFloat(list[0]) * factor) / factor;
+          case 'quantize': Math.round(LuaFunctions.toFloat(list[0]) * LuaFunctions.toFloat(list[1], 1)) / LuaFunctions.toFloat(list[1], 1);
+          case 'browserLoad':
+            null;
+          default: NOT_FOUND;
+        };
+      default:
+        return NOT_FOUND;
+    }
+  }
+
   static final DEPRECATED_ALIASES:Array<Array<String>> = [
     ['setLuaSpriteScrollFactor', 'setScrollFactor'],
     ['luaSpriteAddAnimationByPrefix', 'addAnimationByPrefix'],
@@ -332,6 +564,14 @@ class PsychLuaFunctions
       case 'grpNoteSplashes': noteSplashes(game);
       case 'unspawnNotes': pendingNotes(game);
       case 'playerStrums' | 'opponentStrums' | 'strumLineNotes': strumGroup(game, name);
+      case 'game' | 'this' | 'instance': game;
+      case 'boyfriendCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_boyfriend'), [0, 0]);
+      case 'opponentCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_opponent'), [0, 0]);
+      case 'girlfriendCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_girlfriend'), [0, 0]);
+      case 'cameraSpeed': LuaFunctions.toFloat(Reflect.field(stageFile(manager), 'camera_speed'), 1);
+      case 'camZooming': Preferences.zoomCamera;
+      case 'isPixelStage': Reflect.field(stageFile(manager), 'isPixelStage') == true;
+      case 'stageData': stageFile(manager);
       default: NOT_FOUND;
     };
   }
@@ -711,14 +951,33 @@ class PsychLuaFunctions
       }
       return null;
     });
-    script.addCallback('runHaxeCode', function(_):Dynamic
+    var hscript:Null<PsychHScript> = null;
+    final getHScript = () ->
     {
-      if (!warnedHaxe)
-      {
-        warnedHaxe = true;
-        LuaScriptManager.showMessage('runHaxeCode is not supported in MultiSlice, use a HScript module instead.', FlxColor.YELLOW);
-      }
+      if (hscript == null) hscript = new PsychHScript(manager, script);
+      return hscript;
+    };
+    script.addCallback('runHaxeCode', function(args:Array<Dynamic>):Dynamic
+    {
+      final code:String = args[0] == null ? '' : Std.string(args[0]);
+      if (code.trim().length == 0) return null;
+      final funcArgs:Null<Array<Dynamic>> = Std.isOfType(args[3], Array) ? args[3] : null;
+      return getHScript().run(code, args[1], args[2] == null ? null : Std.string(args[2]), funcArgs);
+    });
+    script.addCallback('runHaxeFunction', function(args:Array<Dynamic>):Dynamic
+    {
+      final funcArgs:Array<Dynamic> = Std.isOfType(args[1], Array) ? args[1] : [];
+      return getHScript().call(Std.string(args[0]), funcArgs);
+    });
+    script.addCallback('addHaxeLibrary', function(args:Array<Dynamic>):Dynamic
+    {
+      getHScript().addLibrary(Std.string(args[0]), args[1] == null ? null : Std.string(args[1]));
       return null;
+    });
+    script.addCallback('instanceArg', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      return args[1] == null ? '$INSTANCE_PREFIX::$name' : '$INSTANCE_PREFIX::$name::${Std.string(args[1])}';
     });
     script.addCallback('addHScript', _ -> false);
 

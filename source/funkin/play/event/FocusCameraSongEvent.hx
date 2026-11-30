@@ -70,6 +70,8 @@ class FocusCameraSongEvent extends SongEvent
     // Does nothing if we are minimal mode.
     if (PlayState.instance.isMinimalMode) return;
 
+    if (PlayState.instance.isCameraOnForcedPos) return;
+
     var posX:Null<Float> = data.getFloat('x');
     if (posX == null) posX = DEFAULT_X_POSITION;
     var posY:Null<Float> = data.getFloat('y');

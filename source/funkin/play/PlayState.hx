@@ -320,6 +320,48 @@ class PlayState extends MusicBeatSubState
    */
   public var currentCameraZoom:Float = FlxCamera.defaultZoom;
 
+  public var isCameraOnForcedPos:Bool = false;
+
+  public var boyfriend(get, never):Null<BaseCharacter>;
+
+  function get_boyfriend():Null<BaseCharacter>
+  {
+    return currentStage?.getBoyfriend();
+  }
+
+  public var dad(get, never):Null<BaseCharacter>;
+
+  function get_dad():Null<BaseCharacter>
+  {
+    return currentStage?.getDad();
+  }
+
+  public var gf(get, never):Null<BaseCharacter>;
+
+  function get_gf():Null<BaseCharacter>
+  {
+    return currentStage?.getGirlfriend();
+  }
+
+  public var camFollow(get, never):FlxObject;
+
+  function get_camFollow():FlxObject
+  {
+    return cameraFollowPoint;
+  }
+
+  public var defaultCamZoom(get, set):Float;
+
+  function get_defaultCamZoom():Float
+  {
+    return currentCameraZoom;
+  }
+
+  function set_defaultCamZoom(value:Float):Float
+  {
+    return currentCameraZoom = value;
+  }
+
   /**
    * Multiplier for currentCameraZoom for camera bops.
    * Lerped back to 1.0x every frame.
