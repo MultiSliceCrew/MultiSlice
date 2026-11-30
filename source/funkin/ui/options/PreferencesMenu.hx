@@ -32,6 +32,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
   var items:TextMenuList;
   var preferenceItems:FlxTypedSpriteGroup<FlxSprite>;
   var preferenceDesc:Array<String> = [];
+  var preferenceNames:Array<String> = [];
   var itemDesc:FlxText;
   var itemDescBox:FunkinSprite;
   var menuCamera:FlxCamera;
@@ -62,6 +63,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.cameras = [hudCamera];
 
     createPrefItems();
+    translateItems();
     createPrefDescription();
 
     camFollow = new FlxObject(FlxG.width / 2, 0, 140, 70);
@@ -73,8 +75,10 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 
     items.onChange.add(function(selected)
     {
-      itemDesc.text = preferenceDesc[items.selectedIndex];
+      itemDesc.text = describe(items.selectedIndex);
     });
+
+    extension.language.Language.onChange.add(onLanguageChange);
 
     #if FEATURE_TOUCH_CONTROLS
     var backButton:FunkinBackButton = new FunkinBackButton(FlxG.width - 230, FlxG.height - 200, exit, 1.0);
@@ -93,7 +97,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.borderSize = 3;
 
     // Update the text.
-    itemDesc.text = preferenceDesc[items.selectedIndex];
+    itemDesc.text = describe(items.selectedIndex);
     itemDesc.screenCenter();
     itemDesc.y += 270;
 
@@ -108,6 +112,14 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
    */
   function createPrefItems():Void
   {
+    var languageValues:Map<String, String> = [for (option in Translations.LANGUAGES) option.label => option.code];
+    var languageItem = createPrefItemEnum('Language', 'Changes the language of the menus.', languageValues, function(key:String, value:String):Void
+    {
+      if (value == Translations.currentCode() && Preferences.language == value) return;
+      Preferences.language = value;
+    }, Translations.labelOf(Translations.currentCode()));
+    languageItem.keyFormatter = null;
+
     #if FEATURE_NAUGHTYNESS
     createPrefItemCheckbox('Naughtyness', 'When enabled, raunchy content (such as swearing, etc.) is displayed.', function(value:Bool):Void
     {
@@ -355,6 +367,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 
     preferenceItems.add(checkbox);
     preferenceDesc.push(prefDesc);
+    preferenceNames.push(prefName);
   }
 
   /**
@@ -392,6 +405,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     items.addItem(prefName, item);
     preferenceItems.add(item.lefthandText);
     preferenceDesc.push(prefDesc);
+    preferenceNames.push(prefName);
   }
 
   /**
@@ -426,6 +440,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     items.addItem(prefName, item);
     preferenceItems.add(item.lefthandText);
     preferenceDesc.push(prefDesc);
+    preferenceNames.push(prefName);
   }
 
   /**
@@ -434,12 +449,45 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
    * @param onChange Gets called every time the player changes the value; use this to apply the value
    * @param defaultValue The value that is loaded in when the pref item is created (usually your Preferences.settingVariable)
    */
-  function createPrefItemEnum<T>(prefName:String, prefDesc:String, values:Map<String, T>, onChange:String->T->Void, defaultKey:String):Void
+  function createPrefItemEnum<T>(prefName:String, prefDesc:String, values:Map<String, T>, onChange:String->T->Void, defaultKey:String):EnumPreferenceItem<T>
   {
     var item = new EnumPreferenceItem<T>(funkin.ui.FullScreenScaleMode.gameNotchSize.x, (120 * items.length) + 30, prefName, values, defaultKey, onChange);
+    item.keyFormatter = Translations.prefValue;
     items.addItem(prefName, item);
     preferenceItems.add(item.lefthandText);
     preferenceDesc.push(prefDesc);
+    preferenceNames.push(prefName);
+    return item;
+  }
+
+  function describe(index:Int):String
+  {
+    if (index < 0 || index >= preferenceDesc.length) return '';
+    return Translations.prefDesc(preferenceNames[index], preferenceDesc[index]);
+  }
+
+  function translateItems():Void
+  {
+    for (i in 0...items.length)
+    {
+      var item:TextMenuItem = items.members[i];
+      if (item == null || item.label == null || i >= preferenceNames.length) continue;
+      item.label.text = Translations.prefName(preferenceNames[i]);
+      item.width = item.label.width;
+      item.height = item.label.height;
+    }
+  }
+
+  function onLanguageChange(_):Void
+  {
+    translateItems();
+    createPrefDescription();
+  }
+
+  override function destroy():Void
+  {
+    extension.language.Language.onChange.remove(onLanguageChange);
+    super.destroy();
   }
 
   override function exit():Void

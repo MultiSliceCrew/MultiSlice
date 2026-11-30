@@ -1662,6 +1662,8 @@ class Project extends HXProject
     addHaxelib('polymod'); // Modding framework
     addHaxelib('flixel-animate'); // Texture atlas rendering
 
+    addHaxelib('extension-language'); // Translations
+
     addHaxelib('json2object'); // JSON parsing
     addHaxelib('jsonpath'); // JSON parsing
     addHaxelib('jsonpatch'); // JSON parsing

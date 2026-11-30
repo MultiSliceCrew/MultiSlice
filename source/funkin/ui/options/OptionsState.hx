@@ -279,6 +279,7 @@ class OptionsMenu extends Page<OptionsMenuPageName>
   {
     super();
     add(items = new TextMenuList());
+    extension.language.Language.onChange.add(onLanguageChange);
 
     #if mobile
     createItem('MOBILE OPTIONS', function() codex.switchPage(MobileOptions));
@@ -399,8 +400,28 @@ class OptionsMenu extends Page<OptionsMenuPageName>
   {
     var item = items.createItem(0, 100 + items.length * 100, name, BOLD, callback);
     item.fireInstantly = fireInstantly;
-    item.screenCenter(X);
+    translateItem(item);
     return item;
+  }
+
+  function translateItem(item:TextMenuItem):Void
+  {
+    if (item == null || item.label == null) return;
+    item.label.text = funkin.Translations.label('options', item.name);
+    item.width = item.label.width;
+    item.height = item.label.height;
+    item.screenCenter(X);
+  }
+
+  function onLanguageChange(_):Void
+  {
+    items.forEach(translateItem);
+  }
+
+  override function destroy():Void
+  {
+    extension.language.Language.onChange.remove(onLanguageChange);
+    super.destroy();
   }
 
   override function update(elapsed:Float):Void

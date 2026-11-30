@@ -824,6 +824,8 @@ class Preferences
 
     toggleFramerateCap(Preferences.unlockedFramerate);
 
+    Translations.init();
+
     #if mobile
     // Apply the allowScreenTimeout setting.
     lime.system.System.allowScreenTimeout = Preferences.screenTimeout;
@@ -855,6 +857,26 @@ class Preferences
     if (Main.debugDisplay == null) return;
 
     Main.debugDisplay.backgroundOpacity = value;
+  }
+
+  /**
+   * The language of the menus. Empty means the system language.
+   * @default ``
+   */
+  public static var language(get, set):String;
+
+  static function get_language():String
+  {
+    return Save?.instance?.options?.language ?? Translations.SYSTEM;
+  }
+
+  static function set_language(value:String):String
+  {
+    var save:Save = Save.instance;
+    save.options.language = value;
+    Save.system.flush();
+    Translations.apply(value);
+    return value;
   }
 
   /**

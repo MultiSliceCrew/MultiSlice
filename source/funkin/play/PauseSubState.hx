@@ -1060,7 +1060,7 @@ class PauseSubState extends MusicBeatSubState
         // var yPos:Float = (140 * entryIndex) + 150;
         var yPos:Float = (entrySpacing * entryIndex) + entryTop;
 
-        var text:AtlasText = new AtlasText(110, yPos, entry.text, AtlasFont.BOLD);
+        var text:AtlasText = new AtlasText(110, yPos, funkin.Translations.label('pause', entry.text), AtlasFont.BOLD);
         text.scrollFactor.set(0, 0);
         text.alpha = 0;
         for (letter in text)
@@ -1079,7 +1079,7 @@ class PauseSubState extends MusicBeatSubState
         entry.sprite = text;
         #else
         var yPos:Float = 70 * entryIndex + 30;
-        var text:AtlasText = new AtlasText(0, yPos, entry.text, AtlasFont.BOLD);
+        var text:AtlasText = new AtlasText(0, yPos, funkin.Translations.label('pause', entry.text), AtlasFont.BOLD);
         text.scrollFactor.set(0, 0);
         text.alpha = 0;
         for (letter in text)

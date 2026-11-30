@@ -1,0 +1,163 @@
+{
+  "$language": "pt-BR",
+  "options": {
+    "mobile-options": "OPÇÕES MOBILE",
+    "note-colors": "CORES DAS NOTAS",
+    "preferences": "PREFERÊNCIAS",
+    "gameplay": "JOGABILIDADE",
+    "visuals": "VISUAL",
+    "mod-options": "OPÇÕES DE MODS",
+    "controls": "CONTROLES",
+    "lag-adjustment": "AJUSTE DE ATRASO",
+    "restore-purchases": "RESTAURAR COMPRAS",
+    "open-mod-menu": "ABRIR MENU DE MODS",
+    "save-data-options": "OPÇÕES DO SAVE",
+    "clear-save-data": "APAGAR SAVE",
+    "exit": "SAIR"
+  },
+  "preferences": {
+    "value": {
+      "balanced": "Equilibrada",
+      "high": "Alta",
+      "native": "Nativa",
+      "advanced": "Avançado",
+      "simple": "Simples",
+      "off": "Desligado",
+      "on": "Ligado",
+      "adaptive": "Adaptativo",
+      "system": "Sistema"
+    },
+    "language": {
+      "name": "Idioma",
+      "desc": "Muda o idioma dos menus."
+    },
+    "naughtyness": {
+      "name": "Conteúdo Adulto",
+      "desc": "Quando ativado, conteúdo pesado (como palavrões) é mostrado."
+    },
+    "downscroll": {
+      "name": "Downscroll",
+      "desc": "Quando ativado, as notas descem até a linha de notas na parte de baixo da tela."
+    },
+    "middlescroll": {
+      "name": "Middlescroll",
+      "desc": "Quando ativado, suas notas ficam no centro da tela e as notas do oponente são escondidas."
+    },
+    "opponent-notes": {
+      "name": "Notas do Oponente",
+      "desc": "Quando ativado, as notas e a linha de notas do oponente são mostradas."
+    },
+    "ghost-tapping": {
+      "name": "Ghost Tapping",
+      "desc": "Quando ativado, apertar uma direção sem nenhuma nota não conta como erro."
+    },
+    "modcharts": {
+      "name": "Modcharts",
+      "desc": "Quando ativado, músicas com modchart movem e transformam as notas."
+    },
+    "hitsound-volume": {
+      "name": "Volume do Hitsound",
+      "desc": "Toca um som rápido quando você acerta uma nota. 0% desliga."
+    },
+    "music-volume": {
+      "name": "Volume da Música",
+      "desc": "Volume das músicas e da música dos menus."
+    },
+    "vocals-volume": {
+      "name": "Volume das Vozes",
+      "desc": "Volume do canto nas músicas."
+    },
+    "sfx-volume": {
+      "name": "Volume dos Efeitos",
+      "desc": "Volume dos sons do menu, erros e outros efeitos."
+    },
+    "strumline-background": {
+      "name": "Fundo das Notas",
+      "desc": "Mostra um fundo semitransparente atrás da linha de notas."
+    },
+    "resolution": {
+      "name": "Resolução",
+      "desc": "Resoluções menores economizam desempenho e bateria, Nativa tem o melhor visual."
+    },
+    "flashing-lights": {
+      "name": "Luzes Piscando",
+      "desc": "Quando desativado, os efeitos de luz piscando ficam mais fracos. Útil para pessoas com epilepsia fotossensível."
+    },
+    "anti-crash": {
+      "name": "Anti-Crash",
+      "desc": "Quando ativado, a maioria dos erros é tratada e o jogo volta para o menu em vez de fechar."
+    },
+    "camera-zooms": {
+      "name": "Zoom da Câmera",
+      "desc": "Quando ativado, a câmera pulsa durante as músicas."
+    },
+    "subtitles": {
+      "name": "Legendas",
+      "desc": "Quando ativado, legendas aparecem em algumas músicas e cutscenes."
+    },
+    "debug-display": {
+      "name": "Info de Depuração",
+      "desc": "Quando ativado, o FPS e outras informações de depuração são mostrados."
+    },
+    "debug-display-bg": {
+      "name": "Fundo da Depuração",
+      "desc": "Ajusta a opacidade do fundo das informações de depuração."
+    },
+    "pause-on-unfocus": {
+      "name": "Pausar sem Foco",
+      "desc": "Quando ativado, o jogo pausa sozinho quando perde o foco."
+    },
+    "launch-in-fullscreen": {
+      "name": "Abrir em Tela Cheia",
+      "desc": "Quando ativado, o jogo abre direto em tela cheia."
+    },
+    "vsync": {
+      "name": "VSync",
+      "desc": "Quando ativado, o jogo tenta acompanhar a taxa de atualização do seu monitor."
+    },
+    "unlocked-framerate": {
+      "name": "FPS Ilimitado",
+      "desc": "Quando ativado, o FPS fica sem limite.\nIgnora o limite de FPS. Aviso: pode causar instabilidade!"
+    },
+    "fps": {
+      "name": "FPS",
+      "desc": "O FPS máximo que o jogo tenta alcançar.\nNão funciona junto com FPS Ilimitado."
+    },
+    "hide-mouse": {
+      "name": "Esconder Mouse",
+      "desc": "Quando ativado, o mouse some ao tirar uma captura de tela."
+    },
+    "fancy-preview": {
+      "name": "Prévia Bonita",
+      "desc": "Quando ativado, uma prévia aparece depois de tirar uma captura de tela."
+    },
+    "preview-on-save": {
+      "name": "Prévia ao Salvar",
+      "desc": "Quando ativado, a prévia só aparece depois que a captura é salva."
+    },
+    "discord-rpc": {
+      "name": "Discord RPC",
+      "desc": "Liga ou desliga o Discord RPC."
+    }
+  },
+  "pause": {
+    "resume": "Continuar",
+    "restart-song": "Reiniciar Música",
+    "chart-editor": "Editor de Chart",
+    "options": "Opções",
+    "change-difficulty": "Mudar Dificuldade",
+    "exit-to-menu": "Sair para o Menu",
+    "return-to-chart-editor": "Voltar ao Editor de Chart",
+    "return-to-modchart-editor": "Voltar ao Editor de Modchart",
+    "back": "Voltar",
+    "skip-cutscene": "Pular Cutscene",
+    "restart-cutscene": "Reiniciar Cutscene",
+    "skip-dialogue": "Pular Diálogo",
+    "restart-dialogue": "Reiniciar Diálogo",
+    "easy": "Fácil",
+    "normal": "Normal",
+    "hard": "Difícil",
+    "erect": "Erect",
+    "nightmare": "Nightmare"
+  }
+}

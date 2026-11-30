@@ -22,6 +22,7 @@ class EnumPreferenceItem<T> extends TextMenuItem
   public var onChangeCallback:Null<String->T->Void>;
   public var map:Map<String, T>;
   public var keys:Array<String> = [];
+  public var keyFormatter:Null<String->String> = null;
 
   var index = 0;
 
@@ -84,6 +85,6 @@ class EnumPreferenceItem<T> extends TextMenuItem
     // FIXME: Can't add arrows around the text because the font doesn't support < >
     // var leftArrow:String = selected ? '<' : '';
     // var rightArrow:String = selected ? '>' : '';
-    return '${key}';
+    return keyFormatter != null ? keyFormatter(key) : '${key}';
   }
 }

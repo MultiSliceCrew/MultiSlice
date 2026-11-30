@@ -1,0 +1,163 @@
+{
+  "$language": "en",
+  "options": {
+    "mobile-options": "MOBILE OPTIONS",
+    "note-colors": "NOTE COLORS",
+    "preferences": "PREFERENCES",
+    "gameplay": "GAMEPLAY",
+    "visuals": "VISUALS",
+    "mod-options": "MOD OPTIONS",
+    "controls": "CONTROLS",
+    "lag-adjustment": "LAG ADJUSTMENT",
+    "restore-purchases": "RESTORE PURCHASES",
+    "open-mod-menu": "OPEN MOD MENU",
+    "save-data-options": "SAVE DATA OPTIONS",
+    "clear-save-data": "CLEAR SAVE DATA",
+    "exit": "EXIT"
+  },
+  "preferences": {
+    "value": {
+      "balanced": "Balanced",
+      "high": "High",
+      "native": "Native",
+      "advanced": "Advanced",
+      "simple": "Simple",
+      "off": "Off",
+      "on": "On",
+      "adaptive": "Adaptive",
+      "system": "System"
+    },
+    "language": {
+      "name": "Language",
+      "desc": "Changes the language of the menus."
+    },
+    "naughtyness": {
+      "name": "Naughtyness",
+      "desc": "When enabled, raunchy content (such as swearing, etc.) is displayed."
+    },
+    "downscroll": {
+      "name": "Downscroll",
+      "desc": "When enabled, notes move downwards toward the strumline at the bottom of the screen."
+    },
+    "middlescroll": {
+      "name": "Middlescroll",
+      "desc": "When enabled, your notes are centered on the screen and the opponent notes are hidden."
+    },
+    "opponent-notes": {
+      "name": "Opponent Notes",
+      "desc": "When enabled, the opponent notes and strumline are shown."
+    },
+    "ghost-tapping": {
+      "name": "Ghost Tapping",
+      "desc": "When enabled, pressing a direction with no notes to hit does not count as a miss."
+    },
+    "modcharts": {
+      "name": "Modcharts",
+      "desc": "When enabled, songs with a modchart move and transform the notes."
+    },
+    "hitsound-volume": {
+      "name": "Hitsound Volume",
+      "desc": "Plays a low latency hitsound when you hit a note. 0% turns it off."
+    },
+    "music-volume": {
+      "name": "Music Volume",
+      "desc": "Volume of the songs and menu music."
+    },
+    "vocals-volume": {
+      "name": "Vocals Volume",
+      "desc": "Volume of the singing in songs."
+    },
+    "sfx-volume": {
+      "name": "SFX Volume",
+      "desc": "Volume of menu sounds, misses and other effects."
+    },
+    "strumline-background": {
+      "name": "Strumline Background",
+      "desc": "Show a semi-transparent background behind the strumline."
+    },
+    "resolution": {
+      "name": "Resolution",
+      "desc": "Lower resolutions save performance and battery, Native gives the best visuals."
+    },
+    "flashing-lights": {
+      "name": "Flashing Lights",
+      "desc": "When disabled, flashing effects are dampened. Useful for people with photosensitive epilepsy."
+    },
+    "anti-crash": {
+      "name": "Anti-Crash",
+      "desc": "When enabled, most errors are caught and the game returns to the menu instead of closing."
+    },
+    "camera-zooms": {
+      "name": "Camera Zooms",
+      "desc": "When enabled, the camera bounces during songs."
+    },
+    "subtitles": {
+      "name": "Subtitles",
+      "desc": "When enabled, subtitles appear during some songs and cutscenes."
+    },
+    "debug-display": {
+      "name": "Debug Display",
+      "desc": "When enabled, FPS and other debug stats are displayed."
+    },
+    "debug-display-bg": {
+      "name": "Debug Display BG",
+      "desc": "Adjust the debug display's background opacity."
+    },
+    "pause-on-unfocus": {
+      "name": "Pause on Unfocus",
+      "desc": "When enabled, the game automatically pauses when losing focus."
+    },
+    "launch-in-fullscreen": {
+      "name": "Launch in Fullscreen",
+      "desc": "When enabled, the game automatically starts up in fullscreen mode."
+    },
+    "vsync": {
+      "name": "VSync",
+      "desc": "When enabled, the game attempts to match the framerate with your monitor's refresh rate."
+    },
+    "unlocked-framerate": {
+      "name": "Unlocked Framerate",
+      "desc": "When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!"
+    },
+    "fps": {
+      "name": "FPS",
+      "desc": "The maximum framerate that the game targets.\nThis setting is mutually exclusive with Unlocked Framerate."
+    },
+    "hide-mouse": {
+      "name": "Hide Mouse",
+      "desc": "When enabled, the mouse is hidden while taking a screenshot."
+    },
+    "fancy-preview": {
+      "name": "Fancy Preview",
+      "desc": "When enabled, a preview is shown after taking a screenshot."
+    },
+    "preview-on-save": {
+      "name": "Preview on Save",
+      "desc": "When enabled, the preview is only shown after a screenshot is saved."
+    },
+    "discord-rpc": {
+      "name": "Discord RPC",
+      "desc": "Toggles Discord RPC."
+    }
+  },
+  "pause": {
+    "resume": "Resume",
+    "restart-song": "Restart Song",
+    "chart-editor": "Chart Editor",
+    "options": "Options",
+    "change-difficulty": "Change Difficulty",
+    "exit-to-menu": "Exit to Menu",
+    "return-to-chart-editor": "Return to Chart Editor",
+    "return-to-modchart-editor": "Return to Modchart Editor",
+    "back": "Back",
+    "skip-cutscene": "Skip Cutscene",
+    "restart-cutscene": "Restart Cutscene",
+    "skip-dialogue": "Skip Dialogue",
+    "restart-dialogue": "Restart Dialogue",
+    "easy": "Easy",
+    "normal": "Normal",
+    "hard": "Hard",
+    "erect": "Erect",
+    "nightmare": "Nightmare"
+  }
+}

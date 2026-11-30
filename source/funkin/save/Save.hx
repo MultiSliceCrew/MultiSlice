@@ -1694,6 +1694,12 @@ typedef SaveDataOptions =
 
   var ?antiCrash:Bool;
 
+  /**
+   * The language of the menus. Empty means the system language.
+   * @default ``
+   */
+  var ?language:String;
+
   var ?practiceMode:Bool;
 
   var ?botplayMode:Bool;

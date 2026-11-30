@@ -1193,6 +1193,8 @@ class PolymodHandler
     // to ensure build macros work properly.
     SongEventRegistry.loadEventCache();
 
+    funkin.Translations.reload();
+
     SongRegistry.instance.loadEntries();
     LevelRegistry.instance.loadEntries();
     NoteStyleRegistry.instance.loadEntries();

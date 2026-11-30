@@ -117,6 +117,7 @@ class AtlasText extends FlxTypedSpriteGroup<AtlasChar>
    */
   function restrictCase(str:String):String
   {
+    str = extension.language.Text.fold(str);
     return switch (caseAllowed)
     {
       case Both:
