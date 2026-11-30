@@ -15,7 +15,7 @@ import openfl.net.URLRequest;
 import openfl.utils.ByteArray;
 import polymod.PolymodConfig;
 #if ios
-import funkin.external.apple.ModDownloadExtern;
+import funkin.external.apple.AppleDownloader;
 #end
 
 using StringTools;
@@ -278,7 +278,7 @@ class ModInstaller
     final job:DownloadJob = new DownloadJob(mod.downloadUrl, mod.md5, mod.filesize, getTempPath());
 
     #if ios
-    if (!ModDownloadExtern.start(job.url, job.tempPath, Constants.ONE_CLICK_USER_AGENT, Constants.ONE_CLICK_ALLOWED_DOMAINS.join(','), DOWNLOAD_TIMEOUT))
+    if (!AppleDownloader.start(job.url, job.tempPath, Constants.ONE_CLICK_USER_AGENT, Constants.ONE_CLICK_ALLOWED_DOMAINS, DOWNLOAD_TIMEOUT))
     {
       onError('Could not start the download.');
       return;
@@ -443,28 +443,28 @@ class ModInstaller
   {
     if (job.read().finished) return;
 
-    final loaded:Int = Std.int(ModDownloadExtern.getBytesLoaded());
-    final total:Int = Std.int(ModDownloadExtern.getBytesTotal());
+    final loaded:Int = Std.int(AppleDownloader.bytesLoaded());
+    final total:Int = Std.int(AppleDownloader.bytesTotal());
 
     if (total > 0) job.setTotal(total);
     job.setLoaded(loaded);
 
-    switch (ModDownloadExtern.getState())
+    switch (AppleDownloader.state)
     {
-      case 2:
-        final problem:Null<String> = verify(job, loaded, ModDownloadExtern.getDigest().toString());
+      case FINISHED:
+        final problem:Null<String> = verify(job, loaded, AppleDownloader.digest());
 
         if (problem != null) job.fail(problem);
         else
           job.succeed(job.tempPath);
 
-      case 3:
-        final reason:String = ModDownloadExtern.getError().toString();
+      case FAILED:
+        final reason:String = AppleDownloader.error();
 
         trace('Download error: ${reason}');
         job.fail(reason);
 
-      case 0:
+      case IDLE:
         // Nothing running natively while the job thinks there is, so it was cancelled by the user or the OS.
         job.fail('The download was stopped.');
 
@@ -491,7 +491,7 @@ class ModInstaller
     if (job != null)
     {
       #if ios
-      ModDownloadExtern.cancel();
+      AppleDownloader.cancel();
       #end
 
       deleteTemp(job.tempPath);

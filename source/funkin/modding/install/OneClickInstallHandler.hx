@@ -59,7 +59,7 @@ class OneClickInstallHandler
     #end
 
     #if (macos && cpp)
-    funkin.external.apple.URLSchemeExtern.setCallback(cpp.Callable.fromStaticFunction(AppleURLCallbacks.onAppleURL));
+    funkin.external.apple.AppleURLScheme.listen(link -> if (link != null && link.length > 0) handleLink(link));
     #elseif mobile
     funkin.util.mobile.FNFLoaderProvider.onFNFMODOpen.add(handleLink);
     #end
@@ -240,24 +240,3 @@ class OneClickInstallHandler
   }
   #end
 }
-
-#if (macos && cpp)
-/**
- * Receives the URL from the Apple Event handler and passes it to the OneClickInstallHandler.
- */
-@:nullSafety
-@:allow(funkin.modding.install.OneClickInstallHandler)
-private class AppleURLCallbacks
-{
-  /**
-   * Called from the Apple Event handler. Has to be a plain static function to be callable from C++.
-   */
-  static function onAppleURL(url:cpp.ConstCharStar):Void
-  {
-    final link:Null<String> = url == null ? null : Std.string(url);
-    if (link == null || link == '') return;
-
-    OneClickInstallHandler.handleLink(link);
-  }
-}
-#end

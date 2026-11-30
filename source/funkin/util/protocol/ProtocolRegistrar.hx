@@ -44,7 +44,7 @@ class ProtocolRegistrar
       #if (windows && cpp)
       return funkin.external.windows.WinAPI.isUrlProtocolRegistered(Constants.ONE_CLICK_SCHEME, getExecutablePath());
       #elseif (macos && cpp)
-      return funkin.external.apple.URLSchemeExtern.isRegistered(Constants.ONE_CLICK_SCHEME);
+      return funkin.external.apple.AppleURLScheme.isRegistered(Constants.ONE_CLICK_SCHEME);
       #elseif linux
       final path:Null<String> = getLinuxDesktopEntryPath();
       if (path == null) return false;
@@ -79,7 +79,7 @@ class ProtocolRegistrar
       #if (windows && cpp)
       return funkin.external.windows.WinAPI.registerUrlProtocol(Constants.ONE_CLICK_SCHEME, SCHEME_DESCRIPTION, getExecutablePath());
       #elseif (macos && cpp)
-      return funkin.external.apple.URLSchemeExtern.register(Constants.ONE_CLICK_SCHEME);
+      return funkin.external.apple.AppleURLScheme.register(Constants.ONE_CLICK_SCHEME);
       #elseif linux
       return registerLinux();
       #end

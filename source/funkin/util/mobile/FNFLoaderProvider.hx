@@ -100,25 +100,7 @@ class FNFLoaderProvider
   @:noCompletion
   private static function getFNFCFromURL(url:String):Void
   {
-    funkin.external.apple.FNFCExtern.copyFNFCIntoCache((url : cpp.ConstCharStar), cpp.Callable.fromStaticFunction(fnfcCallback));
-  }
-
-  @:noCompletion
-  private static function fnfcCallback(cEvent:cpp.ConstCharStar, cValue:cpp.ConstCharStar)
-  {
-    var event:String = cast cEvent;
-    var value:String = cast cValue;
-
-    if (event != null && value != null)
-    {
-      trace('[$event] $value');
-      switch (event)
-      {
-        case 'FNFC_RESULTS':
-          onFNFCOpen.dispatch(value);
-        default:
-      }
-    }
+    funkin.external.apple.AppleFiles.copyIntoCache(url, 'fnfc', result -> if (result.success) onFNFCOpen.dispatch(result.path));
   }
   #end
 }
