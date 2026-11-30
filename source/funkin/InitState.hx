@@ -291,6 +291,7 @@ class InitState extends FlxState
 
     funkin.modding.MultiSlice.initEngineEvents();
     funkin.audio.AudioEngine.init();
+    funkin.audio.AudioMix.refresh();
     ModuleHandler.buildModuleCallbacks();
     ModuleHandler.loadModuleCache();
     ModuleHandler.callOnCreate();

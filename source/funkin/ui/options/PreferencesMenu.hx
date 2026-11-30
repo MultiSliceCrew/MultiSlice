@@ -145,6 +145,19 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.hitsoundVolume = value;
       funkin.audio.CalibratedAudio.playHitsound(value / 100);
     }, Preferences.hitsoundVolume);
+    createPrefItemPercentage('Music Volume', 'Volume of the songs and menu music.', function(value:Int):Void
+    {
+      Preferences.musicVolume = value;
+    }, Preferences.musicVolume);
+    createPrefItemPercentage('Vocals Volume', 'Volume of the singing in songs.', function(value:Int):Void
+    {
+      Preferences.vocalsVolume = value;
+    }, Preferences.vocalsVolume);
+    createPrefItemPercentage('SFX Volume', 'Volume of menu sounds, misses and other effects.', function(value:Int):Void
+    {
+      Preferences.sfxVolume = value;
+      funkin.audio.FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.6);
+    }, Preferences.sfxVolume);
     createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
     {
       Preferences.strumlineBackgroundOpacity = value;

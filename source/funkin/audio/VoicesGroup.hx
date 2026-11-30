@@ -56,6 +56,7 @@ class VoicesGroup extends SoundGroup
    */
   public function addPlayerVoice(sound:FunkinSound):Void
   {
+    if (sound != null) sound.category = 'voices';
     super.add(sound);
     playerVoices?.add(sound);
   }
@@ -242,6 +243,7 @@ class VoicesGroup extends SoundGroup
    */
   public function addOpponentVoice(sound:FunkinSound):Void
   {
+    if (sound != null) sound.category = 'voices';
     super.add(sound);
     opponentVoices?.add(sound);
   }

@@ -582,6 +582,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     }
 
     FlxG.sound.music = newMusic;
+    if (newMusic != null) newMusic.category = 'music';
 
     // Prevent repeat update() and onFocus() calls.
     FlxG.sound.list.remove(FlxG.sound.music);
@@ -610,10 +611,12 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
   /**
    * Calculate the volume of the sound, taking into account whether it is muted.
    */
+  public var category:String = 'sfx';
+
   override function calcTransformVolume():Float
   {
     if (muted) return 0.0;
-    return super.calcTransformVolume();
+    return super.calcTransformVolume() * AudioMix.forSound(this);
   }
 
   function get_paused():Bool

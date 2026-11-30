@@ -122,6 +122,51 @@ class Preferences
     return value;
   }
 
+  public static var musicVolume(get, set):Int;
+
+  static function get_musicVolume():Int
+  {
+    return Save?.instance?.options?.musicVolume ?? 100;
+  }
+
+  static function set_musicVolume(value:Int):Int
+  {
+    Save.instance.options.musicVolume = value;
+    Save.system.flush();
+    funkin.audio.AudioMix.refresh();
+    return value;
+  }
+
+  public static var sfxVolume(get, set):Int;
+
+  static function get_sfxVolume():Int
+  {
+    return Save?.instance?.options?.sfxVolume ?? 100;
+  }
+
+  static function set_sfxVolume(value:Int):Int
+  {
+    Save.instance.options.sfxVolume = value;
+    Save.system.flush();
+    funkin.audio.AudioMix.refresh();
+    return value;
+  }
+
+  public static var vocalsVolume(get, set):Int;
+
+  static function get_vocalsVolume():Int
+  {
+    return Save?.instance?.options?.vocalsVolume ?? 100;
+  }
+
+  static function set_vocalsVolume(value:Int):Int
+  {
+    Save.instance.options.vocalsVolume = value;
+    Save.system.flush();
+    funkin.audio.AudioMix.refresh();
+    return value;
+  }
+
   public static var practiceMode(get, set):Bool;
 
   static function get_practiceMode():Bool

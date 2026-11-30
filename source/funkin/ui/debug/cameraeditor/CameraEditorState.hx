@@ -2362,6 +2362,23 @@ class CameraEditorState extends UIState implements ConsoleClass
     syncTogglePlaybackButton();
   }
 
+  function stopEditorAudio():Void
+  {
+    if (FlxG.sound.music != null && FlxG.sound.music == currentInstrumental) FlxG.sound.music = null;
+    currentInstrumental?.stop();
+    currentInstrumental?.destroy();
+    currentInstrumental = null;
+    for (vocal in currentVocals)
+    {
+      if (vocal == null) continue;
+      vocal.stop();
+      vocal.destroy();
+    }
+    currentVocals = [];
+    playerVocals = [];
+    if (timeline != null) timeline.isPlaying = false;
+  }
+
   function pauseAudioPlayback():Void
   {
     if (currentInstrumental == null) return;
@@ -2753,6 +2770,8 @@ class CameraEditorState extends UIState implements ConsoleClass
               // Write a backup, and remember we have one for next time.
               saveBackup();
 
+              stopEditorAudio();
+              FlxG.sound.music?.stop();
               Transition.switchState(() -> new MainMenuState(), {
                 assetQuery: MainMenuState.queryAssets,
                 transition: BlackScreen(None, None)
@@ -2767,6 +2786,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     else
     {
       // No need to show confirmation, just exit immediately.
+      stopEditorAudio();
+      FlxG.sound.music?.stop();
       Transition.switchState(() -> new MainMenuState(), {
         assetQuery: MainMenuState.queryAssets,
         transition: BlackScreen(None, None)
@@ -2839,7 +2860,7 @@ class CameraEditorState extends UIState implements ConsoleClass
     Screen.instance.unregisterEvent(KeyboardEvent.KEY_DOWN, onScreenKeyDown);
 
     Cursor.hide();
-    FlxG?.sound?.music?.stop();
+    stopEditorAudio();
 
     restoreScaleMode();
 

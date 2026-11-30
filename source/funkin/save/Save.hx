@@ -1702,6 +1702,12 @@ typedef SaveDataOptions =
 
   var ?stickerSpeed:String;
 
+  var ?musicVolume:Int;
+
+  var ?sfxVolume:Int;
+
+  var ?vocalsVolume:Int;
+
   var ?noteColors:Array<Int>;
 
   /**
