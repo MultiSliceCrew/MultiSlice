@@ -39,8 +39,8 @@
     {
       "name": "extension-iostools",
       "type": "git",
-      "ref": "f8f36f2b8d7e683e70a9db9649be95d0d38d22bd",
-      "url": "https://github.com/BrenninhoTools/extension-iostools"
+      "ref": "733475ff7a0125073a4117e83d249640c0bc8536",
+      "url": "https://github.com/MultiSliceCrew/extension-iostools"
     },
     {
       "name": "dox",
