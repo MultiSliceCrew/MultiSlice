@@ -3497,6 +3497,10 @@ class PlayState extends MusicBeatSubState
 
       // Whether this direction is already held by another key.
       playerStrumline.pressKey(input.noteDirection, input.keyCode);
+      #if FEATURE_LUA
+      luaScripts?.callAll('onKeyPressPre', [(input.noteDirection : Int)]);
+      luaScripts?.callAll('onKeyPress', [(input.noteDirection : Int)]);
+      #end
 
       // Don't credit or penalize inputs in Bot Play.
       if (isBotPlayMode) continue;
@@ -3550,6 +3554,10 @@ class PlayState extends MusicBeatSubState
       if (input == null) continue;
 
       playerStrumline.releaseKey(input.noteDirection, input.keyCode);
+      #if FEATURE_LUA
+      luaScripts?.callAll('onKeyReleasePre', [(input.noteDirection : Int)]);
+      luaScripts?.callAll('onKeyRelease', [(input.noteDirection : Int)]);
+      #end
 
       // Play the strumline animation once no other key holds this direction.
       if (!playerStrumline.isKeyHeld(input.noteDirection)) playerStrumline.playStatic(input.noteDirection);

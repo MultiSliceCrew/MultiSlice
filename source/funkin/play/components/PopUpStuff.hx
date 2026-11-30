@@ -113,8 +113,13 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
     comboNumPool.clear();
   }
 
+  public var showRating:Bool = true;
+
+  public var showComboNum:Bool = true;
+
   public function displayRating(daRating:Null<String>)
   {
+    if (!showRating) return;
     if (daRating == null) daRating = "good";
 
     var rating:Null<FunkinSprite> = acquireJudgementSprite(daRating);
@@ -158,6 +163,7 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public function displayCombo(combo:Int = 0):Void
   {
+    if (!showComboNum) return;
     var seperatedScore:Array<Int> = [];
     var tempCombo:Int = combo;
 

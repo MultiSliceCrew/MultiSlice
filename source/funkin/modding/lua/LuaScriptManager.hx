@@ -43,6 +43,8 @@ class LuaScriptManager
 
   public var started(default, null):Bool = false;
 
+  public var countdownStarted:Bool = false;
+
   public final sounds:Map<String, funkin.audio.FunkinSound> = [];
 
   public var backLayerCount:Int = 0;
@@ -454,6 +456,7 @@ class LuaScriptManager
         result = callAll('onStartCountdown');
         if (result != LuaScript.FUNCTION_STOP) result = callAll('onCountdownStarted');
         setAll('startedCountdown', true);
+        countdownStarted = true;
       case COUNTDOWN_STEP:
         final countdown:CountdownScriptEvent = cast event;
         final step:String = Std.string(countdown.step);

@@ -843,12 +843,19 @@ class LuaFunctions
     if (parts.length == 1)
     {
       if (PsychLuaFunctions.setAlias(manager, parts[0], value)) return;
-      if (MultiSlice.hasGlobal('lua:' + parts[0]) && !Type.getInstanceFields(Type.getClass(manager.game)).contains(parts[0]))
+      if (!gameHasField(manager.game, parts[0]))
       {
         MultiSlice.setGlobal('lua:' + parts[0], value);
         return;
       }
-      Reflect.setProperty(manager.game, parts[0], value);
+      try
+      {
+        Reflect.setProperty(manager.game, parts[0], value);
+      }
+      catch (e:Dynamic)
+      {
+        MultiSlice.setGlobal('lua:' + parts[0], value);
+      }
       return;
     }
     var current:Dynamic = resolveRoot(manager, parts[0]);
@@ -858,6 +865,22 @@ class LuaFunctions
       current = getChild(current, parts[i]);
     }
     if (current != null) setChild(current, parts[parts.length - 1], value);
+  }
+
+  static final gameFields:Map<String, Bool> = [];
+
+  static function gameHasField(game:Dynamic, name:String):Bool
+  {
+    if (Lambda.count(gameFields) == 0)
+    {
+      var cls:Null<Class<Dynamic>> = Type.getClass(game);
+      while (cls != null)
+      {
+        for (field in Type.getInstanceFields(cls)) gameFields.set(field, true);
+        cls = Type.getSuperClass(cls);
+      }
+    }
+    return gameFields.exists(name) || gameFields.exists('get_$name') || gameFields.exists('set_$name');
   }
 
   static function getChain(root:Dynamic, path:String):Dynamic

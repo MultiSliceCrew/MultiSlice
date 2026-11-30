@@ -41,6 +41,21 @@ class LuaScript
 
   final callbackNames:Map<String, Int> = [];
 
+  static final COMPAT:String = 'unpack = unpack or table.unpack\n'
+    + 'loadstring = loadstring or load\n'
+    + 'table.getn = table.getn or function(t) return #t end\n'
+    + 'table.maxn = table.maxn or function(t) local n = 0 for k in pairs(t) do if type(k) == "number" and k > n then n = k end end return n end\n'
+    + 'math.pow = math.pow or function(a, b) return a ^ b end\n'
+    + 'math.mod = math.mod or math.fmod\n'
+    + 'math.log10 = math.log10 or function(x) return math.log(x, 10) end\n'
+    + 'math.ldexp = math.ldexp or function(m, e) return m * 2 ^ e end\n'
+    + 'math.cosh = math.cosh or function(x) return (math.exp(x) + math.exp(-x)) / 2 end\n'
+    + 'math.sinh = math.sinh or function(x) return (math.exp(x) - math.exp(-x)) / 2 end\n'
+    + 'math.tanh = math.tanh or function(x) local a, b = math.exp(x), math.exp(-x) return (a - b) / (a + b) end\n'
+    + 'string.gfind = string.gfind or string.gmatch\n'
+    + 'setfenv = setfenv or function(f) return f end\n'
+    + 'getfenv = getfenv or function() return _G end\n';
+
   public function new(path:String, source:String, ?setup:LuaScript->Void)
   {
     this.id = nextId++;
@@ -65,6 +80,7 @@ class LuaScript
 
     if (setup != null) setup(this);
 
+    if (LuaL.dostring(state, COMPAT) != Lua.OK) popString();
     if (isLuau && LuaL.dostring(state, LuauTranspiler.PRELUDE) != Lua.OK) popString();
     final chunk:String = isLuau ? LuauTranspiler.convert(source) : source;
     if (LuaL.loadbuffer(state, chunk, haxe.io.Bytes.ofString(chunk).length, '@' + path) != Lua.OK)

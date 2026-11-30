@@ -174,8 +174,18 @@ class PsychLuaFunctions
       if (index >= 0) return offset + index;
       offset += strumline.notes.members.length;
     }
-    return -1;
+    for (index => loose in looseNotes)
+      if (loose == note) return index;
+    final index:Int = LOOSE_NOTE_BASE + (looseCounter++ % 64);
+    looseNotes.set(index, note);
+    return index;
   }
+
+  static final LOOSE_NOTE_BASE:Int = 100000;
+
+  static final looseNotes:Map<Int, NoteSprite> = [];
+
+  static var looseCounter:Int = 0;
 
   static function activeNotes(game:PlayState):Array<NoteSprite>
   {
@@ -368,6 +378,10 @@ class PsychLuaFunctions
       comboStacking: true,
       pauseMusic: 'Tea Time',
       checkForUpdates: false,
+      ratingOffset: 0,
+      hitsoundVolume: 0,
+      noteSkin: 'Default',
+      splashSkin: 'Psych',
       cacheOnGPU: false,
       sickWindow: 45,
       goodWindow: 90,
@@ -518,6 +532,16 @@ class PsychLuaFunctions
           case 'comboStacking': true;
           case 'pauseMusic': 'Tea Time';
           case 'checkForUpdates': false;
+          case 'ratingOffset': 0;
+          case 'hitsoundVolume': 0;
+          case 'noteSkin': 'Default';
+          case 'splashSkin': 'Psych';
+          case 'discordRPC': false;
+          case 'fixedTimestep': false;
+          case 'showFPS': true;
+          case 'arrowHSV' | 'arrowRGB' | 'arrowRGBPixel': [];
+          case 'language': 'en-US';
+          case 'gameplaySettings': {scrollspeed: 1, scrolltype: 'multiplicative', songspeed: 1, healthgain: 1, healthloss: 1, instakill: false, practice: false, botplay: false, opponentplay: false};
           default: null;
         }
       case 'PlayState' | 'states.PlayState':
@@ -607,6 +631,12 @@ class PsychLuaFunctions
         game.isPracticeMode = value == true;
       case 'inCutscene':
         game.isInCutscene = value == true;
+      case 'showRating':
+        if (game.comboPopUps != null) game.comboPopUps.showRating = value != false;
+        MultiSlice.setGlobal('lua:showRating', value != false);
+      case 'showComboNum' | 'showCombo':
+        if (game.comboPopUps != null) game.comboPopUps.showComboNum = value != false;
+        MultiSlice.setGlobal('lua:$name', value != false);
       case 'songSpeed':
         final speed:Float = LuaFunctions.toFloat(value, 1);
         if (game.playerStrumline != null) game.playerStrumline.scrollSpeed = speed;
@@ -628,6 +658,7 @@ class PsychLuaFunctions
     }
     if (group == 'notes')
     {
+      if (index >= LOOSE_NOTE_BASE) return looseNotes.get(index);
       final notes:Array<NoteSprite> = activeNotes(game);
       return index >= 0 && index < notes.length ? notes[index] : null;
     }

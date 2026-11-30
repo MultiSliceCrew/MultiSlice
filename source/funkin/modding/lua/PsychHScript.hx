@@ -44,7 +44,7 @@ class PsychHScript
     parser = new Parser();
     parser.allowTypes = true;
     parser.allowJSON = true;
-    interp = new Interp(null, null);
+    interp = new PsychInterp(manager);
     decl = {
       name: 'PsychHScript',
       params: {},
@@ -266,6 +266,100 @@ class PsychHScript
       LuaScriptManager.showMessage('$name: $funcName: ${Std.string(e)}', FlxColor.RED);
       return null;
     }
+  }
+}
+
+@:access(funkin.modding.lua.LuaFunctions)
+@:access(funkin.modding.lua.PsychLuaFunctions)
+class PsychInterp extends Interp
+{
+  static final GROUP_FIELDS:Array<String> = ['playerStrums', 'opponentStrums', 'strumLineNotes', 'notes', 'unspawnNotes', 'grpNoteSplashes'];
+
+  final manager:LuaScriptManager;
+
+  public function new(manager:LuaScriptManager)
+  {
+    super(null, null);
+    this.manager = manager;
+  }
+
+  static function wrapGroup(list:Array<Dynamic>):Dynamic
+  {
+    return {
+      members: list,
+      length: list.length,
+      forEach: (callback:Dynamic->Void) -> for (item in list) if (item != null) callback(item),
+      forEachAlive: (callback:Dynamic->Void) -> for (item in list) if (item != null && Reflect.getProperty(item, 'alive') != false) callback(item)
+    };
+  }
+
+  function gameField(f:String):Dynamic
+  {
+    if (LuaFunctions.gameHasField(manager.game, f)) return PsychLuaFunctions.NOT_FOUND;
+    if (f == 'startedCountdown') return manager.countdownStarted;
+    final alias:Dynamic = PsychLuaFunctions.resolveAlias(manager, f);
+    if (alias != PsychLuaFunctions.NOT_FOUND)
+    {
+      if (GROUP_FIELDS.contains(f) && Std.isOfType(alias, Array)) return wrapGroup(alias);
+      return alias;
+    }
+    if (MultiSlice.hasGlobal('lua:$f')) return MultiSlice.getGlobal('lua:$f', null);
+    return PsychLuaFunctions.NOT_FOUND;
+  }
+
+  static function noteField(note:funkin.play.notes.NoteSprite, f:String):Dynamic
+  {
+    final data = note.noteData;
+    return switch (f)
+    {
+      case 'noteData': data == null ? 0 : data.getDirection();
+      case 'strumTime': data == null ? 0 : data.time;
+      case 'mustPress': data == null ? false : data.getMustHitNote();
+      case 'noteType': data == null ? '' : (data.kind ?? '');
+      case 'sustainLength': data == null ? 0 : data.length;
+      case 'isSustainNote': false;
+      case 'wasGoodHit' | 'hitByOpponent': note.hasBeenHit;
+      case 'tooLate': note.hasMissed;
+      case 'canBeHit': note.mayHit;
+      case 'ignoreNote' | 'hitCausesMiss' | 'noAnimation' | 'noMissAnimation': false;
+      case 'multAlpha': 1;
+      case 'gfNote': false;
+      default: PsychLuaFunctions.NOT_FOUND;
+    };
+  }
+
+  override function get(o:Dynamic, f:String):Null<Dynamic>
+  {
+    if (o != null)
+    {
+      if (o == manager.game)
+      {
+        final value:Dynamic = gameField(f);
+        if (value != PsychLuaFunctions.NOT_FOUND) return value;
+      }
+      else if (Std.isOfType(o, funkin.play.notes.NoteSprite))
+      {
+        final value:Dynamic = noteField(cast o, f);
+        if (value != PsychLuaFunctions.NOT_FOUND) return value;
+      }
+      else if (o == funkin.play.PlayState)
+      {
+        final emulated:Dynamic = PsychLuaFunctions.emulatedClassProperty(manager, 'PlayState', f);
+        if (emulated != PsychLuaFunctions.NOT_FOUND && emulated != null) return emulated;
+      }
+    }
+    return super.get(o, f);
+  }
+
+  override function set(o:Dynamic, f:String, v:Dynamic):Null<Dynamic>
+  {
+    if (o != null && o == manager.game && !LuaFunctions.gameHasField(manager.game, f))
+    {
+      if (!PsychLuaFunctions.setAlias(manager, f, v)) MultiSlice.setGlobal('lua:$f', v);
+      return v;
+    }
+    if (o != null && Std.isOfType(o, funkin.play.notes.NoteSprite) && noteField(cast o, f) != PsychLuaFunctions.NOT_FOUND && f != 'multAlpha') return v;
+    return super.set(o, f, v);
   }
 }
 #end
