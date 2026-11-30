@@ -155,8 +155,8 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "8be3d0fbc0303d85448bf7e7519489f0566125e2",
-      "url": "https://github.com/FunkinCrew/hxcpp"
+      "ref": "d2b5b3684d2f3b4b51b853c39c64e799d02698ba",
+      "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {
       "name": "hxcpp-debug-server",
@@ -189,8 +189,9 @@
     },
     {
       "name": "hxvlc",
-      "type": "haxelib",
-      "version": "2.3.2"
+      "type": "git",
+      "ref": "2aa603a6d9ca05518602b5366ce4aac22a0d7782",
+      "url": "https://github.com/MultiSliceCrew/hxvlc"
     },
     {
       "name": "json2object",
@@ -212,8 +213,8 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "de3105c59e6f9c54d5a2c241130c3d8e45141cf8",
-      "url": "https://github.com/FunkinCrew/lime"
+      "ref": "a0d9d1b813bd5d0e1deaf7efbd0e7bf09921f32d",
+      "url": "https://github.com/MultiSliceCrew/lime"
     },
     {
       "name": "multiscript",
@@ -242,8 +243,8 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "a48adb5d6fe75ab8c9abbf2f4a9abcc6f535834e",
-      "url": "https://github.com/FunkinCrew/openfl"
+      "ref": "3985d7189518803f477275bdee81d3ce71710992",
+      "url": "https://github.com/MultiSliceCrew/openfl"
     },
     {
       "name": "polymod",
