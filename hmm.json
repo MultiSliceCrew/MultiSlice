@@ -80,7 +80,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "b679b86e705508710e7fc7582b59432dc8c8358e",
+      "ref": "ca3f310b5a2cb20f77203b9f0bbe2caa9194d561",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
@@ -161,7 +161,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "d2b5b3684d2f3b4b51b853c39c64e799d02698ba",
+      "ref": "f2c97c20de9653838df99125436b56f171aaad38",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {
