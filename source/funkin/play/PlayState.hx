@@ -1659,6 +1659,7 @@ class PlayState extends MusicBeatSubState
 
     #if FEATURE_LUA
     luaScripts?.callAll('onUpdatePost', [elapsed]);
+    luaScripts?.syncNoteAlpha();
     #end
 
     #if FEATURE_MULTISCRIPT
@@ -3900,6 +3901,45 @@ class PlayState extends MusicBeatSubState
   public var customCutscene:Null<funkin.play.cutscene.custom.CutscenePlayer> = null;
 
   public var codenameScripts:Null<funkin.modding.codename.CodenameScriptManager> = null;
+
+  public function createRuntimeShader(name:String):Null<flixel.addons.display.FlxRuntimeShader>
+  {
+    final read:String->Null<String> = (ext:String) ->
+    {
+      for (path in ['assets/shaders/$name.$ext', 'assets/$name.$ext'])
+      {
+        if (openfl.utils.Assets.exists(path)) return openfl.utils.Assets.getText(path);
+      }
+      return null;
+    };
+    final fragment:Null<String> = read('frag');
+    final vertex:Null<String> = read('vert');
+    if (fragment == null && vertex == null) return null;
+    try
+    {
+      return new flixel.addons.display.FlxRuntimeShader(fragment, vertex);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  public function initLuaShader(name:String, ?glslVersion:Int):Bool
+  {
+    return createRuntimeShader(name) != null;
+  }
+
+  public function getLuaObject(tag:String, text:Bool = true):Dynamic
+  {
+    #if FEATURE_LUA
+    if (luaScripts == null) return null;
+    final sprite:Dynamic = luaScripts.sprites.get(tag);
+    if (sprite != null) return sprite;
+    if (text) return luaScripts.texts.get(tag);
+    #end
+    return null;
+  }
 
   #if FEATURE_LUA
   public var luaScripts:Null<funkin.modding.lua.LuaScriptManager> = null;

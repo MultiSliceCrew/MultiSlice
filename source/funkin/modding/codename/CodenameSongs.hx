@@ -16,6 +16,15 @@ class CodenameSongs
 
   public static final infos:Map<String, CodenameSongInfo> = [];
 
+  public static final originalSongs:Map<String, String> = [];
+
+  public static final originalCharacters:Map<String, String> = [];
+
+  public static function originalFolder(songId:String):String
+  {
+    return originalSongs.get(songId.toLowerCase()) ?? songId;
+  }
+
   public static final stageScripts:Map<String, Array<String>> = [];
 
   public static function setInfo(songId:String, info:CodenameSongInfo):Void
@@ -34,20 +43,46 @@ class CodenameSongs
 
   static final HEALTH_ICON:EReg = ~/^assets\/images\/icons\/icon-([^\/]+)\.(png|xml)$/;
 
-  public static function register(songId:String, folder:String):Void
+  public static function register(songId:String, audioDir:String):Void
   {
-    folders.set(songId.toLowerCase(), folder);
+    folders.set(songId.toLowerCase(), audioDir);
+  }
+
+  static function variants(file:String):Array<String>
+  {
+    final dot:Int = file.lastIndexOf('.');
+    final base:String = dot < 0 ? file : file.substr(0, dot);
+    final ext:String = dot < 0 ? '' : file.substr(dot);
+    final result:Array<String> = [file, file.toLowerCase(), base.toLowerCase() + ext, base.charAt(0).toUpperCase() + base.substr(1).toLowerCase() + ext];
+    if (base.indexOf('-') > 0)
+    {
+      final split:Int = base.indexOf('-');
+      result.push(base.substr(0, split).toLowerCase() + base.substr(split) + ext);
+    }
+    return result;
   }
 
   public static function redirect(filePath:String):Null<String>
   {
-    if (SONG_AUDIO.match(filePath) || LEGACY_SONG_AUDIO.match(filePath))
+    final matcher:Null<EReg> = SONG_AUDIO.match(filePath) ? SONG_AUDIO : (LEGACY_SONG_AUDIO.match(filePath) ? LEGACY_SONG_AUDIO : null);
+    if (matcher != null)
     {
-      final matcher:EReg = SONG_AUDIO.match(filePath) ? SONG_AUDIO : LEGACY_SONG_AUDIO;
-      final folder:Null<String> = folders.get(matcher.matched(1).toLowerCase());
-      if (folder == null) return null;
-      final candidate:String = 'assets/songs/$folder/song/${matcher.matched(2)}';
-      return funkin.assets.Assets.exists(candidate) ? candidate : null;
+      final songId:String = matcher.matched(1);
+      final file:String = matcher.matched(2);
+      final dirs:Array<String> = [];
+      final registered:Null<String> = folders.get(songId.toLowerCase());
+      if (registered != null) dirs.push(registered);
+      dirs.push('songs/$songId');
+      if (songId.toLowerCase() != songId) dirs.push('songs/${songId.toLowerCase()}');
+      for (dir in dirs)
+      {
+        for (name in variants(file))
+        {
+          final candidate:String = 'assets/$dir/$name';
+          if (candidate != filePath && funkin.assets.Assets.exists(candidate)) return candidate;
+        }
+      }
+      return null;
     }
     if (HEALTH_ICON.match(filePath))
     {

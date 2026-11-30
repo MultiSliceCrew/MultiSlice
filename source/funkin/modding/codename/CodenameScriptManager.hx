@@ -109,7 +109,8 @@ class CodenameScriptManager
       {
         final character:Null<BaseCharacter> = stage.getCharacter(slot);
         if (character == null) continue;
-        final path:Null<String> = findScript('data/characters/${character.characterId}');
+        final characterId:String = CodenameSongs.originalCharacters.get(character.characterId) ?? character.characterId;
+        final path:Null<String> = findScript('data/characters/$characterId');
         if (path != null) loadScript(path, character);
       }
     }

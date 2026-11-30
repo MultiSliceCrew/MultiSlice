@@ -92,6 +92,12 @@ class LuaScriptManager
       folders.push('data/songs/$songId/scripts');
     }
     if (songId != '') folders.push('data/$songId');
+    final originalFolder:String = funkin.modding.codename.CodenameSongs.originalFolder(songId);
+    if (songId != '' && originalFolder != songId)
+    {
+      folders.push('data/$originalFolder');
+      folders.push('data/songs/$originalFolder');
+    }
     if (stageId != '')
     {
       folders.push('scripts/stages/$stageId');
@@ -340,6 +346,48 @@ class LuaScriptManager
     if (name == 'onCreatePost') started = true;
     if (hscriptResult == LuaScript.FUNCTION_STOP) result = LuaScript.FUNCTION_STOP;
     return result;
+  }
+
+  final alphaLinked:Array<Bool> = [for (i in 0...8) false];
+
+  public function syncNoteAlpha():Void
+  {
+    final lines:Array<Null<funkin.play.notes.Strumline>> = [game.playerStrumline, game.opponentStrumline];
+    for (index in 0...lines.length)
+    {
+      final line:Null<funkin.play.notes.Strumline> = lines[index];
+      if (line == null || line.strumlineNotes == null) continue;
+      final alphas:Array<Float> = [];
+      var linked:Bool = false;
+      for (direction in 0...4)
+      {
+        final strum = line.strumlineNotes.members[direction];
+        final alpha:Float = strum == null ? 1 : strum.alpha * (strum.visible ? 1 : 0);
+        alphas.push(alpha);
+        final slot:Int = index * 4 + direction;
+        if (alpha < 1) alphaLinked[slot] = true;
+        if (alphaLinked[slot]) linked = true;
+      }
+      if (!linked) continue;
+      if (line.notes != null)
+      {
+        for (note in line.notes.members)
+        {
+          if (note == null || !note.alive) continue;
+          final direction:Int = (note.direction : Int) % 4;
+          if (alphaLinked[index * 4 + direction]) note.alpha = alphas[direction];
+        }
+      }
+      if (line.holdNotes != null)
+      {
+        for (hold in line.holdNotes.members)
+        {
+          if (hold == null || !hold.alive) continue;
+          final direction:Int = (hold.noteDirection : Int) % 4;
+          if (alphaLinked[index * 4 + direction]) hold.alpha = alphas[direction];
+        }
+      }
+    }
   }
 
   public function onScriptEvent(event:ScriptEvent):Void

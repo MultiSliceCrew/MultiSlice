@@ -5,6 +5,8 @@ import funkin.modding.archive.ArchiveMods;
 import funkin.modding.archive.DirectoryStorage;
 import funkin.modding.archive.ModStorage;
 import funkin.modding.codename.CodenameChartConverter.CodenameChartFile;
+import funkin.modding.psych.ModIdClaims;
+import funkin.modding.psych.ModIdClaims.ModIdRenames;
 import funkin.modding.psych.PsychDataConverter;
 import funkin.util.JsonUtil;
 import haxe.Json;
@@ -17,11 +19,28 @@ class CodenameModConverter
 {
   public static final MARKER_FILE:String = '_multislice_codename.json';
 
-  static final MARKER_VERSION:Int = 1;
+  static final MARKER_VERSION:Int = 2;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
   static final AUDIO_EXTENSIONS:Array<String> = ['.ogg', '.mp3', '.wav'];
+
+  public static function registerClaims(modRoot:String):Void
+  {
+    if (!FileSystem.exists(modRoot) || !FileSystem.isDirectory(modRoot)) return;
+    for (entry in FileSystem.readDirectory(modRoot))
+    {
+      if (entry.startsWith('.')) continue;
+      final dir:String = Path.join([modRoot, entry]);
+      if (!FileSystem.isDirectory(dir)) continue;
+      final storage:DirectoryStorage = new DirectoryStorage(dir);
+      if (storage.isFile(MARKER_FILE)) ModIdClaims.registerMarker(entry, storage.getContent(MARKER_FILE));
+    }
+    for (mount in ArchiveMods.mounts)
+    {
+      if (mount.isFile(MARKER_FILE)) ModIdClaims.registerMarker(mount.id, mount.getContent(MARKER_FILE));
+    }
+  }
 
   public static function convertAll(modRoot:String):Void
   {
@@ -139,13 +158,19 @@ class CodenameModConverter
     for (songId in Reflect.fields(songs))
     {
       final info:Dynamic = Reflect.field(songs, songId);
-      CodenameSongs.register(songId, Std.string(Reflect.field(info, 'folder')));
+      CodenameSongs.register(songId, 'songs/' + Std.string(Reflect.field(info, 'folder')) + '/song');
       CodenameSongs.setInfo(songId, {
         folder: Std.string(Reflect.field(info, 'folder')),
         stage: Std.string(Reflect.field(info, 'stage') ?? ''),
         noteTypes: stringList(Reflect.field(info, 'noteTypes')),
         events: stringList(Reflect.field(info, 'events'))
       });
+    }
+    final characters:Dynamic = Reflect.field(marker, 'renamedCharacters');
+    if (Std.isOfType(characters, Array))
+    {
+      for (entry in (characters : Array<Dynamic>))
+        CodenameSongs.originalCharacters.set(Std.string(Reflect.field(entry, 'id')), Std.string(Reflect.field(entry, 'original')));
     }
     final stages:Dynamic = Reflect.field(marker, 'stageScripts');
     if (stages != null)
@@ -179,11 +204,14 @@ class CodenameModConverter
     if (ownsMeta) write(metaPath, buildMeta(id, storage));
 
     final hasAsset = (relative:String) -> storage.exists(relative);
+    final renames:ModIdRenames = ModIdClaims.emptyRenames();
 
     for (file in listFiles(storage, 'data/characters', '.xml'))
     {
       final charId:String = Path.withoutExtension(file);
-      write('gameplay/characters/$charId/$charId.json', CodenameDataConverter.character(charId, storage.getContent(join(['data/characters', file])), hasAsset));
+      final claimed:String = ModIdClaims.claim(CHARACTER, charId, id, previous);
+      if (claimed != charId) renames.characters.set(charId, claimed);
+      write('gameplay/characters/$claimed/$claimed.json', CodenameDataConverter.character(claimed, storage.getContent(join(['data/characters', file])), hasAsset));
     }
 
     final customStages:Array<String> = [];
@@ -201,7 +229,9 @@ class CodenameModConverter
         Reflect.setField(stageScripts, stageId, converted.scripts);
         CodenameSongs.stageScripts.set(stageId, converted.scripts);
       }
-      write('gameplay/stages/$stageId/$stageId.json', converted.json);
+      final claimed:String = ModIdClaims.claim(STAGE, stageId, id, previous);
+      if (claimed != stageId) renames.stages.set(stageId, claimed);
+      write('gameplay/stages/$claimed/$claimed.json', converted.json);
     }
 
     final weekOrder:Array<String> = [];
@@ -226,14 +256,15 @@ class CodenameModConverter
     });
 
     final weekSongs:Array<String> = [];
+    final levelFiles:Array<{path:String, content:String}> = [];
     final weekDifficulties:Map<String, Array<String>> = [];
     var weekIndex:Int = 0;
     for (weekId in weekFiles)
     {
       final level = CodenameDataConverter.level(weekId, storage.getContent(join(['data/weeks/weeks', '$weekId.xml'])), PsychDataConverter.formatSongPath);
       if (level == null) continue;
-      final levelId:String = '${PsychDataConverter.formatSongPath(id)}-${StringTools.lpad(Std.string(weekIndex++), '0', 2)}-$weekId';
-      write('ui/story-mode/levels/$levelId.json', level.json);
+      final levelId:String = ModIdClaims.claim(LEVEL, '${PsychDataConverter.formatSongPath(id)}-${StringTools.lpad(Std.string(weekIndex++), '0', 2)}-$weekId', id, previous);
+      levelFiles.push({path: 'ui/story-mode/levels/$levelId.json', content: level.json});
       for (song in level.songs)
       {
         weekSongs.push(song);
@@ -242,6 +273,7 @@ class CodenameModConverter
     }
 
     final songs:Array<String> = [];
+    final convertedIds:Array<String> = [];
     final songInfo:Dynamic = {};
     if (storage.isDirectory('songs'))
     {
@@ -251,13 +283,17 @@ class CodenameModConverter
       {
         final songDir:String = join(['songs', folder]);
         if (!storage.isDirectory(join([songDir, 'charts']))) continue;
-        final songId:String = PsychDataConverter.formatSongPath(folder);
-        final converted = convertSong(storage, songId, folder, songDir, customStages, pixelStages, weekDifficulties.get(songId) ?? []);
+        final baseId:String = PsychDataConverter.formatSongPath(folder);
+        final converted = convertSong(storage, baseId, folder, songDir, customStages, pixelStages, weekDifficulties.get(baseId) ?? []);
         if (converted == null) continue;
-        write('gameplay/songs/$songId/$songId-metadata.json', converted.song.metadata);
-        write('gameplay/songs/$songId/$songId-chart.json', converted.song.chart);
+        final songId:String = ModIdClaims.claim(SONG, baseId, id, previous);
+        if (songId != baseId) renames.songs.set(baseId, songId);
+        final remapped = ModIdClaims.remapSong(converted.song.metadata, converted.song.chart, renames);
+        write('gameplay/songs/$songId/$songId-metadata.json', remapped.metadata);
+        write('gameplay/songs/$songId/$songId-chart.json', remapped.chart);
         songs.push(songId);
-        CodenameSongs.register(songId, folder);
+        convertedIds.push(baseId);
+        CodenameSongs.register(songId, 'songs/$folder/song');
         final info = {
           folder: folder,
           stage: converted.stage,
@@ -269,7 +305,10 @@ class CodenameModConverter
       }
     }
 
-    final loose:Array<String> = [for (song in songs) if (!weekSongs.contains(song)) song];
+    for (original => claimed in renames.characters) CodenameSongs.originalCharacters.set(claimed, original);
+    for (level in levelFiles) write(level.path, ModIdClaims.remapLevel(level.content, renames.songs));
+
+    final loose:Array<String> = [for (song in convertedIds) if (!weekSongs.contains(song)) renames.songs.get(song) ?? song];
     if (loose.length > 0)
     {
       final levelId:String = PsychDataConverter.formatSongPath(id) + '-freeplay';
@@ -296,6 +335,7 @@ class CodenameModConverter
       files: written,
       songs: songs,
       songInfo: songInfo,
+      renamedCharacters: [for (original => claimed in renames.characters) {id: claimed, original: original}],
       stageScripts: stageScripts
     }, null, '  '));
   }

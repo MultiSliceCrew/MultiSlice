@@ -86,7 +86,9 @@ class PsychHScript
       getStageFile: (stage:String) -> PsychLuaFunctions.stageFile(manager, stage),
       vanillaSongStage: (song:String) -> 'stage'
     });
-    vars.set('ClientPrefs', {data: PsychLuaFunctions.clientPrefs()});
+    final prefs:Dynamic = PsychLuaFunctions.clientPrefs();
+    prefs.data = PsychLuaFunctions.clientPrefs();
+    vars.set('ClientPrefs', prefs);
     vars.set('setVar', (name:String, value:Dynamic) ->
     {
       MultiSlice.setGlobal('lua:$name', value);

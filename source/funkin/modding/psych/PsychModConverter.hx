@@ -4,6 +4,7 @@ package funkin.modding.psych;
 import funkin.modding.archive.ArchiveMods;
 import funkin.modding.archive.DirectoryStorage;
 import funkin.modding.archive.ModStorage;
+import funkin.modding.psych.ModIdClaims.ModIdRenames;
 import funkin.modding.psych.PsychChartConverter.PsychChartFile;
 import funkin.util.JsonUtil;
 import haxe.Json;
@@ -25,11 +26,28 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 3;
+  static final MARKER_VERSION:Int = 4;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
   public static var mods(default, null):Map<String, PsychModInfo> = [];
+
+  public static function registerClaims(modRoot:String):Void
+  {
+    if (!FileSystem.exists(modRoot) || !FileSystem.isDirectory(modRoot)) return;
+    for (entry in FileSystem.readDirectory(modRoot))
+    {
+      if (entry.startsWith('.')) continue;
+      final dir:String = Path.join([modRoot, entry]);
+      if (!FileSystem.isDirectory(dir)) continue;
+      final storage:DirectoryStorage = new DirectoryStorage(dir);
+      if (storage.isFile(MARKER_FILE)) ModIdClaims.registerMarker(entry, storage.getContent(MARKER_FILE));
+    }
+    for (mount in ArchiveMods.mounts)
+    {
+      if (mount.isFile(MARKER_FILE)) ModIdClaims.registerMarker(mount.id, mount.getContent(MARKER_FILE));
+    }
+  }
 
   public static function convertAll(modRoot:String):Void
   {
@@ -142,6 +160,7 @@ class PsychModConverter
 
     if (marker != null && marker.signature == signature && marker.version == MARKER_VERSION)
     {
+      restoreSongs(marker);
       mods.set(id, {
         id: id,
         songs: stringList(marker.songs),
@@ -165,11 +184,14 @@ class PsychModConverter
     if (ownsMeta) write(metaPath, buildMeta(id, storage));
 
     final hasAtlas = (relative:String) -> storage.exists(relative);
+    final renames:ModIdRenames = ModIdClaims.emptyRenames();
 
     for (file in listFiles(storage, 'characters', '.json'))
     {
       final charId:String = Path.withoutExtension(file);
-      write('gameplay/characters/$charId/$charId.json', PsychDataConverter.character(charId, readJson(storage, join(['characters', file])), hasAtlas));
+      final claimed:String = ModIdClaims.claim(CHARACTER, charId, id, previous);
+      if (claimed != charId) renames.characters.set(charId, claimed);
+      write('gameplay/characters/$claimed/$claimed.json', PsychDataConverter.character(claimed, readJson(storage, join(['characters', file])), hasAtlas));
     }
 
     final customStages:Array<String> = [];
@@ -177,10 +199,30 @@ class PsychModConverter
     {
       final stageId:String = Path.withoutExtension(file);
       customStages.push(stageId);
-      write('gameplay/stages/$stageId/$stageId.json', PsychDataConverter.stage(stageId, readJson(storage, join(['stages', file]))));
+      final claimed:String = ModIdClaims.claim(STAGE, stageId, id, previous);
+      if (claimed != stageId) renames.stages.set(stageId, claimed);
+      write('gameplay/stages/$claimed/$claimed.json', PsychDataConverter.stage(claimed, readJson(storage, join(['stages', file]))));
     }
 
+    final noteStyles:Map<String, Null<String>> = [];
+    final noteStyleFor = (skin:String) ->
+    {
+      if (noteStyles.exists(skin)) return noteStyles.get(skin);
+      final built:Null<String> = buildNoteStyle(storage, id, skin);
+      var styleId:Null<String> = null;
+      if (built != null)
+      {
+        final base:String = 'psych-${ModIdClaims.slug(id)}' + (Path.withoutDirectory(skin) == 'NOTE_assets' ? '' : '-${ModIdClaims.slug(Path.withoutDirectory(skin))}');
+        styleId = ModIdClaims.claim(NOTE_STYLE, base, id, previous);
+        write('gameplay/notestyles/$styleId/$styleId.json', built);
+      }
+      noteStyles.set(skin, styleId);
+      return styleId;
+    };
+    final defaultSkin:Null<String> = findDefaultSkin(storage);
+
     final weekSongs:Array<String> = [];
+    final levelFiles:Array<{path:String, content:Null<String>}> = [];
     final weekDifficulties:Map<String, Array<String>> = [];
     for (file in listFiles(storage, 'weeks', '.json'))
     {
@@ -200,7 +242,8 @@ class PsychModConverter
         }
       }
       final level:Null<String> = PsychDataConverter.level(weekId, week);
-      write('ui/story-mode/levels/$weekId.json', level);
+      final levelId:String = ModIdClaims.claim(LEVEL, weekId, id, previous);
+      levelFiles.push({path: 'ui/story-mode/levels/$levelId.json', content: level});
       if (level != null)
       {
         final parsed:Dynamic = Json.parse(level);
@@ -209,6 +252,7 @@ class PsychModConverter
     }
 
     final songs:Array<String> = [];
+    final convertedFolders:Array<String> = [];
     final events:Array<String> = [];
     final noteTypes:Array<String> = [];
     if (storage.isDirectory('data'))
@@ -219,15 +263,34 @@ class PsychModConverter
         if (!storage.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
         final converted = convertSong(storage, folder, songDir, customStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
         if (converted == null) continue;
-        write('gameplay/songs/$folder/$folder-metadata.json', converted.metadata);
-        write('gameplay/songs/$folder/$folder-chart.json', converted.chart);
-        songs.push(folder);
+        final songId:String = ModIdClaims.claim(SONG, folder, id, previous);
+        if (songId != folder)
+        {
+          renames.songs.set(folder, songId);
+          funkin.modding.codename.CodenameSongs.register(songId, 'songs/$folder');
+          funkin.modding.codename.CodenameSongs.originalSongs.set(songId.toLowerCase(), folder);
+        }
+        final remapped = ModIdClaims.remapSong(converted.metadata, converted.chart, renames);
+        var metadata:Null<String> = remapped.metadata;
+        final skin:String = converted.arrowSkin;
+        if (!skin.toLowerCase().contains('pixel'))
+        {
+          final chosen:Null<String> = skin.length > 0 && hasAtlas('images/$skin.png') && hasAtlas('images/$skin.xml') ? skin : defaultSkin;
+          final styleId:Null<String> = chosen == null ? null : noteStyleFor(chosen);
+          if (styleId != null) metadata = setNoteStyle(metadata, styleId);
+        }
+        write('gameplay/songs/$songId/$songId-metadata.json', metadata);
+        write('gameplay/songs/$songId/$songId-chart.json', remapped.chart);
+        songs.push(songId);
+        convertedFolders.push(folder);
         for (name in converted.events) if (!events.contains(name)) events.push(name);
         for (name in converted.noteTypes) if (!noteTypes.contains(name)) noteTypes.push(name);
       }
     }
 
-    final loose:Array<String> = [for (song in songs) if (!weekSongs.contains(song)) song];
+    for (level in levelFiles) write(level.path, ModIdClaims.remapLevel(level.content, renames.songs));
+
+    final loose:Array<String> = [for (folder in convertedFolders) if (!weekSongs.contains(folder)) renames.songs.get(folder) ?? folder];
     if (loose.length > 0)
     {
       final levelId:String = PsychDataConverter.formatSongPath(id) + '-freeplay';
@@ -260,6 +323,7 @@ class PsychModConverter
       signature: signatureOf(storage),
       ownsMeta: ownsMeta,
       files: written,
+      renamedSongs: [for (folder => songId in renames.songs) {id: songId, folder: folder}],
       songs: songs,
       events: events,
       noteTypes: noteTypes
@@ -368,7 +432,148 @@ class PsychModConverter
       split: split,
       single: storage.isFile(join([audioDir, 'Voices.ogg']))
     };
-    return PsychChartConverter.convert(folder, charts, extraEvents, vocals, customStages);
+    final converted = PsychChartConverter.convert(folder, charts, extraEvents, vocals, customStages);
+    if (converted == null) return null;
+    final body:Dynamic = PsychChartConverter.songBody(charts[0].data);
+    return {
+      metadata: converted.metadata,
+      chart: converted.chart,
+      events: converted.events,
+      noteTypes: converted.noteTypes,
+      arrowSkin: PsychChartConverter.stringField(body, 'arrowSkin', '').trim()
+    };
+  }
+
+  static function restoreSongs(marker:Dynamic):Void
+  {
+    final list:Dynamic = Reflect.field(marker, 'renamedSongs');
+    if (!Std.isOfType(list, Array)) return;
+    for (entry in (list : Array<Dynamic>))
+    {
+      final songId:String = Std.string(Reflect.field(entry, 'id'));
+      final folder:String = Std.string(Reflect.field(entry, 'folder'));
+      funkin.modding.codename.CodenameSongs.register(songId, 'songs/$folder');
+      funkin.modding.codename.CodenameSongs.originalSongs.set(songId.toLowerCase(), folder);
+    }
+  }
+
+  static function setNoteStyle(metadata:Null<String>, styleId:String):Null<String>
+  {
+    if (metadata == null) return null;
+    final data:Dynamic = try Json.parse(metadata) catch (e:Dynamic) null;
+    final playData:Dynamic = data == null ? null : Reflect.field(data, 'playData');
+    if (playData == null) return metadata;
+    Reflect.setField(playData, 'noteStyle', styleId);
+    return Json.stringify(data, null, '  ');
+  }
+
+  static function findDefaultSkin(storage:ModStorage):Null<String>
+  {
+    for (skin in ['noteSkins/NOTE_assets', 'NOTE_assets'])
+    {
+      if (storage.isFile('images/$skin.png') && storage.isFile('images/$skin.xml')) return skin;
+    }
+    return null;
+  }
+
+  static function frameNames(storage:ModStorage, path:String):Array<String>
+  {
+    final content:Null<String> = storage.isFile(path) ? storage.getContent(path) : null;
+    if (content == null) return [];
+    final result:Array<String> = [];
+    final pattern:EReg = ~/name="([^"]*)"/g;
+    var position:Int = 0;
+    while (pattern.matchSub(content, position))
+    {
+      result.push(pattern.matched(1));
+      final matched = pattern.matchedPos();
+      position = matched.pos + matched.len;
+    }
+    return result;
+  }
+
+  static function firstPrefix(names:Array<String>, candidates:Array<String>):Null<String>
+  {
+    for (candidate in candidates)
+    {
+      final lower:String = candidate.toLowerCase();
+      for (name in names)
+      {
+        if (name.toLowerCase().startsWith(lower)) return candidate;
+      }
+    }
+    return null;
+  }
+
+  static function buildNoteStyle(storage:ModStorage, modId:String, skin:String):Null<String>
+  {
+    final names:Array<String> = frameNames(storage, 'images/$skin.xml');
+    if (names.length == 0) return null;
+    final directions:Array<String> = ['left', 'down', 'up', 'right'];
+    final colors:Array<String> = ['purple', 'blue', 'green', 'red'];
+    final noteData:Dynamic = {};
+    final strumData:Dynamic = {};
+    for (i in 0...4)
+    {
+      final color:String = colors[i];
+      final direction:String = directions[i];
+      final upper:String = direction.toUpperCase();
+      final note:Null<String> = firstPrefix(names, ['${color}0', '${color} instance', 'note$upper', color]);
+      final idle:Null<String> = firstPrefix(names, ['arrow$upper', 'static$upper', '$direction static']);
+      if (note == null || idle == null) return null;
+      final press:String = firstPrefix(names, ['$direction press', 'press$upper']) ?? idle;
+      final confirm:String = firstPrefix(names, ['$direction confirm', 'confirm$upper']) ?? press;
+      Reflect.setField(noteData, direction, {prefix: note});
+      Reflect.setField(strumData, '${direction}Static', {prefix: idle});
+      Reflect.setField(strumData, '${direction}Press', {prefix: press});
+      Reflect.setField(strumData, '${direction}Confirm', {prefix: confirm});
+      Reflect.setField(strumData, '${direction}ConfirmHold', {prefix: confirm});
+    }
+
+    final assets:Dynamic = {
+      note: {assetPath: 'images/$skin', scale: 0.7, data: noteData},
+      noteStrumline: {assetPath: 'images/$skin', scale: 0.7, offsets: [0, 0], data: strumData}
+    };
+
+    for (splashPath in ['noteSplashes/noteSplashes', 'noteSplashes'])
+    {
+      if (!storage.isFile('images/$splashPath.png')) continue;
+      final splashNames:Array<String> = frameNames(storage, 'images/$splashPath.xml');
+      final pattern:EReg = ~/^(note splash (purple|blue|green|red) ?)(\d)\d+$/i;
+      final variants:Map<String, Array<String>> = [];
+      for (name in splashNames)
+      {
+        if (!pattern.match(name)) continue;
+        final color:String = pattern.matched(2).toLowerCase();
+        final prefix:String = pattern.matched(1) + pattern.matched(3);
+        final list:Array<String> = variants.get(color) ?? [];
+        if (!list.contains(prefix)) list.push(prefix);
+        variants.set(color, list);
+      }
+      if (Lambda.count(variants) < 4) continue;
+      final splashData:Dynamic = {enabled: true};
+      for (i in 0...4)
+      {
+        final list:Array<String> = variants.get(colors[i]);
+        list.sort(Reflect.compare);
+        Reflect.setField(splashData, '${directions[i]}Splashes', [for (prefix in list) {prefix: prefix}]);
+      }
+      Reflect.setField(assets, 'noteSplash', {
+        assetPath: 'images/$splashPath',
+        alpha: 0.6,
+        offsets: [0, 0],
+        data: splashData
+      });
+      break;
+    }
+
+    return Json.stringify({
+      version: '1.1.0',
+      name: '$modId Notes',
+      author: modId,
+      fallback: Constants.DEFAULT_NOTE_STYLE,
+      assets: assets
+    }, null, '  ');
   }
 
   public static function allEventNames():Array<String>

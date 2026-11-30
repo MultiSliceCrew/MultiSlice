@@ -38,6 +38,41 @@ class PsychExtraFunctions
       return true;
     });
 
+    script.addCallback('changePresence', args -> null);
+    script.addCallback('getGlobals', args -> null);
+    script.addCallback('getGlobalFromScript', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<LuaScript> = manager.findScript(Std.string(args[0]));
+      return target == null ? null : target.get(Std.string(args[1]));
+    });
+    script.addCallback('setGlobalFromScript', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<LuaScript> = manager.findScript(Std.string(args[0]));
+      if (target != null) target.set(Std.string(args[1]), args[2]);
+      return null;
+    });
+    script.addCallback('getPropertyAdvanced', function(args:Array<Dynamic>):Dynamic
+    {
+      final path:String = Std.string(args[0]);
+      final dot:Int = path.indexOf('.');
+      if (dot < 0) return LuaFunctions.getPath(manager, path);
+      final cls:Null<Class<Dynamic>> = LuaFunctions.resolveClass(path.substr(0, dot));
+      if (cls == null) return LuaFunctions.getPath(manager, path);
+      final emulated:Dynamic = PsychLuaFunctions.emulatedClassProperty(manager, path.substr(0, dot), path.substr(dot + 1));
+      if (emulated != PsychLuaFunctions.NOT_FOUND) return emulated;
+      return LuaFunctions.getChain(cls, path.substr(dot + 1));
+    });
+    script.addCallback('setPropertyAdvanced', function(args:Array<Dynamic>):Dynamic
+    {
+      final path:String = Std.string(args[0]);
+      final dot:Int = path.indexOf('.');
+      final cls:Null<Class<Dynamic>> = dot < 0 ? null : LuaFunctions.resolveClass(path.substr(0, dot));
+      if (cls == null) LuaFunctions.setPath(manager, path, args[1]);
+      else
+        LuaFunctions.setChain(cls, path.substr(dot + 1), args[1]);
+      return null;
+    });
+
     script.addCallback('addCameraScroll', function(args:Array<Dynamic>):Dynamic
     {
       FlxG.camera.scroll.add(LuaFunctions.toFloat(args[0]), LuaFunctions.toFloat(args[1]));
