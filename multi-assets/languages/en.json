@@ -159,5 +159,12 @@
     "hard": "Hard",
     "erect": "Erect",
     "nightmare": "Nightmare"
+  },
+  "hud": {
+    "score": "Score: {score}",
+    "botplay": "Bot Play Enabled"
+  },
+  "story": {
+    "level-score": "LEVEL SCORE: {score}"
   }
 }

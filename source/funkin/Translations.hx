@@ -16,7 +16,10 @@ class Translations
   public static final LANGUAGES:Array<LanguageOption> = [
     {code: 'en', label: 'English'},
     {code: 'pt-BR', label: 'Portuguese (Brazil)'},
-    {code: 'es', label: 'Spanish'}
+    {code: 'es', label: 'Spanish'},
+    {code: 'fr', label: 'French'},
+    {code: 'it', label: 'Italian'},
+    {code: 'de', label: 'German'}
   ];
 
   static final FOLDERS:Array<String> = ['assets/multi/languages', 'assets/languages'];
@@ -71,6 +74,16 @@ class Translations
   public static inline function get(key:String, ?params:Dynamic, ?defaultText:String):String
   {
     return Language.get(key, params, defaultText);
+  }
+
+  public static function hudText(key:String, defaultText:String, ?params:Dynamic):String
+  {
+    return extension.language.Text.fold(Language.get(key, params, defaultText));
+  }
+
+  public static function formatScore(score:Float):String
+  {
+    return Language.formatNumber(Math.round(score), 0);
   }
 
   public static function label(section:String, text:String):String

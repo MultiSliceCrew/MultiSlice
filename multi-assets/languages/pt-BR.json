@@ -159,5 +159,12 @@
     "hard": "Difícil",
     "erect": "Erect",
     "nightmare": "Nightmare"
+  },
+  "hud": {
+    "score": "Pontos: {score}",
+    "botplay": "Bot Play Ativado"
+  },
+  "story": {
+    "level-score": "PONTOS DA FASE: {score}"
   }
 }

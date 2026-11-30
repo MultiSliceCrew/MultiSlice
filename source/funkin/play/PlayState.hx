@@ -3165,18 +3165,22 @@ class PlayState extends MusicBeatSubState
   /**
    * Updates the position and contents of the score display.
    */
+  var scoreTextCache:String = '';
+
   function updateScoreText():Void
   {
+    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore)) + '|' + extension.language.Language.current;
+    if (cacheKey == scoreTextCache) return;
+    scoreTextCache = cacheKey;
+
     // TODO: Add functionality for modules to update the score text.
     if (isBotPlayMode)
     {
-      scoreText.text = 'Bot Play Enabled';
+      scoreText.text = Translations.hudText('hud.botplay', 'Bot Play Enabled');
     }
     else
     {
-      final SHOW_DECIMALS:Bool = false;
-      final COMMA_SEPARATED:Bool = true;
-      scoreText.text = 'Score: ${FlxStringUtil.formatMoney(songScore, SHOW_DECIMALS, COMMA_SEPARATED)}';
+      scoreText.text = Translations.hudText('hud.score', 'Score: {score}', {score: Translations.formatScore(songScore)});
     }
   }
 

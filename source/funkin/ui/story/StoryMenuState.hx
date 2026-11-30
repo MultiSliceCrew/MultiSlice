@@ -393,8 +393,7 @@ class StoryMenuState extends MusicBeatState
 
     highScoreLerp = Std.int(MathUtil.snap(MathUtil.smoothLerpPrecision(highScoreLerp, highScore, elapsed, 0.307), highScore, 1));
 
-    var commaSeparated:Bool = true;
-    scoreText.text = 'LEVEL SCORE: ${FlxStringUtil.formatMoney(highScoreLerp, false, commaSeparated)}';
+    scoreText.text = Translations.hudText('story.level-score', 'LEVEL SCORE: {score}', {score: Translations.formatScore(highScoreLerp)});
 
     levelTitleText.text = currentLevel?.getTitle() ?? 'Unknown';
 
