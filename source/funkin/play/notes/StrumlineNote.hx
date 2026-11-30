@@ -23,6 +23,22 @@ class StrumlineNote extends FunkinSprite
    */
   public var isPlayer(default, null):Bool;
 
+  public var texture(default, set):String = '';
+
+  function set_texture(value:String):String
+  {
+    texture = value ?? '';
+    if (texture != '') funkin.modding.psych.PsychNoteSkin.apply(this, texture);
+    return texture;
+  }
+
+  public function reloadNote(?prefix:String, ?skin:String, ?postfix:String):Void
+  {
+    if (skin != null && skin != '') texture = skin;
+    else
+      funkin.modding.psych.PsychNoteSkin.apply(this, texture);
+  }
+
   /**
    * The direction which this strumline note is facing.
    */

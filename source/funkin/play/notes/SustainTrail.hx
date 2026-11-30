@@ -316,7 +316,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     {
       builtHoldNoteStyleId = noteStyle.id;
 
-      loadGraphic(noteStyle.getHoldNoteAssetPath().toFlxGraphicAsset());
+      loadGraphic(noteStyle.getHoldNoteGraphic());
 
       antialiasing = true;
 

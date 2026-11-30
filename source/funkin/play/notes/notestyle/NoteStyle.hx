@@ -341,6 +341,92 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return null;
   }
 
+  public function allowsNoteColors():Bool
+  {
+    return _data?.disableNoteColors != true;
+  }
+
+  static final holdStripCache:Map<String, flixel.graphics.FlxGraphic> = [];
+
+  public function getHoldNoteGraphic():Null<flixel.system.FlxAssets.FlxGraphicAsset>
+  {
+    final path:Null<AssetPath> = getHoldNoteAssetPath();
+    if (path == null) return null;
+    final frames:Null<NoteStyleData_HoldNote> = _data?.assets?.holdNote?.data;
+    if (_data?.assets?.holdNote?.assetPath == null || frames == null || frames?.left == null) return path.toFlxGraphicAsset();
+    final strip:Null<flixel.graphics.FlxGraphic> = buildHoldStrip(path, cast frames);
+    return strip != null ? strip : path.toFlxGraphicAsset();
+  }
+
+  function buildHoldStrip(path:AssetPath, data:NoteStyleData_HoldNote):Null<flixel.graphics.FlxGraphic>
+  {
+    final key:String = 'holdstrip:' + id + ':' + path.toString();
+    final cached:Null<flixel.graphics.FlxGraphic> = holdStripCache.get(key);
+    if (cached != null && !cached.isDestroyed && cached.bitmap != null) return cached;
+
+    var source:Null<openfl.display.BitmapData> = null;
+    try
+    {
+      final xmlPath:String = path.withExt('xml').toString();
+      if (!openfl.utils.Assets.exists(xmlPath)) return null;
+      source = openfl.utils.Assets.getBitmapData(path.toString(), false);
+      if (source == null) return null;
+      final atlas:FlxAtlasFrames = FlxAtlasFrames.fromSparrow(flixel.graphics.FlxGraphic.fromBitmapData(source, false, null, false), openfl.utils.Assets.getText(xmlPath));
+      final parts:Array<Null<NoteStyleData_HoldNoteFrames>> = [data.left, data.down, data.up, data.right];
+      final columns:Array<Null<flixel.graphics.frames.FlxFrame>> = [];
+      for (part in parts)
+      {
+        columns.push(part == null ? null : findFrame(atlas, part.piece));
+        columns.push(part == null ? null : findFrame(atlas, part.end));
+      }
+      var width:Int = 1;
+      var height:Int = 1;
+      for (frame in columns)
+      {
+        if (frame == null) return null;
+        width = Std.int(Math.max(width, frame.sourceSize.x));
+        height = Std.int(Math.max(height, frame.sourceSize.y));
+      }
+      final strip:openfl.display.BitmapData = new openfl.display.BitmapData(width * 8, height, true, 0);
+      final matrix:openfl.geom.Matrix = new openfl.geom.Matrix();
+      for (index in 0...8)
+      {
+        final frame:Null<flixel.graphics.frames.FlxFrame> = columns[index];
+        if (frame == null) continue;
+        final frameWidth:Int = Std.int(frame.sourceSize.x);
+        final frameHeight:Int = Std.int(frame.sourceSize.y);
+        final piece:openfl.display.BitmapData = new openfl.display.BitmapData(frameWidth, frameHeight, true, 0);
+        frame.paint(piece, new openfl.geom.Point(0, 0), true);
+        matrix.identity();
+        if (index % 2 == 0) matrix.scale(1, height / frameHeight);
+        matrix.translate(index * width + (width - frameWidth) / 2, index % 2 == 0 ? 0 : height - frameHeight);
+        strip.draw(piece, matrix, null, null, null, true);
+        piece.dispose();
+      }
+      final graphic:flixel.graphics.FlxGraphic = flixel.graphics.FlxGraphic.fromBitmapData(strip, false, key, true);
+      graphic.persist = true;
+      holdStripCache.set(key, graphic);
+      source.dispose();
+      return graphic;
+    }
+    catch (e:Dynamic)
+    {
+      FlxG.log.warn('Could not build the hold notes of note style $id: $e');
+      return null;
+    }
+  }
+
+  static function findFrame(atlas:FlxAtlasFrames, prefix:String):Null<flixel.graphics.frames.FlxFrame>
+  {
+    var best:Null<flixel.graphics.frames.FlxFrame> = null;
+    for (frame in atlas.frames)
+    {
+      if (frame.name == null || !StringTools.startsWith(frame.name, prefix)) continue;
+      if (best == null || frame.name < best.name) best = frame;
+    }
+    return best;
+  }
+
   public function isHoldNotePixel():Bool
   {
     return _data?.assets?.holdNote?.isPixel ?? fallback?.isHoldNotePixel() ?? false;

@@ -860,6 +860,177 @@ class Preferences
   }
 
   /**
+   * Whether note splashes appear when you hit a note.
+   * @default `true`
+   */
+  public static var noteSplashes(get, set):Bool;
+
+  static function get_noteSplashes():Bool
+  {
+    return Save?.instance?.options?.noteSplashes ?? true;
+  }
+
+  static function set_noteSplashes(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.noteSplashes = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Opacity of the note splashes, from 0 to 100.
+   * @default `100`
+   */
+  public static var splashOpacity(get, set):Int;
+
+  static function get_splashOpacity():Int
+  {
+    return Save?.instance?.options?.splashOpacity ?? 100;
+  }
+
+  static function set_splashOpacity(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.options.splashOpacity = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Asks stages and mods to skip heavy decorations.
+   * @default `false`
+   */
+  public static var lowQuality(get, set):Bool;
+
+  static function get_lowQuality():Bool
+  {
+    return Save?.instance?.options?.lowQuality ?? false;
+  }
+
+  static function set_lowQuality(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.lowQuality = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Whether mods may use shaders.
+   * @default `true`
+   */
+  public static var shaders(get, set):Bool;
+
+  static function get_shaders():Bool
+  {
+    return Save?.instance?.options?.shaders ?? true;
+  }
+
+  static function set_shaders(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.shaders = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Whether sprites made by mods are smoothed.
+   * @default `true`
+   */
+  public static var antialiasing(get, set):Bool;
+
+  static function get_antialiasing():Bool
+  {
+    return Save?.instance?.options?.antialiasing ?? true;
+  }
+
+  static function set_antialiasing(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.antialiasing = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Hides the health bar, the icons and the score during songs.
+   * @default `false`
+   */
+  public static var hideHud(get, set):Bool;
+
+  static function get_hideHud():Bool
+  {
+    return Save?.instance?.options?.hideHud ?? false;
+  }
+
+  static function set_hideHud(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.hideHud = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Opacity of the health bar and the icons, from 0 to 100.
+   * @default `100`
+   */
+  public static var healthBarOpacity(get, set):Int;
+
+  static function get_healthBarOpacity():Int
+  {
+    return Save?.instance?.options?.healthBarOpacity ?? 100;
+  }
+
+  static function set_healthBarOpacity(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.options.healthBarOpacity = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Whether the score text bounces when you hit a note.
+   * @default `false`
+   */
+  public static var scoreZoom(get, set):Bool;
+
+  static function get_scoreZoom():Bool
+  {
+    return Save?.instance?.options?.scoreZoom ?? false;
+  }
+
+  static function set_scoreZoom(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.scoreZoom = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Disables the reset key during songs.
+   * @default `false`
+   */
+  public static var noReset(get, set):Bool;
+
+  static function get_noReset():Bool
+  {
+    return Save?.instance?.options?.noReset ?? false;
+  }
+
+  static function set_noReset(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.noReset = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * The language of the menus. Empty means the system language.
    * @default ``
    */

@@ -113,6 +113,22 @@ class NoteSprite extends FunkinSprite
    */
   public var noteData:SongNoteData;
 
+  public var texture(default, set):String = '';
+
+  function set_texture(value:String):String
+  {
+    texture = value ?? '';
+    if (texture != '') funkin.modding.psych.PsychNoteSkin.apply(this, texture);
+    return texture;
+  }
+
+  public function reloadNote(?prefix:String, ?skin:String, ?postfix:String):Void
+  {
+    if (skin != null && skin != '') texture = skin;
+    else
+      funkin.modding.psych.PsychNoteSkin.apply(this, texture);
+  }
+
   /**
    * Set this to `false` to disable scoring for this note.
    * The note will no longer count towards ratings, points, or accuracy.

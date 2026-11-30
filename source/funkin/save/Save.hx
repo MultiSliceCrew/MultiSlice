@@ -1703,6 +1703,60 @@ typedef SaveDataOptions =
    * @default ``
    */
   var ?language:String;
+  /**
+   * Whether note splashes appear when you hit a note.
+   * @default `true`
+   */
+  var ?noteSplashes:Bool;
+
+  /**
+   * Opacity of the note splashes, from 0 to 100.
+   * @default `100`
+   */
+  var ?splashOpacity:Int;
+
+  /**
+   * Asks stages and mods to skip heavy decorations.
+   * @default `false`
+   */
+  var ?lowQuality:Bool;
+
+  /**
+   * Whether mods may use shaders.
+   * @default `true`
+   */
+  var ?shaders:Bool;
+
+  /**
+   * Whether sprites made by mods are smoothed.
+   * @default `true`
+   */
+  var ?antialiasing:Bool;
+
+  /**
+   * Hides the health bar, the icons and the score during songs.
+   * @default `false`
+   */
+  var ?hideHud:Bool;
+
+  /**
+   * Opacity of the health bar and the icons, from 0 to 100.
+   * @default `100`
+   */
+  var ?healthBarOpacity:Int;
+
+  /**
+   * Whether the score text bounces when you hit a note.
+   * @default `false`
+   */
+  var ?scoreZoom:Bool;
+
+  /**
+   * Disables the reset key during songs.
+   * @default `false`
+   */
+  var ?noReset:Bool;
+
 
   var ?practiceMode:Bool;
 

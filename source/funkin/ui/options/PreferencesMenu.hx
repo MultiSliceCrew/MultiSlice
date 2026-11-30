@@ -174,6 +174,30 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.strumlineBackgroundOpacity = value;
     }, Preferences.strumlineBackgroundOpacity);
+    createPrefItemCheckbox('Note Splashes', 'When enabled, a splash appears when you hit a note.', function(value:Bool):Void
+    {
+      Preferences.noteSplashes = value;
+    }, Preferences.noteSplashes);
+    createPrefItemPercentage('Splash Opacity', 'Opacity of the note splashes.', function(value:Int):Void
+    {
+      Preferences.splashOpacity = value;
+    }, Preferences.splashOpacity);
+    createPrefItemPercentage('Health Bar Opacity', 'Opacity of the health bar and the icons.', function(value:Int):Void
+    {
+      Preferences.healthBarOpacity = value;
+    }, Preferences.healthBarOpacity);
+    createPrefItemCheckbox('Hide HUD', 'When enabled, the health bar, the icons and the score are hidden during songs.', function(value:Bool):Void
+    {
+      Preferences.hideHud = value;
+    }, Preferences.hideHud);
+    createPrefItemCheckbox('Score Zoom', 'When enabled, the score bounces every time you hit a note.', function(value:Bool):Void
+    {
+      Preferences.scoreZoom = value;
+    }, Preferences.scoreZoom);
+    createPrefItemCheckbox('Disable Reset Key', 'When enabled, the reset key does nothing during songs.', function(value:Bool):Void
+    {
+      Preferences.noReset = value;
+    }, Preferences.noReset);
     #if mobile
     createPrefItemEnum('Resolution', 'Lower resolutions save performance and battery, Native gives the best visuals.', [
       "Balanced" => Preferences.RENDER_SCALE_BALANCED,
@@ -193,6 +217,18 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       },
       Preferences.flashingLights
     );
+    createPrefItemCheckbox('Low Quality', 'When enabled, stages and mods skip heavy decorations to run faster.', function(value:Bool):Void
+    {
+      Preferences.lowQuality = value;
+    }, Preferences.lowQuality);
+    createPrefItemCheckbox('Shaders', 'When disabled, mods cannot use shaders. Helps on weak devices.', function(value:Bool):Void
+    {
+      Preferences.shaders = value;
+    }, Preferences.shaders);
+    createPrefItemCheckbox('Antialiasing', 'When disabled, sprites made by mods are not smoothed, which is faster.', function(value:Bool):Void
+    {
+      Preferences.antialiasing = value;
+    }, Preferences.antialiasing);
     createPrefItemCheckbox('Anti-Crash', 'When enabled, most errors are caught and the game returns to the menu instead of closing.', function(value:Bool):Void
     {
       Preferences.antiCrash = value;

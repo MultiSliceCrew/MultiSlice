@@ -82,9 +82,9 @@ class ChartEditorHoldNoteSprite extends SustainTrail
 
   override function setupHoldNoteGraphic(noteStyle:NoteStyle):Void
   {
-    var graphicPath = noteStyle.getHoldNoteAssetPath();
-    if (graphicPath == null) return;
-    loadGraphic(graphicPath.toFlxGraphicAsset());
+    var holdGraphic = noteStyle.getHoldNoteGraphic();
+    if (holdGraphic == null) return;
+    loadGraphic(holdGraphic);
 
     antialiasing = true;
 

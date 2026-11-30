@@ -1094,6 +1094,7 @@ class PlayState extends MusicBeatSubState
     initStrumlines();
     initModchart();
     initPopups();
+    applyHudPreferences();
 
     #if FEATURE_TOUCH_CONTROLS
     if (!ControlsHandler.hasExternalInputDevice)
@@ -1546,7 +1547,7 @@ class PlayState extends MusicBeatSubState
     if (!isInCutscene && !disableKeys)
     {
       // RESET = Quick Game Over Screen
-      if (controls.RESET)
+      if (controls.RESET && !Preferences.noReset)
       {
         health = Constants.HEALTH_MIN;
         trace('RESET = True');
@@ -2265,6 +2266,7 @@ class PlayState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    funkin.play.notes.NoteColors.enabled = true;
     funkin.util.mobile.DeviceSupport.keepScreenOn('gameplay', false);
     funkin.util.mobile.DeviceSupport.stopGameplayHint();
     #if FEATURE_LUA
@@ -3167,6 +3169,29 @@ class PlayState extends MusicBeatSubState
    */
   var scoreTextCache:String = '';
 
+  var scoreTextTween:Null<FlxTween> = null;
+
+  function applyHudPreferences():Void
+  {
+    final opacity:Float = Math.max(0, Math.min(100, Preferences.healthBarOpacity)) / 100;
+    final shown:Bool = !Preferences.hideHud;
+    for (sprite in ([healthBar, healthBarBG, iconP1, iconP2] : Array<Null<flixel.FlxSprite>>))
+    {
+      if (sprite == null) continue;
+      sprite.alpha = opacity;
+      sprite.visible = shown;
+    }
+    if (scoreText != null) scoreText.visible = shown;
+  }
+
+  function bumpScoreText():Void
+  {
+    if (scoreText == null || !Preferences.scoreZoom) return;
+    scoreTextTween?.cancel();
+    scoreText.scale.set(1.075, 1.075);
+    scoreTextTween = FlxTween.tween(scoreText.scale, {x: 1, y: 1}, 0.2, {onComplete: _ -> scoreTextTween = null});
+  }
+
   function updateScoreText():Void
   {
     var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore)) + '|' + extension.language.Language.current;
@@ -3654,6 +3679,7 @@ class PlayState extends MusicBeatSubState
       Highscore.tallies.totalNotesHit++;
       applyScore(event.score, event.judgement, event.healthChange, event.isComboBreak);
       popUpScore(event.judgement);
+      if (!isBotPlayMode) bumpScoreText();
     }
 
     event.finish();

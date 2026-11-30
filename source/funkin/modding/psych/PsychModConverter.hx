@@ -20,13 +20,14 @@ typedef PsychModInfo =
   var songs:Array<String>;
   var events:Array<String>;
   var noteTypes:Array<String>;
+  @:optional var noteSkins:Map<String, String>;
 }
 
 class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 4;
+  static final MARKER_VERSION:Int = 5;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -168,7 +169,8 @@ class PsychModConverter
         id: id,
         songs: stringList(marker.songs),
         events: stringList(marker.events),
-        noteTypes: stringList(marker.noteTypes)
+        noteTypes: stringList(marker.noteTypes),
+        noteSkins: skinMap(marker.noteSkins)
       });
       return;
     }
@@ -208,18 +210,22 @@ class PsychModConverter
     }
 
     final noteStyles:Map<String, Null<String>> = [];
-    final noteStyleFor = (skin:String) ->
+    final noteSkins:Map<String, String> = [];
+    final noteStyleFor = (skin:String, keepColors:Bool) ->
     {
-      if (noteStyles.exists(skin)) return noteStyles.get(skin);
-      final built:Null<String> = buildNoteStyle(storage, id, skin);
+      final key:String = skin + (keepColors ? '' : '|fixed');
+      if (noteStyles.exists(key)) return noteStyles.get(key);
+      final built:Null<String> = buildNoteStyle(storage, id, skin, keepColors);
       var styleId:Null<String> = null;
       if (built != null)
       {
-        final base:String = 'psych-${ModIdClaims.slug(id)}' + (Path.withoutDirectory(skin) == 'NOTE_assets' ? '' : '-${ModIdClaims.slug(Path.withoutDirectory(skin))}');
+        final base:String = 'psych-${ModIdClaims.slug(id)}' + (Path.withoutDirectory(skin) == 'NOTE_assets' ? '' : '-${ModIdClaims.slug(Path.withoutDirectory(skin))}')
+          + (keepColors ? '' : '-fixed');
         styleId = ModIdClaims.claim(NOTE_STYLE, base, id, previous);
         write('gameplay/notestyles/$styleId/$styleId.json', built);
+        if (keepColors || !noteSkins.exists(skin)) noteSkins.set(skin, styleId);
       }
-      noteStyles.set(skin, styleId);
+      noteStyles.set(key, styleId);
       return styleId;
     };
     final defaultSkin:Null<String> = findDefaultSkin(storage);
@@ -279,7 +285,7 @@ class PsychModConverter
         if (!skin.toLowerCase().contains('pixel'))
         {
           final chosen:Null<String> = skin.length > 0 && hasAtlas('images/$skin.png') && hasAtlas('images/$skin.xml') ? skin : defaultSkin;
-          final styleId:Null<String> = chosen == null ? null : noteStyleFor(chosen);
+          final styleId:Null<String> = chosen == null ? null : noteStyleFor(chosen, !converted.disableNoteRGB);
           if (styleId != null) metadata = setNoteStyle(metadata, styleId);
         }
         write('gameplay/songs/$songId/$songId-metadata.json', metadata);
@@ -292,6 +298,11 @@ class PsychModConverter
     }
 
     for (level in levelFiles) write(level.path, ModIdClaims.remapLevel(level.content, renames.songs));
+
+    for (skin in findNoteSkins(storage))
+    {
+      if (!noteSkins.exists(skin)) noteStyleFor(skin, true);
+    }
 
     final loose:Array<String> = [for (folder in convertedFolders) if (!weekSongs.contains(folder)) renames.songs.get(folder) ?? folder];
     if (loose.length > 0)
@@ -317,7 +328,8 @@ class PsychModConverter
       id: id,
       songs: songs,
       events: events,
-      noteTypes: noteTypes
+      noteTypes: noteTypes,
+      noteSkins: noteSkins
     };
     mods.set(id, info);
 
@@ -329,8 +341,59 @@ class PsychModConverter
       renamedSongs: [for (folder => songId in renames.songs) {id: songId, folder: folder}],
       songs: songs,
       events: events,
-      noteTypes: noteTypes
+      noteTypes: noteTypes,
+      noteSkins: [for (skin => style in noteSkins) {skin: skin, style: style}]
     }, null, '  '));
+  }
+
+  static function skinMap(value:Dynamic):Map<String, String>
+  {
+    final result:Map<String, String> = [];
+    if (!Std.isOfType(value, Array)) return result;
+    for (entry in (value : Array<Dynamic>))
+    {
+      final skin:Dynamic = Reflect.field(entry, 'skin');
+      final style:Dynamic = Reflect.field(entry, 'style');
+      if (skin != null && style != null) result.set(Std.string(skin), Std.string(style));
+    }
+    return result;
+  }
+
+  public static function styleForSkin(skin:Null<String>):Null<String>
+  {
+    if (skin == null) return null;
+    var wanted:String = StringTools.trim(skin);
+    if (wanted.startsWith('images/')) wanted = wanted.substr(7);
+    if (wanted.endsWith('.png')) wanted = wanted.substr(0, wanted.length - 4);
+    final lower:String = wanted.toLowerCase();
+    for (mod in mods)
+    {
+      if (mod.noteSkins == null) continue;
+      for (name => style in mod.noteSkins)
+      {
+        final key:String = name.toLowerCase();
+        if (key == lower || key == 'noteskins/$lower' || Path.withoutDirectory(key) == lower) return style;
+      }
+    }
+    if (lower == '' || lower == 'note_assets' || lower == 'noteskins/note_assets') return Constants.DEFAULT_NOTE_STYLE;
+    if (lower.contains('pixel')) return 'pixel';
+    return null;
+  }
+
+  static function findNoteSkins(storage:ModStorage):Array<String>
+  {
+    final result:Array<String> = [];
+    for (dir in ['images', 'images/noteSkins'])
+    {
+      for (file in listFiles(storage, dir, '.xml'))
+      {
+        final skin:String = (dir == 'images' ? '' : 'noteSkins/') + Path.withoutExtension(file);
+        if (!storage.isFile('images/$skin.png')) continue;
+        final names:Array<String> = frameNames(storage, 'images/$skin.xml');
+        if (firstPrefix(names, ['arrowLEFT']) != null && firstPrefix(names, ['purple0', 'purple instance', 'purple']) != null) result.push(skin);
+      }
+    }
+    return result;
   }
 
   static function stringList(value:Dynamic):Array<String>
@@ -443,7 +506,8 @@ class PsychModConverter
       chart: converted.chart,
       events: converted.events,
       noteTypes: converted.noteTypes,
-      arrowSkin: PsychChartConverter.stringField(body, 'arrowSkin', '').trim()
+      arrowSkin: PsychChartConverter.stringField(body, 'arrowSkin', '').trim(),
+      disableNoteRGB: Reflect.field(body, 'disableNoteRGB') == true
     };
   }
 
@@ -508,7 +572,7 @@ class PsychModConverter
     return null;
   }
 
-  static function buildNoteStyle(storage:ModStorage, modId:String, skin:String):Null<String>
+  static function buildNoteStyle(storage:ModStorage, modId:String, skin:String, keepColors:Bool):Null<String>
   {
     final names:Array<String> = frameNames(storage, 'images/$skin.xml');
     if (names.length == 0) return null;
@@ -537,6 +601,22 @@ class PsychModConverter
       note: {assetPath: 'images/$skin', scale: 0.7, data: noteData},
       noteStrumline: {assetPath: 'images/$skin', scale: 0.7, offsets: [0, 0], data: strumData}
     };
+
+    final holdData:Dynamic = {};
+    var holdsFound:Bool = true;
+    for (i in 0...4)
+    {
+      final color:String = colors[i];
+      final piece:Null<String> = firstPrefix(names, ['$color hold piece', '${color}hold0', '${color} hold']);
+      final end:Null<String> = firstPrefix(names, ['$color hold end', '$color end hold', i == 0 ? 'pruple end hold' : '$color tail', '${color}holdend']);
+      if (piece == null || end == null)
+      {
+        holdsFound = false;
+        break;
+      }
+      Reflect.setField(holdData, directions[i], {piece: piece, end: end});
+    }
+    if (holdsFound) Reflect.setField(assets, 'holdNote', {assetPath: 'images/$skin', scale: 0.7, data: holdData});
 
     for (splashPath in ['noteSplashes/noteSplashes', 'noteSplashes'])
     {
@@ -575,6 +655,7 @@ class PsychModConverter
       name: '$modId Notes',
       author: modId,
       fallback: Constants.DEFAULT_NOTE_STYLE,
+      disableNoteColors: !keepColors || Path.withoutDirectory(skin) != 'NOTE_assets',
       assets: assets
     }, null, '  ');
   }

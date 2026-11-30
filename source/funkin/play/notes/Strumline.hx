@@ -228,6 +228,7 @@ class Strumline extends FlxSpriteGroup
   function set_noteStyle(value:NoteStyle):NoteStyle
   {
     noteStyle = value;
+    NoteColors.enabled = value == null || value.allowsNoteColors();
 
     for (note in strumlineNotes.members)
     {
@@ -1343,6 +1344,7 @@ class Strumline extends FlxSpriteGroup
   public function playNoteSplash(direction:NoteDirection):Void
   {
     if (!showNotesplash) return;
+    if (!Preferences.noteSplashes) return;
     if (!noteStyle.isNoteSplashEnabled()) return;
 
     var splash:NoteSplash = this.constructNoteSplash();
@@ -1350,7 +1352,7 @@ class Strumline extends FlxSpriteGroup
     if (splash != null)
     {
       splash.play(direction);
-      splash.alpha = noteSplashAlpha;
+      splash.alpha = noteSplashAlpha * Preferences.splashOpacity / 100;
 
       splash.x = this.x;
       splash.x += getXPos(direction);

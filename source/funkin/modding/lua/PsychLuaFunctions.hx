@@ -66,17 +66,17 @@ class PsychLuaFunctions
     script.set('ghostTapping', Preferences.ghostTapping);
     script.set('version', PSYCH_VERSION);
     script.set('engineVersion', funkin.util.Constants.VERSION);
-    script.set('hideHud', false);
+    script.set('hideHud', Preferences.hideHud);
     script.set('timeBarType', 'Time Left');
-    script.set('scoreZoom', true);
+    script.set('scoreZoom', Preferences.scoreZoom);
     script.set('cameraZoomOnBeat', Preferences.zoomCamera);
     script.set('flashingLights', Preferences.flashingLights);
-    script.set('noteOffset', 0);
-    script.set('healthBarAlpha', 1.0);
-    script.set('noResetButton', false);
-    script.set('lowQuality', false);
-    script.set('shadersEnabled', true);
-    script.set('antialiasing', true);
+    script.set('noteOffset', Preferences.globalOffset);
+    script.set('healthBarAlpha', Preferences.healthBarOpacity / 100);
+    script.set('noResetButton', Preferences.noReset);
+    script.set('lowQuality', Preferences.lowQuality);
+    script.set('shadersEnabled', Preferences.shaders);
+    script.set('antialiasing', Preferences.antialiasing);
     script.set('curDecBeat', 0.0);
     script.set('curDecStep', 0.0);
     updateScore(script);
@@ -198,23 +198,40 @@ class PsychLuaFunctions
     return result;
   }
 
+  static var pendingCache:Array<Dynamic> = [];
+
+  static var pendingCacheTick:Float = -1;
+
+  static var pendingCacheGame:Null<PlayState> = null;
+
   static function pendingNotes(game:PlayState):Array<Dynamic>
   {
+    final tick:Float = FlxG.game.ticks;
+    if (pendingCacheGame == game && pendingCacheTick == tick) return pendingCache;
     final result:Array<Dynamic> = [];
+    pendingCache = result;
+    pendingCacheTick = tick;
+    pendingCacheGame = game;
     final notes = game.currentChart?.notes;
     if (notes == null) return result;
     final position:Float = Conductor.instance.songPosition;
     for (note in notes)
     {
       if (note.time < position) continue;
-      result.push({
+      final entry:Dynamic = {
         strumTime: note.time,
         noteData: note.getDirection(),
         mustPress: note.getMustHitNote(),
         noteType: note.kind ?? '',
         isSustainNote: false,
-        sustainLength: note.length
-      });
+        sustainLength: note.length,
+        texture: ''
+      };
+      entry.reloadNote = function(?prefix:String, ?skin:String, ?postfix:String):Void
+      {
+        funkin.modding.psych.PsychNoteSkin.apply(entry, skin != null && skin != '' ? skin : entry.texture);
+      };
+      result.push(entry);
     }
     return result;
   }
@@ -516,31 +533,31 @@ class PsychLuaFunctions
           case 'flashing': Preferences.flashingLights;
           case 'camZooms': Preferences.zoomCamera;
           case 'framerate': Preferences.framerate;
-          case 'lowQuality': false;
-          case 'shaders': true;
-          case 'antialiasing' | 'globalAntialiasing': true;
-          case 'noteSplashes': true;
-          case 'splashAlpha': 0.6;
-          case 'hideHud': false;
-          case 'noteOffset': 0;
-          case 'healthBarAlpha': 1.0;
+          case 'lowQuality': Preferences.lowQuality;
+          case 'shaders': Preferences.shaders;
+          case 'antialiasing' | 'globalAntialiasing': Preferences.antialiasing;
+          case 'noteSplashes': Preferences.noteSplashes;
+          case 'splashAlpha': Preferences.splashOpacity / 100;
+          case 'hideHud': Preferences.hideHud;
+          case 'noteOffset': Preferences.globalOffset;
+          case 'healthBarAlpha': Preferences.healthBarOpacity / 100;
           case 'timeBarType': 'Time Left';
-          case 'scoreZoom': true;
-          case 'noReset': false;
+          case 'scoreZoom': Preferences.scoreZoom;
+          case 'noReset': Preferences.noReset;
           case 'guitarHeroSustains': true;
           case 'cacheOnGPU': false;
           case 'comboStacking': true;
           case 'pauseMusic': 'Tea Time';
           case 'checkForUpdates': false;
           case 'ratingOffset': 0;
-          case 'hitsoundVolume': 0;
+          case 'hitsoundVolume': Preferences.hitsoundVolume / 100;
           case 'noteSkin': 'Default';
           case 'splashSkin': 'Psych';
-          case 'discordRPC': false;
+          case 'discordRPC': #if FEATURE_DISCORD_RPC Preferences.enabledDiscordRPC #else false #end;
           case 'fixedTimestep': false;
-          case 'showFPS': true;
+          case 'showFPS': #if FEATURE_DEBUG_DISPLAY Preferences.debugDisplay != funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode.Off #else false #end;
           case 'arrowHSV' | 'arrowRGB' | 'arrowRGBPixel': [];
-          case 'language': 'en-US';
+          case 'language': (extension.language.Language.current : String);
           case 'gameplaySettings': {scrollspeed: 1, scrolltype: 'multiplicative', songspeed: 1, healthgain: 1, healthloss: 1, instakill: false, practice: false, botplay: false, opponentplay: false};
           default: null;
         }
@@ -552,7 +569,9 @@ class PsychLuaFunctions
           case 'chartingMode': game.isChartingMode;
           case 'storyDifficulty': game.currentDifficulty;
           case 'SONG.song': game.currentSong?.songName;
-          case 'SONG.arrowSkin', 'SONG.splashSkin': '';
+          case 'SONG.arrowSkin': funkin.modding.psych.PsychNoteSkin.skinOfStyle(game.getNoteStyle('player'));
+          case 'SONG.splashSkin': '';
+          case 'SONG.disableNoteRGB': !funkin.play.notes.NoteColors.enabled;
           case 'SONG.speed': game.playerStrumline?.scrollSpeed ?? 1.0;
           case 'instance': game;
           default:
@@ -718,7 +737,22 @@ class PsychLuaFunctions
     script.addCallback('setPropertyFromGroup', function(args:Array<Dynamic>):Dynamic
     {
       final item:Dynamic = groupItem(game, Std.string(args[0]), Std.int(LuaFunctions.toFloat(args[1])));
-      if (item != null) LuaFunctions.setChain(item, Std.string(args[2]), args[3]);
+      if (item == null) return null;
+      final field:String = Std.string(args[2]);
+      switch (field)
+      {
+        case 'texture':
+          if (Std.isOfType(item, NoteSprite) || Std.isOfType(item, funkin.play.notes.StrumlineNote)) Reflect.setProperty(item, 'texture', args[3] == null ? '' : Std.string(args[3]));
+          else
+          {
+            Reflect.setField(item, 'texture', args[3] == null ? '' : Std.string(args[3]));
+            funkin.modding.psych.PsychNoteSkin.apply(item, Reflect.field(item, 'texture'));
+          }
+        case 'rgbShader.enabled' | 'noteSplashData.useRGB':
+          if (args[3] == false) funkin.modding.psych.PsychNoteSkin.disableColors(game);
+        default:
+          LuaFunctions.setChain(item, field, args[3]);
+      }
       return null;
     });
 
@@ -783,7 +817,8 @@ class PsychLuaFunctions
     {
       final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
       if (sprite == null) return false;
-      sprite.blend = cast Std.string(args[1]).toLowerCase();
+      final blendName:String = Std.string(args[1]).toLowerCase();
+      sprite.blend = blendName;
       return true;
     });
     script.addCallback('objectsOverlap', function(args:Array<Dynamic>):Dynamic

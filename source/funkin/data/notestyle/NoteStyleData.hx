@@ -35,6 +35,15 @@ typedef NoteStyleData =
   var fallback:Null<String>;
 
   /**
+   * When true, the player's custom note colors are not applied to this style.
+   * Use it for skins that already have their own colors.
+   * @default `false`
+   */
+  @:optional
+  @:default(false)
+  var disableNoteColors:Bool;
+
+  /**
    * Data for each of the assets in the note style.
    */
   var assets:NoteStyleAssetsData;
@@ -207,6 +216,33 @@ typedef NoteStyleData_Countdown =
 
 typedef NoteStyleData_HoldNote =
 {
+  /**
+   * Sparrow animation prefixes for the left hold, when the asset is a spritesheet instead of a hold strip.
+   */
+  @:optional
+  var left:Null<NoteStyleData_HoldNoteFrames>;
+
+  @:optional
+  var down:Null<NoteStyleData_HoldNoteFrames>;
+
+  @:optional
+  var up:Null<NoteStyleData_HoldNoteFrames>;
+
+  @:optional
+  var right:Null<NoteStyleData_HoldNoteFrames>;
+}
+
+typedef NoteStyleData_HoldNoteFrames =
+{
+  /**
+   * The prefix of the frame repeated along the hold.
+   */
+  var piece:String;
+
+  /**
+   * The prefix of the frame at the end of the hold.
+   */
+  var end:String;
 }
 
 typedef NoteStyleData_Judgement =

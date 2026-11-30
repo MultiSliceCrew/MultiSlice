@@ -8,6 +8,8 @@ class NoteColors
 {
   public static final DEFAULTS:Array<FlxColor> = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F];
 
+  public static var enabled:Bool = true;
+
   static var shaders:Array<Null<NoteColorShader>> = [null, null, null, null];
 
   static var desaturatedShaders:Array<Null<NoteColorShader>> = [null, null, null, null];
@@ -58,7 +60,7 @@ class NoteColors
   public static function shaderFor(direction:Int):Null<NoteColorShader>
   {
     final index:Int = wrap(direction);
-    if (!isCustom(index)) return null;
+    if (!enabled || !isCustom(index)) return null;
     var shader:Null<NoteColorShader> = shaders[index];
     if (shader == null)
     {
@@ -72,7 +74,7 @@ class NoteColors
   public static function desaturatedShaderFor(direction:Int):Null<NoteColorShader>
   {
     final index:Int = wrap(direction);
-    if (!isCustom(index)) return null;
+    if (!enabled || !isCustom(index)) return null;
     var shader:Null<NoteColorShader> = desaturatedShaders[index];
     if (shader == null)
     {
