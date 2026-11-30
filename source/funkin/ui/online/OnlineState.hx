@@ -49,8 +49,6 @@ class OnlineState extends UIState
 
   var client:OnlineClient;
 
-  var save:FlxSave;
-
   var camBG:FunkinCamera;
 
   var camUI:FunkinCamera;
@@ -87,6 +85,26 @@ class OnlineState extends UIState
 
   var connectButton:Button;
 
+  var autoConnectCheck:CheckBox;
+
+  var serverList:ListView;
+
+  var joinPasswordField:TextField;
+
+  var roomPasswordField:TextField;
+
+  var maxPlayersStepper:haxe.ui.components.NumberStepper;
+
+  var privateCheck:CheckBox;
+
+  var autoStartCheck:CheckBox;
+
+  var playerDropDown:DropDown;
+
+  var roomAutoStartCheck:CheckBox;
+
+  var lockField:TextField;
+
   var roomList:ListView;
 
   var roomNameField:TextField;
@@ -116,8 +134,6 @@ class OnlineState extends UIState
   override public function create():Void
   {
     client = OnlineClient.instance;
-    save = new FlxSave();
-    save.bind('online', 'MultiSlice');
 
     camBG = new FunkinCamera('onlineBG');
     FlxG.cameras.reset(camBG);
@@ -208,14 +224,33 @@ class OnlineState extends UIState
 
     connectBox = section(panel);
     connectBox.addComponent(EditorUI.title('Server'));
-    hostField = EditorUI.textField(savedString('host', '127.0.0.1'), 'Address');
+    hostField = EditorUI.textField(client.savedHost.length > 0 ? client.savedHost : '127.0.0.1', 'Address');
     connectBox.addComponent(EditorUI.labeled('Address', hostField, 80));
-    portField = EditorUI.textField(savedString('port', Std.string(OnlineClient.DEFAULT_PORT)), 'Port');
+    portField = EditorUI.textField(Std.string(client.savedPort), 'Port');
     connectBox.addComponent(EditorUI.labeled('Port', portField, 80));
-    nameField = EditorUI.textField(savedString('name', 'Player' + FlxG.random.int(1000, 9999)), 'Your name');
+    nameField = EditorUI.textField(client.savedName.length > 0 ? client.savedName : 'Player' + FlxG.random.int(1000, 9999), 'Your name');
     connectBox.addComponent(EditorUI.labeled('Name', nameField, 80));
     connectButton = EditorUI.button('Connect', toggleConnection);
     connectBox.addComponent(connectButton);
+    autoConnectCheck = EditorUI.check('Connect automatically when online', client.autoConnect, value -> client.autoConnect = value);
+    connectBox.addComponent(autoConnectCheck);
+    connectBox.addComponent(EditorUI.button('Find Servers on this Network', () ->
+    {
+      client.discover();
+      setStatus('Looking for servers...');
+    }));
+    serverList = new ListView();
+    serverList.percentWidth = 100;
+    serverList.height = 90;
+    serverList.onChange = _ ->
+    {
+      final index:Int = serverList.selectedIndex;
+      if (index < 0 || index >= client.discovered.length) return;
+      final entry = client.discovered[index];
+      hostField.text = entry.host;
+      portField.text = Std.string(entry.port);
+    };
+    connectBox.addComponent(serverList);
 
     lobbyBox = section(panel);
     lobbyBox.addComponent(EditorUI.title('Rooms'));
@@ -226,13 +261,27 @@ class OnlineState extends UIState
     final roomButtons = EditorUI.row();
     roomButtons.addComponent(EditorUI.button('Refresh', () -> client.listRooms()));
     roomButtons.addComponent(EditorUI.button('Join Selected', joinSelected));
+    roomButtons.addComponent(EditorUI.button('Quick Join', () -> client.quickJoin()));
     lobbyBox.addComponent(roomButtons);
-    roomNameField = EditorUI.textField('', 'Room name');
-    lobbyBox.addComponent(roomNameField);
-    lobbyBox.addComponent(EditorUI.button('Create Room', () -> client.createRoom(roomNameField.text ?? '')));
+    joinPasswordField = EditorUI.textField('', 'Password (if locked)');
+    lobbyBox.addComponent(EditorUI.labeled('Password', joinPasswordField, 80));
     codeField = EditorUI.textField('', 'Room code');
-    lobbyBox.addComponent(EditorUI.labeled('Code', codeField, 60));
+    lobbyBox.addComponent(EditorUI.labeled('Code', codeField, 80));
     lobbyBox.addComponent(EditorUI.button('Join by Code', () -> joinCode(codeField.text)));
+
+    lobbyBox.addComponent(EditorUI.title('New Room'));
+    roomNameField = EditorUI.textField('', 'Room name');
+    lobbyBox.addComponent(EditorUI.labeled('Name', roomNameField, 80));
+    roomPasswordField = EditorUI.textField('', 'Leave empty for none');
+    lobbyBox.addComponent(EditorUI.labeled('Password', roomPasswordField, 80));
+    maxPlayersStepper = EditorUI.stepper(4, 2, client.maxPlayersLimit, 1, 0);
+    lobbyBox.addComponent(EditorUI.labeled('Players', maxPlayersStepper, 80));
+    privateCheck = EditorUI.check('Hide from the room list', false);
+    lobbyBox.addComponent(privateCheck);
+    autoStartCheck = EditorUI.check('Start when everyone is ready', false);
+    lobbyBox.addComponent(autoStartCheck);
+    lobbyBox.addComponent(EditorUI.button('Create Room', () -> client.createRoom(roomNameField.text ?? '', roomPasswordField.text ?? '', privateCheck.selected,
+      Std.int(EditorUI.stepperValue(maxPlayersStepper, 4)), autoStartCheck.selected)));
 
     roomBox = section(panel);
     roomLabel = EditorUI.title('');
@@ -248,6 +297,32 @@ class OnlineState extends UIState
     hostControls.addComponent(EditorUI.labeled('Difficulty', difficultyDropDown, 80));
     startButton = EditorUI.button('Start Match', () -> client.startMatch());
     hostControls.addComponent(startButton);
+    playerDropDown = EditorUI.dropDown([]);
+    hostControls.addComponent(EditorUI.labeled('Player', playerDropDown, 80));
+    final playerButtons = EditorUI.row();
+    playerButtons.addComponent(EditorUI.button('Make Host', () ->
+    {
+      final target = selectedPlayer();
+      if (target != null) client.transferHost(target.id);
+    }));
+    playerButtons.addComponent(EditorUI.button('Kick', () ->
+    {
+      final target = selectedPlayer();
+      if (target != null) client.kick(target.id);
+    }));
+    hostControls.addComponent(playerButtons);
+    roomAutoStartCheck = EditorUI.check('Start when everyone is ready', false, value ->
+    {
+      if (!updatingControls) client.updateRoom({autoStart: value});
+    });
+    hostControls.addComponent(roomAutoStartCheck);
+    final lockRow = EditorUI.row();
+    lockField = new TextField();
+    lockField.width = PANEL_WIDTH - 140;
+    lockField.placeholder = 'Room password';
+    lockRow.addComponent(lockField);
+    lockRow.addComponent(EditorUI.button('Lock', () -> client.updateRoom({password: lockField.text ?? ''})));
+    hostControls.addComponent(lockRow);
     roomBox.addComponent(hostControls);
     readyCheck = EditorUI.check('Ready', false, ready ->
     {
@@ -274,6 +349,17 @@ class OnlineState extends UIState
     panel.addComponent(EditorUI.button('Back to Menu', leave));
   }
 
+  function selectedPlayer():Null<OnlinePlayer>
+  {
+    if (client.room == null) return null;
+    final label:String = EditorUI.selectedId(playerDropDown, '');
+    for (player in client.room.players)
+    {
+      if (player.id != client.id && player.name == label) return player;
+    }
+    return null;
+  }
+
   function section(panel:VBox):VBox
   {
     final box:VBox = new VBox();
@@ -282,15 +368,9 @@ class OnlineState extends UIState
     return box;
   }
 
-  function savedString(key:String, fallback:String):String
-  {
-    final value:Dynamic = Reflect.field(save.data, key);
-    return value == null ? fallback : Std.string(value);
-  }
-
   function toggleConnection():Void
   {
-    if (client.status != Disconnected)
+    if (client.status != Disconnected || client.reconnecting)
     {
       client.disconnect('You left the server.');
       return;
@@ -308,10 +388,7 @@ class OnlineState extends UIState
       setStatus('Pick a name first.');
       return;
     }
-    Reflect.setField(save.data, 'host', host);
-    Reflect.setField(save.data, 'port', Std.string(port));
-    Reflect.setField(save.data, 'name', playerName);
-    save.flush();
+    client.remember(host, port, playerName);
     client.connect(host, port, playerName);
     refreshAll();
   }
@@ -324,7 +401,7 @@ class OnlineState extends UIState
       setStatus('Select a room first.');
       return;
     }
-    client.joinRoom(client.rooms[index].code);
+    client.joinRoom(client.rooms[index].code, joinPasswordField.text ?? '');
   }
 
   function joinCode(code:Null<String>):Void
@@ -335,7 +412,7 @@ class OnlineState extends UIState
       setStatus('Type a room code.');
       return;
     }
-    client.joinRoom(clean);
+    client.joinRoom(clean, joinPasswordField.text ?? '');
   }
 
   function onSongChanged():Void
@@ -397,7 +474,13 @@ class OnlineState extends UIState
       case 'chat':
         if (message.system != true) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
       case 'left':
-        setStatus('You left the room.');
+        setStatus(message.reason == 'kicked' ? 'The host removed you from the room.' : 'You left the room.');
+      case 'reconnecting':
+        setStatus('Connection lost, trying again in ${Std.int(message.delay)}s...');
+      case 'welcome' if (message.resumed == true):
+        setStatus('Reconnected!');
+      case 'discovered':
+        setStatus(client.discovered.length == 0 ? 'No servers found on this network.' : 'Found ${client.discovered.length} server(s), tap one to use it.');
       default:
     }
     refreshAll();
@@ -415,7 +498,7 @@ class OnlineState extends UIState
 
     connectButton.text = switch (client.status)
     {
-      case Disconnected: 'Connect';
+      case Disconnected: client.reconnecting ? 'Stop Reconnecting' : 'Connect';
       case Connecting: 'Cancel';
       case Connected: 'Disconnect';
     };
@@ -431,6 +514,9 @@ class OnlineState extends UIState
 
     roomList.dataSource.clear();
     for (summary in client.rooms) roomList.dataSource.add({text: describeRoom(summary)});
+    serverList.dataSource.clear();
+    for (entry in client.discovered) serverList.dataSource.add({text: '${entry.name} - ${entry.host}:${entry.port} (${entry.players} online)'});
+    serverList.hidden = client.discovered.length == 0 || client.status != Disconnected;
 
     updatingControls = true;
     if (inRoom)
@@ -443,6 +529,10 @@ class OnlineState extends UIState
       readyCheck.selected = me != null && me.ready;
       readyCheck.disabled = room.state != 'lobby';
       startButton.disabled = room.state != 'lobby' || room.song == null;
+      roomAutoStartCheck.selected = room.autoStart;
+      final others:Array<String> = [for (player in room.players) if (player.id != client.id) player.name];
+      final previous:String = EditorUI.selectedId(playerDropDown, '');
+      EditorUI.setItems(playerDropDown, others, others.contains(previous) ? previous : null);
       if (room.song != null)
       {
         EditorUI.select(songDropDown, room.song.song);
@@ -461,7 +551,8 @@ class OnlineState extends UIState
   {
     final state:String = summary.state == 'playing' ? 'playing' : 'lobby';
     final song:String = summary.song == null ? '' : ' - ${summary.song}';
-    return '${summary.name} [${summary.code}] ${summary.players}/${summary.maxPlayers} $state$song';
+    final lock:String = summary.locked ? ' [locked]' : '';
+    return '${summary.name}$lock [${summary.code}] ${summary.players}/${summary.maxPlayers} $state$song';
   }
 
   function refreshBoard():Void
@@ -526,8 +617,12 @@ class OnlineState extends UIState
       if (player.id == client.id) nameLabel.color = 0xFFFFE08A;
       var info:String;
       if (room.state == 'playing') info = '${Std.int(player.score)} pts  ${player.accuracy}%  ${player.misses} misses' + (player.finished ? '  done' : '');
+      else if (room.state == 'loading') info = player.loaded ? 'Loaded' : 'Loading...';
       else if (player.host) info = 'Host';
       else info = player.ready ? 'Ready' : 'Not ready';
+      if (!player.connected) info = 'Reconnecting...';
+      else if (!player.hasSong) info += '  (missing song)';
+      if (player.ping >= 0) info += '  ${player.ping} ms';
       addLabel(left + 100, y + 56, 18, info);
       if (room.state == 'lobby') addIcon(player.host || player.ready ? 'ready' : 'waiting', left + width - 76, y + 18, 64);
     }

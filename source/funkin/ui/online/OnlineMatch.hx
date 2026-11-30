@@ -26,8 +26,22 @@ class OnlineMatch
 
   static var hudOwner:Null<PlayState> = null;
 
+  static var matchId:Int = -1;
+
+  static var goReceived:Bool = false;
+
+  static var goTimer:Float = 0;
+
+  static var loadedSent:Int = -1;
+
+  static var waitingState:Null<PlayState> = null;
+
+  static var lastSongChecked:String = '';
+
   public static function reset():Void
   {
+    waitingState = null;
+    goReceived = false;
     active = false;
     finishSent = false;
     scoreTimer = 0;
@@ -40,9 +54,20 @@ class OnlineMatch
     switch (type)
     {
       case 'start':
+        matchId = Std.int(message.matchId ?? 0);
+        goReceived = false;
         start(message);
+      case 'go':
+        if (Std.int(message.matchId ?? 0) == matchId)
+        {
+          goReceived = true;
+          goTimer = (message.delay ?? 0) / 1000;
+        }
+      case 'room':
+        checkSong();
       case 'results':
         active = false;
+        waitingState = null;
       default:
     }
   }
@@ -84,15 +109,55 @@ class OnlineMatch
     }, false);
   }
 
+  static function checkSong():Void
+  {
+    final client:OnlineClient = OnlineClient.instance;
+    final room = client.room;
+    if (room == null || room.song == null)
+    {
+      lastSongChecked = '';
+      return;
+    }
+    final key:String = '${room.code}:${room.song.song}:${room.song.variation}';
+    if (key == lastSongChecked) return;
+    lastSongChecked = key;
+    final song:Null<Song> = SongRegistry.instance.fetchEntry(room.song.song, {variation: room.song.variation});
+    client.send({type: 'song_status', song: room.song.song, has: song != null});
+  }
+
+  public static function holdCountdown(state:PlayState):Bool
+  {
+    if (!active || !OnlineClient.exists) return false;
+    if (goReceived && goTimer <= 0) return false;
+    waitingState = state;
+    if (loadedSent != matchId)
+    {
+      loadedSent = matchId;
+      OnlineClient.instance.send({type: 'loaded', matchId: matchId});
+    }
+    return true;
+  }
+
   public static function update(state:PlayState, elapsed:Float):Void
   {
     if (!active || !OnlineClient.exists) return;
     final client:OnlineClient = OnlineClient.instance;
-    if (!client.connected)
+
+    if (waitingState == state)
     {
-      reset();
-      return;
+      if (goReceived)
+      {
+        goTimer -= elapsed;
+        if (goTimer <= 0)
+        {
+          waitingState = null;
+          state.startCountdown();
+        }
+      }
+      if (hud != null) hud.text = goReceived ? 'Get ready!' : 'Waiting for the other players...';
     }
+
+    if (!client.connected) return;
 
     if (hudOwner != state || hud == null)
     {
@@ -105,7 +170,7 @@ class OnlineMatch
       state.add(hud);
     }
 
-    if (finishSent) return;
+    if (waitingState != null || finishSent) return;
     scoreTimer += elapsed;
     if (scoreTimer >= SCORE_INTERVAL)
     {

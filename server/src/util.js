@@ -1,16 +1,22 @@
 'use strict';
 
+const crypto = require('crypto');
+
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function randomCode(length, taken) {
   for (let attempt = 0; attempt < 1000; attempt++) {
     let code = '';
     for (let i = 0; i < length; i++) {
-      code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+      code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
     }
     if (!taken.has(code)) return code;
   }
   throw new Error('Could not create a unique room code');
+}
+
+function randomToken() {
+  return crypto.randomBytes(18).toString('base64url');
 }
 
 function cleanText(value, maxLength, fallback = '') {
@@ -31,4 +37,11 @@ function cleanNumber(value, min, max) {
   return Math.min(max, Math.max(min, number));
 }
 
-module.exports = { randomCode, cleanText, cleanId, cleanNumber };
+function sameSecret(a, b) {
+  const left = Buffer.from(String(a ?? ''));
+  const right = Buffer.from(String(b ?? ''));
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+module.exports = { randomCode, randomToken, cleanText, cleanId, cleanNumber, sameSecret };

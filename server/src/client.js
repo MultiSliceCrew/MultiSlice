@@ -5,26 +5,20 @@ class Client {
     this.id = id;
     this.socket = socket;
     this.config = config;
-    this.name = `Player${id}`;
     this.address = socket.remoteAddress;
-    this.room = null;
-    this.ready = false;
-    this.welcomed = false;
-    this.score = 0;
-    this.accuracy = 0;
-    this.misses = 0;
-    this.combo = 0;
-    this.finished = false;
+    this.session = null;
     this.buffer = '';
     this.closed = false;
     this.lastSeen = Date.now();
     this.windowStart = Date.now();
     this.windowCount = 0;
+    this.pingSentAt = 0;
     this.onMessage = onMessage;
     this.onClose = onClose;
 
     socket.setEncoding('utf8');
     socket.setNoDelay(true);
+    socket.setKeepAlive(true, 10000);
     socket.on('data', (chunk) => this.receive(chunk));
     socket.on('error', () => this.close());
     socket.on('close', () => this.close());
@@ -81,8 +75,8 @@ class Client {
     this.socket.write(JSON.stringify(message) + '\n');
   }
 
-  error(text) {
-    this.send({ type: 'error', message: text });
+  error(text, code = 'error') {
+    this.send({ type: 'error', code, message: text });
   }
 
   close() {

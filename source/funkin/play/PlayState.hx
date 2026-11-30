@@ -1021,6 +1021,8 @@ class PlayState extends MusicBeatSubState
   @:nullSafety(Off)
   override public function create():Void
   {
+    funkin.util.mobile.DeviceSupport.keepScreenOn('gameplay', true);
+    funkin.util.mobile.DeviceSupport.startGameplayHint(FlxG.updateFramerate);
     if (instance != null)
     {
       // TODO: Do something in this case? IDK.
@@ -2249,6 +2251,8 @@ class PlayState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    funkin.util.mobile.DeviceSupport.keepScreenOn('gameplay', false);
+    funkin.util.mobile.DeviceSupport.stopGameplayHint();
     #if FEATURE_LUA
     luaScripts?.destroy();
     luaScripts = null;
@@ -2974,6 +2978,14 @@ class PlayState extends MusicBeatSubState
    */
   public function startCountdown():Void
   {
+    #if (FEATURE_HAXEUI && sys)
+    if (funkin.ui.online.OnlineMatch.holdCountdown(this))
+    {
+      isInCutscene = false;
+      camHUD.visible = true;
+      return;
+    }
+    #end
     // If Countdown.performCountdown returns false, then the countdown was canceled by a script.
     var result:Bool = Countdown.performCountdown();
     if (!result) return;
