@@ -22,6 +22,13 @@ class NoteSplash extends funkin.graphics.FunkinSprite
   /**
    * Add ALL the animations to this sprite. We will recycle and reuse the FlxSprite multiple times.
    */
+  public function restyle(noteStyle:NoteStyle):Void
+  {
+    animation.destroyAnimations();
+    noteStyle.buildSplashSprite(this);
+    _variantCounts = [-1, -1, -1, -1];
+  }
+
   function setupSplashGraphic(noteStyle:NoteStyle):Void
   {
     if (frames == null)

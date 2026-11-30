@@ -3933,6 +3933,31 @@ class PlayState extends MusicBeatSubState
     }
   }
 
+  public function setNoteStyle(id:String, target:String = 'both'):Bool
+  {
+    final style:Null<NoteStyle> = NoteStyleRegistry.instance.fetchEntry(id);
+    if (style == null) return false;
+    final which:String = (target ?? 'both').toLowerCase();
+    final player:Bool = ['both', 'all', 'player', 'bf', 'boyfriend', '1', ''].contains(which);
+    final opponent:Bool = ['both', 'all', 'opponent', 'dad', 'cpu', '0', ''].contains(which);
+    if (player) playerStrumline?.applyNoteStyle(style);
+    if (opponent) opponentStrumline?.applyNoteStyle(style);
+    if (player && opponent) noteStyle = style;
+    return player || opponent;
+  }
+
+  public function getNoteStyle(target:String = 'player'):String
+  {
+    final which:String = (target ?? 'player').toLowerCase();
+    final line = ['opponent', 'dad', 'cpu', '0'].contains(which) ? opponentStrumline : playerStrumline;
+    return line?.noteStyle?.id ?? noteStyle?.id ?? Constants.DEFAULT_NOTE_STYLE;
+  }
+
+  public function listNoteStyles():Array<String>
+  {
+    return NoteStyleRegistry.instance.listEntryIds();
+  }
+
   public function initLuaShader(name:String, ?glslVersion:Int):Bool
   {
     return createRuntimeShader(name) != null;

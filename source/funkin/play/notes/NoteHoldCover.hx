@@ -25,6 +25,13 @@ class NoteHoldCover extends FlxTypedSpriteGroup<FlxSprite>
   /**
    * Add ALL the animations to this sprite. We will recycle and reuse the FlxSprite multiple times.
    */
+  public function restyle(noteStyle:NoteStyle):Void
+  {
+    if (glow == null) return;
+    glow.animation.destroyAnimations();
+    noteStyle.buildHoldCoverSprite(this);
+  }
+
   function setupHoldNoteCover(noteStyle:NoteStyle):Void
   {
     glow = new FlxSprite();

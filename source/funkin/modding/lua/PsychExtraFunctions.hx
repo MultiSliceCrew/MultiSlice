@@ -39,6 +39,10 @@ class PsychExtraFunctions
     });
 
     script.addCallback('changePresence', args -> null);
+    script.addCallback('setNoteStyle', args -> game.setNoteStyle(Std.string(args[0]), args[1] == null ? 'both' : Std.string(args[1])));
+    script.addCallback('getNoteStyle', args -> game.getNoteStyle(args[0] == null ? 'player' : Std.string(args[0])));
+    script.addCallback('getNoteStyles', args -> game.listNoteStyles());
+    script.addCallback('noteStyleExists', args -> funkin.data.notestyle.NoteStyleRegistry.instance.hasEntry(Std.string(args[0])));
     script.addCallback('getGlobals', args -> null);
     script.addCallback('getGlobalFromScript', function(args:Array<Dynamic>):Dynamic
     {

@@ -178,6 +178,53 @@ class Strumline extends FlxSpriteGroup
 
   public var noteStyle(default, set):NoteStyle;
 
+  public function applyNoteStyle(style:NoteStyle):Void
+  {
+    if (style == null) return;
+    final previous:Array<{alpha:Float, visible:Bool, angle:Float}> = [
+      for (note in strumlineNotes.members) note == null ? {alpha: 1.0, visible: true, angle: 0.0} : {alpha: note.alpha, visible: note.visible, angle: note.angle}
+    ];
+    final cameras = strumlineNotes.members.length > 0 && strumlineNotes.members[0] != null ? strumlineNotes.members[0].cameras : null;
+    this.noteStyle = style;
+    for (i in 0...strumlineNotes.members.length)
+    {
+      final note:Null<StrumlineNote> = strumlineNotes.members[i];
+      if (note == null) continue;
+      if (i < previous.length)
+      {
+        note.alpha = previous[i].alpha;
+        note.visible = previous[i].visible;
+        note.angle = previous[i].angle;
+      }
+      if (cameras != null) note.cameras = cameras;
+    }
+    strumlineScaleCallback(strumlineScale);
+    for (splash in noteSplashes.members)
+    {
+      if (splash != null) splash.restyle(style);
+    }
+    for (cover in noteHoldCovers.members)
+    {
+      if (cover != null) cover.restyle(style);
+    }
+    for (note in notes.members)
+    {
+      if (note == null || !note.alive || note.noteData == null) continue;
+      if (NoteKindManager.getNoteStyle(note.noteData.kind, style.id) != null) continue;
+      final direction = note.direction;
+      note.setupNoteGraphic(style);
+      note.direction = direction;
+      note.scale.scale(strumlineScale.x, strumlineScale.y);
+      note.updateHitbox();
+    }
+    for (hold in holdNotes.members)
+    {
+      if (hold == null || !hold.alive || hold.noteData == null) continue;
+      if (NoteKindManager.getNoteStyle(hold.noteData.kind, style.id) != null) continue;
+      hold.setupHoldNoteGraphic(style);
+    }
+  }
+
   function set_noteStyle(value:NoteStyle):NoteStyle
   {
     noteStyle = value;
