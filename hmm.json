@@ -74,8 +74,8 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "1c7036de6910f4bdb32ed5603d43fdd188a315d8",
-      "url": "https://github.com/FunkinCrew/flixel"
+      "ref": "b679b86e705508710e7fc7582b59432dc8c8358e",
+      "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
       "name": "flixel-addons",
@@ -249,8 +249,8 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "22d8aa49abe95755ec481535d29ba8c465176ef1",
-      "url": "https://github.com/FunkinCrew/polymod"
+      "ref": "07332330fc472c0b2dd9c88e9c17ca5508c544e5",
+      "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
       "name": "thx.core",
