@@ -1,9 +1,9 @@
 package funkin.modding.lua;
 
 #if FEATURE_LUA
-import hxlua.Lua;
-import hxlua.LuaL;
-import hxlua.Types;
+import hxluajit.Lua;
+import hxluajit.LuaL;
+import hxluajit.Types;
 
 using StringTools;
 
@@ -33,7 +33,8 @@ class LuaScript
 
   static final SANDBOX:String = 'os.execute = nil; os.remove = nil; os.rename = nil; os.exit = nil; os.tmpname = nil; io.popen = nil; '
     + 'package.loadlib = nil; package.cpath = ""; if package.searchers then package.searchers[3] = nil; package.searchers[4] = nil end; '
-    + 'debug = nil; dofile = nil; loadfile = nil; '
+    + 'if package.loaders then package.loaders[3] = nil; package.loaders[4] = nil end; '
+    + 'debug = nil; dofile = nil; loadfile = nil; ffi = nil; package.preload.ffi = nil; package.loaded.ffi = nil; '
     + 'local open = io.open; io.open = function(path, mode) mode = mode or "r"; if string.find(mode, "[wa+]") then return nil, "Writing files is blocked by Mod Security" end; return open(path, mode) end; '
     + 'io.output = nil';
 
@@ -42,6 +43,11 @@ class LuaScript
   final callbackNames:Map<String, Int> = [];
 
   static final COMPAT:String = 'unpack = unpack or table.unpack\n'
+    + 'table.unpack = table.unpack or unpack\n'
+    + 'table.pack = table.pack or function(...) return {n = select("#", ...), ...} end\n'
+    + 'math.tointeger = math.tointeger or function(x) if type(x) == "number" and x == math.floor(x) then return x end return nil end\n'
+    + 'math.type = math.type or function(x) if type(x) ~= "number" then return nil end if x == math.floor(x) then return "integer" end return "float" end\n'
+    + 'table.move = table.move or function(a, f, e, t, b) b = b or a for i = 0, e - f do b[t + i] = a[f + i] end return b end\n'
     + 'loadstring = loadstring or load\n'
     + 'table.getn = table.getn or function(t) return #t end\n'
     + 'table.maxn = table.maxn or function(t) local n = 0 for k in pairs(t) do if type(k) == "number" and k > n then n = k end end return n end\n'

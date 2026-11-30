@@ -108,10 +108,10 @@
       "url": "https://github.com/MultiSliceCrew/haxe-gifsupport"
     },
     {
-      "name": "hxlua",
+      "name": "hxluajit",
       "type": "git",
-      "ref": "dab084bf87e6200c504125e5f780e71ffe95d50b",
-      "url": "https://github.com/MAJigsaw77/hxlua"
+      "ref": "09ffa763e370332eae3fd7892fd39eac76dd33a8",
+      "url": "https://github.com/MultiSliceCrew/hxluajit"
     },
     {
       "name": "format",
@@ -219,7 +219,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "3fce721c3dd6386f584a0fd32a7b945043522454",
+      "ref": "518e7d4beab8a239e25fb7824bb8ae33c59dc1aa",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {

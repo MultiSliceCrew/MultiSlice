@@ -374,7 +374,7 @@ class Project extends HXProject
 
   /**
    * `-DFEATURE_LUA`
-   * If this flag is enabled, mods can use Lua (.lua) and Luau (.luau) scripts through hxlua.
+   * If this flag is enabled, mods can use Lua (.lua) and Luau (.luau) scripts through hxluajit.
    */
   static final FEATURE_LUA:FeatureFlag = "FEATURE_LUA";
 
@@ -1732,7 +1732,7 @@ class Project extends HXProject
 
     if (FEATURE_LUA.isEnabled(this))
     {
-      addHaxelib('hxlua'); // Lua scripting
+      addHaxelib('hxluajit'); // Lua scripting with LuaJIT
     }
 
     if (FEATURE_MULTISCRIPT.isEnabled(this))

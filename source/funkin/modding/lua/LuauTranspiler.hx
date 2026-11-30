@@ -114,6 +114,7 @@ if unpack == nil then unpack = __luau_unpack end
 
     removeTypeDeclarations(tokens, sig);
     removeAnnotations(tokens, sig);
+    convertFloorDivision(tokens, sig);
     convertCompoundAssignments(tokens, sig);
     convertIfExpressions(tokens, sig);
     convertContinue(tokens, sig);
@@ -569,6 +570,136 @@ if unpack == nil then unpack = __luau_unpack end
     return false;
   }
 
+  static final LEFT_STOPS:Array<String> = [
+    '+', '-', '..', '==', '~=', '<', '>', '<=', '>=', 'and', 'or', '=', ',', ';', 'not', '#', 'return', 'then', 'do', 'else', 'elseif', 'in', 'local',
+    'until', 'if', 'while', 'function', 'repeat', 'end'
+  ];
+
+  static function isOperandEnd(tokens:Array<Token>, sig:Array<Int>, s:Int):Bool
+  {
+    if (s < 0 || s >= sig.length) return false;
+    final token:Token = tokens[sig[s]];
+    final t:String = token.text;
+    if (token.kind == Name) return !LEFT_STOPS.contains(t);
+    return token.kind == Number || token.kind == Str || token.kind == Interp || t == ')' || t == ']' || t == '}';
+  }
+
+  static function floorLeftStart(tokens:Array<Token>, sig:Array<Int>, s:Int):Int
+  {
+    var i:Int = s - 1;
+    var depth:Int = 0;
+    while (i >= 0)
+    {
+      final t:String = text(tokens, sig, i);
+      final kind:TokenKind = tokens[sig[i]].kind;
+      if (t == ')' || t == ']' || t == '}')
+      {
+        if (kind == Symbol) depth++;
+      }
+      else if (t == '(' || t == '[' || t == '{')
+      {
+        if (kind == Symbol)
+        {
+          if (depth == 0) return i + 1;
+          depth--;
+        }
+      }
+      else if (depth == 0)
+      {
+        if ((kind == Symbol || kind == Name) && LEFT_STOPS.contains(t))
+        {
+          if (t == '-' && i > 0 && !isOperandEnd(tokens, sig, i - 1)) return i;
+          return i + 1;
+        }
+        if (isOperandEnd(tokens, sig, i) && i > 0 && isOperandEnd(tokens, sig, i - 1) && text(tokens, sig, i) != ')' && text(tokens, sig, i) != ']'
+          && kind != Str && kind != Interp) return i;
+      }
+      i--;
+    }
+    return 0;
+  }
+
+  static function floorRightEnd(tokens:Array<Token>, sig:Array<Int>, s:Int):Int
+  {
+    var i:Int = s + 1;
+    while (i < sig.length)
+    {
+      while (i < sig.length && ['-', '#', 'not'].contains(text(tokens, sig, i)))
+        i++;
+      if (i >= sig.length) return sig.length - 1;
+      final t:String = text(tokens, sig, i);
+      if (t == '(' || t == '{') i = skipGroup(tokens, sig, i);
+      else if (t == 'function') return i;
+      i++;
+      while (i < sig.length)
+      {
+        final next:String = text(tokens, sig, i);
+        final kind:TokenKind = tokens[sig[i]].kind;
+        if ((next == '.' || next == ':') && i + 1 < sig.length)
+        {
+          i += 2;
+          continue;
+        }
+        if (next == '[' || next == '(' || next == '{')
+        {
+          i = skipGroup(tokens, sig, i) + 1;
+          continue;
+        }
+        if (kind == Str || kind == Interp)
+        {
+          i++;
+          continue;
+        }
+        break;
+      }
+      if (text(tokens, sig, i) == '^')
+      {
+        i++;
+        continue;
+      }
+      return i - 1;
+    }
+    return sig.length - 1;
+  }
+
+  static function skipGroup(tokens:Array<Token>, sig:Array<Int>, s:Int):Int
+  {
+    final open:String = text(tokens, sig, s);
+    final close:String = open == '(' ? ')' : (open == '[' ? ']' : '}');
+    var depth:Int = 0;
+    var i:Int = s;
+    while (i < sig.length)
+    {
+      final t:String = text(tokens, sig, i);
+      if (tokens[sig[i]].kind == Symbol)
+      {
+        if (t == open) depth++;
+        else if (t == close)
+        {
+          depth--;
+          if (depth == 0) return i;
+        }
+      }
+      i++;
+    }
+    return sig.length - 1;
+  }
+
+  static function convertFloorDivision(tokens:Array<Token>, sig:Array<Int>):Void
+  {
+    for (s in 0...sig.length)
+    {
+      final token:Token = tokens[sig[s]];
+      if (token.kind != Symbol || token.text != '//' || token.removed) continue;
+      final start:Int = floorLeftStart(tokens, sig, s);
+      final end:Int = floorRightEnd(tokens, sig, s);
+      if (start >= s || end <= s) continue;
+      tokens[sig[start]].before = tokens[sig[start]].before + 'math.floor(';
+      token.replace = '/';
+      tokens[sig[end]].after = ')' + tokens[sig[end]].after;
+    }
+  }
+
   static function convertCompoundAssignments(tokens:Array<Token>, sig:Array<Int>):Void
   {
     final ops:Map<String, String> = [
@@ -576,7 +707,7 @@ if unpack == nil then unpack = __luau_unpack end
       '-=' => '-',
       '*=' => '*',
       '/=' => '/',
-      '//=' => '//',
+      '//=' => '/',
       '%=' => '%',
       '^=' => '^',
       '..=' => '..'
@@ -621,6 +752,12 @@ if unpack == nil then unpack = __luau_unpack end
         lvalue.add(tokens[i].text);
       }
       final end:Int = findExpressionEnd(tokens, sig, s + 1);
+      if (token.text == '//=')
+      {
+        token.replace = '= math.floor(' + StringTools.trim(lvalue.toString()) + ' / (';
+        tokens[sig[end]].after = '))' + tokens[sig[end]].after;
+        continue;
+      }
       token.replace = '= ' + StringTools.trim(lvalue.toString()) + ' $op (';
       tokens[sig[end]].after = ')' + tokens[sig[end]].after;
     }
