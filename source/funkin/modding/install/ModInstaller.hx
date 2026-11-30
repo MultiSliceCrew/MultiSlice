@@ -28,7 +28,7 @@ class ModInstaller
   /**
    * The file types a mod can arrive as. A `.fnfmod` is a zip under another name.
    */
-  static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.fnfmod'];
+  static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.fnfmod', '.rar'];
 
   /**
    * Whether a downloaded file's name says it's an archive we can unpack.
@@ -851,8 +851,8 @@ class ModInstaller
   static inline final MAX_REDIRECTS:Int = 5;
   static inline final DOWNLOAD_TIMEOUT:Float = 60;
   static inline final PROBE_TIMEOUT:Float = 15;
-  static inline final SEGMENT_COUNT:Int = 4;
-  static inline final SEGMENT_MIN_SIZE:Int = 4 * 1024 * 1024;
+  static inline final SEGMENT_COUNT:Int = 8;
+  static inline final SEGMENT_MIN_SIZE:Int = 2 * 1024 * 1024;
   static inline final SEGMENT_RETRIES:Int = 2;
   #end
 
@@ -969,6 +969,14 @@ class ModInstaller
     #if sys
     PolymodHandler.createModRoot();
 
+    if (isRarArchive(archivePath))
+    {
+      final target:String = uniquePath(Path.join([getModFolder(), sanitizeName(name) + '.rar']));
+      sys.io.File.copy(archivePath, target);
+      job.report(1);
+      return [target];
+    }
+
     final roots:Null<Array<String>> = findModRoots(archivePath);
 
     if (roots == null) throw 'Could not read that archive. It may be damaged, or packed in a format that isn\'t supported.';
@@ -1000,6 +1008,24 @@ class ModInstaller
     #end
   }
 
+  #if sys
+  static function isRarArchive(path:String):Bool
+  {
+    try
+    {
+      final input:sys.io.FileInput = sys.io.File.read(path, true);
+      final header:Bytes = Bytes.alloc(7);
+      final read:Int = input.readBytes(header, 0, 7);
+      input.close();
+      return read >= 6 && header.getString(0, 4) == 'Rar!' && header.get(4) == 0x1A && header.get(5) == 0x07;
+    }
+    catch (e:Dynamic)
+    {
+      return false;
+    }
+  }
+  #end
+
   /**
    * Whether a mod with this name is already sitting in the mods folder.
    */
@@ -1009,7 +1035,8 @@ class ModInstaller
     final baseName:String = sanitizeName(mod.name);
     final modFolder:String = getModFolder();
 
-    return FileUtil.pathExists(Path.join([modFolder, '${baseName}.zip'])) || FileUtil.pathExists(Path.join([modFolder, baseName]));
+    return FileUtil.pathExists(Path.join([modFolder, '${baseName}.zip'])) || FileUtil.pathExists(Path.join([modFolder, '${baseName}.rar']))
+      || FileUtil.pathExists(Path.join([modFolder, baseName]));
     #else
     return false;
     #end
