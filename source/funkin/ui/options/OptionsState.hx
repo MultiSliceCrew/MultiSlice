@@ -150,9 +150,24 @@ class OptionsState extends MusicBeatState
     optionsCodex.switchPage(Options);
   }
 
+  public static var returnToPlayState:Null<funkin.play.PlayState.PlayStateParams> = null;
+
   function exitToMainMenu():Void
   {
     optionsCodex.currentPage.enabled = false;
+
+    final playParams:Null<funkin.play.PlayState.PlayStateParams> = returnToPlayState;
+    returnToPlayState = null;
+    if (playParams != null && playParams.targetSong != null)
+    {
+      final song = funkin.data.song.SongRegistry.instance.fetchEntry(playParams.targetSong.id, {variation: playParams.targetVariation});
+      if (song != null) playParams.targetSong = song;
+      funkin.ui.transition.Transition.openPlayState(playParams, {
+        transition: LoadingScreen(Fade(North), Fade(South)),
+        shouldStopMusic: true
+      }, false);
+      return;
+    }
 
     var goToState = function(state:flixel.util.typeLimit.NextState, ?assetQuery:(funkin.assets.Assets.AssetType) -> Array<funkin.assets.Paths.AssetPath>)
     {

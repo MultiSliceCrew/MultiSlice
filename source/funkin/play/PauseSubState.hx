@@ -73,6 +73,10 @@ class PauseSubState extends MusicBeatSubState
     },
     #end
     {
+      text: 'Options',
+      callback: openOptions
+    },
+    {
       text: 'Change Difficulty',
       callback: switchMode.bind(_, Difficulty)
     },
@@ -1301,6 +1305,22 @@ class PauseSubState extends MusicBeatSubState
    * Quit the game and return to the main menu.
    * @param state The current PauseSubState.
    */
+  @:access(funkin.play.PlayState)
+  static function openOptions(state:PauseSubState):Void
+  {
+    state.allowInput = false;
+    final params:Null<funkin.play.PlayState.PlayStateParams> = PlayState.lastParams;
+    funkin.ui.options.OptionsState.returnToPlayState = params;
+    #if FEATURE_MOBILE_ADVERTISEMENTS
+    AdMobUtil.removeBanner();
+    #end
+    funkin.ui.transition.Transition.switchState(() -> new funkin.ui.options.OptionsState(), {
+      assetQuery: funkin.ui.options.OptionsState.queryAssets,
+      transition: BlackScreen(Fade(North), Fade(South)),
+      shouldStopMusic: true
+    });
+  }
+
   static function quitToMenu(state:PauseSubState):Void
   {
     state.allowInput = false;
