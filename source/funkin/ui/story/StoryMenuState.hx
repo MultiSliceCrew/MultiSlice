@@ -124,10 +124,27 @@ class StoryMenuState extends MusicBeatState
   static final NOTCH_HALF:Int = 300;
   static final CONSOLE_TOP:Int = 470;
   static final SCREEN_HALF:Int = 280;
-  static final COLOR_CONSOLE:FlxColor = 0xFF2A2840;
-  static final COLOR_EDGE:FlxColor = 0xFF4B4870;
-  static final COLOR_PLATE:FlxColor = 0xFF3D3A5C;
-  static final COLOR_SCREEN:FlxColor = 0xFF15141F;
+  static var COLOR_CONSOLE:FlxColor = 0xFF2A2840;
+  static var COLOR_EDGE:FlxColor = 0xFF4B4870;
+  static var COLOR_PLATE:FlxColor = 0xFF3D3A5C;
+  static var COLOR_SCREEN:FlxColor = 0xFF15141F;
+  static var COLOR_TRACKS:FlxColor = 0xFFE55777;
+  static var COLOR_LABEL:FlxColor = 0xFFB8B5D6;
+  static var COLOR_COUNTER:FlxColor = 0xFF8A87AD;
+  static var TRACKS_LABEL:String = 'TRACKS:';
+
+  static function loadMenuData():Void
+  {
+    final menu:Dynamic = funkin.data.menu.MenuData.get('story-menu');
+    COLOR_CONSOLE = funkin.data.menu.MenuData.color(menu, 'consoleColor', 0xFF2A2840);
+    COLOR_EDGE = funkin.data.menu.MenuData.color(menu, 'edgeColor', 0xFF4B4870);
+    COLOR_PLATE = funkin.data.menu.MenuData.color(menu, 'plateColor', 0xFF3D3A5C);
+    COLOR_SCREEN = funkin.data.menu.MenuData.color(menu, 'screenColor', 0xFF15141F);
+    COLOR_TRACKS = funkin.data.menu.MenuData.color(menu, 'tracksColor', 0xFFE55777);
+    COLOR_LABEL = funkin.data.menu.MenuData.color(menu, 'labelColor', 0xFFB8B5D6);
+    COLOR_COUNTER = funkin.data.menu.MenuData.color(menu, 'counterColor', 0xFF8A87AD);
+    TRACKS_LABEL = funkin.data.menu.MenuData.string(menu, 'tracksLabel', 'TRACKS:');
+  }
   static final TITLE_BOX_W:Float = 380;
   static final TITLE_BOX_H:Float = 120;
 
@@ -229,6 +246,7 @@ class StoryMenuState extends MusicBeatState
     transIn = FlxTransitionableState.defaultTransIn;
     transOut = FlxTransitionableState.defaultTransOut;
 
+    loadMenuData();
     playMenuMusic();
 
     persistentUpdate = persistentDraw = true;
@@ -270,11 +288,11 @@ class StoryMenuState extends MusicBeatState
     add(levelTitleText);
 
     final scoreLeft:Float = FlxG.width - edge - 340;
-    highScoreLabel.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 22, 0xFFB8B5D6, CENTER);
+    highScoreLabel.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 22, COLOR_LABEL, CENTER);
     highScoreLabel.fieldWidth = 320;
     highScoreLabel.x = scoreLeft + 10;
     highScoreLabel.y = 500;
-    highScoreLabel.text = 'HIGH SCORE';
+    highScoreLabel.text = funkin.data.menu.MenuData.string(funkin.data.menu.MenuData.get('story-menu'), 'highScoreLabel', 'HIGH SCORE');
     highScoreLabel.zIndex = 1300;
     add(highScoreLabel);
 
@@ -311,7 +329,7 @@ class StoryMenuState extends MusicBeatState
     weekDownArrow.zIndex = 1300;
     add(weekDownArrow);
 
-    weekCounterText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, 0xFF8A87AD, LEFT);
+    weekCounterText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, COLOR_COUNTER, LEFT);
     weekCounterText.x = centerX - SCREEN_HALF + 28;
     weekCounterText.y = 678;
     weekCounterText.zIndex = 1300;
@@ -388,7 +406,7 @@ class StoryMenuState extends MusicBeatState
 
   function playMenuMusic():Void
   {
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+    FunkinSound.playMusic(funkin.data.menu.MenuData.string(funkin.data.menu.MenuData.get('story-menu'), 'music', 'ui/main-menu/freaky-menu/freaky-menu'), {
       overrideExisting: true,
       restartTrack: false,
       // Continue playing this music between states, until a different music track gets played.
@@ -506,13 +524,15 @@ class StoryMenuState extends MusicBeatState
 
   function buildPattern():Void
   {
+    final menu:Dynamic = funkin.data.menu.MenuData.get('story-menu');
+    if (!funkin.data.menu.MenuData.bool(menu, 'pattern', true)) return;
     final size:Int = 160;
     final bitmap:BitmapData = new BitmapData(size, size, true, FlxColor.TRANSPARENT);
     for (y in 0...size)
       for (x in 0...size)
         if (((x + y) % 80) < 26) bitmap.setPixel32(x, y, 0xFF000000);
     weekPattern = new FlxBackdrop(bitmap);
-    weekPattern.alpha = 0.08;
+    weekPattern.alpha = funkin.data.menu.MenuData.float(menu, 'patternAlpha', 0.08);
     weekPattern.velocity.set(24, 12);
     weekPattern.zIndex = 110;
     add(weekPattern);
@@ -1047,7 +1067,7 @@ class StoryMenuState extends MusicBeatState
     final previousTracks:String = tracklistText.text;
     final songs:Array<String> = currentLevel?.getSongDisplayNames(currentDifficultyId) ?? [];
     tracklistText.size = songs.length > 4 ? 20 : 26;
-    tracklistText.text = 'TRACKS:\n' + songs.join('\n');
+    tracklistText.text = TRACKS_LABEL + '\n' + songs.join('\n');
     if (previousTracks != tracklistText.text && previousTracks != 'Tracks')
     {
       FlxTween.cancelTweensOf(tracklistText);
@@ -1057,7 +1077,7 @@ class StoryMenuState extends MusicBeatState
     }
 
     tracklistText.clearFormats();
-    tracklistText.addFormat(new flixel.text.FlxText.FlxTextFormat(0xFFE55777), 0, 7);
+    tracklistText.addFormat(new flixel.text.FlxText.FlxTextFormat(COLOR_TRACKS), 0, TRACKS_LABEL.length);
 
     var levelScore:Null<SaveScoreData> = Save.instance.getLevelScore(currentLevelId, currentDifficultyId);
     highScore = levelScore?.score ?? 0;
@@ -1068,6 +1088,7 @@ class StoryMenuState extends MusicBeatState
   {
     @:privateAccess
     if (exitingMenu || selectedLevel) return;
+    if (funkin.data.menu.MenuData.checkTestExit(true)) return;
 
     exitingMenu = true;
     FlxG.keys.enabled = false;

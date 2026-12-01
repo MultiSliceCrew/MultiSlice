@@ -80,6 +80,13 @@ class EditorPanelEntries
       description: 'Edit playable characters and where they sit in Character Select.',
       open: () -> openEditor(() -> new funkin.ui.debug.player.PlayerEditorState(), funkin.ui.PixelatedIcon.queryAssets)
     });
+    result.push({
+      id: 'toolMenuEditor',
+      text: 'Menu Editor',
+      icon: 'multi:menu-editor',
+      description: 'Edit the title screen, main menu and story mode menus as JSON with a live preview.',
+      open: () -> openEditor(() -> new funkin.ui.debug.menu.MenuEditorState(), Transition.NO_ASSETS)
+    });
     #end
     return result;
   }

@@ -12,6 +12,7 @@ import flixel.util.FlxTimer;
 import funkin.util.HapticUtil;
 import funkin.graphics.shaders.ColorSwap;
 import funkin.graphics.FunkinSprite;
+import funkin.data.menu.MenuData;
 import funkin.ui.MusicBeatState;
 import funkin.audio.FunkinSound;
 import funkin.ui.AtlasText;
@@ -139,74 +140,59 @@ class TitleState extends MusicBeatState
 
     persistentUpdate = true;
 
-    var bg:FunkinSprite = new FunkinSprite(-1).makeSolidColor(FlxG.width + 2, FlxG.height, FlxColor.BLACK);
+    final menu:Dynamic = MenuData.get('title');
+    var bg:FunkinSprite = new FunkinSprite(-1).makeSolidColor(FlxG.width + 2, FlxG.height, MenuData.color(menu, 'backgroundColor', FlxColor.BLACK));
     bg.screenCenter();
     add(bg);
 
-    logoBl = new FunkinSprite(-150 + (FullScreenScaleMode.gameCutoutSize.x / 2.5), -100);
-    logoBl.frames = Assets.getSparrowAtlas(Paths.image('ui/title/logo-bumpin'));
-    logoBl.animation.addByPrefix('bump', 'logo bumpin', 24);
+    final backgroundImage:String = MenuData.string(menu, 'backgroundImage', '');
+    if (backgroundImage.length > 0 && Assets.exists(funkin.assets.Paths.image(backgroundImage, false).toString()))
+    {
+      final image:FunkinSprite = new FunkinSprite().loadTexture(backgroundImage);
+      image.setGraphicSize(FlxG.width + 2, FlxG.height);
+      image.updateHitbox();
+      image.screenCenter();
+      add(image);
+    }
+
+    final logoData:Dynamic = MenuData.object(menu, 'logo');
+    logoBl = new FunkinSprite(MenuData.float(logoData, 'x', -150) + (FullScreenScaleMode.gameCutoutSize.x / 2.5), MenuData.float(logoData, 'y', -100));
+    logoBl.frames = Assets.getSparrowAtlas(Paths.image(MenuData.string(logoData, 'image', 'ui/title/logo-bumpin')));
+    logoBl.animation.addByPrefix('bump', MenuData.string(logoData, 'animation', 'logo bumpin'), 24);
     logoBl.animation.play('bump');
     logoBl.shader = swagShader.shader;
-    logoBl.updateHitbox();
+    applyMenuScale(logoBl, MenuData.float(logoData, 'scale', 1));
+    logoBl.visible = MenuData.bool(logoData, 'visible', true);
 
-    gfDance = new FunkinSprite((FlxG.width * 0.4) + FullScreenScaleMode.gameCutoutSize.x / 2.5, FlxG.height * 0.07);
-    gfDance.frames = Assets.getSparrowAtlas(Paths.image('ui/title/gf-dance-title'));
-    gfDance.animation.addByIndices('danceLeft', 'gfDance', [
-      30,
-      0,
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      14
-    ], "", 24, false);
-    gfDance.animation.addByIndices('danceRight', 'gfDance', [
-      15,
-      16,
-      17,
-      18,
-      19,
-      20,
-      21,
-      22,
-      23,
-      24,
-      25,
-      26,
-      27,
-      28,
-      29
-    ], "", 24, false);
-
+    final gfData:Dynamic = MenuData.object(menu, 'girlfriend');
+    gfDance = new FunkinSprite(MenuData.float(gfData, 'x', 512) + FullScreenScaleMode.gameCutoutSize.x / 2.5, MenuData.float(gfData, 'y', 50));
+    gfDance.frames = Assets.getSparrowAtlas(Paths.image(MenuData.string(gfData, 'image', 'ui/title/gf-dance-title')));
+    final gfPrefix:String = MenuData.string(gfData, 'animation', 'gfDance');
+    gfDance.animation.addByIndices('danceLeft', gfPrefix, MenuData.ints(gfData, 'danceLeft', [30, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]), "", 24, false);
+    gfDance.animation.addByIndices('danceRight', gfPrefix, MenuData.ints(gfData, 'danceRight', [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]), "", 24,
+      false);
     gfDance.shader = swagShader.shader;
+    applyMenuScale(gfDance, MenuData.float(gfData, 'scale', 1));
+    gfDance.visible = MenuData.bool(gfData, 'visible', true);
 
     add(logoBl);
     add(gfDance);
 
     var titleTextPath:String = 'ui/title/title-screen-text' #if mobile + '-mobile' #end;
 
-    // On mobile, the text is shifted more to the left to center it properly.
+    final enterData:Dynamic = MenuData.object(menu, 'enterText');
     titleText = new FunkinSprite(
-      #if mobile 50 #else 100 #end + (FullScreenScaleMode.gameCutoutSize.x / 2),
-      FlxG.height * 0.8
+      MenuData.float(enterData, 'x', #if mobile 50 #else 100 #end) + (FullScreenScaleMode.gameCutoutSize.x / 2),
+      MenuData.float(enterData, 'y', FlxG.height * 0.8)
     ).loadTextureAtlas(titleTextPath, {
       cacheOnLoad: true
     });
     titleText.anim.addByFrameLabel('idle', "Idle", 24);
     titleText.anim.addByFrameLabel('press', "Confirm", 24);
     titleText.animation.play('idle');
-    titleText.updateHitbox();
     titleText.shader = swagShader.shader;
+    applyMenuScale(titleText, MenuData.float(enterData, 'scale', 1));
+    titleText.visible = MenuData.bool(enterData, 'visible', true);
 
     add(titleText);
 
@@ -288,7 +274,7 @@ class TitleState extends MusicBeatState
   {
     var shouldFadeIn:Bool = (FlxG.sound.music == null);
     // Load music. Includes logic to handle BPM changes.
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+    FunkinSound.playMusic(funkin.data.menu.MenuData.string(funkin.data.menu.MenuData.get('title'), 'music', 'ui/main-menu/freaky-menu/freaky-menu'), {
       startingVolume: 0.0,
       overrideExisting: true,
       restartTrack: false,
@@ -297,6 +283,51 @@ class TitleState extends MusicBeatState
     });
     // Fade from 0.0 to 1 over 4 seconds
     if (shouldFadeIn) FlxG.sound.music.fadeIn(4.0, 0.0, 1.0);
+  }
+
+  function applyMenuScale(sprite:FunkinSprite, value:Float):Void
+  {
+    if (value != 1 && value > 0)
+    {
+      final x:Float = sprite.x;
+      final y:Float = sprite.y;
+      sprite.scale.set(value, value);
+      sprite.updateHitbox();
+      sprite.setPosition(x, y);
+    }
+    else
+      sprite.updateHitbox();
+  }
+
+  function runIntroBeat(beat:Int):Void
+  {
+    for (entry in MenuData.array(MenuData.get('title'), 'intro'))
+    {
+      if (Std.int(MenuData.float(entry, 'beat', -1)) != beat) continue;
+      final lines:Array<String> = [for (line in MenuData.strings(entry, 'text')) introLine(line)];
+      switch (MenuData.string(entry, 'action', 'add'))
+      {
+        case 'create':
+          createCoolText(lines);
+        case 'add':
+          for (line in lines) addMoreText(line);
+        case 'clear':
+          deleteCoolText();
+        case 'newgrounds':
+          if (ngSpr != null) ngSpr.visible = true;
+        case 'hideNewgrounds':
+          if (ngSpr != null) ngSpr.visible = false;
+        case 'skip':
+          skipIntro();
+        default:
+      }
+    }
+  }
+
+  function introLine(line:String):String
+  {
+    if (line == 'Night' && curWacky[0] == 'trending') return 'Nigth';
+    return line.replace('{random1}', curWacky[0] ?? '').replace('{random2}', curWacky[1] ?? '');
   }
 
   function getIntroTextShit():Array<Array<String>>
@@ -325,6 +356,8 @@ class TitleState extends MusicBeatState
   override function update(elapsed:Float):Void
   {
     FlxG.bitmapLog.add(FlxG.camera.buffer);
+
+    if (MenuData.checkTestExit(controls.BACK_P #if android || FlxG.android.justReleased.BACK #end)) return;
 
     #if (desktop || android)
     // Pressing BACK on the title screen should close the game.
@@ -557,42 +590,7 @@ class TitleState extends MusicBeatState
         // TODO: Why does it perform ALL the previous steps each beat?
         for (i in lastBeat...Conductor.instance.currentBeat)
         {
-          switch (i + 1)
-          {
-            case 1:
-              createCoolText(['The', 'Funkin Crew Inc']);
-            case 3:
-              addMoreText('presents');
-            case 4:
-              deleteCoolText();
-            case 5:
-              createCoolText(['In association', 'with']);
-            case 7:
-              addMoreText('newgrounds');
-              if (ngSpr != null) ngSpr.visible = true;
-            case 8:
-              deleteCoolText();
-              if (ngSpr != null) ngSpr.visible = false;
-            case 9:
-              createCoolText([curWacky[0]]);
-            case 11:
-              addMoreText(curWacky[1]);
-            case 12:
-              deleteCoolText();
-            case 13:
-              addMoreText('Friday');
-            case 14:
-              // easter egg for when the game is trending with the wrong spelling
-              // the random intro text would be "trending--only on x"
-
-              if (curWacky[0] == "trending") addMoreText('Nigth');
-              else
-                addMoreText('Night');
-            case 15:
-              addMoreText('Funkin');
-            case 16:
-              skipIntro();
-          }
+          runIntroBeat(i + 1);
         }
       }
       lastBeat = Conductor.instance.currentBeat;

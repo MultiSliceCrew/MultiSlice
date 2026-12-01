@@ -26,6 +26,7 @@ import funkin.ui.UIStateMachine.UIState;
 import funkin.ui.UIStateMachine;
 import funkin.ui.freeplay.FreeplayState;
 import funkin.ui.mainmenu.UpgradeSparkle;
+import funkin.data.menu.MenuData;
 import funkin.ui.quickpanel.QuickPanelState;
 import funkin.ui.story.StoryMenuState;
 import funkin.ui.title.TitleState;
@@ -142,7 +143,8 @@ class MainMenuState extends MusicBeatState
     persistentUpdate = true;
     persistentDraw = true;
 
-    bg = new FlxSprite(Paths.image('ui/main-menu/menu-bg').toFlxGraphicAsset());
+    final menu:Dynamic = MenuData.get('main-menu');
+    bg = new FlxSprite(menuImage(MenuData.string(menu, 'background', ''), 'ui/main-menu/menu-bg').toFlxGraphicAsset());
     bg.scrollFactor.x = #if !mobile 0 #else 0.17 #end; // we want a lil x scroll on mobile
     bg.scrollFactor.y = 0.17;
     bg.setGraphicSize(Std.int(FlxG.width * 1.2));
@@ -152,7 +154,7 @@ class MainMenuState extends MusicBeatState
 
     add(camFollow);
 
-    magenta = new FlxSprite(Paths.image('ui/main-menu/menu-bg-magenta').toFlxGraphicAsset());
+    magenta = new FlxSprite(menuImage(MenuData.string(menu, 'flashBackground', ''), 'ui/main-menu/menu-bg-magenta').toFlxGraphicAsset());
     magenta.scrollFactor.copyFrom(bg.scrollFactor);
     magenta.setGraphicSize(Std.int(bg.width));
     magenta.updateHitbox();
@@ -160,7 +162,7 @@ class MainMenuState extends MusicBeatState
     magenta.y = bg.y;
     if (magenta != null) magenta.visible = false;
 
-    if (Preferences.flashingLights) add(magenta);
+    if (Preferences.flashingLights && MenuData.bool(menu, 'flashing', true)) add(magenta);
 
     menuItems = new MenuTypedList<AtlasMenuItem>();
     add(menuItems);
@@ -173,105 +175,57 @@ class MainMenuState extends MusicBeatState
     });
 
     menuItems.enabled = true; // can move on intro
-    createMenuItem('storymode', 'ui/main-menu/items/story-mode', () ->
+    var upgradeItem:Null<AtlasMenuItem> = null;
+    for (entry in MenuData.array(menu, 'items'))
     {
-      FlxG.signals.preStateSwitch.addOnce(() ->
+      final itemId:String = MenuData.string(entry, 'id', 'item');
+      final itemImage:String = MenuData.string(entry, 'image', '');
+      final action:String = MenuData.string(entry, 'action', 'none');
+      final value:String = MenuData.string(entry, 'value', '');
+      if (itemImage.length == 0 || !Assets.exists(NewPaths.image(itemImage, false).toString())) continue;
+      switch (action)
       {
-        FunkinAssetCache.instance.preparePurgeCache();
-      });
-
-      FlxG.signals.postStateSwitch.addOnce(() ->
-      {
-        funkin.memory.FunkinMemory.clearFreeplay();
-        // TODO: In loading screens, you should be caching BETWEEN these.
-        FunkinAssetCache.instance.purgeCache(true);
-      });
-      startExitState(() -> new StoryMenuState(), StoryMenuState.queryAssets);
-    });
-    createMenuItem('freeplay', 'ui/main-menu/items/freeplay', () ->
-    {
-      persistentDraw = true;
-      persistentUpdate = false;
-      rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
-      // Freeplay has its own custom transition
-      FlxTransitionableState.skipNextTransIn = true;
-      FlxTransitionableState.skipNextTransOut = true;
-
-      // Since CUTOUT_WIDTH is static it might retain some old inccrect values so we update it before loading freeplay
-      FreeplayState.CUTOUT_WIDTH = funkin.ui.FullScreenScaleMode.gameCutoutSize.x / 1.5;
-
-      #if FEATURE_DEBUG_FUNCTIONS
-      // Debug function: Hold SHIFT when selecting Freeplay to swap character without the char select menu
-      var targetCharacter:Null<String> = FlxG.keys.pressed.SHIFT ? (FreeplayState.rememberedCharacterId == "pico" ? "bf" : "pico") : FreeplayState.rememberedCharacterId;
-      #else
-      var targetCharacter:Null<String> = FreeplayState.rememberedCharacterId;
-      #end
-
-      if (!hasUpgraded)
-      {
-        for (i in 0...upgradeSparkles.length)
-        {
-          upgradeSparkles.members[i].cancelSparkle();
-        }
+        case 'upgrade':
+          if (hasUpgraded) continue;
+          if (upgradeItem == null) add(upgradeSparkles);
+          createMenuItem(itemId, itemImage, function()
+          {
+            #if FEATURE_MOBILE_IAP
+            InAppPurchasesUtil.purchase(InAppPurchasesUtil.UPGRADE_PRODUCT_ID, FlxG.resetState);
+            uiStateMachine.transition(Idle);
+            #end
+          });
+          if (upgradeItem == null) upgradeItem = menuItems.members[menuItems.length - 1];
+        case 'options':
+          if (#if mobile !ControlsHandler.usingExternalInputDevice #else false #end) continue;
+          createMenuItem(itemId, itemImage, goOptions);
+        default:
+          createMenuItem(itemId, itemImage, menuAction(action, value));
       }
-
-      var params = {
-        character: targetCharacter
-      };
-
-      Transition.openSubState(() -> new FreeplayState(params), {
-        assetQuery: FreeplayState.queryAssets.bind(_, params, params.character),
-        transition: Throbber,
-        shouldPurgeCache: false
-      });
-    });
-
-    createMenuItem('online', 'multi/images/mainmenu/online', selectOnline);
-
-    if (!hasUpgraded)
-    {
-      add(upgradeSparkles);
-
-      createMenuItem('upgrade', 'ui/main-menu/items/upgrade', function()
-      {
-        #if FEATURE_MOBILE_IAP
-        InAppPurchasesUtil.purchase(InAppPurchasesUtil.UPGRADE_PRODUCT_ID, FlxG.resetState);
-        uiStateMachine.transition(Idle);
-        #end
-      });
     }
-
-    if (#if mobile ControlsHandler.usingExternalInputDevice #else true #end)
-    {
-      createMenuItem('options', 'ui/main-menu/items/options', goOptions);
-    }
-
-    createMenuItem('credits', 'ui/main-menu/items/credits', function()
-    {
-      startExitState(() -> new funkin.ui.credits.CreditsState(), funkin.ui.credits.CreditsState.queryAssets);
-    });
 
     // Reset position of menu items.
-    final spacing:Float = 160;
+    final spacing:Float = MenuData.float(menu, 'spacing', 160);
     final top:Float = (FlxG.height - (spacing * (menuItems.length - 1))) / 2;
+    final itemScale:Float = MenuData.float(menu, 'scale', 1);
+    final scrollY:Float = MenuData.float(menu, 'scrollY', 0.4);
 
     for (index => menuItem in menuItems)
     {
-      menuItem.x = FlxG.width / 2;
+      if (itemScale > 0 && itemScale != 1) menuItem.scale.set(itemScale, itemScale);
+      menuItem.x = MenuData.float(menu, 'x', FlxG.width / 2) + (FlxG.width - FlxG.initialWidth) / 2;
       menuItem.y = top + spacing * index;
-      menuItem.scrollFactor.x = #if !mobile 0.0 #else 0.4 #end; // we want a lil scroll on mobile, for the cute gyro effect
-      // This one affects how much the menu items move when you scroll between them.
-      menuItem.scrollFactor.y = 0.4;
+      menuItem.scrollFactor.x = #if !mobile 0.0 #else scrollY #end;
+      menuItem.scrollFactor.y = scrollY;
 
       if (index == 1) camFollow.setPosition(menuItem.getGraphicMidpoint().x, menuItem.getGraphicMidpoint().y);
     }
 
     menuItems.selectItem(rememberedSelectedIndex);
 
-    if (!hasUpgraded)
+    if (!hasUpgraded && upgradeItem != null)
     {
-      // the upgrade item
-      var targetItem = menuItems.members[2];
+      var targetItem = upgradeItem;
       for (_ in 0...8)
       {
         var sparkle:UpgradeSparkle = new UpgradeSparkle(
@@ -382,7 +336,7 @@ class MainMenuState extends MusicBeatState
 
   function playMenuMusic():Void
   {
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+    FunkinSound.playMusic(funkin.data.menu.MenuData.string(funkin.data.menu.MenuData.get('main-menu'), 'music', 'ui/main-menu/freaky-menu/freaky-menu'), {
       overrideExisting: true,
       restartTrack: false,
       // Continue playing this music between states, until a different music track gets played.
@@ -395,6 +349,84 @@ class MainMenuState extends MusicBeatState
     FlxG.camera.follow(camFollow, null, 0.06);
 
     if (snap) FlxG.camera.snapToTarget();
+  }
+
+  function menuImage(key:String, fallback:String):funkin.assets.Paths.AssetPath
+  {
+    if (key.length > 0 && Assets.exists(NewPaths.image(key, false).toString())) return Paths.image(key);
+    return Paths.image(fallback);
+  }
+
+  function menuAction(action:String, value:String):Void->Void
+  {
+    return switch (action)
+    {
+      case 'storymode': () ->
+        {
+          FlxG.signals.preStateSwitch.addOnce(() -> FunkinAssetCache.instance.preparePurgeCache());
+          FlxG.signals.postStateSwitch.addOnce(() ->
+          {
+            funkin.memory.FunkinMemory.clearFreeplay();
+            FunkinAssetCache.instance.purgeCache(true);
+          });
+          startExitState(() -> new StoryMenuState(), StoryMenuState.queryAssets);
+        };
+      case 'freeplay': openFreeplay;
+      case 'online': selectOnline;
+      case 'credits': () -> startExitState(() -> new funkin.ui.credits.CreditsState(), funkin.ui.credits.CreditsState.queryAssets);
+      case 'mods': () -> startExitState(() -> new funkin.ui.modmenu.ModMenuState(), funkin.ui.modmenu.ModMenuState.queryAssets);
+      case 'url': () ->
+        {
+          #if FEATURE_OPEN_URL
+          if (value.startsWith('http://') || value.startsWith('https://')) WindowUtil.openURL(value);
+          #end
+          uiStateMachine.transition(Idle);
+        };
+      case 'state': () ->
+        {
+          final isCompiled:Bool = funkin.modding.CppiaScripts.exists(value);
+          final state:Null<MusicBeatState> = isCompiled ? cast funkin.modding.CppiaScripts.create(value) : MusicBeatState.scriptInit(value);
+          if (state != null) startExitState(() -> state);
+          else
+            uiStateMachine.transition(Idle);
+        };
+      default: () -> uiStateMachine.transition(Idle);
+    }
+  }
+
+  function openFreeplay():Void
+  {
+    persistentDraw = true;
+    persistentUpdate = false;
+    rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
+    FlxTransitionableState.skipNextTransIn = true;
+    FlxTransitionableState.skipNextTransOut = true;
+
+    FreeplayState.CUTOUT_WIDTH = funkin.ui.FullScreenScaleMode.gameCutoutSize.x / 1.5;
+
+    #if FEATURE_DEBUG_FUNCTIONS
+    var targetCharacter:Null<String> = FlxG.keys.pressed.SHIFT ? (FreeplayState.rememberedCharacterId == "pico" ? "bf" : "pico") : FreeplayState.rememberedCharacterId;
+    #else
+    var targetCharacter:Null<String> = FreeplayState.rememberedCharacterId;
+    #end
+
+    if (!hasUpgraded)
+    {
+      for (i in 0...upgradeSparkles.length)
+      {
+        upgradeSparkles.members[i].cancelSparkle();
+      }
+    }
+
+    var params = {
+      character: targetCharacter
+    };
+
+    Transition.openSubState(() -> new FreeplayState(params), {
+      assetQuery: FreeplayState.queryAssets.bind(_, params, params.character),
+      transition: Throbber,
+      shouldPurgeCache: false
+    });
   }
 
   function createMenuItem(name:String, atlas:String, callback:Void->Void, fireInstantly:Bool = false):Void
@@ -787,6 +819,7 @@ class MainMenuState extends MusicBeatState
 
   function goBack():Void
   {
+    if (MenuData.checkTestExit(true)) return;
     uiStateMachine.transition(Exiting);
     rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
     FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toString());
@@ -802,6 +835,17 @@ class MainMenuState extends MusicBeatState
    * @param type The type of AssetPath to return a list of paths for.
    * @return The list of asset paths of that type.
    */
+  static function customMenuImages():Array<String>
+  {
+    final result:Array<String> = [];
+    for (entry in MenuData.array(MenuData.get('main-menu'), 'items'))
+    {
+      final image:String = MenuData.string(entry, 'image', '');
+      if (image.length > 0 && !result.contains(image) && Assets.exists(NewPaths.image(image, false).toString())) result.push(image);
+    }
+    return result;
+  }
+
   public static function queryAssets(type:funkin.assets.Assets.AssetType):Array<funkin.assets.Paths.AssetPath>
   {
     var results:Array<funkin.assets.Paths.AssetPath> = [];
@@ -834,6 +878,7 @@ class MainMenuState extends MusicBeatState
           results.appendUnique([Paths.image('ui/main-menu/items/$item')]);
         }
         results.appendUnique([Paths.image('multi/images/mainmenu/online')]);
+        for (image in customMenuImages()) results.appendUnique([Paths.image(image)]);
 
       case XML:
         for (item in menuItems)
@@ -841,6 +886,8 @@ class MainMenuState extends MusicBeatState
           results.appendUnique([Paths.xml('ui/main-menu/items/$item')]);
         }
         results.appendUnique([Paths.xml('multi/images/mainmenu/online')]);
+        for (image in customMenuImages())
+          if (Assets.exists(NewPaths.xml(image, false).toString())) results.appendUnique([Paths.xml(image)]);
 
       case SOUND:
         results.appendUnique([Paths.music('ui/main-menu/freaky-menu').audio()]);

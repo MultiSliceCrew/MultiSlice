@@ -27,7 +27,24 @@ Images, sounds, music, songs, shaders, videos and fonts are read from the Psych 
 - Legacy and `psych_v1` charts both work, including BPM changes, section camera focus, alt animation and GF sections.
 - Note types become note kinds with the same name.
 - Base game stages (`stage`, `spooky`, `philly`, `limo`, `mall`, `mallEvil`, `school`, `schoolEvil`, `tank`) use the MultiSlice stages unless the mod has its own.
-- `Voices.ogg`, or `Voices-Player.ogg` with `Voices-Opponent.ogg`, are used for the vocals.
+- `Voices.ogg`, or `Voices-Player.ogg` with `Voices-Opponent.ogg`, are used for the vocals. A character's `vocals_file` is used when `Voices-<vocals_file>.ogg` exists.
+- Songs on a pixel stage (`stageUI` set to `pixel`, or `isPixelStage`) use the pixel note style.
+
+## Stages
+
+- Character positions, camera offsets, `defaultZoom`, `camera_speed` and `hide_girlfriend` work like in Psych Engine.
+- Girlfriend scrolls at 0.95, like in Psych Engine.
+- The `objects` list keeps its order. Characters missing from the list are drawn on top.
+- `sprite`, `square` and `animatedSprite` objects support scale, scroll, color, alpha, angle, flip, blend, animations and `filters` (low quality, high quality, story mode and freeplay).
+- An opponent whose name starts with `gf` stands in Girlfriend's place and hides her.
+
+## Characters
+
+- Sparrow, Packer, multi-atlas (`image` with commas) and Animate atlas characters all load. Each animation in a multi-atlas character uses the sheet that has its frames.
+- `position`, `camera_position`, `scale`, `flip_x`, `no_antialiasing`, `sing_duration`, animation offsets and indices work like in Psych Engine.
+- Characters with `danceLeft` and `danceRight` dance every beat. Other characters dance every two beats.
+- `healthbar_colors` colors the health bar.
+- Health icons in `images/icons/` can be named `icon-<name>.png` or `<name>.png`.
 
 ## Events
 
