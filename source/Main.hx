@@ -130,7 +130,7 @@ class Main extends Sprite
     #end
 
     #if !html5
-    FlxG.scaleMode = new FullScreenScaleMode(false);
+    FlxG.scaleMode = new FullScreenScaleMode(#if mobile funkin.Preferences.screenStyle == 'Full' #else false #end);
     #end
 
     // Reposition and resize the memory and fps counter without lerping.
