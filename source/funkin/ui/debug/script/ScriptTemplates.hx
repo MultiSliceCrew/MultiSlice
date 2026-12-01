@@ -110,6 +110,13 @@ class ScriptTemplates
     {name: 'onDestroy', args: ''}
   ];
 
+  public static final HSCRIPT_MODULE_HOOKS:Array<{name:String, args:String}> = [
+    {name: 'onReady', args: ''},
+    {name: 'onActivate', args: ''},
+    {name: 'onDeactivate', args: ''},
+    {name: 'onModuleMessage', args: 'sender:String, name:String, data:Dynamic'}
+  ];
+
   public static final HSCRIPT_CALLBACKS:Array<{name:String, event:String}> = [
     {name: 'onCreate', event: 'ScriptEvent'},
     {name: 'onUpdate', event: 'UpdateScriptEvent'},
@@ -162,6 +169,14 @@ class ${className}Module extends Module
   public function new()
   {
     super(\'${className}Module\');
+  }
+
+  override function onReady():Void
+  {
+  }
+
+  override function onModuleMessage(sender:String, name:String, data:Dynamic):Void
+  {
   }
 
   override function onUpdate(event:UpdateScriptEvent):Void
@@ -292,7 +307,7 @@ class ${className}Song extends Song
   {
     return switch (language)
     {
-      case HSCRIPT: [for (entry in HSCRIPT_CALLBACKS) entry.name];
+      case HSCRIPT: [for (entry in HSCRIPT_CALLBACKS) entry.name].concat([for (entry in HSCRIPT_MODULE_HOOKS) entry.name]);
       case MULTISCRIPT: [for (entry in MULTISCRIPT_CALLBACKS) entry.name];
       default: [for (entry in CALLBACK_LIST_LUA) entry.name];
     };
@@ -305,6 +320,10 @@ class ${className}Song extends Song
       for (entry in HSCRIPT_CALLBACKS)
       {
         if (entry.name == name) return '\n  override function $name(event:${entry.event}):Void\n  {\n    super.$name(event);\n  }\n';
+      }
+      for (entry in HSCRIPT_MODULE_HOOKS)
+      {
+        if (entry.name == name) return '\n  override function $name(${entry.args}):Void\n  {\n  }\n';
       }
       return '';
     }

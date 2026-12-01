@@ -207,7 +207,129 @@ class ModuleHandler
 
   static function addToModuleCache(module:Module):Void
   {
+    var existing:Null<Module> = moduleCache.get(module.moduleId);
+    if (existing != null && existing != module) existing.cancelAll();
     moduleCache.set(module.moduleId, module);
+    @:privateAccess module.registered = true;
+  }
+
+  public static function listModules():Array<String>
+  {
+    return [for (moduleId in modulePriorityOrder) moduleId];
+  }
+
+  public static function hasModule(moduleId:String):Bool
+  {
+    return moduleCache.exists(moduleId);
+  }
+
+  public static function isModuleActive(moduleId:String):Bool
+  {
+    var module:Null<Module> = getModule(moduleId);
+    return module != null && module.active;
+  }
+
+  public static function toggleModule(moduleId:String):Bool
+  {
+    var module:Null<Module> = getModule(moduleId);
+    if (module == null) return false;
+    module.active = !module.active;
+    return module.active;
+  }
+
+  public static function getModulesWithTag(tag:String):Array<Module>
+  {
+    var result:Array<Module> = [];
+    for (moduleId in modulePriorityOrder)
+    {
+      var module:Null<Module> = moduleCache.get(moduleId);
+      if (module != null && module.hasTag(tag)) result.push(module);
+    }
+    return result;
+  }
+
+  public static function setTagActive(tag:String, active:Bool):Int
+  {
+    var modules:Array<Module> = getModulesWithTag(tag);
+    for (module in modules)
+      module.active = active;
+    return modules.length;
+  }
+
+  public static function createModule(className:String, ?moduleId:String):Null<Module>
+  {
+    var module:Null<Module> = Module.scriptInit(className, moduleId ?? className);
+    if (module == null) return null;
+    if (moduleCache.exists(module.moduleId)) removeModule(module.moduleId);
+    addToModuleCache(module);
+    reorderModuleCache();
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
+    ScriptEventDispatcher.callEvent(module, event);
+    event.finish();
+    module.onReady();
+    return module;
+  }
+
+  public static function removeModule(moduleId:String):Bool
+  {
+    var module:Null<Module> = getModule(moduleId);
+    if (module == null) return false;
+    var event:ScriptEvent = ScriptEvent.get(DESTROY);
+    ScriptEventDispatcher.callEvent(module, event);
+    event.finish();
+    module.cancelAll();
+    @:privateAccess module.registered = false;
+    moduleCache.remove(moduleId);
+    reorderModuleCache();
+    return true;
+  }
+
+  public static function sendMessage(sender:String, name:String, ?data:Dynamic, ?target:String):Int
+  {
+    var delivered:Int = 0;
+    for (moduleId in listModules())
+    {
+      if (target != null && moduleId != target) continue;
+      if (moduleId == sender && target == null) continue;
+      var module:Null<Module> = moduleCache.get(moduleId);
+      if (module == null || !module.active || !canReceive(module)) continue;
+      module.onModuleMessage(sender, name, data);
+      delivered++;
+    }
+    return delivered;
+  }
+
+  public static function callModule(moduleId:String, method:String, ?args:Array<Dynamic>):Dynamic
+  {
+    var module:Null<Module> = getModule(moduleId);
+    if (module == null) return null;
+    var callArgs:Array<Dynamic> = args ?? [];
+    if (module.scriptHas(method)) return module.scriptCall(method, callArgs);
+    var field:Dynamic = Reflect.getProperty(module, method);
+    if (field != null && Reflect.isFunction(field)) return Reflect.callMethod(module, field, callArgs);
+    return null;
+  }
+
+  public static function getModuleVar(moduleId:String, name:String, ?fallback:Dynamic):Dynamic
+  {
+    var module:Null<Module> = getModule(moduleId);
+    if (module == null) return fallback;
+    if (module.scriptHas(name)) return module.scriptGet(name);
+    var value:Dynamic = Reflect.getProperty(module, name);
+    return value ?? fallback;
+  }
+
+  public static function setModuleVar(moduleId:String, name:String, value:Dynamic):Bool
+  {
+    var module:Null<Module> = getModule(moduleId);
+    if (module == null) return false;
+    if (module.scriptHas(name))
+    {
+      module.scriptSet(name, value);
+      return true;
+    }
+    Reflect.setProperty(module, name, value);
+    return true;
   }
 
   static function reorderModuleCache():Void
@@ -281,6 +403,8 @@ class ModuleHandler
       for (key => value in moduleCache)
       {
         ScriptEventDispatcher.callEvent(value, event);
+        value.cancelAll();
+        @:privateAccess value.registered = false;
       }
       moduleCache.clear();
       #if FEATURE_MULTITHREADING
@@ -306,11 +430,30 @@ class ModuleHandler
       if (module != null && module.active)
       {
         // Only call the event if the module's state is active.
-        if (!isStateActive(module.state)) continue;
+        if (!canReceive(module)) continue;
 
         ScriptEventDispatcher.callEvent(module, event);
       }
     }
+  }
+
+  static function canReceive(module:Module):Bool
+  {
+    if (!isStateActive(module.state)) return false;
+    if (module.states.length > 0)
+    {
+      var found:Bool = false;
+      for (state in module.states)
+        if (isStateActive(state))
+        {
+          found = true;
+          break;
+        }
+      if (!found) return false;
+    }
+    for (state in module.excludedStates)
+      if (state != null && isStateActive(state)) return false;
+    return true;
   }
 
   static function isStateActive(stateToFind:Null<Class<Dynamic>>):Bool
@@ -327,7 +470,7 @@ class ModuleHandler
   /**
    * Invokes `onCreate()` on every module.
    */
-  public static inline function callOnCreate():Void
+  public static function callOnCreate():Void
   {
     // Ensure the module cache is in order before calling events.
     reorderModuleCache();
@@ -335,5 +478,11 @@ class ModuleHandler
     var event:ScriptEvent = ScriptEvent.get(CREATE);
     callEvent(event);
     event.finish();
+
+    for (moduleId in listModules())
+    {
+      var module:Null<Module> = moduleCache.get(moduleId);
+      if (module != null && module.active) module.onReady();
+    }
   }
 }

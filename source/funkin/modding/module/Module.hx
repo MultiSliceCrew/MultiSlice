@@ -5,6 +5,9 @@ import funkin.modding.IScriptedClass.IStateChangingScriptedClass;
 import funkin.modding.IScriptedClass.IFreeplayScriptedClass;
 import funkin.modding.IScriptedClass.ICharacterSelectScriptedClass;
 import funkin.modding.events.ScriptEvent;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxTimer;
+import funkin.save.Save;
 
 /**
  * Parameters used to initialize a module.
@@ -15,7 +18,11 @@ typedef ModuleParams =
    * The state this module is associated with.
    * If set, this module will only receive events when the game is in this state.
    */
-  ?state:Class<Dynamic>
+  ?state:Class<Dynamic>,
+  ?states:Array<Class<Dynamic>>,
+  ?excludedStates:Array<Class<Dynamic>>,
+  ?tags:Array<String>,
+  ?active:Bool
 }
 
 /**
@@ -32,8 +39,24 @@ class Module implements IPlayStateScriptedClass implements IStateChangingScripte
 
   function set_active(value:Bool):Bool
   {
-    return this.active = value;
+    if (this.active == value) return value;
+    this.active = value;
+    if (registered)
+    {
+      if (value) onActivate();
+      else
+        onDeactivate();
+    }
+    return value;
   }
+
+  public var states:Array<Class<Dynamic>> = [];
+  public var excludedStates:Array<Class<Dynamic>> = [];
+  public var tags:Array<String> = [];
+
+  var registered:Bool = false;
+  var ownedTimers:Array<FlxTimer> = [];
+  var ownedTweens:Array<FlxTween> = [];
 
   public var moduleId(default, null):String = 'UNKNOWN';
 
@@ -73,8 +96,135 @@ class Module implements IPlayStateScriptedClass implements IStateChangingScripte
     if (params != null)
     {
       this.state = params.state ?? null;
+      if (params.states != null) this.states = params.states.copy();
+      if (params.excludedStates != null) this.excludedStates = params.excludedStates.copy();
+      if (params.tags != null) this.tags = params.tags.copy();
+      if (params.active != null) this.active = params.active;
     }
   }
+
+  public function hasTag(tag:String):Bool
+  {
+    return tags.contains(tag);
+  }
+
+  public function addTag(tag:String):Void
+  {
+    if (!tags.contains(tag)) tags.push(tag);
+  }
+
+  public function removeTag(tag:String):Void
+  {
+    tags.remove(tag);
+  }
+
+  public function send(name:String, ?data:Dynamic, ?target:String):Int
+  {
+    return ModuleHandler.sendMessage(moduleId, name, data, target);
+  }
+
+  public function callModule(targetId:String, method:String, ?args:Array<Dynamic>):Dynamic
+  {
+    return ModuleHandler.callModule(targetId, method, args);
+  }
+
+  public function getModule(targetId:String):Null<Module>
+  {
+    return ModuleHandler.getModule(targetId);
+  }
+
+  public function getModuleVar(targetId:String, name:String, ?fallback:Dynamic):Dynamic
+  {
+    return ModuleHandler.getModuleVar(targetId, name, fallback);
+  }
+
+  public function setModuleVar(targetId:String, name:String, value:Dynamic):Bool
+  {
+    return ModuleHandler.setModuleVar(targetId, name, value);
+  }
+
+  public function wait(seconds:Float, callback:Void->Void):FlxTimer
+  {
+    var timer:FlxTimer = new FlxTimer();
+    ownedTimers.push(timer);
+    timer.start(seconds, function(_) {
+      ownedTimers.remove(timer);
+      if (active) callback();
+    });
+    return timer;
+  }
+
+  public function every(seconds:Float, callback:Int->Void, loops:Int = 0):FlxTimer
+  {
+    var timer:FlxTimer = new FlxTimer();
+    ownedTimers.push(timer);
+    timer.start(seconds, function(t:FlxTimer) {
+      if (t.finished) ownedTimers.remove(timer);
+      if (active) callback(t.elapsedLoops);
+    }, loops);
+    return timer;
+  }
+
+  public function tween(target:Dynamic, values:Dynamic, duration:Float, ?easeName:String, ?onComplete:Void->Void, delay:Float = 0):FlxTween
+  {
+    var created:Null<FlxTween> = null;
+    created = FlxTween.tween(target, values, duration, {
+      ease: HScript.ease(easeName ?? 'linear'),
+      startDelay: delay,
+      onComplete: function(_) {
+        if (created != null) ownedTweens.remove(created);
+        if (onComplete != null) onComplete();
+      }
+    });
+    ownedTweens.push(created);
+    return created;
+  }
+
+  public function cancelAll():Void
+  {
+    for (timer in ownedTimers)
+      timer.cancel();
+    for (owned in ownedTweens)
+      owned.cancel();
+    ownedTimers = [];
+    ownedTweens = [];
+  }
+
+  function saveKey():String
+  {
+    return 'module:' + moduleId;
+  }
+
+  public function save(key:String, value:Dynamic):Void
+  {
+    var data:Dynamic = Save.instance.getModOptions(saveKey());
+    Reflect.setField(data, key, value);
+    Save.instance.setModOptions(saveKey(), data);
+  }
+
+  public function load(key:String, ?fallback:Dynamic):Dynamic
+  {
+    var data:Dynamic = Save.instance.getModOptions(saveKey());
+    return Reflect.hasField(data, key) ? Reflect.field(data, key) : fallback;
+  }
+
+  public function hasSaved(key:String):Bool
+  {
+    return Reflect.hasField(Save.instance.getModOptions(saveKey()), key);
+  }
+
+  public function clearSave():Void
+  {
+    Save.instance.setModOptions(saveKey(), {});
+  }
+
+  public function onActivate():Void {}
+
+  public function onDeactivate():Void {}
+
+  public function onReady():Void {}
+
+  public function onModuleMessage(sender:String, name:String, data:Dynamic):Void {}
 
   public function toString():String
   {

@@ -32,3 +32,74 @@ class MyStage extends Module
 | Shared data | `setVar(name, value)`, `getVar(name, fallback)`, `print(value)` |
 
 `sprite()` and `animated()` load any atlas format: Sparrow, Starling, TexturePacker XML or JSON, Aseprite, Sprite Sheet Packer, libGDX, Adobe Animate and plain images. Ease names are the `FlxEase` names, like `quadOut` or `elasticInOut`.
+
+## Modules
+
+A module is a script that receives events everywhere in the game. Besides every event callback, modules can talk to each other, own their timers and tweens, filter where they run and keep their own save data.
+
+```haxe
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.ui.freeplay.FreeplayState;
+
+class ComboCounter extends Module
+{
+  var best:Int = 0;
+
+  public function new()
+  {
+    super('combo-counter', 1000, {
+      states: [PlayState, FreeplayState],
+      tags: ['hud']
+    });
+  }
+
+  override function onReady():Void
+  {
+    best = load('best', 0);
+  }
+
+  override function onNoteHit(event)
+  {
+    super.onNoteHit(event);
+    send('combo', {value: PlayState.instance.combo});
+  }
+
+  override function onSongEnd(event)
+  {
+    super.onSongEnd(event);
+    save('best', best);
+    wait(1.5, function() callModule('results-popup', 'show', [best]));
+  }
+
+  override function onModuleMessage(sender:String, name:String, data:Dynamic):Void
+  {
+    if (name == 'reset') best = 0;
+  }
+}
+```
+
+| Group | Members |
+| --- | --- |
+| Filters | `states`, `excludedStates`, `state`, `tags`, `hasTag(tag)`, `addTag(tag)`, `removeTag(tag)` |
+| Lifecycle | `onReady()` after every module was created, `onActivate()`, `onDeactivate()`, `active`, `priority` |
+| Messages | `send(name, data, target)` returns how many modules received it, `onModuleMessage(sender, name, data)` |
+| Other modules | `getModule(id)`, `callModule(id, method, args)`, `getModuleVar(id, name, fallback)`, `setModuleVar(id, name, value)` |
+| Timers | `wait(seconds, callback)`, `every(seconds, callback, loops)`, `tween(target, values, duration, ease, onComplete, delay)`, `cancelAll()` |
+| Save | `save(key, value)`, `load(key, fallback)`, `hasSaved(key)`, `clearSave()` |
+
+Timers and tweens made with the module functions are cancelled when the module is destroyed or reloaded, and their callbacks are skipped while the module is inactive. Module save data is stored per module ID and survives game restarts.
+
+`ModuleParams` accepts `state`, `states`, `excludedStates`, `tags` and `active`. With `states`, the module only receives events while one of those states is open; `excludedStates` blocks events in the listed states.
+
+`ModuleHandler` can be used from any script:
+
+| Function | Description |
+| --- | --- |
+| `listModules()` | Module IDs in priority order |
+| `hasModule(id)`, `isModuleActive(id)`, `toggleModule(id)` | Query and toggle modules |
+| `activateModule(id)`, `deactivateModule(id)` | Turn a module on or off |
+| `getModulesWithTag(tag)`, `setTagActive(tag, active)` | Work with groups of modules |
+| `createModule(className, id)` | Create a scripted module at runtime; it gets `onCreate` and `onReady` right away |
+| `removeModule(id)` | Destroy a module and cancel its timers |
+| `sendMessage(sender, name, data, target)` | Send a message from anywhere |
