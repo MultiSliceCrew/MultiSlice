@@ -15,6 +15,7 @@ class LevelTitle extends FlxSpriteGroup
   public var targetScale:Float = 1.0;
 
   var currentScale:Float = 1.0;
+  var baseScale:Float = 1.0;
   var pulseAmount:Float = 0.0;
   var shakeTime:Float = 0.0;
   var baseX:Null<Float> = null;
@@ -33,6 +34,17 @@ class LevelTitle extends FlxSpriteGroup
     buildLevelTitle();
     buildLevelLock();
     if (!level.isUnlocked()) lock.visible = true;
+  }
+
+  public function fitInto(maxWidth:Float, maxHeight:Float):Void
+  {
+    if (title == null) return;
+    baseScale = Math.min(1, Math.min(maxWidth / Math.max(1, title.frameWidth), maxHeight / Math.max(1, title.frameHeight)));
+    title.scale.set(baseScale, baseScale);
+    title.updateHitbox();
+    title.x = x;
+    lock.x = title.x + title.width + LOCK_PAD;
+    lock.y = title.y + (title.height - lock.height) / 2;
   }
 
   public function pulse(amount:Float = 0.06):Void
@@ -70,7 +82,7 @@ class LevelTitle extends FlxSpriteGroup
     alpha = MathUtil.smoothLerpPrecision(alpha, targetAlpha, elapsed, 0.2);
     currentScale = MathUtil.smoothLerpPrecision(currentScale, targetScale, elapsed, 0.2);
     pulseAmount = MathUtil.smoothLerpPrecision(pulseAmount, 0, elapsed, 0.25);
-    if (title != null) title.scale.set(currentScale + pulseAmount, currentScale + pulseAmount);
+    if (title != null) title.scale.set(baseScale * (currentScale + pulseAmount), baseScale * (currentScale + pulseAmount));
 
     if (shakeTime > 0)
     {

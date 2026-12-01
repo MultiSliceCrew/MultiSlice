@@ -27,6 +27,10 @@ import funkin.util.MathUtil;
 import funkin.util.SwipeUtil;
 import funkin.util.TouchUtil;
 import funkin.ui.FullScreenScaleMode;
+import flixel.math.FlxPoint;
+import flixel.util.FlxSpriteUtil;
+import flixel.addons.display.FlxBackdrop;
+import openfl.display.BitmapData;
 #if FEATURE_DISCORD_RPC
 import funkin.api.discord.DiscordClient;
 #end
@@ -114,6 +118,30 @@ class StoryMenuState extends MusicBeatState
   var tracklistBaseY:Float = 0;
 
   var levelTitleBaseY:Float = 10;
+
+  static final TOP_HEIGHT:Int = 46;
+  static final NOTCH_DEPTH:Int = 96;
+  static final NOTCH_HALF:Int = 300;
+  static final CONSOLE_TOP:Int = 470;
+  static final SCREEN_HALF:Int = 280;
+  static final COLOR_CONSOLE:FlxColor = 0xFF2A2840;
+  static final COLOR_EDGE:FlxColor = 0xFF4B4870;
+  static final COLOR_PLATE:FlxColor = 0xFF3D3A5C;
+  static final COLOR_SCREEN:FlxColor = 0xFF15141F;
+  static final TITLE_BOX_W:Float = 380;
+  static final TITLE_BOX_H:Float = 120;
+
+  var weekPattern:Null<FlxBackdrop> = null;
+  var weekUpArrow:FunkinSprite = new FunkinSprite();
+  var weekDownArrow:FunkinSprite = new FunkinSprite();
+  var weekCounterText:FlxText = new FlxText();
+  var highScoreLabel:FlxText = new FlxText();
+  var titleCenterX:Float = 0;
+  var titleCenterY:Float = 0;
+  var difficultyCenterX:Float = 0;
+  var difficultyCenterY:Float = 0;
+  var levelChangeDirection:Int = 0;
+  var titleTextSize:Int = 40;
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -209,66 +237,109 @@ class StoryMenuState extends MusicBeatState
 
     updateData();
 
-    levelTitles.zIndex = 15;
+    levelTitles.zIndex = 1300;
     add(levelTitles);
 
     updateBackground();
-
-    var black:FunkinSprite = new FunkinSprite(levelBackground.x, 0).makeSolidColor(FlxG.width, Std.int(400 + levelBackground.y), FlxColor.BLACK);
-    black.zIndex = levelBackground.zIndex - 1;
-    add(black);
+    buildPattern();
+    buildConsole();
 
     levelProps.zIndex = 1000;
     add(levelProps);
 
     updateProps();
 
-    // x on tracklistText is set/updated later, we dont need to init it
-    tracklistText.x = 0;
-    tracklistText.y = levelBackground.x + levelBackground.height + 100;
+    final edge:Float = Math.max(FullScreenScaleMode.gameNotchSize.x, 24);
+    final centerX:Float = FlxG.width / 2;
+
+    tracklistText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 26, FlxColor.WHITE, LEFT);
+    tracklistText.fieldWidth = 280;
+    tracklistText.x = edge + 30;
+    tracklistText.y = 548;
     tracklistText.text = 'Tracks';
-    tracklistText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32);
-    tracklistText.alignment = CENTER;
-    tracklistText.color = 0xFFE55777;
+    tracklistText.zIndex = 1300;
     tracklistBaseY = tracklistText.y;
     add(tracklistText);
 
-    scoreText.x = Math.max(FullScreenScaleMode.gameNotchSize.x, 10);
-    scoreText.y = 10;
-    scoreText.text = 'HIGH SCORE: 42069420';
-    scoreText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32);
-    scoreText.zIndex = 1000;
+    levelTitleText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 40, FlxColor.WHITE, CENTER);
+    levelTitleText.fieldWidth = NOTCH_HALF * 2 - 140;
+    levelTitleText.x = centerX - levelTitleText.fieldWidth / 2;
+    levelTitleText.y = levelTitleBaseY = 22;
+    levelTitleText.text = 'LEVEL 1';
+    levelTitleText.zIndex = 1300;
+    add(levelTitleText);
+
+    final scoreLeft:Float = FlxG.width - edge - 340;
+    highScoreLabel.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 22, 0xFFB8B5D6, CENTER);
+    highScoreLabel.fieldWidth = 320;
+    highScoreLabel.x = scoreLeft + 10;
+    highScoreLabel.y = 500;
+    highScoreLabel.text = 'HIGH SCORE';
+    highScoreLabel.zIndex = 1300;
+    add(highScoreLabel);
+
+    scoreText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 36, FlxColor.WHITE, CENTER);
+    scoreText.fieldWidth = 320;
+    scoreText.x = scoreLeft + 10;
+    scoreText.y = 530;
+    scoreText.text = '0';
+    scoreText.zIndex = 1300;
     add(scoreText);
 
-    levelTitleText.x = Math.max((FlxG.width * 0.7), FlxG.width - FullScreenScaleMode.gameNotchSize.x);
-    levelTitleText.y = 10;
-    levelTitleText.text = 'LEVEL 1';
-    levelTitleText.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 32, FlxColor.WHITE, RIGHT);
-    levelTitleText.alpha = 0.7;
-    levelTitleText.zIndex = 1000;
-    add(levelTitleText);
+    titleCenterX = centerX - 40;
+    titleCenterY = 612;
 
     buildLevelTitles();
 
-    var useNotch:Bool = Math.max(35, FullScreenScaleMode.gameNotchSize.x) != 35;
-    leftDifficultyArrow.x = FlxG.width - (useNotch ? (FullScreenScaleMode.gameNotchSize.x) + 410 : 410);
-    leftDifficultyArrow.y = 480;
+    weekUpArrow.frames = Paths.getSparrowAtlas('ui/story-mode/arrows');
+    weekUpArrow.animation.addByPrefix('idle', 'rightIdle0');
+    weekUpArrow.animation.addByPrefix('press', 'rightConfirm0');
+    weekUpArrow.animation.play('idle');
+    weekUpArrow.angle = -90;
+    weekUpArrow.x = centerX + SCREEN_HALF - 95 - weekUpArrow.width / 2;
+    weekUpArrow.y = 548 - weekUpArrow.height / 2;
+    weekUpArrow.zIndex = 1300;
+    add(weekUpArrow);
+
+    weekDownArrow.frames = weekUpArrow.frames;
+    weekDownArrow.animation.addByPrefix('idle', 'rightIdle0');
+    weekDownArrow.animation.addByPrefix('press', 'rightConfirm0');
+    weekDownArrow.animation.play('idle');
+    weekDownArrow.angle = 90;
+    weekDownArrow.x = weekUpArrow.x;
+    weekDownArrow.y = 676 - weekDownArrow.height / 2;
+    weekDownArrow.zIndex = 1300;
+    add(weekDownArrow);
+
+    weekCounterText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, 0xFF8A87AD, LEFT);
+    weekCounterText.x = centerX - SCREEN_HALF + 28;
+    weekCounterText.y = 678;
+    weekCounterText.zIndex = 1300;
+    add(weekCounterText);
+
+    difficultyCenterX = FlxG.width - edge - 170;
+    difficultyCenterY = 660;
+
     leftDifficultyArrow.frames = Paths.getSparrowAtlas('ui/story-mode/arrows');
     leftDifficultyArrow.animation.addByPrefix('idle', 'leftIdle0');
     leftDifficultyArrow.animation.addByPrefix('press', 'leftConfirm0');
     leftDifficultyArrow.animation.play('idle');
+    leftDifficultyArrow.x = difficultyCenterX - 164;
+    leftDifficultyArrow.y = difficultyCenterY - leftDifficultyArrow.height / 2;
+    leftDifficultyArrow.zIndex = 1300;
     add(leftDifficultyArrow);
 
-    buildDifficultySprite(Constants.DEFAULT_DIFFICULTY);
-    buildDifficultySprite();
-
-    rightDifficultyArrow.x = FlxG.width - (useNotch ? FullScreenScaleMode.gameNotchSize.x * 1.5 : 35);
-    rightDifficultyArrow.y = leftDifficultyArrow.y;
     rightDifficultyArrow.frames = leftDifficultyArrow.frames;
     rightDifficultyArrow.animation.addByPrefix('idle', 'rightIdle0');
     rightDifficultyArrow.animation.addByPrefix('press', 'rightConfirm0');
     rightDifficultyArrow.animation.play('idle');
+    rightDifficultyArrow.x = difficultyCenterX + 164 - rightDifficultyArrow.width;
+    rightDifficultyArrow.y = leftDifficultyArrow.y;
+    rightDifficultyArrow.zIndex = 1300;
     add(rightDifficultyArrow);
+
+    buildDifficultySprite(Constants.DEFAULT_DIFFICULTY);
+    buildDifficultySprite();
 
     if (difficultySprite != null) add(difficultySprite);
 
@@ -286,7 +357,7 @@ class StoryMenuState extends MusicBeatState
     #end
 
     #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 170, FlxColor.WHITE, goBack, 0.7);
+    addBackButton(Math.max(FullScreenScaleMode.gameNotchSize.x, 20), TOP_HEIGHT + 10, FlxColor.WHITE, goBack, 0.7);
     #end
 
     #if FEATURE_TOUCH_CONTROLS
@@ -344,8 +415,6 @@ class StoryMenuState extends MusicBeatState
     if (difficultySprite == null)
     {
       difficultySprite = new FunkinSprite();
-      difficultySprite.x = leftDifficultyArrow.x + leftDifficultyArrow.width + 10;
-      difficultySprite.y = leftDifficultyArrow.y;
 
       if (Assets.exists(Paths.xml('ui/story-mode/difficulties/${diff}').toString()))
       {
@@ -358,20 +427,19 @@ class StoryMenuState extends MusicBeatState
         difficultySprite.loadGraphic(Paths.image('ui/story-mode/difficulties/${diff}').toFlxGraphicAsset());
       }
 
+      final fit:Float = Math.min(1, Math.min(190 / Math.max(1, difficultySprite.frameWidth), 76 / Math.max(1, difficultySprite.frameHeight)));
+      difficultySprite.scale.set(fit, fit);
+      difficultySprite.updateHitbox();
+      difficultySprite.zIndex = 1300;
       difficultySprites.set(diff, difficultySprite);
-
-      final DEFAULT_WIDTH:Float = difficultySprites.get(Constants.DEFAULT_DIFFICULTY)?.width ?? 0.0;
-      difficultySprite.x += (DEFAULT_WIDTH - difficultySprite.width) / 2;
-      difficultyBaseX.set(diff, difficultySprite.x);
+      difficultyBaseX.set(diff, difficultyCenterX - difficultySprite.width / 2);
     }
     final baseX:Float = difficultyBaseX.get(diff) ?? difficultySprite.x;
+    final targetY:Float = difficultyCenterY - difficultySprite.height / 2;
     FlxTween.cancelTweensOf(difficultySprite);
     difficultySprite.alpha = 0;
     difficultySprite.x = baseX + difficultyDirection * 28;
-    difficultySprite.y = leftDifficultyArrow.y + (difficultyDirection == 0 ? -15 : 0);
-    var targetY:Float = leftDifficultyArrow.y + 10;
-    final DEFAULT_HEIGHT:Float = difficultySprites.get(Constants.DEFAULT_DIFFICULTY)?.height ?? 0.0;
-    targetY -= (difficultySprite.height - DEFAULT_HEIGHT) / 2;
+    difficultySprite.y = targetY + (difficultyDirection == 0 ? -15 : 0);
     FlxTween.tween(difficultySprite, {
       x: baseX,
       y: targetY,
@@ -379,6 +447,75 @@ class StoryMenuState extends MusicBeatState
     }, difficultyDirection == 0 ? 0.07 : 0.16, {ease: FlxEase.quartOut});
 
     add(difficultySprite);
+    refresh();
+  }
+
+  function panel(x:Float, y:Float, width:Float, height:Float, fill:FlxColor, edge:FlxColor, radius:Float, zIndex:Int):FunkinSprite
+  {
+    final sprite:FunkinSprite = new FunkinSprite(x - 4, y - 4);
+    sprite.makeGraphic(Std.int(width + 8), Std.int(height + 8), FlxColor.TRANSPARENT, true);
+    FlxSpriteUtil.drawRoundRect(sprite, 4, 4, width, height, radius, radius, fill, {thickness: 6, color: edge});
+    sprite.zIndex = zIndex;
+    add(sprite);
+    return sprite;
+  }
+
+  function buildConsole():Void
+  {
+    final width:Float = FlxG.width;
+    final height:Float = FlxG.height;
+    final centerX:Float = width / 2;
+    final edge:Float = Math.max(FullScreenScaleMode.gameNotchSize.x, 24);
+
+    final top:FunkinSprite = new FunkinSprite();
+    top.makeGraphic(Std.int(width), NOTCH_DEPTH + 8, FlxColor.TRANSPARENT, true);
+    FlxSpriteUtil.drawPolygon(top, [
+      FlxPoint.get(0, 0),
+      FlxPoint.get(width, 0),
+      FlxPoint.get(width, TOP_HEIGHT),
+      FlxPoint.get(centerX + NOTCH_HALF, TOP_HEIGHT),
+      FlxPoint.get(centerX + NOTCH_HALF - 48, NOTCH_DEPTH),
+      FlxPoint.get(centerX - NOTCH_HALF + 48, NOTCH_DEPTH),
+      FlxPoint.get(centerX - NOTCH_HALF, TOP_HEIGHT),
+      FlxPoint.get(0, TOP_HEIGHT)
+    ], FlxColor.BLACK);
+    top.zIndex = 1250;
+    add(top);
+
+    final console:FunkinSprite = new FunkinSprite(0, CONSOLE_TOP - 40);
+    console.makeGraphic(Std.int(width), Std.int(height - CONSOLE_TOP + 40), FlxColor.TRANSPARENT, true);
+    final rise:Float = 40;
+    FlxSpriteUtil.drawPolygon(console, [
+      FlxPoint.get(0, rise + 40),
+      FlxPoint.get(centerX - SCREEN_HALF - 80, rise + 20),
+      FlxPoint.get(centerX - SCREEN_HALF - 20, 6),
+      FlxPoint.get(centerX + SCREEN_HALF + 20, 6),
+      FlxPoint.get(centerX + SCREEN_HALF + 80, rise + 20),
+      FlxPoint.get(width, rise + 40),
+      FlxPoint.get(width, height),
+      FlxPoint.get(0, height)
+    ], COLOR_CONSOLE, {thickness: 8, color: COLOR_EDGE});
+    console.zIndex = 1100;
+    add(console);
+
+    panel(edge + 14, 534, 310, 168, COLOR_PLATE, COLOR_EDGE, 26, 1150);
+    panel(centerX - SCREEN_HALF, 500, SCREEN_HALF * 2, 206, COLOR_SCREEN, COLOR_EDGE, 34, 1150);
+    panel(FlxG.width - edge - 340, 488, 340, 98, COLOR_SCREEN, COLOR_EDGE, 22, 1150);
+    panel(FlxG.width - edge - 340, 606, 340, 104, COLOR_PLATE, COLOR_EDGE, 26, 1150);
+  }
+
+  function buildPattern():Void
+  {
+    final size:Int = 160;
+    final bitmap:BitmapData = new BitmapData(size, size, true, FlxColor.TRANSPARENT);
+    for (y in 0...size)
+      for (x in 0...size)
+        if (((x + y) % 80) < 26) bitmap.setPixel32(x, y, 0xFF000000);
+    weekPattern = new FlxBackdrop(bitmap);
+    weekPattern.alpha = 0.08;
+    weekPattern.velocity.set(24, 12);
+    weekPattern.zIndex = 110;
+    add(weekPattern);
   }
 
   function buildLevelTitles():Void
@@ -391,11 +528,13 @@ class StoryMenuState extends MusicBeatState
       var level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
       if (level == null || !level.isVisible()) continue;
 
-      // TODO: Readd lock icon if unlocked is false.
-
-      var levelTitleItem:LevelTitle = new LevelTitle(0, Std.int(levelBackground.y + levelBackground.height + 10), level);
-      levelTitleItem.targetY = ((levelTitleItem.height + 20) * levelIndex);
-      levelTitleItem.screenCenter(X);
+      var levelTitleItem:LevelTitle = new LevelTitle(0, 0, level);
+      levelTitleItem.fitInto(TITLE_BOX_W, TITLE_BOX_H);
+      levelTitleItem.x = titleCenterX - levelTitleItem.width / 2;
+      levelTitleItem.y = titleCenterY - levelTitleItem.height / 2;
+      levelTitleItem.targetY = levelTitleItem.y;
+      levelTitleItem.alpha = 0;
+      levelTitleItem.targetAlpha = 0;
       levelTitles.add(levelTitleItem);
     }
   }
@@ -406,11 +545,16 @@ class StoryMenuState extends MusicBeatState
 
     highScoreLerp = Std.int(MathUtil.snap(MathUtil.smoothLerpPrecision(highScoreLerp, highScore, elapsed, 0.307), highScore, 1));
 
-    scoreText.text = Translations.hudText('story.level-score', 'LEVEL SCORE: {score}', {score: Translations.formatScore(highScoreLerp)});
+    scoreText.text = Translations.formatScore(highScoreLerp);
 
-    levelTitleText.text = currentLevel?.getTitle() ?? 'Unknown';
-
-    levelTitleText.x = FlxG.width - (levelTitleText.width + Math.max(10, FullScreenScaleMode.gameNotchSize.x)); // Right align.
+    final title:String = currentLevel?.getTitle() ?? 'Unknown';
+    if (levelTitleText.text != title)
+    {
+      titleTextSize = title.length > 22 ? 28 : (title.length > 16 ? 34 : 40);
+      levelTitleText.size = titleTextSize;
+      levelTitleText.text = title;
+      levelTitleText.y = titleTextY();
+    }
 
     handleKeyPresses();
 
@@ -430,12 +574,14 @@ class StoryMenuState extends MusicBeatState
       {
         if (controls.UI_UP_P || SwipeUtil.swipeUp)
         {
+          punchArrow(weekUpArrow);
           changeLevel(-1);
           changeDifficulty(0);
         }
 
         if (controls.UI_DOWN_P || SwipeUtil.swipeDown)
         {
+          punchArrow(weekDownArrow);
           changeLevel(1);
           changeDifficulty(0);
         }
@@ -488,6 +634,9 @@ class StoryMenuState extends MusicBeatState
           changeDifficulty(-1);
         }
 
+        weekUpArrow.animation.play(controls.UI_UP #if FEATURE_TOUCH_CONTROLS || TouchUtil.overlaps(weekUpArrow) #end ? 'press' : 'idle');
+        weekDownArrow.animation.play(controls.UI_DOWN #if FEATURE_TOUCH_CONTROLS || TouchUtil.overlaps(weekDownArrow) #end ? 'press' : 'idle');
+
         if (controls.UI_RIGHT #if FEATURE_TOUCH_CONTROLS || TouchUtil.overlaps(rightDifficultyArrow) #end)
         {
           rightDifficultyArrow.animation.play('press');
@@ -514,16 +663,23 @@ class StoryMenuState extends MusicBeatState
 
       #if FEATURE_TOUCH_CONTROLS
       @:nullSafety(Off)
-      if (!selectedLevel && TouchUtil.justReleased && !TouchUtil.overlaps(leftDifficultyArrow) && !SwipeUtil.justSwipedAny)
+      if (!selectedLevel && TouchUtil.justReleased && !SwipeUtil.justSwipedAny)
       {
-        for (i in 0...levelTitles.members.length)
+        if (TouchUtil.pressAction(weekUpArrow, null, false))
         {
-          final item = levelTitles.members[i];
-          final selectedItem = levelTitles.members[levelList.indexOf(currentLevelId)];
-
-          if (!TouchUtil.pressAction(item, null, false)) continue;
-
-          (item == selectedItem) ? selectLevel() : changeLevel(i - levelList.indexOf(currentLevelId));
+          punchArrow(weekUpArrow);
+          changeLevel(-1);
+          changeDifficulty(0);
+        }
+        else if (TouchUtil.pressAction(weekDownArrow, null, false))
+        {
+          punchArrow(weekDownArrow);
+          changeLevel(1);
+          changeDifficulty(0);
+        }
+        else if (currentLevelTitle != null && TouchUtil.pressAction(currentLevelTitle, null, false))
+        {
+          selectLevel();
         }
       }
       #end
@@ -532,18 +688,31 @@ class StoryMenuState extends MusicBeatState
     #if (desktop && !FEATURE_TOUCH_CONTROLS)
     if (!exitingMenu && !selectedLevel && FlxG.mouse.justPressed)
     {
-      final currentIndex:Int = levelList.indexOf(currentLevelId);
-      for (i in 0...levelTitles.members.length)
+      if (FlxG.mouse.overlaps(weekUpArrow))
       {
-        final item:Null<LevelTitle> = levelTitles.members[i];
-        if (item == null || !item.visible || !FlxG.mouse.overlaps(item)) continue;
-        if (i == currentIndex) selectLevel();
-        else
-        {
-          changeLevel(i - currentIndex);
-          changeDifficulty(0);
-        }
-        break;
+        punchArrow(weekUpArrow);
+        changeLevel(-1);
+        changeDifficulty(0);
+      }
+      else if (FlxG.mouse.overlaps(weekDownArrow))
+      {
+        punchArrow(weekDownArrow);
+        changeLevel(1);
+        changeDifficulty(0);
+      }
+      else if (FlxG.mouse.overlaps(leftDifficultyArrow) && leftDifficultyArrow.visible)
+      {
+        punchArrow(leftDifficultyArrow);
+        changeDifficulty(-1);
+      }
+      else if (FlxG.mouse.overlaps(rightDifficultyArrow) && rightDifficultyArrow.visible)
+      {
+        punchArrow(rightDifficultyArrow);
+        changeDifficulty(1);
+      }
+      else if (currentLevelTitle != null && FlxG.mouse.overlaps(currentLevelTitle))
+      {
+        selectLevel();
       }
     }
     #end
@@ -592,25 +761,26 @@ class StoryMenuState extends MusicBeatState
 
     updateData();
 
+    levelChangeDirection = currentIndex > prevIndex ? 1 : (currentIndex < prevIndex ? -1 : 0);
     for (index in 0...levelTitles.members.length)
     {
       var item:LevelTitle = levelTitles.members[index];
-      final distance:Int = Std.int(Math.abs(index - currentIndex));
-      final locked:Bool = !item.level.isUnlocked();
-
       if (index == currentIndex)
       {
         currentLevelTitle = item;
-        item.targetAlpha = locked ? 0.75 : 1.0;
+        item.targetAlpha = item.level.isUnlocked() ? 1.0 : 0.6;
         item.targetScale = 1.0;
+        if (levelChangeDirection != 0) item.y = titleCenterY - item.height / 2 + levelChangeDirection * 60;
       }
       else
       {
-        item.targetAlpha = Math.max(0.2, 0.6 - (distance - 1) * 0.12) * (locked ? 0.75 : 1.0);
-        item.targetScale = 0.92;
+        item.targetAlpha = 0;
+        item.targetScale = 0.9;
       }
-      if (change == 0 && prevIndex == currentIndex) item.alpha = item.targetAlpha;
+      if (prevIndex == currentIndex) item.alpha = item.targetAlpha;
     }
+
+    weekCounterText.text = '${currentIndex + 1} / ${levelList.length}';
 
     if (currentIndex != prevIndex)
     {
@@ -619,7 +789,7 @@ class StoryMenuState extends MusicBeatState
       FlxTween.cancelTweensOf(levelTitleText);
       levelTitleText.alpha = 0;
       levelTitleText.y = levelTitleBaseY - 6;
-      FlxTween.tween(levelTitleText, {alpha: 0.7, y: levelTitleBaseY}, 0.25, {ease: FlxEase.quartOut});
+      FlxTween.tween(levelTitleText, {alpha: 1, y: titleTextY()}, 0.25, {ease: FlxEase.quartOut});
     }
 
     repositionTitles();
@@ -781,10 +951,9 @@ class StoryMenuState extends MusicBeatState
     {
       // Build a new background and display it immediately.
       levelBackground = currentLevel?.buildBackground() ?? new FunkinSprite().makeSolidColor(FlxG.width, 400, FlxColor.WHITE);
-      levelBackground.x = 0;
-      levelBackground.y = 56;
+      fitBackground(levelBackground);
       levelBackground.zIndex = 100;
-      levelBackground.alpha = 1.0; // Not hidden.
+      levelBackground.alpha = 1.0;
       add(levelBackground);
     }
     else
@@ -831,9 +1000,8 @@ class StoryMenuState extends MusicBeatState
 
         // Build a new background and fade it in.
         levelBackground = currentLevel?.buildBackground() ?? new FunkinSprite().makeSolidColor(FlxG.width, 400, FlxColor.WHITE);
-        levelBackground.x = 0;
-        levelBackground.y = 56;
-        levelBackground.alpha = 0.0; // Hidden to start.
+        fitBackground(levelBackground);
+        levelBackground.alpha = 0.0;
         levelBackground.zIndex = 100;
         add(levelBackground);
 
@@ -846,11 +1014,27 @@ class StoryMenuState extends MusicBeatState
     }
   }
 
+  function titleTextY():Float
+  {
+    return levelTitleBaseY + (40 - titleTextSize) / 2;
+  }
+
+  function fitBackground(background:FunkinSprite):Void
+  {
+    final targetHeight:Float = CONSOLE_TOP + 60;
+    final scale:Float = Math.max(FlxG.width / Math.max(1, background.frameWidth), targetHeight / Math.max(1, background.frameHeight));
+    background.scale.set(scale, scale);
+    background.updateHitbox();
+    background.x = (FlxG.width - background.width) / 2;
+    background.y = 0;
+  }
+
   function updateProps():Void
   {
     for (ind => prop in currentLevel?.buildProps(levelProps.members) ?? [])
     {
       prop.x += (FullScreenScaleMode.gameCutoutSize.x / 4);
+      prop.y += 24;
       prop.zIndex = 1000;
       if (levelProps.members[ind] != prop) levelProps.replace(levelProps.members[ind], prop) ?? levelProps.add(prop);
     }
@@ -861,8 +1045,9 @@ class StoryMenuState extends MusicBeatState
   function updateText():Void
   {
     final previousTracks:String = tracklistText.text;
-    tracklistText.text = 'TRACKS\n\n';
-    tracklistText.text += (currentLevel?.getSongDisplayNames(currentDifficultyId) ?? []).join('\n');
+    final songs:Array<String> = currentLevel?.getSongDisplayNames(currentDifficultyId) ?? [];
+    tracklistText.size = songs.length > 4 ? 20 : 26;
+    tracklistText.text = 'TRACKS:\n' + songs.join('\n');
     if (previousTracks != tracklistText.text && previousTracks != 'Tracks')
     {
       FlxTween.cancelTweensOf(tracklistText);
@@ -871,8 +1056,8 @@ class StoryMenuState extends MusicBeatState
       FlxTween.tween(tracklistText, {alpha: 1, y: tracklistBaseY}, 0.3, {ease: FlxEase.quartOut});
     }
 
-    tracklistText.screenCenter(X);
-    tracklistText.x -= (FlxG.width * 0.33);
+    tracklistText.clearFormats();
+    tracklistText.addFormat(new flixel.text.FlxText.FlxTextFormat(0xFFE55777), 0, 7);
 
     var levelScore:Null<SaveScoreData> = Save.instance.getLevelScore(currentLevelId, currentDifficultyId);
     highScore = levelScore?.score ?? 0;
@@ -898,30 +1083,12 @@ class StoryMenuState extends MusicBeatState
    */
   function repositionTitles():Void
   {
-    var currentIndex:Int = levelList.indexOf(currentLevelId);
-
-    // The current item should be at y 480.
-    levelTitles.members[currentIndex].targetY = 480;
-
-    // Every item above it should be positioned in relation to the next item.
-    if (currentIndex > 0)
+    final currentIndex:Int = levelList.indexOf(currentLevelId);
+    for (index in 0...levelTitles.members.length)
     {
-      for (i in 0...currentIndex)
-      {
-        var itemIndex:Int = currentIndex - 1 - i;
-        var nextItem:LevelTitle = levelTitles.members[itemIndex + 1];
-        levelTitles.members[itemIndex].targetY = nextItem.targetY - Math.max(levelTitles.members[itemIndex].height + 20, 125);
-      }
-    }
-
-    // Every item below it should be positioned in relation to the previous item.
-    if (currentIndex < levelTitles.members.length - 1)
-    {
-      for (i in (currentIndex + 1)...levelTitles.members.length)
-      {
-        var previousItem:LevelTitle = levelTitles.members[i - 1];
-        levelTitles.members[i].targetY = previousItem.targetY + (previousItem.height + 20);
-      }
+      final item:LevelTitle = levelTitles.members[index];
+      final centerY:Float = titleCenterY - item.height / 2;
+      item.targetY = index == currentIndex ? centerY : centerY + (index < currentIndex ? -60 : 60);
     }
   }
 }
