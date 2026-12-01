@@ -45,6 +45,11 @@ class PsychHScript
     parser.allowTypes = true;
     parser.allowJSON = true;
     interp = new PsychInterp(manager);
+    interp.onError = (err, className, functionName) ->
+    {
+      final where:String = functionName == null ? this.name : '${this.name}: $functionName';
+      LuaScriptManager.showMessage('$where: ${describe(err)}', FlxColor.RED);
+    };
     decl = {
       name: 'PsychHScript',
       params: {},
@@ -184,12 +189,12 @@ class PsychHScript
     });
     try
     {
-      interp.execute(parser.parseString(cleaned, name));
+      interp.executeEx(parser.parseString(cleaned, name));
       return true;
     }
     catch (e:Dynamic)
     {
-      LuaScriptManager.showMessage('$name: ${Std.string(e)}', FlxColor.RED);
+      LuaScriptManager.showMessage('$name: ${describe(e)}', FlxColor.RED);
       closed = true;
       return false;
     }
@@ -243,15 +248,27 @@ class PsychHScript
     try
     {
       final program:Expr = parser.parseString(source, name + ':runHaxeCode');
-      final result:Dynamic = interp.execute(program);
+      final result:Dynamic = interp.executeEx(program);
       if (funcName == null || funcName.length == 0) return result;
       return call(funcName, funcArgs ?? []);
     }
     catch (e:Dynamic)
     {
-      LuaScriptManager.showMessage('$name:runHaxeCode: ${Std.string(e)}', FlxColor.RED);
+      LuaScriptManager.showMessage('$name:runHaxeCode: ${describe(e)}', FlxColor.RED);
       return null;
     }
+  }
+
+  static function describe(e:Dynamic):String
+  {
+    #if hscriptPos
+    if (Std.isOfType(e, Error))
+    {
+      final err:Error = cast e;
+      return 'line ${err.line}: ' + polymod.hscript._internal.Printer.errorToString(err, false);
+    }
+    #end
+    return Std.string(e);
   }
 
   public function call(funcName:String, args:Array<Dynamic>):Dynamic
@@ -264,7 +281,7 @@ class PsychHScript
     }
     catch (e:Dynamic)
     {
-      LuaScriptManager.showMessage('$name: $funcName: ${Std.string(e)}', FlxColor.RED);
+      LuaScriptManager.showMessage('$name: $funcName: ${describe(e)}', FlxColor.RED);
       return null;
     }
   }
