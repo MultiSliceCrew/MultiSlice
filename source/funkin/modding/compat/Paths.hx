@@ -3480,6 +3480,37 @@ class Paths
     'assets/zzzzzzzz.png' => 'assets/gameplay/stages/mainStage/zzzzzzzz.png',
   ];
 
+  static var lowerPaths:Null<Map<String, String>> = null;
+
+  /**
+   * Finds where a legacy asset path moved to, ignoring letter case.
+   * @param filePath The legacy path, starting with `assets/`.
+   * @return The current path, or `null` if the path is not a known legacy path.
+   */
+  public static function findMovedPath(filePath:String):Null<String>
+  {
+    final exact:Null<String> = PATHS.get(filePath);
+    if (exact != null) return exact;
+
+    if (lowerPaths == null)
+    {
+      final built:Map<String, String> = [];
+      for (key => value in PATHS)
+        built.set(key.toLowerCase(), value);
+      lowerPaths = built;
+    }
+
+    return lowerPaths.get(filePath.toLowerCase());
+  }
+
+  /**
+   * Whether the given folder name was an asset library in older versions of Funkin'.
+   */
+  public static function isLegacyLibrary(name:String):Bool
+  {
+    return LEGACY_ASSET_LIBRARIES.contains(name.toLowerCase()) || name.toLowerCase() == 'preload';
+  }
+
   /**
    * A list of asset libraries that were used in older versions of Funkin'.
    */

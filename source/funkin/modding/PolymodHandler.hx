@@ -1194,6 +1194,8 @@ class PolymodHandler
     SongEventRegistry.loadEventCache();
 
     funkin.Translations.reload();
+    funkin.util.Constants.COLOR_HEALTH_BAR_RED = 0xFFFF0000;
+    funkin.util.Constants.COLOR_HEALTH_BAR_GREEN = 0xFF66FF33;
 
     SongRegistry.instance.loadEntries();
     LevelRegistry.instance.loadEntries();

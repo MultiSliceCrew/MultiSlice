@@ -25,6 +25,7 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
 
   public function refreshArchives(force:Bool = false):Void
   {
+    legacyLayouts.clear();
     ArchiveMods.refresh(modRoot, force);
   }
 
@@ -56,7 +57,86 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
   public override function exists(path:String):Bool
   {
     if (realExists(path)) return true;
+    if (legacyTarget(path) != null || legacyFolder(path)) return true;
     return virtualMetadataDir(path) != null || virtualIconSource(path) != null;
+  }
+
+  final legacyLayouts:Map<String, funkin.modding.legacy.LegacyLayout> = [];
+
+  function splitModPath(path:String):Null<{dir:String, relative:String}>
+  {
+    final clean:String = cleanPath(path);
+    final root:String = cleanPath(modRoot) + '/';
+    if (!clean.startsWith(root)) return null;
+    final rest:String = clean.substr(root.length);
+    final slash:Int = rest.indexOf('/');
+    if (slash <= 0) return null;
+    final dir:String = rest.substr(0, slash);
+    if (dir == RootMod.DIR || dir.startsWith('.') || dir.startsWith('_')) return null;
+    return {dir: dir, relative: rest.substr(slash + 1)};
+  }
+
+  function legacyLayoutOf(dir:String):Null<funkin.modding.legacy.LegacyLayout>
+  {
+    var layout:Null<funkin.modding.legacy.LegacyLayout> = legacyLayouts.get(dir);
+    if (layout == null)
+    {
+      final base:String = cleanPath(modRoot) + '/' + dir;
+      final files:Array<String> = [];
+      if (realIsDirectory(base) && realExists(base + '/' + PolymodConfig.modMetadataFile)) listRealFiles(base, '', files);
+      layout = new funkin.modding.legacy.LegacyLayout(files);
+      legacyLayouts.set(dir, layout);
+    }
+    return layout.isLegacy ? layout : null;
+  }
+
+  function listRealFiles(base:String, relative:String, out:Array<String>):Void
+  {
+    final path:String = relative.length == 0 ? base : base + '/' + relative;
+    for (name in realReadDirectory(path))
+    {
+      final child:String = relative.length == 0 ? name : relative + '/' + name;
+      if (realIsDirectory(base + '/' + child)) listRealFiles(base, child, out);
+      else
+        out.push(child);
+    }
+  }
+
+  function legacyTarget(path:String):Null<String>
+  {
+    final parts = splitModPath(path);
+    if (parts == null) return null;
+    final layout = legacyLayoutOf(parts.dir);
+    if (layout == null) return null;
+    final source:Null<String> = layout.resolve(parts.relative);
+    return source == null ? null : cleanPath(modRoot) + '/' + parts.dir + '/' + source;
+  }
+
+  function legacyFolder(path:String):Bool
+  {
+    final parts = splitModPath(path);
+    if (parts == null) return false;
+    final layout = legacyLayoutOf(parts.dir);
+    return layout != null && layout.isFolder(parts.relative);
+  }
+
+  function legacyChildren(path:String):Array<String>
+  {
+    final clean:String = cleanPath(path);
+    final root:String = cleanPath(modRoot) + '/';
+    if (!clean.startsWith(root)) return [];
+    final rest:String = clean.substr(root.length);
+    final slash:Int = rest.indexOf('/');
+    final dir:String = slash < 0 ? rest : rest.substr(0, slash);
+    if (dir.length == 0 || dir == RootMod.DIR) return [];
+    final layout = legacyLayoutOf(dir);
+    if (layout == null) return [];
+    return layout.children(slash < 0 ? '' : rest.substr(slash + 1));
+  }
+
+  public function isLegacyMod(dir:String):Bool
+  {
+    return legacyLayoutOf(dir) != null;
   }
 
   function realExists(path:String):Bool
@@ -144,6 +224,12 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
 
   public override function isDirectory(path:String):Bool
   {
+    if (realIsDirectory(path)) return true;
+    return legacyFolder(path);
+  }
+
+  function realIsDirectory(path:String):Bool
+  {
     if (isRootModRoot(path)) return RootMod.hasContent(modRoot);
     path = mapRoot(path);
     if (path == BLOCKED) return false;
@@ -153,6 +239,19 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
   }
 
   public override function readDirectory(path:String):Array<String>
+  {
+    final result:Array<String> = realIsDirectory(path) ? realReadDirectory(path) : [];
+    final lower:Array<String> = [for (name in result) name.toLowerCase()];
+    for (name in legacyChildren(path))
+    {
+      if (lower.contains(name.toLowerCase())) continue;
+      result.push(name);
+      lower.push(name.toLowerCase());
+    }
+    return result;
+  }
+
+  function realReadDirectory(path:String):Array<String>
   {
     if (isRootModRoot(path)) return RootMod.entries(modRoot);
     path = mapRoot(path);
@@ -181,6 +280,7 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
   {
     final iconSource:Null<String> = virtualIconSource(path);
     if (iconSource != null) path = iconSource;
+    if (!realExists(path)) path = legacyTarget(path) ?? path;
     path = mapRoot(path);
     if (path == BLOCKED) return null;
     final target = ArchiveMods.resolve(path);
@@ -190,6 +290,7 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
 
   public override function onLoadMod(modId:String):Void
   {
+    legacyLayouts.remove(modMetadataLocations.get(modId) ?? modId);
     if (isArchiveMod(modId)) return;
     if (!hasRealMetadata(modId)) return;
     super.onLoadMod(modId);
@@ -227,6 +328,7 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
     #if sys
     final virtualDir:Null<String> = virtualMetadataDir(path);
     if (virtualDir != null) return normalizeMetadata(buildVirtualMetadata(virtualDir));
+    if (!realExists(path)) path = legacyTarget(path) ?? path;
     path = mapRoot(path);
     if (path == BLOCKED) return null;
     final target = ArchiveMods.resolve(path);
