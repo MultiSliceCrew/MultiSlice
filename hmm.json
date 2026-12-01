@@ -161,8 +161,8 @@
     {
       "name": "haxeui-core",
       "type": "git",
-      "ref": "945ec2ab0d4abaf2b3af5395a734a0ed6126daff",
-      "url": "https://github.com/FunkinCrew/haxeui-core"
+      "ref": "86d4d9a8579f3ecab1749a5de3c7d0cfce18be41",
+      "url": "https://github.com/MultiSliceCrew/haxeui-core"
     },
     {
       "name": "haxeui-flixel",
@@ -231,7 +231,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "960c6f1024e5f7a82d7009115a487dd57bd4e176",
+      "ref": "b9b54faceeffd2e9747ace0550961708ebdab1d6",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {

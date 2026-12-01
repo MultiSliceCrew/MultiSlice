@@ -72,6 +72,7 @@ class LoadingState extends MusicBeatSubState
   override public function create():Void
   {
     funkin.util.mobile.DeviceSupport.setLoading(true);
+    funkin.util.WindowProgress.start();
     previousPersistentUpdate = FlxG.state.persistentUpdate;
     previousPersistentDraw = FlxG.state.persistentDraw;
 
@@ -134,6 +135,7 @@ class LoadingState extends MusicBeatSubState
   override public function destroy():Void
   {
     funkin.util.mobile.DeviceSupport.setLoading(false);
+    funkin.util.WindowProgress.finish(false);
     if (!completionStarted && !transitionCancelled)
     {
       transitionCancelled = true;
@@ -334,6 +336,7 @@ class LoadingState extends MusicBeatSubState
     if (total <= 0) return;
     this.currentProgress = (loadingStagesDone / numberOfStages) + ((loaded / total) / numberOfStages);
     this.currentProgress = this.currentProgress.clamp(0.0, 1.0);
+    funkin.util.WindowProgress.set(this.currentProgress);
 
   }
 
@@ -381,6 +384,7 @@ class LoadingState extends MusicBeatSubState
       return;
     }
     completionStarted = true;
+    funkin.util.WindowProgress.finish(true);
 
     trace('[LOADING] Loading process complete, preparing state transition.');
 

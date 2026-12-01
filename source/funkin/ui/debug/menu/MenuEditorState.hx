@@ -25,6 +25,7 @@ import haxe.ui.containers.HBox;
 import haxe.ui.containers.ScrollView;
 import haxe.ui.containers.VBox;
 import haxe.ui.focus.FocusManager;
+import haxe.ui.util.UndoStack;
 
 class MenuEditorState extends UIState
 {
@@ -67,6 +68,12 @@ class MenuEditorState extends UIState
   var statusLabel:Label;
 
   var positionFields:Map<String, NumberStepper> = [];
+
+  var histories:Map<String, UndoStack> = [];
+
+  var snapshot:String = '';
+
+  var historyTimer:Float = 0;
 
   public function new(?initialMenu:String)
   {
@@ -161,6 +168,8 @@ class MenuEditorState extends UIState
     panel.addComponent(fileRow);
 
     final resetRow:HBox = EditorUI.row();
+    resetRow.addComponent(EditorUI.button('Undo', undo));
+    resetRow.addComponent(EditorUI.button('Redo', redo));
     resetRow.addComponent(EditorUI.button('Reload', reloadMenu));
     resetRow.addComponent(EditorUI.button('Defaults', resetMenu));
     panel.addComponent(resetRow);
@@ -169,7 +178,7 @@ class MenuEditorState extends UIState
     fields.percentWidth = 100;
     panel.addComponent(fields);
 
-    panel.addComponent(EditorUI.wrapLabel('Drag things in the preview to move them. Arrow keys nudge the selected one. Ctrl+S saves, Esc leaves.'));
+    panel.addComponent(EditorUI.wrapLabel('Drag things in the preview to move them. Arrow keys nudge the selected one. Ctrl+Z undoes, Ctrl+Y redoes, Ctrl+S saves, Esc leaves.'));
     statusLabel = EditorUI.wrapLabel('');
     statusLabel.customStyle.marginTop = 6;
     panel.addComponent(statusLabel);
@@ -177,6 +186,8 @@ class MenuEditorState extends UIState
 
   function switchMenu(id:String):Void
   {
+    final sameMenu:Bool = id == menuId && snapshot.length > 0;
+    if (!sameMenu && snapshot.length > 0) commitHistory();
     menuId = id;
     selectedItem = 0;
     dragging = null;
@@ -185,6 +196,9 @@ class MenuEditorState extends UIState
     syncing = false;
     rebuildFields();
     refreshPreview();
+    if (sameMenu) commitHistory();
+    else
+      snapshot = MenuData.serialize(data);
     setStatus('Editing ${MenuData.MENU_NAMES.get(id) ?? id}.');
   }
 
@@ -347,6 +361,49 @@ class MenuEditorState extends UIState
     fields.addComponent(EditorUI.title('Text'));
     textInput(data, 'tracksLabel', 'Tracks Label', 'TRACKS:');
     textInput(data, 'highScoreLabel', 'High Score Label', 'HIGH SCORE');
+  }
+
+  function history():UndoStack
+  {
+    var stack:Null<UndoStack> = histories.get(menuId);
+    if (stack == null)
+    {
+      stack = new UndoStack(200);
+      histories.set(menuId, stack);
+    }
+    return stack;
+  }
+
+  function commitHistory():Void
+  {
+    final current:String = MenuData.serialize(data);
+    if (current == snapshot) return;
+    final before:String = snapshot;
+    final id:String = menuId;
+    snapshot = current;
+    history().record('Edit', () -> restore(id, before), () -> restore(id, current));
+  }
+
+  function restore(id:String, json:String):Void
+  {
+    if (id != menuId) return;
+    datas.set(id, Json.parse(json));
+    snapshot = json;
+    dragging = null;
+    rebuildFields();
+    refreshPreview();
+  }
+
+  function undo():Void
+  {
+    commitHistory();
+    setStatus(history().undo() ? 'Undone.' : 'Nothing to undo.');
+  }
+
+  function redo():Void
+  {
+    commitHistory();
+    setStatus(history().redo() ? 'Redone.' : 'Nothing to redo.');
   }
 
   function moveItem(items:Array<Dynamic>, index:Int, step:Int):Void
@@ -766,6 +823,13 @@ class MenuEditorState extends UIState
 
     handleDrag();
 
+    historyTimer -= elapsed;
+    if (historyTimer <= 0 && !FlxG.mouse.pressed)
+    {
+      historyTimer = 0.4;
+      commitHistory();
+    }
+
     if (FocusManager.instance.focus != null) return;
     final step:Float = FlxG.keys.pressed.SHIFT ? 10 : 1;
     if (FlxG.keys.justPressed.LEFT) nudge(-step, 0);
@@ -773,6 +837,8 @@ class MenuEditorState extends UIState
     if (FlxG.keys.justPressed.UP) nudge(0, -step);
     if (FlxG.keys.justPressed.DOWN) nudge(0, step);
     if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S) saveFile();
+    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.Z && !FlxG.keys.pressed.SHIFT) undo();
+    if (FlxG.keys.pressed.CONTROL && (FlxG.keys.justPressed.Y || (FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.Z))) redo();
     if (FlxG.keys.justPressed.ESCAPE) exitEditor();
   }
 
@@ -802,9 +868,10 @@ class MenuEditorState extends UIState
         return;
       }
       final name:String = haxe.io.Path.withoutExtension(file.name);
-      if (MenuData.MENUS.contains(name)) menuId = name;
-      datas.set(menuId, MenuData.merge(MenuData.defaults(menuId), parsed));
-      switchMenu(menuId);
+      final target:String = MenuData.MENUS.contains(name) ? name : menuId;
+      if (target != menuId) switchMenu(target);
+      datas.set(target, MenuData.merge(MenuData.defaults(target), parsed));
+      switchMenu(target);
       setStatus('Opened ${file.name}.');
     });
   }
