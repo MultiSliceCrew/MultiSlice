@@ -110,7 +110,7 @@
     {
       "name": "haxe-gifsupport",
       "type": "git",
-      "ref": "74eddd01780ebb0516aaf9a4fe6525731c54f00c",
+      "ref": "7976d3cabd20c87c832f374921355e3117b0acc7",
       "url": "https://github.com/MultiSliceCrew/haxe-gifsupport"
     },
     {
@@ -167,7 +167,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "f2c97c20de9653838df99125436b56f171aaad38",
+      "ref": "109fb23be0c52526cdb2ee458675f21afc652f51",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {
