@@ -2081,7 +2081,7 @@ class FreeplayState extends MusicBeatSubState
 
     handleDirectionalInput(elapsed);
 
-    final wheelAmount:Int = Math.round(FlxMath.bound(FlxG.mouse.deltaWheel.y, -1, 1));
+    final wheelAmount:Int = funkin.util.MouseUtil.wheelSteps();
 
     if (wheelAmount != 0)
     {
@@ -2799,7 +2799,11 @@ class FreeplayState extends MusicBeatSubState
           x: currentCapsule.x + movement
         }, 0.1, {
           ease: FlxEase.expoIn,
-          startDelay: 0.1
+          startDelay: 0.1,
+          onComplete: function(_)
+          {
+            if (uiStateMachine.is(Interacting)) uiStateMachine.transition(Idle);
+          }
         });
       }
     }

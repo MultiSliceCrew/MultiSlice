@@ -13,6 +13,10 @@ class MouseUtil
 {
   static var prevMousePosition:FlxPoint = new FlxPoint();
   static var middleMouseDragCursorActive:Bool = false;
+  static var wheelRemainder:Float = 0;
+  static var lastWheelTick:Float = 0;
+
+  static final WHEEL_RESET_MS:Int = 250;
 
   /**
    * Used to be for general camera middle click dragging, now generalized for any click and drag type shit!
@@ -86,5 +90,34 @@ class MouseUtil
     if (customWheel == 0) customWheel = FlxG.mouse.deltaWheel.y;
     if (customWheel != 0) customWheel *= (intensityMult * FlxG.camera.zoom);
     return customWheel;
+  }
+
+  public static function wheelSteps():Int
+  {
+    var delta:Float = FlxG.mouse.deltaWheel.y;
+    var now:Float = FlxG.game.ticks;
+
+    if (delta == 0 || !Math.isFinite(delta))
+    {
+      if (now - lastWheelTick > WHEEL_RESET_MS) wheelRemainder = 0;
+      return 0;
+    }
+
+    lastWheelTick = now;
+
+    if (Math.abs(delta) >= 1)
+    {
+      wheelRemainder = 0;
+      return delta > 0 ? 1 : -1;
+    }
+
+    if ((wheelRemainder > 0 && delta < 0) || (wheelRemainder < 0 && delta > 0)) wheelRemainder = 0;
+    wheelRemainder += delta;
+
+    if (Math.abs(wheelRemainder) < 1) return 0;
+
+    var step:Int = wheelRemainder > 0 ? 1 : -1;
+    wheelRemainder -= step;
+    return step;
   }
 }

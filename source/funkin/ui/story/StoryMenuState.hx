@@ -439,7 +439,7 @@ class StoryMenuState extends MusicBeatState
           changeDifficulty(0);
         }
 
-        var wheelAmount:Int = Math.round(FlxMath.bound(FlxG.mouse.deltaWheel.y, -1, 1));
+        var wheelAmount:Int = funkin.util.MouseUtil.wheelSteps();
 
         if (wheelAmount != 0)
         {
