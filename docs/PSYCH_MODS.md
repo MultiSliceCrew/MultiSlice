@@ -58,3 +58,5 @@ Callbacks use the Psych Engine arguments, for example `goodNoteHit(id, direction
 Psych Engine variables (`curBpm`, `scrollSpeed`, `songLength`, `difficultyName`, `score`, `misses`, `hits`, `rating`, `ratingName`, `ratingFC`, `defaultBoyfriendX`, `defaultPlayerStrumX0`, ...) and property names (`defaultCamZoom`, `songMisses`, `camOther`, `scoreTxt`, `boyfriendGroup`, `playerStrums`, `notes`, `unspawnNotes`, ...) are mapped to MultiSlice.
 
 `runHaxeCode` and HScript files from Psych Engine are not supported.
+
+Add `"isGlobal": true` to `pack.json` to run the mod's `scripts/` folder in every song. Without it, those scripts only run in the mod's own songs. See [GLOBAL_MODS.md](GLOBAL_MODS.md).

@@ -181,6 +181,7 @@ class PolymodHandler
 
     // The scripts that were stopped by an error are gone now, so let the new ones run.
     funkin.modding.ScriptGuard.clear();
+    ModScope.clearCache();
     MultiSlice.resetScriptState();
 
     try
@@ -1176,6 +1177,7 @@ class PolymodHandler
    */
   public static function forceReloadAssets():Void
   {
+    ModScope.clearCache();
     // Forcibly clear scripts so that scripts can be edited.
     ModuleHandler.clearModuleCache();
     Polymod.clearScripts();

@@ -135,6 +135,19 @@ class RegistryData
     return result;
   }
 
+  public static function findEntryPath(id:String, suffix:String, dataFilePath:String, nestedEntries:Bool = true):Null<String>
+  {
+    final candidates:Array<String> = [nestedEntries ? '$dataFilePath$id/$id$suffix' : '$dataFilePath$id$suffix'];
+    for (path in REGISTRY_COMPAT_PATHS.get(dataFilePath) ?? [])
+      candidates.push(path.nestedEntries ? '${path.path}${id}/${id}${suffix}' : '${path.path}${id}${suffix}');
+    for (candidate in candidates)
+    {
+      final assetPath:String = funkin.assets.Paths.json(candidate, VALIDATE).toString();
+      if (funkin.assets.Assets.exists(assetPath)) return assetPath;
+    }
+    return null;
+  }
+
   /**
    * Load the JSON data for a given registry entry ID.
    *

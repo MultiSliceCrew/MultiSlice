@@ -132,7 +132,7 @@ class LuaScriptManager
       for (name in usedEventNames()) addUnique(paths, 'assets/custom_events/$name$extension');
       for (name in usedNoteTypes()) addUnique(paths, 'assets/custom_notetypes/$name$extension');
     }
-    for (path in paths) load(path);
+    for (path in funkin.modding.ModScope.filterGlobalScripts(paths, songId)) load(path);
 
     final hxPaths:Array<String> = listScriptPaths(folders, HSCRIPT_EXTENSIONS);
     for (extension in HSCRIPT_EXTENSIONS)
@@ -141,7 +141,7 @@ class LuaScriptManager
       for (name in usedEventNames()) addUnique(hxPaths, 'assets/custom_events/$name$extension');
       for (name in usedNoteTypes()) addUnique(hxPaths, 'assets/custom_notetypes/$name$extension');
     }
-    for (path in hxPaths) loadHScript(path);
+    for (path in funkin.modding.ModScope.filterGlobalScripts(hxPaths, songId)) loadHScript(path);
   }
 
   public function loadHScript(path:String):Null<PsychHScript>

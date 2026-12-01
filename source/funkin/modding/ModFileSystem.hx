@@ -203,6 +203,7 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
       if (packName != null && Std.string(packName).trim().length > 0) title = Std.string(packName).trim();
       if (packDescription != null) description = Std.string(packDescription);
     }
+    final global:Bool = pack != null && Reflect.field(pack, 'isGlobal') == true;
     return Json.stringify({
       title: title,
       description: description,
@@ -210,7 +211,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
       mod_version: '1.0.0',
       license: '',
       homepage: '',
-      contributors: []
+      contributors: [],
+      isGlobal: global
     });
   }
 

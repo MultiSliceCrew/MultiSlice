@@ -414,7 +414,8 @@ class PsychModConverter
       mod_version: '1.0.0',
       license: '',
       homepage: '',
-      contributors: []
+      contributors: [],
+      isGlobal: pack != null && Reflect.field(pack, 'isGlobal') == true
     }, null, '  ');
   }
 
