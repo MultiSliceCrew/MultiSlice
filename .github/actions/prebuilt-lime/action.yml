@@ -1,0 +1,42 @@
+name: Prebuilt Lime
+description: Uses the Lime binaries that MultiSliceCrew/lime builds for its native code, so the job does not have to rebuild Lime.
+
+inputs:
+  ndll:
+    description: Space separated ndll folders the job needs, for example "Linux64 Android".
+    required: true
+
+outputs:
+  ready:
+    description: Whether prebuilt binaries for the current Lime native code are in place.
+    value: ${{ steps.check.outputs.ready }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find prebuilt Lime binaries
+      id: check
+      shell: bash
+      run: |
+        lime=.haxelib/lime/git
+        ready=false
+        if [ -e "$lime/.git" ] || [ -f "$lime/.git" ]; then
+          tree=$(git -C "$lime" rev-parse HEAD:project 2>/dev/null || true)
+          complete() {
+            [ -n "$tree" ] || return 1
+            [ "$(cat "$lime/ndll/.project-tree" 2>/dev/null)" = "$tree" ] || return 1
+            for dir in ${{ inputs.ndll }}; do
+              [ -n "$(ls -A "$lime/ndll/$dir" 2>/dev/null | grep -v '^\.gitignore$')" ] || return 1
+            done
+          }
+          if complete; then
+            ready=true
+          elif [ -n "$tree" ] && git -C "$lime" fetch -q --depth 1 origin master 2>/dev/null; then
+            if [ "$(git -C "$lime" show FETCH_HEAD:ndll/.project-tree 2>/dev/null)" = "$tree" ]; then
+              git -C "$lime" checkout FETCH_HEAD -- ndll
+              complete && ready=true
+            fi
+          fi
+        fi
+        echo "Prebuilt Lime binaries: $ready"
+        echo "ready=$ready" >> "$GITHUB_OUTPUT"

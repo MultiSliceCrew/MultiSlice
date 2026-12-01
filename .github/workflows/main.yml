@@ -59,7 +59,14 @@ jobs:
         with:
           platform: windows
 
+      - name: Use prebuilt Lime
+        id: prebuilt-lime
+        uses: ./.github/actions/prebuilt-lime
+        with:
+          ndll: Windows64
+
       - name: Restore Lime ndll cache
+        if: steps.prebuilt-lime.outputs.ready != 'true'
         id: cache-lime
         uses: actions/cache@v4
         with:
@@ -67,7 +74,7 @@ jobs:
           key: lime-ndll-v2-windows-${{ steps.setup.outputs.lime-ref }}
 
       - name: Setup sccache for Windows
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           variant: sccache
@@ -75,7 +82,7 @@ jobs:
           max-size: 1G
 
       - name: Rebuild Lime for Windows
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
           HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild windows -64 -release -nocffi
@@ -152,7 +159,14 @@ jobs:
         with:
           platform: linux
 
+      - name: Use prebuilt Lime
+        id: prebuilt-lime
+        uses: ./.github/actions/prebuilt-lime
+        with:
+          ndll: Linux64
+
       - name: Restore Lime ndll cache
+        if: steps.prebuilt-lime.outputs.ready != 'true'
         id: cache-lime
         uses: actions/cache@v4
         with:
@@ -160,7 +174,7 @@ jobs:
           key: lime-ndll-v2-linux-${{ steps.setup.outputs.lime-ref }}
 
       - name: Setup sccache for Linux
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           variant: sccache
@@ -168,7 +182,7 @@ jobs:
           max-size: 1G
 
       - name: Rebuild Lime for Linux
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
           HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild linux -64 -release -nocffi
@@ -256,7 +270,14 @@ jobs:
         with:
           platform: android
 
+      - name: Use prebuilt Lime
+        id: prebuilt-lime
+        uses: ./.github/actions/prebuilt-lime
+        with:
+          ndll: Linux64 Android
+
       - name: Restore Lime ndll cache
+        if: steps.prebuilt-lime.outputs.ready != 'true'
         id: cache-lime
         uses: actions/cache@v4
         with:
@@ -267,14 +288,14 @@ jobs:
           key: lime-ndll-v2-android-${{ steps.setup.outputs.lime-ref }}-${{ env.NDK_VERSION }}
 
       - name: Install native dependencies
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
           sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
       - name: Setup sccache for Linux
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           variant: sccache
@@ -282,7 +303,7 @@ jobs:
           max-size: 1G
 
       - name: Rebuild Lime for Linux
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
           HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild linux -64 -release -nocffi
@@ -295,7 +316,7 @@ jobs:
           haxelib run lime config ANDROID_SETUP true
 
       - name: Rebuild Lime for Android
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
           HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild android -release -nocffi -arm64
@@ -427,7 +448,14 @@ jobs:
         with:
           platform: macos
 
+      - name: Use prebuilt Lime
+        id: prebuilt-lime
+        uses: ./.github/actions/prebuilt-lime
+        with:
+          ndll: MacArm64
+
       - name: Restore Lime ndll cache
+        if: steps.prebuilt-lime.outputs.ready != 'true'
         id: cache-lime
         uses: actions/cache@v4
         with:
@@ -436,18 +464,8 @@ jobs:
             .haxelib/lime/git/ndll/MacArm64
           key: lime-ndll-v2-macos-${{ steps.setup.outputs.lime-ref }}
 
-      - name: Setup sccache for macOS
-        if: steps.cache-lime.outputs.cache-hit != 'true'
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          variant: sccache
-          key: lime-mac
-          max-size: 1G
-
       - name: Rebuild Lime for macOS
-        if: steps.cache-lime.outputs.cache-hit != 'true'
-        env:
-          HXCPP_COMPILER_LAUNCHER: sccache
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: haxelib run lime rebuild mac -release -nocffi
 
       - name: Optimize Assets
@@ -530,7 +548,14 @@ jobs:
         with:
           platform: ios
 
+      - name: Use prebuilt Lime
+        id: prebuilt-lime
+        uses: ./.github/actions/prebuilt-lime
+        with:
+          ndll: MacArm64 iPhone
+
       - name: Restore Lime ndll cache
+        if: steps.prebuilt-lime.outputs.ready != 'true'
         id: cache-lime
         uses: actions/cache@v4
         with:
@@ -541,11 +566,11 @@ jobs:
           key: lime-ndll-v2-ios-${{ steps.setup.outputs.lime-ref }}
 
       - name: Rebuild Lime for macOS tools
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: haxelib run lime rebuild mac -release -nocffi
 
       - name: Rebuild Lime for iOS
-        if: steps.cache-lime.outputs.cache-hit != 'true'
+        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: haxelib run lime rebuild ios -release -nocffi
 
       - name: Read assets commit

@@ -167,7 +167,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "109fb23be0c52526cdb2ee458675f21afc652f51",
+      "ref": "350d931801fb5d224847ca7a9ffe21fc2d99d495",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {
@@ -225,7 +225,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "a8f58eb3e0171d4a34983c6742f784489a84c028",
+      "ref": "91148091477f4433cb2585c3436d91c3214731f1",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {
