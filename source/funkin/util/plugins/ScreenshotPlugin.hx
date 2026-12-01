@@ -105,8 +105,13 @@ class ScreenshotPlugin extends FlxBasic
 
   var androidPending:Bool = false;
 
+  var androidPendingSince:Float = 0;
+
+  static final ANDROID_CAPTURE_TIMEOUT:Float = 5;
+
   function get_capturing():Bool
   {
+    if (androidPending && haxe.Timer.stamp() - androidPendingSince > ANDROID_CAPTURE_TIMEOUT) androidPending = false;
     return screenshotTakenFrame > 0 || androidPending || touchRequested;
   }
 
@@ -345,6 +350,7 @@ class ScreenshotPlugin extends FlxBasic
     final share:Bool = touchShare;
     touchShare = false;
     androidPending = true;
+    androidPendingSince = haxe.Timer.stamp();
 
     androidmanager.view.Screenshot.readGamePixels(function(image:Null<lime.graphics.Image>):Void
     {

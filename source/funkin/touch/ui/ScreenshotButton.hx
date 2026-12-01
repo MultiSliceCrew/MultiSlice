@@ -52,14 +52,32 @@ class ScreenshotButton extends Sprite
     button.addEventListener(MouseEvent.MOUSE_UP, block);
     button.addEventListener(MouseEvent.CLICK, block);
     addEventListener(Event.ADDED_TO_STAGE, onAdded);
+    addEventListener(Event.ENTER_FRAME, onFrame);
   }
+
+  var listening:Bool = false;
 
   function onAdded(_:Event):Void
   {
-    removeEventListener(Event.ADDED_TO_STAGE, onAdded);
+    if (listening) return;
+    listening = true;
     stage.addEventListener(TouchEvent.TOUCH_END, onRelease, false, 20001);
     stage.addEventListener(TouchEvent.TOUCH_MOVE, onMove, false, 20001);
-    addEventListener(Event.ENTER_FRAME, onFrame);
+    stage.addEventListener(Event.DEACTIVATE, onDeactivate);
+  }
+
+  function onDeactivate(_:Event):Void
+  {
+    resetPress();
+  }
+
+  function resetPress():Void
+  {
+    pressId = -2;
+    held = false;
+    button.alpha = idleAlpha;
+    button.scaleX = button.scaleY = 1;
+    layout(true);
   }
 
   function block(event:MouseEvent):Void
@@ -90,12 +108,10 @@ class ScreenshotButton extends Sprite
     if (event.touchPointID != pressId) return;
     event.stopImmediatePropagation();
 
-    pressId = -2;
-    button.alpha = idleAlpha;
-    button.scaleX = button.scaleY = 1;
-    layout(true);
+    final wasHeld:Bool = held;
+    resetPress();
 
-    if (!held && button.hitTestPoint(event.stageX, event.stageY)) ScreenshotPlugin.instance.requestCapture(false);
+    if (!wasHeld && button.hitTestPoint(event.stageX, event.stageY)) ScreenshotPlugin.instance.requestCapture(false);
   }
 
   function onFrame(_:Event):Void
@@ -104,6 +120,12 @@ class ScreenshotButton extends Sprite
     visible = enabled && !ScreenshotPlugin.instance.capturing;
     if (!enabled) return;
 
+    if (parent == null && FlxG.stage != null) FlxG.stage.addChild(this);
+    if (icon != null && !iconUsable(icon))
+    {
+      button.removeChild(icon);
+      icon = null;
+    }
     if (icon == null) loadIcon();
     if (parent != null && parent.getChildIndex(this) != parent.numChildren - 1) parent.setChildIndex(this, parent.numChildren - 1);
     layout(false);
@@ -116,11 +138,18 @@ class ScreenshotButton extends Sprite
     }
   }
 
+  static function iconUsable(bitmap:Bitmap):Bool
+  {
+    final data:Null<BitmapData> = bitmap.bitmapData;
+    return data != null && data.width > 0 && data.height > 0 && @:privateAccess data.__isValid;
+  }
+
   function loadIcon():Void
   {
     try
     {
-      final data:Null<BitmapData> = openfl.utils.Assets.getBitmapData(ICON);
+      if (!openfl.utils.Assets.exists(ICON)) return;
+      final data:Null<BitmapData> = BitmapData.fromBytes(openfl.utils.Assets.getBytes(ICON));
       if (data == null) return;
       final bitmap:Bitmap = new Bitmap(data, AUTO, true);
       icon = bitmap;
