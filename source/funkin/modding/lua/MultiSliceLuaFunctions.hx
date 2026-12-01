@@ -8,6 +8,7 @@ import flixel.FlxSprite;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import funkin.play.PlayState;
+import funkin.modding.lua.LuaScript.LuaCallback;
 
 @:access(funkin.modding.lua.LuaFunctions)
 class MultiSliceLuaFunctions
@@ -23,6 +24,7 @@ class MultiSliceLuaFunctions
     registerDevice(script);
     registerEffects(script, manager, game);
     registerGame(script, manager, game);
+    registerCallbacks(script, manager);
   }
 
   static function registerLanguage(script:LuaScript):Void
@@ -344,6 +346,119 @@ class MultiSliceLuaFunctions
     script.addCallback('isStoryMode', args -> funkin.play.PlayStatePlaylist.isStoryMode);
     script.addCallback('getCurrentDifficulty', args -> game.currentDifficulty);
     script.addCallback('getCurrentVariation', args -> game.currentVariation);
+  }
+
+  static var nextHandle:Int = 1;
+
+  static final timers:Map<Int, flixel.util.FlxTimer> = [];
+
+  static final objectTweens:Map<Int, FlxTween> = [];
+
+  static function callbackArg(value:Dynamic):Null<LuaCallback>
+  {
+    return Std.isOfType(value, LuaCallback) ? (cast value : LuaCallback) : null;
+  }
+
+  static function startTimer(script:LuaScript, seconds:Float, loops:Int, callback:LuaCallback, label:String):Int
+  {
+    callback.retain();
+    final handle:Int = nextHandle++;
+    final timer:flixel.util.FlxTimer = new flixel.util.FlxTimer();
+    timers.set(handle, timer);
+    script.trackTimer(timer);
+    timer.start(Math.max(0, seconds), function(t:flixel.util.FlxTimer)
+    {
+      if (!callback.alive)
+      {
+        t.cancel();
+        timers.remove(handle);
+        return;
+      }
+      callback.call([t.elapsedLoops], label);
+      if (t.finished)
+      {
+        timers.remove(handle);
+        script.untrackTimer(t);
+        callback.release();
+      }
+    }, loops);
+    return handle;
+  }
+
+  static function registerCallbacks(script:LuaScript, manager:LuaScriptManager):Void
+  {
+    script.addCallback('setTimeout', function(args:Array<Dynamic>):Dynamic
+    {
+      final callback:Null<LuaCallback> = callbackArg(args[1]);
+      if (callback == null) return null;
+      return startTimer(script, LuaFunctions.toFloat(args[0], 0), 1, callback, 'setTimeout');
+    });
+    script.addCallback('setInterval', function(args:Array<Dynamic>):Dynamic
+    {
+      final callback:Null<LuaCallback> = callbackArg(args[1]);
+      if (callback == null) return null;
+      return startTimer(script, Math.max(0.001, LuaFunctions.toFloat(args[0], 1)), Std.int(LuaFunctions.toFloat(args[2], 0)), callback, 'setInterval');
+    });
+    script.addCallback('callLater', function(args:Array<Dynamic>):Dynamic
+    {
+      final callback:Null<LuaCallback> = callbackArg(args[0]);
+      if (callback == null) return null;
+      return startTimer(script, 0, 1, callback, 'callLater');
+    });
+    script.addCallback('clearTimer', function(args:Array<Dynamic>):Dynamic
+    {
+      final handle:Int = Std.int(LuaFunctions.toFloat(args[0], -1));
+      final timer:Null<flixel.util.FlxTimer> = timers.get(handle);
+      if (timer == null) return false;
+      timer.cancel();
+      timers.remove(handle);
+      script.untrackTimer(timer);
+      return true;
+    });
+    script.addCallback('on', function(args:Array<Dynamic>):Dynamic
+    {
+      final callback:Null<LuaCallback> = callbackArg(args[1]);
+      if (callback == null || args[0] == null) return false;
+      script.on(Std.string(args[0]), callback);
+      return true;
+    });
+    script.addCallback('off', function(args:Array<Dynamic>):Dynamic
+    {
+      if (args[0] == null) return 0;
+      return script.off(Std.string(args[0]), callbackArg(args[1]));
+    });
+    script.addCallback('tweenObject', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Dynamic = Std.isOfType(args[0], String) ? LuaFunctions.getPath(manager, Std.string(args[0])) : null;
+      final values:Dynamic = args[1];
+      if (target == null || values == null || !Reflect.isObject(values)) return null;
+      final onComplete:Null<LuaCallback> = callbackArg(args[4]);
+      if (onComplete != null) onComplete.retain();
+      final handle:Int = nextHandle++;
+      final tween:FlxTween = FlxTween.tween(target, values, LuaFunctions.toFloat(args[2], 1), {
+        ease: LuaFunctions.getEase(args[3]),
+        onComplete: _ ->
+        {
+          objectTweens.remove(handle);
+          if (onComplete != null)
+          {
+            onComplete.call([], 'tweenObject');
+            onComplete.release();
+          }
+        }
+      });
+      objectTweens.set(handle, tween);
+      return handle;
+    });
+    script.addCallback('cancelTweenObject', function(args:Array<Dynamic>):Dynamic
+    {
+      final handle:Int = Std.int(LuaFunctions.toFloat(args[0], -1));
+      final tween:Null<FlxTween> = objectTweens.get(handle);
+      if (tween == null) return false;
+      tween.cancel();
+      objectTweens.remove(handle);
+      return true;
+    });
   }
 }
 #end

@@ -68,6 +68,53 @@ Tweens with a tag call `onTweenCompleted(tag)` when they finish, like the Psych 
 
 `getAccuracy()` (from 0 to 1), `getSongProgress()` (from 0 to 1), `isBotPlay()`, `isPracticeMode()`, `isStoryMode()`, `getCurrentDifficulty()` and `getCurrentVariation()`.
 
+## Functions as values
+
+Lua functions can be passed straight to these functions, no tags needed:
+
+```lua
+local id = setTimeout(1.5, function() playSound('confirmMenu') end)
+setInterval(0.5, function(loop) debugPrint('tick ' .. loop) end, 4)
+callLater(function() setProperty('boyfriend.alpha', 1) end)
+clearTimer(id)
+
+tweenObject('dad', {x = 200, alpha = 0.5}, 1, 'quadOut', function()
+  debugPrint('dad arrived')
+end)
+
+on('onBeatHit', function()
+  objectPop('iconP1', 0.2, 0.15)
+end)
+```
+
+| Function | What it does |
+| --- | --- |
+| `setTimeout(seconds, fn)` | Calls `fn` once after the time, returns an id |
+| `setInterval(seconds, fn, loops)` | Calls `fn(loop)` every interval, `loops` 0 means forever, returns an id |
+| `callLater(fn)` | Calls `fn` on the next frame |
+| `clearTimer(id)` | Stops a timer made by the functions above |
+| `tweenObject(object, values, duration, ease, fn)` | Tweens any fields of an object, like `x`, `alpha` or `angle`, and calls `fn` at the end; returns an id |
+| `cancelTweenObject(id)` | Stops a tween made by `tweenObject` |
+| `on(callback, fn)` | Runs `fn` every time the game calls that callback (`onBeatHit`, `onUpdate`, `goodNoteHit`...), with the same arguments, next to a normal `function onBeatHit()` |
+| `off(callback, fn)` | Removes one listener, or all of them for that callback when `fn` is missing |
+
+A listener that returns `Function_Stop` stops the event, like the normal callback. Timers and listeners stop when the script closes.
+
+## Modules
+
+`require` loads Lua files from mods, so a script can be split into several files:
+
+```lua
+local utils = require('utils')
+local colors = require('libs.colors')
+```
+
+`require('libs.colors')` looks for `libs/colors.lua` (or `libs/colors/init.lua`) next to the script, then in `scripts/`, the mod root and `data/scripts/`.
+
+## Errors
+
+Script errors show the file, the line and the functions that led to it.
+
 ## Callbacks
 
 | Callback | When |

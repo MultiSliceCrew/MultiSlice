@@ -19,6 +19,21 @@ class LuaScript
 
   public static var onError:Null<(LuaScript, String) -> Void> = null;
 
+  public static inline final REGISTRY_KEY:String = '__ms_script_id';
+
+  public static var tracebackLines:Int = 4;
+
+  public static var moduleReader:Null<(LuaScript, String) -> Null<String>> = null;
+
+  final listeners:Map<String, Array<LuaCallback>> = [];
+
+  final ownedTimers:Array<flixel.util.FlxTimer> = [];
+
+  public static function byId(id:Int):Null<LuaScript>
+  {
+    return instances.get(id);
+  }
+
   public final id:Int;
 
   public final path:String;
@@ -83,8 +98,11 @@ class LuaScript
     }
 
     state = LuaL.newstate();
+    Lua.pushnumber(state, id);
+    Lua.setfield(state, Lua.REGISTRYINDEX, REGISTRY_KEY);
     LuaL.openlibs(state);
     if (sandboxed && LuaL.dostring(state, SANDBOX) != Lua.OK) popString();
+    installModuleLoader();
 
     set('FUNCTION_CONTINUE', FUNCTION_CONTINUE);
     set('FUNCTION_STOP', FUNCTION_STOP);
@@ -108,11 +126,142 @@ class LuaScript
       close();
       return;
     }
-    if (Lua.pcall(state, 0, 0, 0) != Lua.OK)
+    if (LuaNative.protectedCall(pointer(), 0, 0) != Lua.OK)
     {
-      reportError('Error while running: ' + popString(), true);
+      reportError('Error while running: ' + popError(), true);
       close();
     }
+  }
+
+  function installModuleLoader():Void
+  {
+    addCallback('__ms_read_module', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = args[0] == null ? '' : Std.string(args[0]);
+      return name.length == 0 ? null : readModule(name);
+    });
+    LuaL.dostring(state, 'local read = __ms_read_module; __ms_read_module = nil; '
+      + 'local list = package.loaders or package.searchers; '
+      + 'if list then table.insert(list, 2, function(name) '
+      + 'local code, chunk = read(name); if not code then return "\\n\\tno mod file for \'" .. name .. "\'" end; '
+      + 'local fn, err = loadstring(code, "@" .. chunk); if not fn then error(err, 2) end; return fn end) end');
+  }
+
+  function readModule(name:String):Dynamic
+  {
+    if (moduleReader != null)
+    {
+      final custom:Null<String> = moduleReader(this, name);
+      if (custom != null) return new LuaMulti([custom, name]);
+    }
+    final relative:String = name.replace('.', '/');
+    final folder:String = haxe.io.Path.directory(path);
+    final bases:Array<String> = [folder.length > 0 ? '$folder/$relative' : relative, 'assets/scripts/$relative', 'assets/$relative', 'assets/data/scripts/$relative'];
+    for (base in bases)
+    {
+      for (extension in ['.lua', '/init.lua'])
+      {
+        final candidate:String = base + extension;
+        if (!openfl.utils.Assets.exists(candidate)) continue;
+        try
+        {
+          return new LuaMulti([openfl.utils.Assets.getText(candidate), candidate]);
+        }
+        catch (e:Dynamic) {}
+      }
+    }
+    return null;
+  }
+
+  public function on(name:String, callback:LuaCallback):Void
+  {
+    if (callback == null || closed) return;
+    callback.retain();
+    var list:Null<Array<LuaCallback>> = listeners.get(name);
+    if (list == null)
+    {
+      list = [];
+      listeners.set(name, list);
+    }
+    list.push(callback);
+  }
+
+  public function off(name:String, ?callback:LuaCallback):Int
+  {
+    final list:Null<Array<LuaCallback>> = listeners.get(name);
+    if (list == null) return 0;
+    var removed:Int = 0;
+    var i:Int = list.length;
+    while (i-- > 0)
+    {
+      if (callback != null && !list[i].sameAs(callback)) continue;
+      list[i].release();
+      list.splice(i, 1);
+      removed++;
+    }
+    if (list.length == 0) listeners.remove(name);
+    if (callback != null) callback.release();
+    return removed;
+  }
+
+  public function trackTimer(timer:flixel.util.FlxTimer):Void
+  {
+    ownedTimers.push(timer);
+  }
+
+  public function untrackTimer(timer:flixel.util.FlxTimer):Void
+  {
+    ownedTimers.remove(timer);
+  }
+
+  function callListeners(functionName:String, args:Array<Dynamic>, result:Dynamic):Dynamic
+  {
+    final list:Null<Array<LuaCallback>> = listeners.get(functionName);
+    if (list == null) return result;
+    for (listener in list.copy())
+    {
+      if (closed) break;
+      final value:Dynamic = listener.call(args);
+      if (value == FUNCTION_STOP || value == false) result = FUNCTION_STOP;
+      else if (value != null && result == FUNCTION_CONTINUE) result = value;
+    }
+    return result;
+  }
+
+  public function callRef(ref:Int, args:Array<Dynamic>, label:String):Dynamic
+  {
+    if (state == null || closed) return null;
+    final base:Int = Lua.gettop(state);
+    Lua.rawgeti(state, Lua.REGISTRYINDEX, ref);
+    if (Lua.type(state, -1) != Lua.TFUNCTION)
+    {
+      Lua.settop(state, base);
+      return null;
+    }
+    for (arg in args) LuaNative.pushValue(pointer(), arg, 0);
+    if (LuaNative.protectedCall(pointer(), args.length, 1) != Lua.OK)
+    {
+      reportError('$label: ' + popError());
+      return null;
+    }
+    if (state == null) return null;
+    final result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
+    Lua.settop(state, base);
+    if (Std.isOfType(result, LuaCallback)) (cast result : LuaCallback).release();
+    return Std.isOfType(result, LuaCallback) ? null : result;
+  }
+
+  public function releaseRef(ref:Int):Void
+  {
+    if (state != null && !closed) LuaL.unref(state, Lua.REGISTRYINDEX, ref);
+  }
+
+  function popError():String
+  {
+    final text:String = popString();
+    final lines:Array<String> = text.split('\n');
+    if (tracebackLines < 0 || lines.length <= tracebackLines + 2) return text;
+    return lines.slice(0, tracebackLines + 2).join('\n');
   }
 
   function startPython(source:String, ?setup:LuaScript->Void):Void
@@ -235,6 +384,7 @@ class LuaScript
     if (python != null) return !closed && python.exists(functionName);
     #end
     if (state == null) return false;
+    if (listeners.exists(functionName)) return true;
     Lua.getglobal(state, functionName);
     final result:Bool = Lua.type(state, -1) == Lua.TFUNCTION;
     Lua.pop(state, 1);
@@ -252,24 +402,29 @@ class LuaScript
     }
     #end
     if (state == null || closed) return FUNCTION_CONTINUE;
+    final list:Array<Dynamic> = args ?? [];
     Lua.getglobal(state, functionName);
     if (Lua.type(state, -1) != Lua.TFUNCTION)
     {
       Lua.pop(state, 1);
-      return FUNCTION_CONTINUE;
+      return callListeners(functionName, list, FUNCTION_CONTINUE);
     }
-    final list:Array<Dynamic> = args ?? [];
     for (arg in list) LuaNative.pushValue(pointer(), arg, 0);
-    if (Lua.pcall(state, list.length, 1, 0) != Lua.OK)
+    if (LuaNative.protectedCall(pointer(), list.length, 1) != Lua.OK)
     {
-      reportError('$functionName: ' + popString());
-      return FUNCTION_CONTINUE;
+      reportError('$functionName: ' + popError());
+      return callListeners(functionName, list, FUNCTION_CONTINUE);
     }
     if (state == null) return FUNCTION_CONTINUE;
-    final result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
+    var result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
     Lua.pop(state, 1);
-    if (result == null) return FUNCTION_CONTINUE;
-    return result;
+    if (Std.isOfType(result, LuaCallback))
+    {
+      (cast result : LuaCallback).release();
+      result = null;
+    }
+    if (result == null) result = FUNCTION_CONTINUE;
+    return callListeners(functionName, list, result);
   }
 
   var cachedPointer:Null<cpp.Pointer<Lua_State>> = null;
@@ -330,6 +485,9 @@ class LuaScript
   {
     if (closed) return;
     closed = true;
+    for (timer in ownedTimers) timer.cancel();
+    ownedTimers.resize(0);
+    listeners.clear();
     instances.remove(id);
     #if FEATURE_PYTHON
     if (python != null)
@@ -379,7 +537,8 @@ class LuaScript
   }
 }
 
-@:cppFileCode('static int __ms_lua_dispatch(lua_State *L) { return ::funkin::modding::lua::_LuaScript::LuaNative_obj::dispatch(::cpp::Pointer< lua_State >(L)); }')
+@:cppFileCode('static int __ms_lua_dispatch(lua_State *L) { return ::funkin::modding::lua::_LuaScript::LuaNative_obj::dispatch(::cpp::Pointer< lua_State >(L)); }
+static int __ms_lua_traceback(lua_State *L) { const char *message = lua_tostring(L, 1); luaL_traceback(L, L, message == NULL ? "(error object is not a string)" : message, 1); return 1; }')
 @:access(funkin.modding.lua.LuaScript)
 private class LuaNative
 {
@@ -404,9 +563,36 @@ private class LuaNative
       script.reportError('$name: $e');
       return 0;
     }
+    for (arg in args)
+      if (Std.isOfType(arg, LuaCallback)) (cast arg : LuaCallback).releaseIfUnused();
     if (script.closed) return 0;
+    if (Std.isOfType(result, LuaMulti))
+    {
+      final values:Array<Dynamic> = (cast result : LuaMulti).values;
+      for (value in values) LuaNative.pushValue(ptr, value, 0);
+      return values.length;
+    }
     LuaNative.pushValue(ptr, result, 0);
     return 1;
+  }
+
+  public static function protectedCall(ptr:cpp.Pointer<Lua_State>, argCount:Int, resultCount:Int):Int
+  {
+    final L:cpp.RawPointer<Lua_State> = ptr.raw;
+    final handler:Int = Lua.gettop(L) - argCount;
+    untyped __cpp__('lua_pushcfunction({0}, __ms_lua_traceback)', L);
+    Lua.insert(L, handler);
+    final status:Int = Lua.pcall(L, argCount, resultCount, handler);
+    Lua.remove(L, handler);
+    return status;
+  }
+
+  static function stateScriptId(L:cpp.RawPointer<Lua_State>):Int
+  {
+    Lua.getfield(L, Lua.REGISTRYINDEX, LuaScript.REGISTRY_KEY);
+    final id:Int = Lua.type(L, -1) == Lua.TNUMBER ? Std.int(Lua.tonumber(L, -1)) : 0;
+    Lua.pop(L, 1);
+    return id;
   }
 
   public static function pushDispatcher(ptr:cpp.Pointer<Lua_State>):Void
@@ -472,6 +658,13 @@ private class LuaNative
       }
       return object;
     }
+    if (type == Lua.TFUNCTION)
+    {
+      final scriptId:Int = stateScriptId(L);
+      if (scriptId == 0) return null;
+      Lua.pushvalue(L, index);
+      return new LuaCallback(scriptId, LuaL.ref(L, Lua.REGISTRYINDEX));
+    }
     return null;
   }
 
@@ -502,6 +695,14 @@ private class LuaNative
     if (Std.isOfType(value, String))
     {
       Lua.pushstring(L, (value : String));
+      return;
+    }
+    if (Std.isOfType(value, LuaCallback))
+    {
+      final callback:LuaCallback = value;
+      if (callback.scriptId == stateScriptId(L) && !callback.released) Lua.rawgeti(L, Lua.REGISTRYINDEX, callback.ref);
+      else
+        Lua.pushnil(L);
       return;
     }
     if (Std.isOfType(value, Array))
@@ -537,6 +738,86 @@ private class LuaNative
       return;
     }
     Lua.pushstring(L, Std.string(value));
+  }
+}
+class LuaMulti
+{
+  public final values:Array<Dynamic>;
+
+  public function new(values:Array<Dynamic>)
+  {
+    this.values = values;
+  }
+}
+
+@:access(funkin.modding.lua.LuaScript)
+class LuaCallback
+{
+  public final scriptId:Int;
+
+  public var ref(default, null):Int;
+
+  public var retained(default, null):Bool = false;
+
+  public var released(get, never):Bool;
+
+  public var alive(get, never):Bool;
+
+  public function new(scriptId:Int, ref:Int)
+  {
+    this.scriptId = scriptId;
+    this.ref = ref;
+  }
+
+  inline function get_released():Bool
+  {
+    return ref == LuaL.NOREF;
+  }
+
+  function get_alive():Bool
+  {
+    final script:Null<LuaScript> = LuaScript.byId(scriptId);
+    return !released && script != null && !script.closed;
+  }
+
+  public function retain():LuaCallback
+  {
+    retained = true;
+    return this;
+  }
+
+  public function call(?args:Array<Dynamic>, ?label:String):Dynamic
+  {
+    final script:Null<LuaScript> = LuaScript.byId(scriptId);
+    if (released || script == null || script.closed) return null;
+    return script.callRef(ref, args ?? [], label ?? 'callback');
+  }
+
+  public function sameAs(other:LuaCallback):Bool
+  {
+    if (other == null || other.scriptId != scriptId || released || other.released) return false;
+    final script:Null<LuaScript> = LuaScript.byId(scriptId);
+    if (script == null || script.state == null) return false;
+    final L = script.state;
+    Lua.rawgeti(L, Lua.REGISTRYINDEX, ref);
+    Lua.rawgeti(L, Lua.REGISTRYINDEX, other.ref);
+    final same:Bool = Lua.rawequal(L, -1, -2) != 0;
+    Lua.pop(L, 2);
+    return same;
+  }
+
+  public function releaseIfUnused():Void
+  {
+    if (!retained) release();
+  }
+
+  public function release():Void
+  {
+    if (released) return;
+    final script:Null<LuaScript> = LuaScript.byId(scriptId);
+    if (script != null) script.releaseRef(ref);
+    ref = LuaL.NOREF;
+    retained = false;
   }
 }
 #end
