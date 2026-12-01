@@ -75,16 +75,16 @@ jobs:
 
       - name: Setup sccache for Windows
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        uses: hendrikmuhs/ccache-action@v1.2
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@v0.0.9
         with:
-          variant: sccache
-          key: lime-windows
-          max-size: 1G
+          version: "v0.10.0"
 
       - name: Rebuild Lime for Windows
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
-          HXCPP_COMPILER_LAUNCHER: sccache
+          HXCPP_CCACHE: '1'
+          SCCACHE_GHA_ENABLED: 'true'
         run: haxelib run lime rebuild windows -64 -release -nocffi
 
       - name: Optimize Assets
@@ -175,16 +175,16 @@ jobs:
 
       - name: Setup sccache for Linux
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        uses: hendrikmuhs/ccache-action@v1.2
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@v0.0.9
         with:
-          variant: sccache
-          key: lime-linux
-          max-size: 1G
+          version: "v0.10.0"
 
       - name: Rebuild Lime for Linux
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
-          HXCPP_COMPILER_LAUNCHER: sccache
+          HXCPP_CCACHE: '1'
+          SCCACHE_GHA_ENABLED: 'true'
         run: haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Optimize Assets
@@ -296,16 +296,16 @@ jobs:
 
       - name: Setup sccache for Linux
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        uses: hendrikmuhs/ccache-action@v1.2
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@v0.0.9
         with:
-          variant: sccache
-          key: lime-android
-          max-size: 1G
+          version: "v0.10.0"
 
       - name: Rebuild Lime for Linux
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
-          HXCPP_COMPILER_LAUNCHER: sccache
+          HXCPP_CCACHE: '1'
+          SCCACHE_GHA_ENABLED: 'true'
         run: haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Configure Lime
@@ -318,7 +318,8 @@ jobs:
       - name: Rebuild Lime for Android
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         env:
-          HXCPP_COMPILER_LAUNCHER: sccache
+          HXCPP_CCACHE: '1'
+          SCCACHE_GHA_ENABLED: 'true'
         run: haxelib run lime rebuild android -release -nocffi -arm64
 
       - name: Restore keystore
