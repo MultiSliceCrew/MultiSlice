@@ -555,7 +555,9 @@ class ScriptEditorState extends UIState
   function extractLuaLine(message:String):Int
   {
     final pattern:EReg = ~/:(\d+):/;
-    return pattern.match(message) ? Std.parseInt(pattern.matched(1)) ?? -1 : -1;
+    if (pattern.match(message)) return Std.parseInt(pattern.matched(1)) ?? -1;
+    final python:EReg = ~/line (\d+)/;
+    return python.match(message) ? Std.parseInt(python.matched(1)) ?? -1 : -1;
   }
 
   function reportError(message:String, line:Int):Void
@@ -577,7 +579,7 @@ class ScriptEditorState extends UIState
     #if FEATURE_LUA
     if (language == HSCRIPT)
     {
-      log('Only Lua and Luau scripts can run inside the editor. HScript can be checked with Check.');
+      log('Only Lua, Luau and Python scripts can run inside the editor. HScript can be checked with Check.');
       return;
     }
     if (!checkSyntax()) return;

@@ -253,7 +253,7 @@ class PolymodHandler
       // Parsing rules for various data formats.
       parseRules: buildParseRules(),
 
-      extensionMap: ['lua' => TEXT, 'luau' => TEXT],
+      extensionMap: ['lua' => TEXT, 'luau' => TEXT, 'py' => TEXT],
 
       skipDependencyErrors: true,
 

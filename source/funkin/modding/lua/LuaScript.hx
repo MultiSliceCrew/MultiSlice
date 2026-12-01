@@ -25,6 +25,12 @@ class LuaScript
 
   public final isLuau:Bool;
 
+  public final isPython:Bool;
+
+  #if FEATURE_PYTHON
+  var python:Null<extension.python.PythonScript> = null;
+  #end
+
   public var closed(default, null):Bool = false;
 
   var state:Null<cpp.RawPointer<Lua_State>> = null;
@@ -67,7 +73,14 @@ class LuaScript
     this.id = nextId++;
     this.path = path;
     this.isLuau = path.toLowerCase().endsWith('.luau');
+    this.isPython = path.toLowerCase().endsWith('.py');
     instances.set(id, this);
+
+    if (isPython)
+    {
+      startPython(source, setup);
+      return;
+    }
 
     state = LuaL.newstate();
     LuaL.openlibs(state);
@@ -102,6 +115,46 @@ class LuaScript
     }
   }
 
+  function startPython(source:String, ?setup:LuaScript->Void):Void
+  {
+    #if FEATURE_PYTHON
+    PythonSupport.init();
+    python = new extension.python.PythonScript(path);
+    if (python.closed || python.lastError != null)
+    {
+      reportError('Could not start Python: ' + python.lastError, true);
+      close();
+      return;
+    }
+    python.onError = message -> reportError(message);
+
+    set('FUNCTION_CONTINUE', FUNCTION_CONTINUE);
+    set('FUNCTION_STOP', FUNCTION_STOP);
+    set('scriptName', path);
+    addCallback('print', args -> reportPrint(args));
+    addCallback('debugPrint', args -> reportPrint(args));
+    addCallback('close', function(_):Dynamic
+    {
+      close();
+      return null;
+    });
+
+    if (setup != null) setup(this);
+
+    python.onError = null;
+    final ok:Bool = python.execute(source);
+    python.onError = message -> reportError(message);
+    if (!ok)
+    {
+      reportError('Error while running: ' + python.lastError, true);
+      close();
+    }
+    #else
+    reportError('Python scripts are not supported on this platform', true);
+    close();
+    #end
+  }
+
   public function getCallback(name:String):Null<Array<Dynamic>->Dynamic>
   {
     final index:Null<Int> = callbackNames.get(name);
@@ -116,6 +169,22 @@ class LuaScript
 
   public function addCallback(name:String, callback:Array<Dynamic>->Dynamic):Void
   {
+    #if FEATURE_PYTHON
+    if (python != null)
+    {
+      if (closed) return;
+      final known:Null<Int> = callbackNames.get(name);
+      if (known == null)
+      {
+        callbackNames.set(name, callbacks.length);
+        callbacks.push(callback);
+      }
+      else
+        callbacks[known] = callback;
+      python.register(name, callback);
+      return;
+    }
+    #end
     if (state == null) return;
     var index:Null<Int> = callbackNames.get(name);
     if (index == null)
@@ -136,6 +205,13 @@ class LuaScript
 
   public function set(name:String, value:Dynamic):Void
   {
+    #if FEATURE_PYTHON
+    if (python != null)
+    {
+      if (!closed) python.set(name, value);
+      return;
+    }
+    #end
     if (state == null) return;
     LuaNative.pushValue(pointer(), value, 0);
     Lua.setglobal(state, name);
@@ -143,6 +219,9 @@ class LuaScript
 
   public function get(name:String):Dynamic
   {
+    #if FEATURE_PYTHON
+    if (python != null) return closed ? null : python.get(name);
+    #end
     if (state == null) return null;
     Lua.getglobal(state, name);
     final result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
@@ -152,6 +231,9 @@ class LuaScript
 
   public function exists(functionName:String):Bool
   {
+    #if FEATURE_PYTHON
+    if (python != null) return !closed && python.exists(functionName);
+    #end
     if (state == null) return false;
     Lua.getglobal(state, functionName);
     final result:Bool = Lua.type(state, -1) == Lua.TFUNCTION;
@@ -161,6 +243,14 @@ class LuaScript
 
   public function call(functionName:String, ?args:Array<Dynamic>):Dynamic
   {
+    #if FEATURE_PYTHON
+    if (python != null)
+    {
+      if (closed || !python.exists(functionName)) return FUNCTION_CONTINUE;
+      final value:Dynamic = python.call(functionName, args ?? []);
+      return value == null ? FUNCTION_CONTINUE : value;
+    }
+    #end
     if (state == null || closed) return FUNCTION_CONTINUE;
     Lua.getglobal(state, functionName);
     if (Lua.type(state, -1) != Lua.TFUNCTION)
@@ -222,6 +312,9 @@ class LuaScript
 
   function debugMode():Bool
   {
+    #if FEATURE_PYTHON
+    if (python != null) return !closed && python.get('luaDebugMode') == true;
+    #end
     if (state == null || closed) return false;
     try
     {
@@ -238,6 +331,13 @@ class LuaScript
     if (closed) return;
     closed = true;
     instances.remove(id);
+    #if FEATURE_PYTHON
+    if (python != null)
+    {
+      python.close();
+      python = null;
+    }
+    #end
     final current = state;
     state = null;
     cachedPointer = null;
@@ -246,6 +346,15 @@ class LuaScript
 
   public static function checkSyntax(path:String, source:String):Null<String>
   {
+    if (path.toLowerCase().endsWith('.py'))
+    {
+      #if FEATURE_PYTHON
+      PythonSupport.init();
+      return extension.python.Python.checkSyntax(source, path);
+      #else
+      return 'Python scripts are not supported on this platform';
+      #end
+    }
     var chunk:String = source;
     if (path.toLowerCase().endsWith('.luau'))
     {

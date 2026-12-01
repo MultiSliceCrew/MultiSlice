@@ -13,7 +13,7 @@ import funkin.play.PlayState;
 
 class LuaScriptManager
 {
-  public static final EXTENSIONS:Array<String> = ['.lua', '.luau'];
+  public static final EXTENSIONS:Array<String> = ['.lua', '.luau'#if FEATURE_PYTHON , '.py'#end];
 
   public static final HSCRIPT_EXTENSIONS:Array<String> = ['.hx', '.hscript', '.hxs'];
 
@@ -292,10 +292,13 @@ class LuaScriptManager
     for (base in [clean, 'scripts/$clean', 'data/scripts/$clean'])
     {
       candidates.push('assets/$base');
-      if (!base.endsWith('.lua') && !base.endsWith('.luau'))
+      if (!base.endsWith('.lua') && !base.endsWith('.luau') && !base.endsWith('.py'))
       {
         candidates.push('assets/$base.lua');
         candidates.push('assets/$base.luau');
+        #if FEATURE_PYTHON
+        candidates.push('assets/$base.py');
+        #end
       }
     }
     for (candidate in candidates)

@@ -379,6 +379,12 @@ class Project extends HXProject
   static final FEATURE_LUA:FeatureFlag = "FEATURE_LUA";
 
   /**
+   * `-DFEATURE_PYTHON`
+   * If this flag is enabled, mods can use Python scripts (`.py`) with the same functions as Lua scripts.
+   */
+  static final FEATURE_PYTHON:FeatureFlag = "FEATURE_PYTHON";
+
+  /**
    * `-DFEATURE_MULTISCRIPT`
    * If this flag is enabled, mods can use MultiScript (.ms) and compiled MultiScript (.mss) scripts.
    */
@@ -1062,6 +1068,7 @@ class Project extends HXProject
     FEATURE_GIFS.apply(this, true);
 
     FEATURE_LUA.apply(this, isCPP());
+    FEATURE_PYTHON.apply(this, FEATURE_LUA.isEnabled(this));
     FEATURE_MULTISCRIPT.apply(this, true);
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
@@ -1746,6 +1753,11 @@ class Project extends HXProject
     if (FEATURE_LUA.isEnabled(this))
     {
       addHaxelib('hxluajit'); // Lua scripting with LuaJIT
+    }
+
+    if (FEATURE_PYTHON.isEnabled(this))
+    {
+      addHaxelib('extension-python'); // Python scripts
     }
 
     if (FEATURE_MULTISCRIPT.isEnabled(this))

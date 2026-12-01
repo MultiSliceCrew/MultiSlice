@@ -96,7 +96,7 @@ class SliceAI
     final baseName:String = language == HSCRIPT ? ScriptTemplates.toClassName(safeId) + 'Module' : safeId;
     return {
       code: code,
-      fileName: '$baseName.${language.extension()}',
+      fileName: '$baseName.${language == PYTHON ? 'lua' : language.extension()}',
       summary: summary,
       understood: intents.length > 0
     };

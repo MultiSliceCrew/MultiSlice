@@ -37,6 +37,12 @@
       "url": "https://github.com/MultiSliceCrew/extension-bluetooth"
     },
     {
+      "name": "extension-python",
+      "type": "git",
+      "ref": "d385a00897af224e60a5d66d056fa443752e6ed8",
+      "url": "https://github.com/MultiSliceCrew/extension-python"
+    },
+    {
       "name": "extension-language",
       "type": "git",
       "ref": "e745730ad85af0194e1ccbfde7b690251a06d9b8",

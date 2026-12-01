@@ -6,11 +6,13 @@ enum abstract ScriptLanguage(String) to String
   var LUA = 'Lua';
   var LUAU = 'Luau';
   var MULTISCRIPT = 'MultiScript';
+  var PYTHON = 'Python';
 
   public static function fromPath(path:String):ScriptLanguage
   {
     final lower:String = path.toLowerCase();
     if (lower.endsWith('.luau')) return LUAU;
+    if (lower.endsWith('.py')) return PYTHON;
     if (lower.endsWith('.ms') || lower.endsWith('.mss')) return MULTISCRIPT;
     if (lower.endsWith('.lua')) return LUA;
     return HSCRIPT;
@@ -23,6 +25,7 @@ enum abstract ScriptLanguage(String) to String
       case LUA: 'lua';
       case LUAU: 'luau';
       case MULTISCRIPT: 'ms';
+      case PYTHON: 'py';
       default: 'hxc';
     };
   }
@@ -30,7 +33,7 @@ enum abstract ScriptLanguage(String) to String
 
 class ScriptTemplates
 {
-  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.ms'];
+  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.ms', '.py'];
 
   public static final NAMES:Array<String> = [
     'HScript Song',
@@ -40,7 +43,8 @@ class ScriptTemplates
     'Lua Song Script',
     'Lua Stage Script',
     'Luau Song Script',
-    'MultiScript Song Script'
+    'MultiScript Song Script',
+    'Python Song Script'
   ];
 
   public static final MULTISCRIPT_CALLBACKS:Array<{name:String, args:String}> = [
@@ -125,6 +129,7 @@ class ScriptTemplates
   public static function language(name:String):ScriptLanguage
   {
     if (name.startsWith('Luau')) return LUAU;
+    if (name.startsWith('Python')) return PYTHON;
     if (name.startsWith('MultiScript')) return MULTISCRIPT;
     if (name.startsWith('Lua')) return LUA;
     return HSCRIPT;
@@ -201,6 +206,24 @@ class ${className}Character extends SparrowCharacter
     super.onNoteHit(event);
   }
 }
+';
+      case 'Python Song Script': '# runs on song $id
+
+hits = 0
+
+def onCreate():
+    print("Loaded $id with Python")
+
+def onBeatHit(beat):
+    pass
+
+def goodNoteHit(id, direction, noteType, isSustain, judgement):
+    global hits
+    if not isSustain:
+        hits += 1
+
+def onEvent(name, value1, value2, time):
+    pass
 ';
       case 'Lua Song Script': '-- runs on song $id
 
@@ -288,6 +311,16 @@ class ${className}Song extends Song
     if (language == MULTISCRIPT)
     {
       for (entry in MULTISCRIPT_CALLBACKS) if (entry.name == name) return '\nfun $name(${entry.args}) {\n}\n';
+      return '';
+    }
+    if (language == PYTHON)
+    {
+      for (entry in CALLBACK_LIST_LUA)
+      {
+        if (entry.name != name) continue;
+        final args:String = entry.args == 'name, ...' ? 'name, *args' : entry.args;
+        return '\ndef $name($args):\n    pass\n';
+      }
       return '';
     }
     for (entry in CALLBACK_LIST_LUA)
