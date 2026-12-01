@@ -52,6 +52,9 @@ class StageData implements ISerializable
   @:optional @:default(false)
   public var psychPositions:Null<Bool>;
 
+  @:optional
+  public var cameraSpeed:Null<Float>;
+
   public function new()
   {
     this.version = StageRegistry.STAGE_DATA_VERSION;
@@ -267,6 +270,9 @@ typedef StageDataProp =
 
   @:optional
   var depth:Null<Float>;
+
+  @:optional
+  var filters:Null<Int>;
 };
 
 typedef StageDataModel =

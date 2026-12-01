@@ -49,8 +49,9 @@ class PsychChartConverter
     return raw;
   }
 
-  public static function convert(songId:String, charts:Array<PsychChartFile>, extraEvents:Array<Dynamic>, vocals:{player:Bool, split:Bool, single:Bool},
-      customStages:Array<String>):Null<PsychConvertedSong>
+  public static function convert(songId:String, charts:Array<PsychChartFile>, extraEvents:Array<Dynamic>,
+      vocals:{player:Bool, split:Bool, single:Bool, ?playerName:String, ?opponentName:String}, customStages:Array<String>,
+      ?pixelStages:Array<String>):Null<PsychConvertedSong>
   {
     if (charts.length == 0) return null;
 
@@ -114,8 +115,8 @@ class PsychChartConverter
     }
     else if (vocals.split)
     {
-      characters.playerVocals = ['Player'];
-      characters.opponentVocals = vocals.player ? ['Opponent'] : [];
+      characters.playerVocals = [vocals.playerName ?? 'Player'];
+      characters.opponentVocals = vocals.player ? [vocals.opponentName ?? 'Opponent'] : [];
     }
     else
     {
@@ -130,7 +131,7 @@ class PsychChartConverter
     metadata.playData.difficulties = difficulties;
     metadata.playData.characters = characters;
     metadata.playData.stage = stage;
-    metadata.playData.noteStyle = isPixelChart(main) ? 'pixel' : Constants.DEFAULT_NOTE_STYLE;
+    metadata.playData.noteStyle = isPixelChart(main) || (pixelStages != null && pixelStages.contains(psychStage)) ? 'pixel' : Constants.DEFAULT_NOTE_STYLE;
     for (difficulty in difficulties) metadata.playData.ratings.set(difficulty, 0);
 
     final chart:SongChartData = new SongChartData(scrollSpeed, events, notes);

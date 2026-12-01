@@ -167,10 +167,12 @@ class LegacyLayout
   {
     if (!path.startsWith('images/icons/')) return null;
     final name:String = path.substr('images/icons/'.length);
-    if (name.contains('/') || !name.startsWith('icon-')) return null;
+    if (name.contains('/')) return null;
     final extension:String = haxe.io.Path.extension(name).toLowerCase();
     if (extension != 'png' && extension != 'xml') return null;
-    final id:String = haxe.io.Path.withoutExtension(name).substr('icon-'.length);
+    final base:String = haxe.io.Path.withoutExtension(name);
+    final id:String = base.startsWith('icon-') ? base.substr('icon-'.length) : base;
+    if (id.length == 0) return null;
     return 'gameplay/characters/$id/icon-$id.$extension';
   }
 }

@@ -146,6 +146,9 @@ class CharacterData
   @:optional
   public var discordRPCImage:Null<String>;
 
+  @:optional
+  public var healthBarColor:Null<String>;
+
   /**
    * The default time the character should sing for, in steps.
    * Values that are too low will cause the character to stop singing between notes.

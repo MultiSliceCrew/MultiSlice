@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 5;
+  static final MARKER_VERSION:Int = 6;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -189,6 +189,8 @@ class PsychModConverter
     if (ownsMeta) write(metaPath, buildMeta(id, storage));
 
     final hasAtlas = (relative:String) -> storage.exists(relative);
+    final readText = (relative:String) -> storage.isFile(relative) ? storage.getContent(relative) : null;
+    PsychDataConverter.clearCache();
     final renames:ModIdRenames = ModIdClaims.emptyRenames();
 
     for (file in listFiles(storage, 'characters', '.json'))
@@ -196,17 +198,21 @@ class PsychModConverter
       final charId:String = Path.withoutExtension(file);
       final claimed:String = ModIdClaims.claim(CHARACTER, charId, id, previous);
       if (claimed != charId) renames.characters.set(charId, claimed);
-      write('gameplay/characters/$claimed/$claimed.json', PsychDataConverter.character(claimed, readJson(storage, join(['characters', file])), hasAtlas));
+      write('gameplay/characters/$claimed/$claimed.json', PsychDataConverter.character(claimed, readJson(storage, join(['characters', file])), hasAtlas, readText));
     }
 
     final customStages:Array<String> = [];
+    final pixelStages:Array<String> = ['school', 'schoolEvil'];
     for (file in listFiles(storage, 'stages', '.json'))
     {
       final stageId:String = Path.withoutExtension(file);
       customStages.push(stageId);
+      final stageRaw:Dynamic = readJson(storage, join(['stages', file]));
+      if (PsychDataConverter.isPixelStage(stageRaw)) pixelStages.push(stageId);
+      else pixelStages.remove(stageId);
       final claimed:String = ModIdClaims.claim(STAGE, stageId, id, previous);
       if (claimed != stageId) renames.stages.set(stageId, claimed);
-      write('gameplay/stages/$claimed/$claimed.json', PsychDataConverter.stage(claimed, readJson(storage, join(['stages', file]))));
+      write('gameplay/stages/$claimed/$claimed.json', PsychDataConverter.stage(claimed, stageRaw));
     }
 
     final noteStyles:Map<String, Null<String>> = [];
@@ -270,7 +276,7 @@ class PsychModConverter
       {
         final songDir:String = join(['data', folder]);
         if (!storage.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
-        final converted = convertSong(storage, folder, songDir, customStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
+        final converted = convertSong(storage, folder, songDir, customStages, pixelStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
         if (converted == null) continue;
         final songId:String = ModIdClaims.claim(SONG, folder, id, previous);
         if (songId != folder)
@@ -432,7 +438,7 @@ class PsychModConverter
     return result;
   }
 
-  static function convertSong(storage:ModStorage, folder:String, songDir:String, customStages:Array<String>, weekOrder:Array<String>)
+  static function convertSong(storage:ModStorage, folder:String, songDir:String, customStages:Array<String>, pixelStages:Array<String>, weekOrder:Array<String>)
   {
     final charts:Array<PsychChartFile> = [];
     for (file in listFiles(storage, songDir, '.json'))
@@ -493,13 +499,18 @@ class PsychModConverter
     }
 
     final audioDir:String = join(['songs', folder]);
-    final split:Bool = storage.isFile(join([audioDir, 'Voices-Player.ogg']));
+    final mainBody:Dynamic = PsychChartConverter.songBody(charts[0].data);
+    final playerName:String = vocalsFile(storage, PsychChartConverter.stringField(mainBody, 'player1', 'bf'), 'Player', audioDir);
+    final opponentName:String = vocalsFile(storage, PsychChartConverter.stringField(mainBody, 'player2', 'dad'), 'Opponent', audioDir);
+    final split:Bool = storage.isFile(join([audioDir, 'Voices-$playerName.ogg']));
     final vocals = {
-      player: storage.isFile(join([audioDir, 'Voices-Opponent.ogg'])),
+      player: storage.isFile(join([audioDir, 'Voices-$opponentName.ogg'])),
       split: split,
-      single: storage.isFile(join([audioDir, 'Voices.ogg']))
+      single: storage.isFile(join([audioDir, 'Voices.ogg'])),
+      playerName: playerName,
+      opponentName: opponentName
     };
-    final converted = PsychChartConverter.convert(folder, charts, extraEvents, vocals, customStages);
+    final converted = PsychChartConverter.convert(folder, charts, extraEvents, vocals, customStages, pixelStages);
     if (converted == null) return null;
     final body:Dynamic = PsychChartConverter.songBody(charts[0].data);
     return {
@@ -510,6 +521,15 @@ class PsychModConverter
       arrowSkin: PsychChartConverter.stringField(body, 'arrowSkin', '').trim(),
       disableNoteRGB: Reflect.field(body, 'disableNoteRGB') == true
     };
+  }
+
+  static function vocalsFile(storage:ModStorage, character:String, fallback:String, audioDir:String):String
+  {
+    final path:String = join(['characters', '$character.json']);
+    final raw:Dynamic = storage.isFile(path) ? readJson(storage, path) : null;
+    final file:String = raw == null ? '' : PsychChartConverter.stringField(raw, 'vocals_file', '').trim();
+    if (file.length > 0 && storage.isFile(join([audioDir, 'Voices-$file.ogg']))) return file;
+    return fallback;
   }
 
   static function restoreSongs(marker:Dynamic):Void

@@ -7,7 +7,7 @@ using StringTools;
 
 class PsychDataConverter
 {
-  public static function character(id:String, raw:Dynamic, hasAtlas:String->Bool):Null<String>
+  public static function character(id:String, raw:Dynamic, hasAtlas:String->Bool, ?readText:String->Null<String>):Null<String>
   {
     if (raw == null) return null;
     final scale:Float = Math.max(0.0001, toFloat(Reflect.field(raw, 'scale'), 1));
@@ -46,7 +46,7 @@ class PsychDataConverter
         }
         if (renderType == 'multisparrow' && images.length > 1)
         {
-          final atlas:Null<String> = findAtlasFor(images, PsychChartConverter.stringField(anim, 'name', name), hasAtlas);
+          final atlas:Null<String> = findAtlasFor(images, PsychChartConverter.stringField(anim, 'name', name), readText);
           if (atlas != null && atlas != image) Reflect.setField(entry, 'assetPath', atlas);
         }
         if (renderType == 'animateatlas') Reflect.setField(entry, 'animType', 'framelabel');
@@ -65,7 +65,7 @@ class PsychDataConverter
       isPixel: pixel,
       flipX: Reflect.field(raw, 'flip_x') == true,
       singTime: toFloat(Reflect.field(raw, 'sing_duration'), 4) * 1.1,
-      danceEvery: 1,
+      danceEvery: hasAnimation(animations, 'danceLeft') && hasAnimation(animations, 'danceRight') ? 1 : 2,
       offsets: [position[0] / scale, position[1] / scale],
       cameraOffsets: camera,
       healthIcon: {
@@ -79,12 +79,58 @@ class PsychDataConverter
       animations: animations,
       startingAnimation: hasAnimation(animations, 'danceLeft') ? 'danceLeft' : 'idle'
     };
+    final healthColor:Null<String> = healthBarColor(Reflect.field(raw, 'healthbar_colors'));
+    if (healthColor != null) Reflect.setField(result, 'healthBarColor', healthColor);
     return Json.stringify(result, null, '  ');
   }
 
-  static function findAtlasFor(images:Array<String>, prefix:String, hasAtlas:String->Bool):Null<String>
+  static function healthBarColor(value:Dynamic):Null<String>
   {
-    return images.length > 0 ? images[0] : null;
+    if (!Std.isOfType(value, Array)) return null;
+    final list:Array<Dynamic> = value;
+    if (list.length < 3) return null;
+    final hex = (index:Int) -> StringTools.hex(Std.int(Math.max(0, Math.min(255, toFloat(list[index], 161)))), 2);
+    return '#' + hex(0) + hex(1) + hex(2);
+  }
+
+  static final atlasCache:Map<String, Array<String>> = [];
+
+  static function findAtlasFor(images:Array<String>, prefix:String, ?readText:String->Null<String>):Null<String>
+  {
+    if (images.length == 0) return null;
+    if (readText == null) return images[0];
+    for (image in images)
+    {
+      final path:String = 'images/$image.xml';
+      var names:Null<Array<String>> = atlasCache.get(path);
+      if (names == null)
+      {
+        names = [];
+        final content:Null<String> = readText(path);
+        if (content != null)
+        {
+          final pattern:EReg = ~/name="([^"]*)"/g;
+          var position:Int = 0;
+          while (pattern.matchSub(content, position))
+          {
+            names.push(pattern.matched(1));
+            final matched = pattern.matchedPos();
+            position = matched.pos + matched.len;
+          }
+        }
+        atlasCache.set(path, names);
+      }
+      for (name in names)
+      {
+        if (name.startsWith(prefix)) return image;
+      }
+    }
+    return images[0];
+  }
+
+  public static function clearCache():Void
+  {
+    atlasCache.clear();
   }
 
   static function hasAnimation(animations:Array<Dynamic>, name:String):Bool
@@ -108,10 +154,11 @@ class PsychDataConverter
     final hideGf:Bool = Reflect.field(raw, 'hide_girlfriend') == true;
 
     final props:Array<Dynamic> = [];
-    var gfIndex:Int = 100;
-    var dadIndex:Int = 200;
-    var bfIndex:Int = 300;
     final objects:Dynamic = Reflect.field(raw, 'objects');
+    final objectCount:Int = Std.isOfType(objects, Array) ? (objects : Array<Dynamic>).length : 0;
+    var gfIndex:Int = (objectCount + 1) * 10;
+    var dadIndex:Int = (objectCount + 2) * 10;
+    var bfIndex:Int = (objectCount + 3) * 10;
     if (Std.isOfType(objects, Array))
     {
       var order:Int = 0;
@@ -145,24 +192,34 @@ class PsychDataConverter
       psychPositions: true,
       props: props,
       characters: {
-        bf: stageCharacter(bf, camBf, bfIndex, 1),
-        gf: stageCharacter(gf, camGf, gfIndex, hideGf ? 0 : 1),
-        dad: stageCharacter(dad, camDad, dadIndex, 1)
+        bf: stageCharacter(bf, camBf, bfIndex, 1, 1),
+        gf: stageCharacter(gf, camGf, gfIndex, hideGf ? 0 : 1, 0.95),
+        dad: stageCharacter(dad, camDad, dadIndex, 1, 1)
       }
     };
+    final cameraSpeed:Null<Float> = Reflect.field(raw, 'camera_speed') != null ? toFloat(Reflect.field(raw, 'camera_speed'), 1) : null;
+    if (cameraSpeed != null && cameraSpeed > 0 && cameraSpeed != 1) Reflect.setField(result, 'cameraSpeed', cameraSpeed);
     final directory:String = PsychChartConverter.stringField(raw, 'directory', '');
     if (directory.length > 0) Reflect.setField(result, 'directory', directory);
     return Json.stringify(result, null, '  ');
   }
 
-  static function stageCharacter(position:Array<Float>, camera:Array<Float>, zIndex:Int, alpha:Float):Dynamic
+  public static function isPixelStage(raw:Dynamic):Bool
+  {
+    if (raw == null) return false;
+    final ui:String = PsychChartConverter.stringField(raw, 'stageUI', '').trim();
+    if (ui.length > 0) return ui == 'pixel' || ui.endsWith('-pixel');
+    return Reflect.field(raw, 'isPixelStage') == true;
+  }
+
+  static function stageCharacter(position:Array<Float>, camera:Array<Float>, zIndex:Int, alpha:Float, scroll:Float):Dynamic
   {
     return {
       zIndex: zIndex,
       position: position,
       cameraOffsets: camera,
       scale: 1,
-      scroll: [1, 1],
+      scroll: [scroll, scroll],
       alpha: alpha,
       angle: 0
     };
@@ -191,6 +248,12 @@ class PsychDataConverter
     };
     final blend:String = PsychChartConverter.stringField(object, 'blend', '');
     if (blend.length > 0) Reflect.setField(prop, 'blend', blend.toLowerCase());
+    final filters:Dynamic = Reflect.field(object, 'filters');
+    if (filters != null)
+    {
+      final value:Int = Std.int(toFloat(filters, 0));
+      if (value != 0) Reflect.setField(prop, 'filters', value);
+    }
 
     switch (type)
     {
@@ -202,17 +265,21 @@ class PsychDataConverter
         Reflect.setField(prop, 'assetPath', PsychChartConverter.stringField(object, 'image', name));
         Reflect.setField(prop, 'animType', 'sparrow');
         final animations:Array<Dynamic> = [];
+        final scaleX:Float = scale[0] == 0 ? 1 : scale[0];
+        final scaleY:Float = scale[1] == 0 ? 1 : scale[1];
         final rawAnimations:Dynamic = Reflect.field(object, 'animations');
         if (Std.isOfType(rawAnimations, Array))
         {
           for (anim in (rawAnimations : Array<Dynamic>))
           {
+            if (anim == null) continue;
+            final animOffsets:Array<Float> = floats(Reflect.field(anim, 'offsets'), [0, 0]);
             final entry:Dynamic = {
               name: PsychChartConverter.stringField(anim, 'anim', 'idle'),
               prefix: PsychChartConverter.stringField(anim, 'name', 'idle'),
               frameRate: Std.int(toFloat(Reflect.field(anim, 'fps'), 24)),
               looped: Reflect.field(anim, 'loop') == true,
-              offsets: floats(Reflect.field(anim, 'offsets'), [0, 0])
+              offsets: [animOffsets[0] / scaleX, animOffsets[1] / scaleY]
             };
             final indices:Dynamic = Reflect.field(anim, 'indices');
             if (Std.isOfType(indices, Array) && (indices : Array<Dynamic>).length > 0)
@@ -225,6 +292,7 @@ class PsychDataConverter
         Reflect.setField(prop, 'animations', animations);
         final first:String = PsychChartConverter.stringField(object, 'firstAnimation', '');
         if (first.length > 0) Reflect.setField(prop, 'startingAnimation', first);
+        else if (animations.length > 0) Reflect.setField(prop, 'startingAnimation', Reflect.field(animations[0], 'name'));
       default:
         Reflect.setField(prop, 'assetPath', PsychChartConverter.stringField(object, 'image', name));
     }

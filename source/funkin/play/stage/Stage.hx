@@ -12,6 +12,8 @@ import openfl.display.BitmapData;
 import funkin.modding.IScriptedClass.IPlayStateScriptedClass;
 import funkin.modding.events.ScriptEvent;
 import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
+import funkin.Preferences;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.play.character.BaseCharacter;
 import funkin.data.IRegistryEntry;
@@ -55,6 +57,22 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   function get_camZoom():Float
   {
     return _data?.cameraZoom ?? 1.0;
+  }
+
+  public var cameraSpeed(get, never):Float;
+
+  function get_cameraSpeed():Float
+  {
+    return _data?.cameraSpeed ?? 1.0;
+  }
+
+  public static function passesPropFilters(filters:Null<Int>):Bool
+  {
+    if (filters == null || filters == 0) return true;
+    if ((filters & 4) != 0 && (filters & 8) == 0 && !PlayStatePlaylist.isStoryMode) return false;
+    if ((filters & 8) != 0 && (filters & 4) == 0 && PlayStatePlaylist.isStoryMode) return false;
+    if ((filters & 3) == 0) return true;
+    return Preferences.lowQuality ? (filters & 1) != 0 : (filters & 2) != 0;
   }
 
   var namedProps:Map<String, StageProp> = new Map<String, StageProp>();
@@ -287,6 +305,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     for (dataProp in _data.props)
     {
       log('Placing prop ${dataProp.name} (${dataProp.assetPath})');
+      if (!passesPropFilters(dataProp.filters)) continue;
 
       var isSolidColor = dataProp.assetPath.startsWith('#');
       var isGif = dataProp.animType == 'gif' || dataProp.assetPath.toLowerCase().endsWith('.gif');
@@ -595,6 +614,12 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       case DAD:
         this.characters.set('dad', character);
         stageCharData = _data.characters.dad;
+        if (_data.psychPositions == true && character.characterId.startsWith('gf'))
+        {
+          stageCharData = _data.characters.gf;
+          final girlfriend:Null<BaseCharacter> = this.characters.get('gf');
+          if (girlfriend != null) girlfriend.visible = false;
+        }
         character.flipX = character.getDataFlipX();
         character.name = 'dad';
         if (PlayState.instance != null) character.initHealthIcon(true);
@@ -648,6 +673,12 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
             character.cameraFocusPoint.y -= 100;
           default:
         }
+      }
+
+      if (psychPositions)
+      {
+        character.cameraFocusPoint.x += character.globalOffsets[0] * character.scale.x + (character.width - character.frameWidth) / 2;
+        character.cameraFocusPoint.y += character.globalOffsets[1] * character.scale.y + (character.height - character.frameHeight) / 2;
       }
 
       character.cameraFocusPoint.x += stageCharData.cameraOffsets[0];

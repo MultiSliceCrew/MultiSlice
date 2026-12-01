@@ -2041,7 +2041,7 @@ class PlayState extends MusicBeatSubState
       if (iconP2 != null && iconP2.bopTween != null) iconP2.bopTween.active = true;
 
       // Resume camera follow
-      FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE;
+      FlxG.camera.followLerp = getCameraFollowRate();
 
       if (currentConversation != null)
       {
@@ -2591,6 +2591,23 @@ class PlayState extends MusicBeatSubState
       // Rearrange by z-indexes.
       currentStage.refresh();
     }
+
+    applyHealthBarColors(dad, boyfriend);
+  }
+
+  public function applyHealthBarColors(?opponent:BaseCharacter, ?player:BaseCharacter):Void
+  {
+    if (healthBar == null) return;
+    final opponentColor:Null<FlxColor> = opponent?.getHealthBarColor();
+    final playerColor:Null<FlxColor> = player?.getHealthBarColor();
+    if (opponentColor == null && playerColor == null) return;
+    healthBar.createFilledBar(opponentColor ?? Constants.COLOR_HEALTH_BAR_RED, playerColor ?? Constants.COLOR_HEALTH_BAR_GREEN);
+    healthBar.updateBar();
+  }
+
+  public function getCameraFollowRate():Float
+  {
+    return Constants.DEFAULT_CAMERA_FOLLOW_RATE * (currentStage?.cameraSpeed ?? 1.0);
   }
 
   /**
@@ -4697,7 +4714,7 @@ class PlayState extends MusicBeatSubState
       cancelAllCameraTweens();
     }
 
-    FlxG.camera.follow(cameraFollowPoint, LOCKON, Constants.DEFAULT_CAMERA_FOLLOW_RATE);
+    FlxG.camera.follow(cameraFollowPoint, LOCKON, getCameraFollowRate());
     FlxG.camera.targetOffset.set();
 
     if (shouldSubstatePause) FlxG.camera.followLerp = 0;

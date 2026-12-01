@@ -1,6 +1,7 @@
 package funkin.play.character;
 
 import flixel.math.FlxPoint;
+import flixel.util.FlxColor;
 import funkin.modding.events.ScriptEvent;
 import funkin.data.IRegistryEntry;
 import funkin.data.character.CharacterData;
@@ -327,6 +328,13 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
   public function getDataFlipX():Bool
   {
     return _data.flipX;
+  }
+
+  public function getHealthBarColor():Null<FlxColor>
+  {
+    final value:Null<String> = _data?.healthBarColor;
+    if (value == null || value.length == 0) return null;
+    return FlxColor.fromString(value);
   }
 
   function findCountAnimations(prefix:String):Array<Int>
