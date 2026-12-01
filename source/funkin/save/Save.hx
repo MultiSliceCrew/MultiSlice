@@ -1757,6 +1757,12 @@ typedef SaveDataOptions =
    */
   var ?noReset:Bool;
 
+  /**
+   * Shows a popup to connect Bluetooth controllers.
+   * @default `true`
+   */
+  var ?bluetoothControllers:Bool;
+
 
   var ?practiceMode:Bool;
 

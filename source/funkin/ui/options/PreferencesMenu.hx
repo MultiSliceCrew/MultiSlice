@@ -198,6 +198,13 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.noReset = value;
     }, Preferences.noReset);
+    #if FEATURE_BLUETOOTH
+    createPrefItemCheckbox('Bluetooth Controllers', 'When enabled, a popup lets you connect Bluetooth controllers found nearby.', function(value:Bool):Void
+    {
+      Preferences.bluetoothControllers = value;
+      funkin.util.BluetoothControllers.setEnabled(value);
+    }, Preferences.bluetoothControllers);
+    #end
     #if mobile
     createPrefItemEnum('Resolution', 'Lower resolutions save performance and battery, Native gives the best visuals.', [
       "Balanced" => Preferences.RENDER_SCALE_BALANCED,

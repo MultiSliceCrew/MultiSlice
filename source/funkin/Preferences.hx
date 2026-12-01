@@ -1031,6 +1031,25 @@ class Preferences
   }
 
   /**
+   * Shows a popup to connect Bluetooth controllers when one is found nearby.
+   * @default `true`
+   */
+  public static var bluetoothControllers(get, set):Bool;
+
+  static function get_bluetoothControllers():Bool
+  {
+    return Save?.instance?.options?.bluetoothControllers ?? true;
+  }
+
+  static function set_bluetoothControllers(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.bluetoothControllers = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * The language of the menus. Empty means the system language.
    * @default ``
    */

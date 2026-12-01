@@ -572,6 +572,12 @@ class Project extends HXProject
   static final FEATURE_VIDEO_RECORDING:FeatureFlag = "FEATURE_VIDEO_RECORDING";
 
   /**
+   * `-DFEATURE_BLUETOOTH`
+   * If this flag is enabled, a popup offers to connect Bluetooth controllers found nearby.
+   */
+  static final FEATURE_BLUETOOTH:FeatureFlag = "FEATURE_BLUETOOTH";
+
+  /**
    * `-DFEATURE_HAXEUI`
    * If this flag is enabled, the game will enable the HaxeUI interface layer.
    * This can be used to provide menus, dialogs, and other UI components via HaxeUI.
@@ -1118,6 +1124,8 @@ class Project extends HXProject
 
     FEATURE_VIDEO_RECORDING.apply(this, isDesktop());
 
+    FEATURE_BLUETOOTH.apply(this, !isWeb());
+
     // Should be true except on mobile builds.
     FEATURE_FILE_DROP.apply(this, !isMobile());
 
@@ -1663,6 +1671,11 @@ class Project extends HXProject
     addHaxelib('flixel-animate'); // Texture atlas rendering
 
     addHaxelib('extension-language'); // Translations
+
+    if (FEATURE_BLUETOOTH.isEnabled(this))
+    {
+      addHaxelib('extension-bluetooth'); // Bluetooth controllers
+    }
 
     addHaxelib('json2object'); // JSON parsing
     addHaxelib('jsonpath'); // JSON parsing

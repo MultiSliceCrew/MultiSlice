@@ -31,6 +31,12 @@
       "url": "https://github.com/MultiSliceCrew/android-manager"
     },
     {
+      "name": "extension-bluetooth",
+      "type": "git",
+      "ref": "f10c15f0efe7ddb80953d154867e7886809a7459",
+      "url": "https://github.com/MultiSliceCrew/extension-bluetooth"
+    },
+    {
       "name": "extension-language",
       "type": "git",
       "ref": "e745730ad85af0194e1ccbfde7b690251a06d9b8",
