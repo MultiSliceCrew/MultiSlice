@@ -31,7 +31,7 @@ try:
 except ImportError:
     imagequant = None
 
-VERSION = "10"
+VERSION = "11"
 CACHE_NAME = ".asset_cache.json"
 SUBTEXTURE = re.compile(r"<SubTexture\b[^>]*>")
 NUMBER = r'(\b{}\s*=\s*")(-?\d+(?:\.\d+)?)(")'
@@ -41,6 +41,7 @@ MAXRECTS_LIMIT = 160
 AUDIO_BITRATES = {3: 112, 4: 128, 5: 160, 6: 192, 7: 224, 8: 256}
 
 Image.MAX_IMAGE_PIXELS = None
+RUST_CACHE = None
 
 
 def file_hash(path):
@@ -235,7 +236,69 @@ def maxrects_pack(sizes, order, width, limit):
     return spots
 
 
+def rust_binary():
+    global RUST_CACHE
+    if RUST_CACHE is not None:
+        return RUST_CACHE or None
+    explicit = os.environ.get("MS_OPTIMIZER", "")
+    found = ""
+    if explicit.lower() == "none":
+        found = ""
+    elif explicit:
+        found = explicit if os.path.isfile(explicit) else ""
+    else:
+        name = "ms-optimizer.exe" if os.name == "nt" else "ms-optimizer"
+        local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "optimizer", "target", "release", name)
+        found = local if os.path.isfile(local) else (shutil.which("ms-optimizer") or "")
+    RUST_CACHE = found
+    return found or None
+
+
+def rust_pack(sizes, widths, limit, side_limit):
+    binary = rust_binary()
+    if binary is None:
+        return False
+    request = {"sizes": [[int(w), int(h)] for w, h in sizes], "widths": [int(w) for w in widths], "limit": int(limit), "side_limit": int(side_limit), "padding": PADDING}
+    try:
+        result = subprocess.run([binary, "pack"], input=json.dumps(request), capture_output=True, text=True, check=True, timeout=600)
+        data = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+    if data is None:
+        return None
+    width, height = data["width"], data["height"]
+    spots = [tuple(spot) for spot in data["spots"]]
+    return (max(0, max(width, height) - side_limit), width * height), width, height, spots
+
+
+def rust_encode(pixels, options):
+    binary = rust_binary()
+    if binary is None:
+        return None
+    pixels = np.ascontiguousarray(pixels)
+    command = [binary, "encode", "--width", str(pixels.shape[1]), "--height", str(pixels.shape[0]), "--channels", str(pixels.shape[2]), "--level", str(options.level), "--compression", str(options.compression), "--zopfli-limit", str(options.zopfli_limit * 4), "--zopfli-iterations", str(options.zopfli_iterations)]
+    try:
+        return subprocess.run(command, input=pixels.tobytes(), capture_output=True, check=True, timeout=1800).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def rust_scan(paths, texture_limit):
+    binary = rust_binary()
+    if binary is None:
+        return None
+    try:
+        result = subprocess.run([binary, "scan", "--texture-limit", str(texture_limit)] + list(paths), capture_output=True, text=True, check=True, timeout=1800)
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def pack(sizes, widths, limit, side_limit):
+    if len(sizes) > 0:
+        packed = rust_pack(sizes, widths, limit, side_limit)
+        if packed is not False:
+            return packed
     orders = [
         sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0])),
         sorted(range(len(sizes)), key=lambda i: (-(sizes[i][0] * sizes[i][1]), -sizes[i][1])),
@@ -419,7 +482,13 @@ def encode_safe(pixels):
 
 
 def encode(pixels, options):
-    data = encode_oxipng(pixels, options) if oxipng is not None else encode_pillow(pixels)
+    data = None
+    if oxipng is not None:
+        data = encode_oxipng(pixels, options)
+    else:
+        data = rust_encode(pixels, options)
+    if data is None:
+        data = encode_pillow(pixels)
     if decodes_to(data, pixels):
         return data
     return encode_safe(pixels)
@@ -452,7 +521,7 @@ def quantize(pixels, options):
 
 
 def settings_of(options):
-    return f"{VERSION}:{imagequant is not None}:{options.trim}:{options.repack}:{options.area_ratio}:{options.size_growth}:{options.quantize}:{options.colors}:{options.min_psnr}:{options.level}:{options.compression}:{options.zopfli_limit}:{options.zopfli_iterations}:{options.max_size}:{oxipng is not None}"
+    return f"{VERSION}:{rust_binary() is not None}:{imagequant is not None}:{options.trim}:{options.repack}:{options.area_ratio}:{options.size_growth}:{options.quantize}:{options.colors}:{options.min_psnr}:{options.level}:{options.compression}:{options.zopfli_limit}:{options.zopfli_iterations}:{options.max_size}:{oxipng is not None}"
 
 
 def store_key(path, xml_path, options, grid=False):
@@ -1555,12 +1624,30 @@ def main():
     parser.add_argument("--shaders", action="store_true", help="Strip comments and blank space from GLSL shaders")
     parser.add_argument("--profile", choices=["mobile", "desktop", "small"], help="Preset: mobile keeps textures mobile friendly, desktop allows bigger atlases, small trades a little quality for the smallest size")
     parser.add_argument("--verbose", action="store_true", help="Print every optimized file")
+    parser.add_argument("--rust", help="Path of the ms-optimizer binary from tools/optimizer, found automatically when built")
+    parser.add_argument("--no-rust", action="store_true", help="Use only the Python code")
+    parser.add_argument("--scan", action="store_true", help="Report duplicated files and huge textures, needs ms-optimizer")
+    parser.add_argument("--texture-limit", type=int, default=4096 * 4096, help="Pixel count above which --scan reports a texture as heavy")
     parser.add_argument("--astc", action="store_true", help="Compress textures to ASTC after optimizing them, used by mobile builds")
     parser.add_argument("--no-astc", dest="astc_off", action="store_true", help="Skip ASTC even when the mobile profile turns it on")
     parser.add_argument("--astc-config", default="astc-compression-data.json", help="ASTC settings, the same file the astc-compressor haxelib reads")
     parser.add_argument("--astc-encoder", help="Path of the astcenc executable")
     parser.add_argument("--astc-clean", action="store_true", help="Delete every ASTC texture and compress them all again")
     options = parser.parse_args()
+
+    if options.no_rust:
+        os.environ["MS_OPTIMIZER"] = "none"
+    elif options.rust:
+        os.environ["MS_OPTIMIZER"] = os.path.abspath(options.rust)
+    global RUST_CACHE
+    RUST_CACHE = None
+    binary = rust_binary()
+    if binary:
+        os.environ["MS_OPTIMIZER"] = binary
+        print(f"Using ms-optimizer at {binary}")
+    elif not options.no_rust:
+        os.environ["MS_OPTIMIZER"] = "none"
+        print("ms-optimizer was not found, packing in Python, build it with: cargo build --release --manifest-path tools/optimizer/Cargo.toml")
 
     if options.profile:
         options.spritemaps = options.trim = options.repack = True
@@ -1726,8 +1813,18 @@ def main():
     for kind, (before, after, count) in sorted(per_kind.items()):
         print(f"  {kind}: {count} files, {human(before)} -> {human(after)}")
 
+    scan = rust_scan(options.paths, options.texture_limit) if options.scan else None
+    if scan is not None:
+        print(f"  duplicates: {len(scan['duplicates'])} groups, {human(scan['duplicate_bytes'])} could be shared")
+        for group in scan["duplicates"][:10]:
+            print(f"    {human(group['bytes'])}: " + ", ".join(group["paths"]))
+        for texture in scan["heavy_textures"][:10]:
+            print(f"  heavy texture: {texture['path']} {texture['width']}x{texture['height']}")
+
     if options.report and not options.dry_run:
         report = {kind: {"files": count, "before": before, "after": after} for kind, (before, after, count) in per_kind.items()}
+        if scan is not None:
+            report["scan"] = {"duplicates": scan["duplicates"], "duplicate_bytes": scan["duplicate_bytes"], "heavy_textures": scan["heavy_textures"]}
         report["total"] = {"before": total_before, "after": total_after, "failed": failed, "seconds": round(time.time() - started, 1)}
         with open(options.report, "w", encoding="utf-8") as handle:
             json.dump(report, handle, indent=1, sort_keys=True)

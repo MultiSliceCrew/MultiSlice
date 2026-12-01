@@ -1,5 +1,5 @@
 name: Optimize Assets
-description: Shrinks the assets folder with tools/optimize_assets.py and keeps the results between builds.
+description: Shrinks the assets folder with tools/optimize_assets.py and the ms-optimizer Rust core, and keeps the results between builds.
 
 inputs:
   platform:
@@ -34,6 +34,20 @@ runs:
         cache: pip
         cache-dependency-path: .github/actions/optimize-assets/action.yml
 
+    - name: Restore ms-optimizer
+      id: cache-optimizer
+      uses: actions/cache@v4
+      with:
+        path: |
+          tools/optimizer/target/release/ms-optimizer
+          tools/optimizer/target/release/ms-optimizer.exe
+        key: ms-optimizer-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/optimizer/Cargo.lock', 'tools/optimizer/Cargo.toml', 'tools/optimizer/src/**') }}
+
+    - name: Build ms-optimizer
+      if: steps.cache-optimizer.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo build --release --locked --manifest-path tools/optimizer/Cargo.toml || echo "ms-optimizer could not be built, packing falls back to Python"
+
     - name: Setup FFmpeg
       if: runner.os == 'Windows'
       uses: FedericoCarboni/setup-ffmpeg@v3
@@ -56,7 +70,7 @@ runs:
       shell: bash
       run: |
         python -m pip install --quiet pillow numpy pyoxipng
-        python tools/optimize_assets.py assets --profile ${{ inputs.profile }} --audio --audio-quality 8 --video --quantize --min-psnr 45 --report optimize-report-${{ inputs.platform }}.json --no-cache --store ~/asset-store --prune
+        python tools/optimize_assets.py assets --profile ${{ inputs.profile }} --audio --audio-quality 8 --video --quantize --min-psnr 45 --scan --report optimize-report-${{ inputs.platform }}.json --no-cache --store ~/asset-store --prune
         if [ "${{ inputs.profile }}" = "mobile" ]; then echo "MULTISLICE_ASTC_READY=1" >> "$GITHUB_ENV"; fi
 
     - name: Save asset store

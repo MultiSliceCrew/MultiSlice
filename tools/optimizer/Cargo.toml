@@ -1,0 +1,24 @@
+[package]
+name = "ms-optimizer"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "ms-optimizer"
+path = "src/main.rs"
+
+[dependencies]
+oxipng = { version = "9.1", default-features = false, features = ["parallel", "zopfli"] }
+png = "0.17"
+rayon = "1.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1_smol = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
