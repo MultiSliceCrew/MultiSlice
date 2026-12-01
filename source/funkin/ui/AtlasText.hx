@@ -165,7 +165,7 @@ class AtlasText extends FlxTypedSpriteGroup<AtlasChar>
           var charSprite:AtlasChar;
           if (group.members.length <= charCount)
           {
-            charSprite = new AtlasChar(atlas, char);
+            charSprite = new AtlasChar(atlas, char, font.name, maxHeight);
           }
           else
           {
@@ -201,7 +201,7 @@ class AtlasText extends FlxTypedSpriteGroup<AtlasChar>
         case '\n':
           // no width for newline character
         case char:
-          var sprite = new AtlasChar(atlas, char);
+          var sprite = new AtlasChar(atlas, char, font.name, maxHeight);
           sprite.revive();
           sprite.char = char;
           sprite.alpha = 1;
@@ -260,9 +260,24 @@ class AtlasChar extends FlxSprite
    */
   public var char(default, set):String = '';
 
-  public function new(x = 0.0, y = 0.0, atlas:FlxAtlasFrames, char:String)
+  public static var fallbackFont:Null<String> = null;
+
+  static final fallbackGraphics:Map<String, flixel.graphics.FlxGraphic> = [];
+
+  static var fallbackRenderer:Null<flixel.text.FlxText> = null;
+
+  final atlasFrames:FlxAtlasFrames;
+
+  final fontName:AtlasFont;
+
+  final glyphHeight:Float;
+
+  public function new(x = 0.0, y = 0.0, atlas:FlxAtlasFrames, char:String, fontName:AtlasFont = AtlasFont.DEFAULT, glyphHeight:Float = 0.0)
   {
     super(x, y);
+    this.atlasFrames = atlas;
+    this.fontName = fontName;
+    this.glyphHeight = glyphHeight > 0 ? glyphHeight : 70;
     this.frames = atlas;
     this.char = char;
   }
@@ -271,13 +286,65 @@ class AtlasChar extends FlxSprite
   {
     if (this.char == value) return this.char;
 
-    animation.addByPrefix('anim', getAnimPrefix(value), 24);
+    if (frames != atlasFrames) frames = atlasFrames;
+    animation.remove('anim');
+    final prefix:String = getAnimPrefix(value);
+    if (needsFallback(value, prefix) && loadFallback(value))
+    {
+      this.char = value;
+      return this.char;
+    }
+
+    animation.addByPrefix('anim', prefix, 24);
     if (animation.exists('anim')) animation.play('anim');
 
     updateHitbox();
 
     this.char = value;
     return this.char;
+  }
+
+  function needsFallback(value:String, prefix:String):Bool
+  {
+    final first:Null<Int> = value.length == 0 ? null : value.charCodeAt(0);
+    if (first == null || first < 128) return false;
+    for (frame in atlasFrames.frames)
+      if (frame.name != null && StringTools.startsWith(frame.name, prefix)) return false;
+    return true;
+  }
+
+  function loadFallback(value:String):Bool
+  {
+    final bold:Bool = fontName == AtlasFont.BOLD;
+    final key:String = 'atlas-fallback:' + fontName + ':' + Std.int(glyphHeight) + ':' + (fallbackFont ?? '') + ':' + value;
+    var graphic:Null<flixel.graphics.FlxGraphic> = fallbackGraphics.get(key);
+    if (graphic == null || graphic.bitmap == null)
+    {
+      try
+      {
+        var renderer:flixel.text.FlxText = fallbackRenderer ?? new flixel.text.FlxText(0, 0, 0, '', 8);
+        fallbackRenderer = renderer;
+        final size:Int = Std.int(Math.max(8, glyphHeight * (bold ? 0.66 : 0.7)));
+        renderer.setFormat(fallbackFont, size, bold ? 0xFFFFFFFF : 0xFF000000);
+        if (bold) renderer.setBorderStyle(OUTLINE, 0xFF000000, Math.max(2, size * 0.12), 1);
+        else
+          renderer.setBorderStyle(NONE);
+        renderer.text = value;
+        renderer.drawFrame(true);
+        final bitmap:openfl.display.BitmapData = renderer.pixels.clone();
+        graphic = flixel.graphics.FlxGraphic.fromBitmapData(bitmap, false, key);
+        graphic.persist = true;
+        graphic.destroyOnNoUse = false;
+        fallbackGraphics.set(key, graphic);
+      }
+      catch (e:Dynamic)
+      {
+        return false;
+      }
+    }
+    loadGraphic(graphic);
+    updateHitbox();
+    return true;
   }
 
   function getAnimPrefix(c:String):String

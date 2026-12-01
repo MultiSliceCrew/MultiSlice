@@ -19,8 +19,12 @@ class Translations
     {code: 'es', label: 'Spanish'},
     {code: 'fr', label: 'French'},
     {code: 'it', label: 'Italian'},
-    {code: 'de', label: 'German'}
+    {code: 'de', label: 'German'},
+    {code: 'ja', label: 'Japanese'},
+    {code: 'zh-CN', label: 'Chinese (Simplified)'}
   ];
+
+  static final CJK_FONTS:Map<String, String> = ['ja' => 'ui/fonts/NotoSansJP-Bold', 'zh' => 'ui/fonts/NotoSansSC-Bold'];
 
   static final FOLDERS:Array<String> = ['assets/multi/languages', 'assets/languages'];
 
@@ -54,6 +58,28 @@ class Translations
     if (code == null || code == SYSTEM) Language.useSystem('en');
     else
       Language.set(code);
+    applyFonts();
+  }
+
+  public static function cjkFont():Null<String>
+  {
+    final key:Null<String> = CJK_FONTS.get(Language.current.language);
+    if (key == null) return null;
+    final path:String = funkin.assets.Paths.font(key, 'otf', false);
+    return openfl.utils.Assets.exists(path, FONT) ? path : null;
+  }
+
+  static function applyFonts():Void
+  {
+    final font:Null<String> = cjkFont();
+    flixel.text.FlxText.fontRedirect = font == null ? null : (_ -> font);
+    var fallback:Null<String> = font;
+    if (fallback == null)
+    {
+      final path:String = funkin.assets.Paths.font(CJK_FONTS.get('zh'), 'otf', false);
+      if (openfl.utils.Assets.exists(path, FONT)) fallback = path;
+    }
+    funkin.ui.AtlasText.AtlasChar.fallbackFont = fallback;
   }
 
   public static function currentCode():String
