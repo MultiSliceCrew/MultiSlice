@@ -16,7 +16,8 @@ permissions:
 
 env:
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
-  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev
+  HXCPP_FAST_LINK: '1'
+  LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev mold
 
 jobs:
   windows:
@@ -65,8 +66,18 @@ jobs:
           path: .haxelib/lime/git/ndll/Windows64
           key: lime-ndll-v2-windows-${{ steps.setup.outputs.lime-ref }}
 
+      - name: Setup sccache for Windows
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          variant: sccache
+          key: lime-windows
+          max-size: 1G
+
       - name: Rebuild Lime for Windows
         if: steps.cache-lime.outputs.cache-hit != 'true'
+        env:
+          HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild windows -64 -release -nocffi
 
       - name: Optimize Assets
@@ -148,8 +159,18 @@ jobs:
           path: .haxelib/lime/git/ndll/Linux64
           key: lime-ndll-v2-linux-${{ steps.setup.outputs.lime-ref }}
 
+      - name: Setup sccache for Linux
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          variant: sccache
+          key: lime-linux
+          max-size: 1G
+
       - name: Rebuild Lime for Linux
         if: steps.cache-lime.outputs.cache-hit != 'true'
+        env:
+          HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Optimize Assets
@@ -252,8 +273,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
 
+      - name: Setup sccache for Linux
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          variant: sccache
+          key: lime-android
+          max-size: 1G
+
       - name: Rebuild Lime for Linux
         if: steps.cache-lime.outputs.cache-hit != 'true'
+        env:
+          HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Configure Lime
@@ -265,6 +296,8 @@ jobs:
 
       - name: Rebuild Lime for Android
         if: steps.cache-lime.outputs.cache-hit != 'true'
+        env:
+          HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild android -release -nocffi -arm64
 
       - name: Restore keystore
@@ -403,8 +436,18 @@ jobs:
             .haxelib/lime/git/ndll/MacArm64
           key: lime-ndll-v2-macos-${{ steps.setup.outputs.lime-ref }}
 
+      - name: Setup sccache for macOS
+        if: steps.cache-lime.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          variant: sccache
+          key: lime-mac
+          max-size: 1G
+
       - name: Rebuild Lime for macOS
         if: steps.cache-lime.outputs.cache-hit != 'true'
+        env:
+          HXCPP_COMPILER_LAUNCHER: sccache
         run: haxelib run lime rebuild mac -release -nocffi
 
       - name: Optimize Assets
