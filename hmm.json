@@ -249,8 +249,8 @@
     {
       "name": "miniaudio",
       "type": "git",
-      "ref": "d5038f104feb377d2ff2fc2fb3f96242f6dcfee0",
-      "url": "https://github.com/BrenninhoTools/miniaudio"
+      "ref": "f3772f2402a052af8e296a8ae7e76752c9710fe3",
+      "url": "https://github.com/MultiSliceCrew/miniaudio"
     },
     {
       "name": "newgrounds",
