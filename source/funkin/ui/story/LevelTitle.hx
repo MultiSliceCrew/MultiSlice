@@ -11,6 +11,13 @@ class LevelTitle extends FlxSpriteGroup
 
   public final level:Level;
   public var targetY:Float;
+  public var targetAlpha:Float = 1.0;
+  public var targetScale:Float = 1.0;
+
+  var currentScale:Float = 1.0;
+  var pulseAmount:Float = 0.0;
+  var shakeTime:Float = 0.0;
+  var baseX:Null<Float> = null;
 
   var title:FlxSprite;
   var lock:FlxSprite;
@@ -25,6 +32,17 @@ class LevelTitle extends FlxSpriteGroup
 
     buildLevelTitle();
     buildLevelLock();
+    if (!level.isUnlocked()) lock.visible = true;
+  }
+
+  public function pulse(amount:Float = 0.06):Void
+  {
+    pulseAmount = Math.max(pulseAmount, amount);
+  }
+
+  public function shake():Void
+  {
+    shakeTime = 0.35;
   }
 
   override function get_width():Float
@@ -49,6 +67,23 @@ class LevelTitle extends FlxSpriteGroup
   override public function update(elapsed:Float):Void
   {
     this.y = MathUtil.smoothLerpPrecision(y, targetY, elapsed, 0.451);
+    alpha = MathUtil.smoothLerpPrecision(alpha, targetAlpha, elapsed, 0.2);
+    currentScale = MathUtil.smoothLerpPrecision(currentScale, targetScale, elapsed, 0.2);
+    pulseAmount = MathUtil.smoothLerpPrecision(pulseAmount, 0, elapsed, 0.25);
+    if (title != null) title.scale.set(currentScale + pulseAmount, currentScale + pulseAmount);
+
+    if (shakeTime > 0)
+    {
+      if (baseX == null) baseX = x;
+      shakeTime = Math.max(0, shakeTime - elapsed);
+      final strength:Float = 10 * (shakeTime / 0.35);
+      x = (baseX ?? x) + Math.sin(shakeTime * 70) * strength;
+      if (shakeTime == 0)
+      {
+        x = baseX ?? x;
+        baseX = null;
+      }
+    }
 
     if (isFlashing)
     {

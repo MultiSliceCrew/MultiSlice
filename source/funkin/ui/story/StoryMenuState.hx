@@ -107,6 +107,14 @@ class StoryMenuState extends MusicBeatState
 
   var difficultySprites:Map<String, FunkinSprite> = [];
 
+  var difficultyBaseX:Map<String, Float> = [];
+
+  var difficultyDirection:Int = 0;
+
+  var tracklistBaseY:Float = 0;
+
+  var levelTitleBaseY:Float = 10;
+
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
 
@@ -222,6 +230,7 @@ class StoryMenuState extends MusicBeatState
     tracklistText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32);
     tracklistText.alignment = CENTER;
     tracklistText.color = 0xFFE55777;
+    tracklistBaseY = tracklistText.y;
     add(tracklistText);
 
     scoreText.x = Math.max(FullScreenScaleMode.gameNotchSize.x, 10);
@@ -353,17 +362,21 @@ class StoryMenuState extends MusicBeatState
 
       final DEFAULT_WIDTH:Float = difficultySprites.get(Constants.DEFAULT_DIFFICULTY)?.width ?? 0.0;
       difficultySprite.x += (DEFAULT_WIDTH - difficultySprite.width) / 2;
+      difficultyBaseX.set(diff, difficultySprite.x);
     }
+    final baseX:Float = difficultyBaseX.get(diff) ?? difficultySprite.x;
+    FlxTween.cancelTweensOf(difficultySprite);
     difficultySprite.alpha = 0;
-
-    difficultySprite.y = leftDifficultyArrow.y - 15;
+    difficultySprite.x = baseX + difficultyDirection * 28;
+    difficultySprite.y = leftDifficultyArrow.y + (difficultyDirection == 0 ? -15 : 0);
     var targetY:Float = leftDifficultyArrow.y + 10;
     final DEFAULT_HEIGHT:Float = difficultySprites.get(Constants.DEFAULT_DIFFICULTY)?.height ?? 0.0;
     targetY -= (difficultySprite.height - DEFAULT_HEIGHT) / 2;
     FlxTween.tween(difficultySprite, {
+      x: baseX,
       y: targetY,
       alpha: 1
-    }, 0.07);
+    }, difficultyDirection == 0 ? 0.07 : 0.16, {ease: FlxEase.quartOut});
 
     add(difficultySprite);
   }
@@ -457,6 +470,7 @@ class StoryMenuState extends MusicBeatState
           @:privateAccess
           if (TouchUtil.touch != null && !TouchUtil.pressAction(rightDifficultyArrow, null, false)) TouchUtil.touch._startY = TouchUtil.touch.viewY;
           #end
+          punchArrow(rightDifficultyArrow);
           changeDifficulty(1);
         }
 
@@ -470,6 +484,7 @@ class StoryMenuState extends MusicBeatState
           @:privateAccess
           if (TouchUtil.touch != null && !TouchUtil.pressAction(leftDifficultyArrow, null, false)) TouchUtil.touch._startY = TouchUtil.touch.viewY;
           #end
+          punchArrow(leftDifficultyArrow);
           changeDifficulty(-1);
         }
 
@@ -514,7 +529,40 @@ class StoryMenuState extends MusicBeatState
       #end
     }
 
+    #if (desktop && !FEATURE_TOUCH_CONTROLS)
+    if (!exitingMenu && !selectedLevel && FlxG.mouse.justPressed)
+    {
+      final currentIndex:Int = levelList.indexOf(currentLevelId);
+      for (i in 0...levelTitles.members.length)
+      {
+        final item:Null<LevelTitle> = levelTitles.members[i];
+        if (item == null || !item.visible || !FlxG.mouse.overlaps(item)) continue;
+        if (i == currentIndex) selectLevel();
+        else
+        {
+          changeLevel(i - currentIndex);
+          changeDifficulty(0);
+        }
+        break;
+      }
+    }
+    #end
+
     if (controls.BACK_P) goBack();
+  }
+
+  override public function beatHit():Bool
+  {
+    if (!super.beatHit()) return false;
+    if (!selectedLevel && currentLevelTitle != null && Conductor.instance.currentBeat % 2 == 0) currentLevelTitle.pulse(0.035);
+    return true;
+  }
+
+  function punchArrow(arrow:FunkinSprite):Void
+  {
+    FlxTween.cancelTweensOf(arrow.scale);
+    arrow.scale.set(0.82, 0.82);
+    FlxTween.tween(arrow.scale, {x: 1, y: 1}, 0.18, {ease: FlxEase.backOut});
   }
 
   /**
@@ -547,19 +595,32 @@ class StoryMenuState extends MusicBeatState
     for (index in 0...levelTitles.members.length)
     {
       var item:LevelTitle = levelTitles.members[index];
+      final distance:Int = Std.int(Math.abs(index - currentIndex));
+      final locked:Bool = !item.level.isUnlocked();
 
       if (index == currentIndex)
       {
         currentLevelTitle = item;
-        item.alpha = 1.0;
+        item.targetAlpha = locked ? 0.75 : 1.0;
+        item.targetScale = 1.0;
       }
       else
       {
-        item.alpha = 0.6;
+        item.targetAlpha = Math.max(0.2, 0.6 - (distance - 1) * 0.12) * (locked ? 0.75 : 1.0);
+        item.targetScale = 0.92;
       }
+      if (change == 0 && prevIndex == currentIndex) item.alpha = item.targetAlpha;
     }
 
-    if (currentIndex != prevIndex) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    if (currentIndex != prevIndex)
+    {
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+      currentLevelTitle?.pulse();
+      FlxTween.cancelTweensOf(levelTitleText);
+      levelTitleText.alpha = 0;
+      levelTitleText.y = levelTitleBaseY - 6;
+      FlxTween.tween(levelTitleText, {alpha: 0.7, y: levelTitleBaseY}, 0.25, {ease: FlxEase.quartOut});
+    }
 
     repositionTitles();
     updateText();
@@ -584,6 +645,7 @@ class StoryMenuState extends MusicBeatState
     if (currentIndex < 0) currentIndex = difficultyList.length - 1;
     if (currentIndex >= difficultyList.length) currentIndex = 0;
 
+    difficultyDirection = change > 0 ? 1 : (change < 0 ? -1 : 0);
     var hasChanged:Bool = currentDifficultyId != difficultyList[currentIndex];
     currentDifficultyId = difficultyList[currentIndex] ?? Constants.DEFAULT_DIFFICULTY;
     rememberedDifficulty = currentDifficultyId;
@@ -634,6 +696,7 @@ class StoryMenuState extends MusicBeatState
     if (!(currentLevel?.isUnlocked() ?? false))
     {
       FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+      currentLevelTitle?.shake();
       return;
     }
 
@@ -646,7 +709,12 @@ class StoryMenuState extends MusicBeatState
     if (currentLevelTitle != null)
     {
       currentLevelTitle.isFlashing = true;
+      currentLevelTitle.pulse(0.12);
+      currentLevelTitle.targetScale = 1.05;
     }
+
+    if (Preferences.flashingLights) FlxG.camera.flash(0x66FFFFFF, 0.35);
+    FlxTween.tween(tracklistText, {alpha: 0.5}, 0.4, {ease: FlxEase.quadOut});
 
     for (prop in levelProps.members)
     {
@@ -792,8 +860,16 @@ class StoryMenuState extends MusicBeatState
 
   function updateText():Void
   {
+    final previousTracks:String = tracklistText.text;
     tracklistText.text = 'TRACKS\n\n';
     tracklistText.text += (currentLevel?.getSongDisplayNames(currentDifficultyId) ?? []).join('\n');
+    if (previousTracks != tracklistText.text && previousTracks != 'Tracks')
+    {
+      FlxTween.cancelTweensOf(tracklistText);
+      tracklistText.alpha = 0;
+      tracklistText.y = tracklistBaseY + 12;
+      FlxTween.tween(tracklistText, {alpha: 1, y: tracklistBaseY}, 0.3, {ease: FlxEase.quartOut});
+    }
 
     tracklistText.screenCenter(X);
     tracklistText.x -= (FlxG.width * 0.33);
