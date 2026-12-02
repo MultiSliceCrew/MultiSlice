@@ -1437,6 +1437,7 @@ class Strumline extends FlxSpriteGroup
   public function playNoteHoldCover(holdNote:SustainTrail):Void
   {
     if (!showNotesplash) return;
+    if (!Preferences.holdCovers) return;
     if (!noteStyle.isHoldNoteCoverEnabled()) return;
 
     var cover:NoteHoldCover = this.constructNoteHoldCover();

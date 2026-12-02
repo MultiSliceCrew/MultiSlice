@@ -3934,7 +3934,7 @@ class PlayState extends MusicBeatSubState
     if (isComboBreak)
     {
       // Break the combo, but don't increment tallies.misses.
-      if (Highscore.tallies.combo >= 10) comboPopUps.displayCombo(0);
+      if (Highscore.tallies.combo >= 10 && Preferences.ratingPopups) comboPopUps.displayCombo(0);
       Highscore.tallies.combo = 0;
     }
     else if (daRating != '')
@@ -3961,8 +3961,11 @@ class PlayState extends MusicBeatSubState
     }
     if (combo == null) combo = Highscore.tallies.combo;
 
-    comboPopUps.displayRating(daRating);
-    if (combo >= 10) comboPopUps.displayCombo(combo);
+    if (Preferences.ratingPopups)
+    {
+      comboPopUps.displayRating(daRating);
+      if (combo >= 10) comboPopUps.displayCombo(combo);
+    }
 
     if (vocals != null) vocals.playerVolume = playerVocalsVolume;
   }

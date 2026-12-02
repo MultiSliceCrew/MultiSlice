@@ -1710,6 +1710,12 @@ typedef SaveDataOptions =
    */
   var ?noteSplashes:Bool;
 
+  var ?holdCovers:Bool;
+
+  var ?ratingPopups:Bool;
+
+  var ?iconBop:Bool;
+
   /**
    * Opacity of the note splashes, from 0 to 100.
    * @default `100`

@@ -311,7 +311,7 @@ class HealthIcon extends FunkinSprite
   public function onStepHit(curStep:Int):Void
   {
     // Make the icons bop.
-    if (bopEvery != 0 && curStep % bopEvery == 0 && shouldBop)
+    if (bopEvery != 0 && curStep % bopEvery == 0 && shouldBop && Preferences.iconBop)
     {
       bopTween?.cancel();
       setGraphicSize(Std.int(this.width + (HEALTH_ICON_SIZE * this.size.x * BOP_SCALE)), 0);

@@ -1,81 +1,87 @@
 package funkin.ui.options;
 
-import funkin.ui.TextMenuList.TextMenuItem;
-
-class VisualsMenu extends Page<OptionsState.OptionsMenuPageName>
+class VisualsMenu extends PreferencesMenu
 {
   public static final LOADING_SCREENS:Array<String> = ['Funkay', 'Throbber', 'Black', 'None'];
 
-  var items:TextMenuList;
-
   public static final STICKER_SPEEDS:Array<String> = ['Slower', 'Normal', 'Faster'];
 
-  var loadingItem:Null<TextMenuItem> = null;
-
-  var stickerItem:Null<TextMenuItem> = null;
-
-  public function new()
+  override function createPrefItems():Void
   {
-    super();
-
-    add(items = new TextMenuList());
-
-    loadingItem = createItem(loadingLabel(), () -> cycleLoadingScreen(1), true);
-    stickerItem = createItem(stickerLabel(), () -> cycleStickerSpeed(1), true);
-    createItem('EXIT', exit);
+    createNoteItems();
+    createHudItems();
+    createEffectItems();
+    createTransitionItems();
   }
 
-  function createItem(name:String, callback:Void->Void, fireInstantly:Bool = false):TextMenuItem
+  function createNoteItems():Void
   {
-    var item:TextMenuItem = items.createItem(0, 100 + items.length * 100, name, BOLD, callback);
-    item.fireInstantly = fireInstantly;
-    item.screenCenter(X);
-    return item;
-  }
-
-  function loadingLabel():String
-  {
-    return 'LOADING SCREEN: ' + Preferences.loadingScreen.toUpperCase();
-  }
-
-  function cycleLoadingScreen(change:Int):Void
-  {
-    var index:Int = LOADING_SCREENS.indexOf(Preferences.loadingScreen);
-    if (index < 0) index = 0;
-    index = (index + change + LOADING_SCREENS.length) % LOADING_SCREENS.length;
-    Preferences.loadingScreen = LOADING_SCREENS[index];
-    if (loadingItem != null)
+    createPrefItemCheckbox('Note Splashes', 'When enabled, a splash appears when you hit a note.', function(value:Bool):Void
     {
-      loadingItem.setItem(loadingLabel());
-      loadingItem.screenCenter(X);
-    }
-  }
-
-  function stickerLabel():String
-  {
-    return 'STICKERS: ' + Preferences.stickerSpeed.toUpperCase();
-  }
-
-  function cycleStickerSpeed(change:Int):Void
-  {
-    var index:Int = STICKER_SPEEDS.indexOf(Preferences.stickerSpeed);
-    if (index < 0) index = 1;
-    index = (index + change + STICKER_SPEEDS.length) % STICKER_SPEEDS.length;
-    Preferences.stickerSpeed = STICKER_SPEEDS[index];
-    if (stickerItem != null)
+      Preferences.noteSplashes = value;
+    }, Preferences.noteSplashes);
+    createPrefItemPercentage('Splash Opacity', 'Opacity of the note splashes.', function(value:Int):Void
     {
-      stickerItem.setItem(stickerLabel());
-      stickerItem.screenCenter(X);
-    }
+      Preferences.splashOpacity = value;
+    }, Preferences.splashOpacity);
+    createPrefItemCheckbox('Hold Covers', 'When enabled, a glow covers the strum while you hold a long note.', function(value:Bool):Void
+    {
+      Preferences.holdCovers = value;
+    }, Preferences.holdCovers);
+    createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
+    {
+      Preferences.strumlineBackgroundOpacity = value;
+    }, Preferences.strumlineBackgroundOpacity);
   }
 
-  override function update(elapsed:Float):Void
+  function createHudItems():Void
   {
-    super.update(elapsed);
-    if (!enabled) return;
-    final change:Int = controls.UI_LEFT_P ? -1 : (controls.UI_RIGHT_P ? 1 : 0);
-    if (change == 0) return;
-    if (loadingItem != null && items.selectedItem == loadingItem) cycleLoadingScreen(change);
-    else if (stickerItem != null && items.selectedItem == stickerItem) cycleStickerSpeed(change);
+    createPrefItemCheckbox('Hide HUD', 'When enabled, the health bar, the icons and the score are hidden during songs.', function(value:Bool):Void
+    {
+      Preferences.hideHud = value;
+    }, Preferences.hideHud);
+    createPrefItemPercentage('Health Bar Opacity', 'Opacity of the health bar and the icons.', function(value:Int):Void
+    {
+      Preferences.healthBarOpacity = value;
+    }, Preferences.healthBarOpacity);
+    createPrefItemCheckbox('Icon Bop', 'When enabled, the health icons bounce to the beat.', function(value:Bool):Void
+    {
+      Preferences.iconBop = value;
+    }, Preferences.iconBop);
+    createPrefItemCheckbox('Score Zoom', 'When enabled, the score bounces every time you hit a note.', function(value:Bool):Void
+    {
+      Preferences.scoreZoom = value;
+    }, Preferences.scoreZoom);
+    createPrefItemCheckbox('Rating Popups', 'When enabled, the rating and the combo appear every time you hit a note.', function(value:Bool):Void
+    {
+      Preferences.ratingPopups = value;
+    }, Preferences.ratingPopups);
+  }
+
+  function createEffectItems():Void
+  {
+    createPrefItemCheckbox('Camera Zooms', 'When enabled, the camera bounces during songs.', function(value:Bool):Void
+    {
+      Preferences.zoomCamera = value;
+    }, Preferences.zoomCamera);
+    createPrefItemCheckbox('Flashing Lights', 'When disabled, flashing effects are dampened. Useful for people with photosensitive epilepsy.',
+      function(value:Bool):Void
+      {
+        Preferences.flashingLights = value;
+      }, Preferences.flashingLights);
+  }
+
+  function createTransitionItems():Void
+  {
+    createPrefItemEnum('Loading Screen', 'The screen shown while songs and menus load.', [for (screen in LOADING_SCREENS) screen => screen],
+      function(key:String, value:String):Void
+      {
+        Preferences.loadingScreen = value;
+      }, LOADING_SCREENS.contains(Preferences.loadingScreen) ? Preferences.loadingScreen : LOADING_SCREENS[0]);
+    createPrefItemEnum('Stickers', 'How fast the sticker transition plays between menus.', [for (speed in STICKER_SPEEDS) speed => speed],
+      function(key:String, value:String):Void
+      {
+        Preferences.stickerSpeed = value;
+      }, STICKER_SPEEDS.contains(Preferences.stickerSpeed) ? Preferences.stickerSpeed : 'Normal');
   }
 }

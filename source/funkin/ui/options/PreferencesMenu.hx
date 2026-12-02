@@ -250,30 +250,6 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.sfxVolume = value;
       funkin.audio.FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.6);
     }, Preferences.sfxVolume);
-    createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
-    {
-      Preferences.strumlineBackgroundOpacity = value;
-    }, Preferences.strumlineBackgroundOpacity);
-    createPrefItemCheckbox('Note Splashes', 'When enabled, a splash appears when you hit a note.', function(value:Bool):Void
-    {
-      Preferences.noteSplashes = value;
-    }, Preferences.noteSplashes);
-    createPrefItemPercentage('Splash Opacity', 'Opacity of the note splashes.', function(value:Int):Void
-    {
-      Preferences.splashOpacity = value;
-    }, Preferences.splashOpacity);
-    createPrefItemPercentage('Health Bar Opacity', 'Opacity of the health bar and the icons.', function(value:Int):Void
-    {
-      Preferences.healthBarOpacity = value;
-    }, Preferences.healthBarOpacity);
-    createPrefItemCheckbox('Hide HUD', 'When enabled, the health bar, the icons and the score are hidden during songs.', function(value:Bool):Void
-    {
-      Preferences.hideHud = value;
-    }, Preferences.hideHud);
-    createPrefItemCheckbox('Score Zoom', 'When enabled, the score bounces every time you hit a note.', function(value:Bool):Void
-    {
-      Preferences.scoreZoom = value;
-    }, Preferences.scoreZoom);
     createPrefItemCheckbox('Disable Reset Key', 'When enabled, the reset key does nothing during songs.', function(value:Bool):Void
     {
       Preferences.noReset = value;
@@ -295,23 +271,10 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.renderScale = value;
     }, if (Preferences.renderScale <= Preferences.RENDER_SCALE_BALANCED) "Balanced" else if (Preferences.renderScale <= Preferences.RENDER_SCALE_HIGH) "High" else "Native");
     #end
-    createPrefItemCheckbox(
-      'Flashing Lights',
-      'When disabled, flashing effects are dampened. Useful for people with photosensitive epilepsy.',
-      function(value:Bool):Void
-      {
-        Preferences.flashingLights = value;
-      },
-      Preferences.flashingLights
-    );
     createPrefItemCheckbox('Anti-Crash', 'When enabled, most errors are caught and the game returns to the menu instead of closing.', function(value:Bool):Void
     {
       Preferences.antiCrash = value;
     }, Preferences.antiCrash);
-    createPrefItemCheckbox('Camera Zooms', 'When enabled, the camera bounces during songs.', function(value:Bool):Void
-    {
-      Preferences.zoomCamera = value;
-    }, Preferences.zoomCamera);
     createPrefItemCheckbox('Subtitles', 'When enabled, subtitles appear during some songs and cutscenes.', function(value:Bool):Void
     {
       Preferences.subtitles = value;

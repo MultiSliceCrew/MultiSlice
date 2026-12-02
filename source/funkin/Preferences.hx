@@ -866,6 +866,51 @@ class Preferences
    */
   public static var noteSplashes(get, set):Bool;
 
+  public static var holdCovers(get, set):Bool;
+
+  static function get_holdCovers():Bool
+  {
+    return Save?.instance?.options?.holdCovers ?? true;
+  }
+
+  static function set_holdCovers(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.holdCovers = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var ratingPopups(get, set):Bool;
+
+  static function get_ratingPopups():Bool
+  {
+    return Save?.instance?.options?.ratingPopups ?? true;
+  }
+
+  static function set_ratingPopups(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.ratingPopups = value;
+    Save.system.flush();
+    return value;
+  }
+
+  public static var iconBop(get, set):Bool;
+
+  static function get_iconBop():Bool
+  {
+    return Save?.instance?.options?.iconBop ?? true;
+  }
+
+  static function set_iconBop(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.iconBop = value;
+    Save.system.flush();
+    return value;
+  }
+
   static function get_noteSplashes():Bool
   {
     return Save?.instance?.options?.noteSplashes ?? true;
