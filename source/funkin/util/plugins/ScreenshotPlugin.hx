@@ -16,7 +16,6 @@ import funkin.audio.FunkinSound;
 import openfl.display.Bitmap;
 import openfl.display.Sprite;
 import openfl.display.BitmapData;
-import openfl.display.PNGEncoderOptions;
 import openfl.geom.Rectangle;
 import openfl.utils.ByteArray;
 import openfl.events.MouseEvent;
@@ -580,8 +579,7 @@ class ScreenshotPlugin extends FlxBasic
    */
   function encode(bitmap:Bitmap):ByteArray
   {
-    var compressor:PNGEncoderOptions = new PNGEncoderOptions();
-    return bitmap.bitmapData.encode(bitmap.bitmapData.rect, compressor);
+    return bitmap.bitmapData.encodePNG();
   }
 
   var previousScreenshotName:Null<String> = null;

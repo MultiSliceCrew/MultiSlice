@@ -237,6 +237,8 @@ class FunkinDebugDisplay extends Sprite
     info.push('FPS: $fps');
     info.push('AVG FPS: ${Math.floor(fpsGraph.average())}');
     info.push('1% LOW FPS: ${Math.floor(fpsGraph.lowest())}');
+    info.push('DRAWS: ${openfl.display.RenderStats.drawCalls} (PEAK ${openfl.display.RenderStats.peakDrawCalls})');
+    info.push('RENDER: ${Math.round(openfl.display.RenderStats.renderTime * 10) / 10}ms');
     fpsGraph.textDisplay.text = info.join('\n');
 
     if (gcMemGraph != null)
@@ -269,6 +271,8 @@ class FunkinDebugDisplay extends Sprite
       var info:Array<String> = [];
 
       info.push('FPS: $fps');
+
+      info.push('DRAWS: ${openfl.display.RenderStats.drawCalls}');
 
       if (MemoryUtil.supportsGCMem())
       {
