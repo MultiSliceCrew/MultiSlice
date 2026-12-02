@@ -49,6 +49,10 @@ class BluetoothControllers
     Bluetooth.onControllerConnected.add(onConnected);
     Bluetooth.onControllerDisconnected.add(onDisconnected);
     Bluetooth.onActionResult.add(onResult);
+    Bluetooth.onBatteryLow.add(onBatteryLow);
+    Bluetooth.onRememberedChanged.add(saveRemembered);
+    Bluetooth.setRemembered(loadRemembered());
+    Bluetooth.autoReconnect = true;
     Bluetooth.start();
 
     firstScan = Timer.delay(scan, 3000);
@@ -70,6 +74,8 @@ class BluetoothControllers
     Bluetooth.onControllerConnected.remove(onConnected);
     Bluetooth.onControllerDisconnected.remove(onDisconnected);
     Bluetooth.onActionResult.remove(onResult);
+    Bluetooth.onBatteryLow.remove(onBatteryLow);
+    Bluetooth.onRememberedChanged.remove(saveRemembered);
     Bluetooth.stop();
     ControllerPopup.hide();
   }
@@ -123,8 +129,47 @@ class BluetoothControllers
       ControllerPopup.show(device, FAILED, result.error, 6);
   }
 
+  static function onBatteryLow(device:BluetoothDevice):Void
+  {
+    if (playing()) return;
+    ControllerPopup.show(device, BATTERY_LOW, null, 6);
+  }
+
+  static function saveFile():flixel.util.FlxSave
+  {
+    final save:flixel.util.FlxSave = new flixel.util.FlxSave();
+    save.bind('bluetooth', 'MultiSlice');
+    return save;
+  }
+
+  static function loadRemembered():Array<String>
+  {
+    try
+    {
+      final save:flixel.util.FlxSave = saveFile();
+      final value:Dynamic = save.data.remembered;
+      save.destroy();
+      if (Std.isOfType(value, Array)) return [for (entry in (value : Array<Dynamic>)) Std.string(entry)];
+    }
+    catch (_:Dynamic) {}
+    return [];
+  }
+
+  static function saveRemembered(addresses:Array<String>):Void
+  {
+    try
+    {
+      final save:flixel.util.FlxSave = saveFile();
+      save.data.remembered = addresses;
+      save.flush();
+      save.destroy();
+    }
+    catch (_:Dynamic) {}
+  }
+
   static function onPrimary(device:BluetoothDevice):Void
   {
+    if (ControllerPopup.instance?.mode == BATTERY_LOW) return;
     if (device.connected)
     {
       ControllerPopup.show(device, BUSY, Translations.get('bluetooth.disconnecting', null, 'Disconnecting...'), 15);
