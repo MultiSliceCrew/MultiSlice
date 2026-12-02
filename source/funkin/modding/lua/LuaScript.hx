@@ -140,8 +140,8 @@ class LuaScript
   {
     if (objectsReady) return;
     objectsReady = true;
-    hxluajit.wrapper.LuaObject.pushHandler = (L, value) -> LuaNative.pushValue(cpp.Pointer.fromRaw(L), value, 0);
-    hxluajit.wrapper.LuaObject.readHandler = (L, index) -> LuaNative.toHaxe(cpp.Pointer.fromRaw(L), index, 0);
+    hxluajit.wrapper.LuaObject.pushHandler = (ptr, value) -> LuaNative.pushValue(ptr, value, 0);
+    hxluajit.wrapper.LuaObject.readHandler = (ptr, index) -> LuaNative.toHaxe(ptr, index, 0);
     hxluajit.wrapper.LuaObject.onError = message -> lime.utils.Log.warn('[Lua object] $message');
   }
 
