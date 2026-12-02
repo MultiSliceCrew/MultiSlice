@@ -103,3 +103,23 @@ Timers and tweens made with the module functions are cancelled when the module i
 | `createModule(className, id)` | Create a scripted module at runtime; it gets `onCreate` and `onReady` right away |
 | `removeModule(id)` | Destroy a module and cancel its timers |
 | `sendMessage(sender, name, data, target)` | Send a message from anywhere |
+
+## Script events
+
+`ScriptEvents` is imported in every script. It sends events between scripts, and between scripts and the game:
+
+```haxe
+ScriptEvents.on('bossPhase', function(phase) trace('phase ' + phase));
+ScriptEvents.on('bossPhase', function(phase) return phase < 3, 10);
+var allowed = ScriptEvents.emit('bossPhase', [2]);
+```
+
+- `on(name, callback, priority)` and `once(...)` add a listener. Higher priorities run first.
+- `emit(name, args)` returns `false` when a listener returned `false`. `collect(name, args)` returns every result.
+- `off(name, callback)` removes listeners. They are all cleared when scripts reload.
+
+## Safety and debugging
+
+- Errors show the scripted call stack, for example `at MyStage.onBeatHit`.
+- Loops that run for more than 5 seconds and recursion deeper than 2000 calls are stopped with an error instead of freezing the game.
+- `?.` skips the whole chain: `game?.camHUD.zoom` is `null` when `game` is `null`.

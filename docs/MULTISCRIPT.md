@@ -46,6 +46,14 @@ Every other script event calls `on` + the event name in camel case, with the eve
 
 Return `false` from a callback to cancel a cancelable event.
 
+## Timers, events and limits
+
+- `after(seconds, fn)` and `every(seconds, fn)` run with the game clock, so they pause with the game. `cancel(id)` stops one.
+- `on(name, fn)`, `once(name, fn)` and `emit(name, ...args)` send events between every MultiScript loaded in the song.
+- Errors show the script call stack in the error popup.
+- A single call is stopped after 5 seconds, so an endless loop cannot freeze the game.
+- When the song ends, `onDestroy()` is called and the timers and listeners of the script are removed.
+
 ```js
 var bop
 

@@ -237,7 +237,7 @@
     {
       "name": "multiscript",
       "type": "git",
-      "ref": "fdc3437baf229b9a6bef3a4331afc25217584333",
+      "ref": "5e3e8aae97e735ea6462ce96af332b515107fe3d",
       "url": "https://github.com/MultiSliceCrew/multiscript"
     },
     {
@@ -267,7 +267,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "376f801f5e55502fa5c90d01ff4f02a5d6d397c2",
+      "ref": "01914d2cb56fc31a9bd273d68e244023c9e54c96",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {

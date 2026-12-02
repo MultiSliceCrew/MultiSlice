@@ -228,6 +228,9 @@ class PolymodHandler
       }
     }
 
+    polymod.hscript._internal.Interp.defaultMaxLoopSeconds = 5;
+    polymod.hscript._internal.Interp.maxCallDepth = 2000;
+
     var loadedModList:Array<ModMetadata> = polymod.Polymod.init({
       // Root directory for all mods.
       modRoot: MOD_FOLDER,
@@ -418,6 +421,7 @@ class PolymodHandler
       funkin.graphics.FunkinSprite,
       funkin.audio.FunkinSound,
       funkin.play.modchart.ModchartData,
+      polymod.hscript.ScriptEvents,
       funkin.play.stage.Stage3D,
       flixel.FlxSprite,
       flixel.text.FlxText,

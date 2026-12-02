@@ -22,6 +22,8 @@ class MultiScriptManager
 
   public var started(default, null):Bool = false;
 
+  public static var SCRIPT_TIME_LIMIT:Float = 5;
+
   public function new(game:PlayState)
   {
     this.game = game;
@@ -99,6 +101,8 @@ class MultiScriptManager
       script.blockedTypes = BLOCKED_TYPES;
       script.onPrint = text -> FlxG.log.notice('[$path] $text');
       script.importer = request -> resolveImport(path, request);
+      script.timeLimit = SCRIPT_TIME_LIMIT;
+      script.onError = e -> report(e.describe());
       script.set('game', game);
       script.set('scriptPath', path);
       script.execute();
@@ -112,7 +116,7 @@ class MultiScriptManager
     }
     catch (e:MSError)
     {
-      report(e.message);
+      report(e.describe());
     }
     catch (e:haxe.Exception)
     {
@@ -166,7 +170,7 @@ class MultiScriptManager
     }
     catch (e:MSError)
     {
-      report(e.message);
+      report(e.describe());
     }
     catch (e:haxe.Exception)
     {
@@ -198,7 +202,9 @@ class MultiScriptManager
     switch (event.type)
     {
       case UPDATE:
-        keepGoing = callAll('onUpdate', [(cast event : UpdateScriptEvent).elapsed]);
+        final elapsed:Float = (cast event : UpdateScriptEvent).elapsed;
+        for (script in scripts.copy()) script.update(elapsed);
+        keepGoing = callAll('onUpdate', [elapsed]);
       case SONG_BEAT_HIT:
         final time:SongTimeScriptEvent = cast event;
         setAll('curBeat', time.beat);
@@ -228,7 +234,7 @@ class MultiScriptManager
 
   public function destroy():Void
   {
-    callAll('onDestroy');
+    for (script in scripts.copy()) script.destroy();
     scripts.resize(0);
     if (current == this) current = null;
   }
