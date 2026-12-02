@@ -144,6 +144,16 @@ class HealthIcon extends FunkinSprite
     snapToTargetSize();
   }
 
+  public function changeIcon(id:String):Void
+  {
+    characterId = id;
+  }
+
+  public function getCharacter():String
+  {
+    return characterId;
+  }
+
   function set_characterId(value:Null<String>):String
   {
     if (value == characterId) return value;
