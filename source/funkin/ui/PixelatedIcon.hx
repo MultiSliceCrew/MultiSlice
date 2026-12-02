@@ -41,6 +41,48 @@ class PixelatedIcon extends FunkinSprite
     this.active = false;
   }
 
+  static final FALLBACK_SIZE:Float = 72;
+
+  function loadHealthIcon(char:String):Bool
+  {
+    if (char == null || char == '') return false;
+    var iconId:String = char;
+    var pixel:Bool = false;
+    try
+    {
+      final registry = funkin.data.character.CharacterRegistry.instance;
+      final data:Null<funkin.data.character.CharacterData> = registry.parseEntryDataWithMigration(char, registry.fetchEntryVersion(char));
+      iconId = data?.healthIcon?.id ?? char;
+      pixel = data?.healthIcon?.isPixel ?? false;
+    }
+    catch (e:Dynamic) {}
+
+    final basePath:String = 'gameplay/characters/$iconId/icon-$iconId';
+    if (!Paths.image(basePath, false).exists()) return false;
+
+    this.animation.destroyAnimations();
+    if (Paths.xml(basePath, false).exists())
+    {
+      this.frames = Paths.getSparrowAtlas(basePath);
+      this.animation.frameIndex = 0;
+    }
+    else
+    {
+      final size:Int = pixel ? 32 : funkin.play.components.HealthIcon.HEALTH_ICON_SIZE;
+      this.loadGraphic(Paths.image(basePath).toFlxGraphicAsset(), true, size, size);
+      this.animation.frameIndex = 0;
+    }
+
+    final frameSize:Float = Math.max(this.frameWidth, this.frameHeight);
+    final iconScale:Float = frameSize <= 0 ? 1 : FALLBACK_SIZE / frameSize;
+    this.scale.set(iconScale, iconScale);
+    this.origin.set(0, 0);
+    this.offset.set(160 - (92 - this.frameWidth * iconScale / 2), 35 - (51 - this.frameHeight * iconScale / 2));
+    this.antialiasing = !pixel;
+    this.active = false;
+    return true;
+  }
+
   public function setCharacter(char:String):Void
   {
     if (this.char == char) return;
@@ -66,12 +108,15 @@ class PixelatedIcon extends FunkinSprite
 
     if (lastValidIconName == '' || !Assets.exists(Paths.image(charPath).toString()))
     {
-      trace(' WARNING '.warning() + ' Character ${char} has no freeplay icon.');
-      this.visible = false;
+      this.visible = loadHealthIcon(char);
+      if (this.visible) this.char = char;
       return;
     }
 
     this.visible = true;
+    this.offset.set(0, 0);
+    this.origin.y = 16;
+    this.antialiasing = false;
     this.char = char; // if we went past this its safe to assume the icon exists so we can assign it
 
     var isAnimated = Assets.exists(Paths.xml(charPath).toString());
