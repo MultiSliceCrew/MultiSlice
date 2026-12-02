@@ -161,7 +161,7 @@
     {
       "name": "haxeui-core",
       "type": "git",
-      "ref": "a9ee0948c8e9ee21a832d708272a719a1307b0b8",
+      "ref": "d04917db2eaab93365d40ad60f464584f27b1dc8",
       "url": "https://github.com/MultiSliceCrew/haxeui-core"
     },
     {
@@ -277,7 +277,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "86eebd503221c7113c89013b31e5ba43168f2566",
+      "ref": "dc81161a8ae464ea8d1ef85302372fc33cffe3bc",
       "url": "https://github.com/MultiSliceCrew/openfl"
     },
     {
