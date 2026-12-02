@@ -3202,8 +3202,10 @@ class PlayState extends MusicBeatSubState
       sprite.alpha = opacity;
       sprite.visible = shown;
     }
-    if (scoreText != null) scoreText.visible = shown;
+    if (scoreText != null) scoreText.visible = shown && !hideScoreText;
   }
+
+  public var hideScoreText:Bool = false;
 
   function bumpScoreText():Void
   {
@@ -3991,14 +3993,19 @@ class PlayState extends MusicBeatSubState
     };
     final fragment:Null<String> = read('frag');
     final vertex:Null<String> = read('vert');
-    if (fragment == null && vertex == null) return null;
+    if (fragment == null && vertex == null)
+    {
+      FlxG.log.warn('Shader $name is missing!');
+      return new flixel.addons.display.FlxRuntimeShader();
+    }
     try
     {
       return new flixel.addons.display.FlxRuntimeShader(fragment, vertex);
     }
     catch (e:Dynamic)
     {
-      return null;
+      FlxG.log.warn('Shader $name failed to load: $e');
+      return new flixel.addons.display.FlxRuntimeShader();
     }
   }
 

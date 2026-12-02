@@ -124,7 +124,7 @@ class PsychLuaFunctions
     return 'You Suck!';
   }
 
-  static function ratingFC(tallies:Highscore.Tallies):String
+  public static function ratingFC(tallies:Highscore.Tallies):String
   {
     if (tallies.missed > 0) return tallies.missed < 10 ? 'SDCB' : 'Clear';
     if (tallies.shit > 0 || tallies.bad > 0) return 'FC';
@@ -686,7 +686,8 @@ class PsychLuaFunctions
       case 'gfGroup': game.currentStage?.getGirlfriend();
       case 'camOther': game.camCutscene;
       case 'singAnimations': ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
-      case 'scoreTxt': game.scoreText;
+      case 'scoreTxt': manager.psychHud != null ? (manager.psychHud.scoreTxt : Dynamic) : (game.scoreText : Dynamic);
+      case 'songScore': Std.int(game.songScore);
       case 'timeBar': manager.psychHud?.timeBar;
       case 'timeTxt': manager.psychHud?.timeTxt;
       case 'botplayTxt': manager.psychHud?.botplayTxt;
@@ -922,7 +923,7 @@ class PsychLuaFunctions
       game.songScore = LuaFunctions.toFloat(args[0]);
       return null;
     });
-    script.addCallback('getScore', _ -> game.songScore);
+    script.addCallback('getScore', _ -> Std.int(game.songScore));
     script.addCallback('addMisses', function(args:Array<Dynamic>):Dynamic
     {
       Highscore.tallies.missed += Std.int(LuaFunctions.toFloat(args[0]));

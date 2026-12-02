@@ -595,6 +595,7 @@ class LuaScriptManager
     {
       if (!script.closed) PsychLuaFunctions.updateScore(script);
     }
+    psychHud?.updateScore();
     callAll('onUpdateScore', [miss]);
     callAll('onRecalculateRating');
   }

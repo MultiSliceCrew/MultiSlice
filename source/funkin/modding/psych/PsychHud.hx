@@ -159,6 +159,7 @@ class PsychHud
   public var timeTxt(default, null):FlxText;
   public var timeBar(default, null):PsychBar;
   public var botplayTxt(default, null):FlxText;
+  public var scoreTxt(default, null):FlxText;
   public var songPercent:Float = 0;
 
   var botplaySine:Float = 0;
@@ -184,14 +185,38 @@ class PsychHud
     botplayTxt.borderSize = 1.25;
     if (downscroll) botplayTxt.y = timeBar.y - 78;
 
-    for (object in [timeBar, timeTxt, botplayTxt])
+    final healthBarY:Float = downscroll ? FlxG.height * 0.11 : FlxG.height * 0.89;
+    scoreTxt = new FlxText(0, healthBarY + 40, FlxG.width, '', 20);
+    scoreTxt.setFormat(fontPath, 20, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+    scoreTxt.scrollFactor.set();
+    scoreTxt.borderSize = 1.25;
+    scoreTxt.visible = !Preferences.hideHud;
+
+    for (object in [timeBar, timeTxt, botplayTxt, scoreTxt])
     {
       object.cameras = [game.camHUD];
       object.zIndex = 803;
       game.add(object);
     }
+    game.scoreTextLocked = true;
+    game.hideScoreText = true;
+    @:privateAccess game.scoreText.visible = false;
     refreshVisibility();
+    updateScore();
     update(0);
+  }
+
+  public function updateScore():Void
+  {
+    final tallies = funkin.Highscore.tallies;
+    final name:String = funkin.modding.lua.PsychLuaFunctions.currentRatingName();
+    var rating:String = name;
+    if (name != '?')
+    {
+      final percent:Float = Math.floor(funkin.modding.lua.PsychLuaFunctions.currentRating() * 10000) / 100;
+      rating += ' ($percent%) - ' + funkin.modding.lua.PsychLuaFunctions.ratingFC(tallies);
+    }
+    scoreTxt.text = 'Score: ${Std.int(game.songScore)} | Misses: ${tallies.missed} | Rating: $rating';
   }
 
   public function refreshVisibility():Void
@@ -221,7 +246,8 @@ class PsychHud
 
   public function destroy():Void
   {
-    for (object in [timeBar, timeTxt, botplayTxt])
+    game.hideScoreText = false;
+    for (object in [timeBar, timeTxt, botplayTxt, scoreTxt])
     {
       game.remove(object, true);
       object.destroy();
