@@ -58,6 +58,11 @@ class Scene3DInstance
 
   public var nodes(default, null):Map<String, Scene3DNode> = [];
 
+  /**
+   * Objects that could not be built, with the reason.
+   */
+  public var errors(default, null):Array<String> = [];
+
   var order:Array<String> = [];
 
   var sky:Null<foxlite.sky.FoxPanoramaSky> = null;
@@ -104,6 +109,7 @@ class Scene3DInstance
 
   public function sync():Void
   {
+    errors = [];
     final list:Array<Dynamic> = Scene3DData.objects(data);
     final seen:Map<String, Bool> = [];
     order = [];
@@ -215,16 +221,31 @@ class Scene3DInstance
   function updateNode(target:Scene3DNode, entry:Dynamic):Void
   {
     final signature:String = signatureOf(entry);
-    if (signature != target.signature || target.content == null && Scene3DData.string(entry, 'type', 'empty') != 'empty')
+    if (signature != target.signature)
     {
       clearContent(target);
       target.signature = signature;
       target.animation = '';
-      createContent(target, entry);
+      try
+      {
+        createContent(target, entry);
+      }
+      catch (e:Dynamic)
+      {
+        clearContent(target);
+        errors.push('${target.name}: $e');
+      }
     }
     applyTransform(target.node, entry);
     target.node.visible = Scene3DData.bool(entry, 'visible', true);
-    applyLook(target, entry);
+    try
+    {
+      applyLook(target, entry);
+    }
+    catch (e:Dynamic)
+    {
+      errors.push('${target.name}: $e');
+    }
   }
 
   public static function applyTransform(object:FoxObject, entry:Dynamic):Void
@@ -461,8 +482,16 @@ class Scene3DInstance
     }
     final texture:Null<FoxTexture> = loadTexture(path);
     if (texture == null) return;
-    sky = new foxlite.sky.FoxPanoramaSky(null, texture);
-    root.insert(0, sky);
+    try
+    {
+      sky = new foxlite.sky.FoxPanoramaSky(null, texture);
+      root.insert(0, sky);
+    }
+    catch (e:Dynamic)
+    {
+      sky = null;
+      errors.push('sky: $e');
+    }
   }
 
   public function applyEnvironment(scene:FoxScene, camera:FoxCamera):Void
@@ -490,7 +519,8 @@ class Scene3DInstance
   {
     final target:Null<FoxObject> = get(name);
     if (target == null) return null;
-    final position:Vector3D = target.globalPosition;
+    final position:Null<Vector3D> = target.globalPosition;
+    if (position == null) return new Vector3D(target.x, target.y, target.z);
     return new Vector3D(position.x, position.y, position.z);
   }
 

@@ -56,9 +56,9 @@ class Scene3DEditorState extends UIState
 
   var orbit:Scene3DOrbit = new Scene3DOrbit();
 
-  var gizmo:FoxModel;
+  var gizmo:Null<FoxModel> = null;
 
-  var grid:FoxModel;
+  var grid:Null<FoxModel> = null;
 
   var camUI:FunkinCamera;
 
@@ -158,10 +158,27 @@ class Scene3DEditorState extends UIState
 
     instance = new Scene3DInstance(data, 'data/${Scene3DData.PATH_PREFIX}');
     foxScene.add(instance.root);
-    grid = createGrid();
-    foxScene.add(grid);
-    gizmo = createGizmo();
-    foxScene.add(gizmo);
+    final helperErrors:Array<String> = [];
+    try
+    {
+      grid = createGrid();
+      foxScene.add(grid);
+    }
+    catch (e:Dynamic)
+    {
+      grid = null;
+      helperErrors.push('grid: $e');
+    }
+    try
+    {
+      gizmo = createGizmo();
+      foxScene.add(gizmo);
+    }
+    catch (e:Dynamic)
+    {
+      gizmo = null;
+      helperErrors.push('gizmo: $e');
+    }
     instance.applyEnvironment(foxScene, camera3D);
     orbit.focus(0, 0.5, 0, 10);
     orbit.yaw = 30;
@@ -182,7 +199,10 @@ class Scene3DEditorState extends UIState
     #end
 
     Cursor.show();
-    setStatus('Left drag orbits, right drag pans, wheel zooms. Click an object to select it.');
+    final problems:Array<String> = helperErrors.concat(instance.errors);
+    if (problems.length > 0) setStatus('Some parts could not be built: ' + problems.join(' | '));
+    else
+      setStatus('Left drag orbits, right drag pans, wheel zooms. Click an object to select it.');
   }
 
   function lineMaterial():FoxMaterial
@@ -996,16 +1016,18 @@ class Scene3DEditorState extends UIState
 
   function updateGizmo():Void
   {
+    final helper:Null<FoxModel> = gizmo;
+    if (helper == null) return;
     final world:Null<Vector3D> = instance.worldPosition(selected);
-    gizmo.visible = world != null;
+    helper.visible = world != null;
     if (world == null) return;
     final cam:Array<Float> = orbit.position();
     final dx:Float = world.x - cam[0];
     final dy:Float = world.y - cam[1];
     final dz:Float = world.z - cam[2];
     final size:Float = Math.max(0.05, Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.15);
-    gizmo.setPosition(world.x, world.y, world.z);
-    gizmo.setScale(size, size, size);
+    helper.setPosition(world.x, world.y, world.z);
+    helper.setScale(size, size, size);
   }
 
   function updateHud():Void
