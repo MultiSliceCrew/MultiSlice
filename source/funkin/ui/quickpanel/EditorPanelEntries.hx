@@ -87,6 +87,15 @@ class EditorPanelEntries
       description: 'Edit the title screen, main menu and story mode menus as JSON with a live preview.',
       open: () -> openEditor(() -> new funkin.ui.debug.menu.MenuEditorState(), Transition.NO_ASSETS)
     });
+    #if FEATURE_FOXLITE
+    result.push({
+      id: 'tool3DEditor',
+      text: '3D Editor',
+      icon: 'multi:3d-editor',
+      description: 'Build 3D scenes for stages, characters or your own game.',
+      open: () -> openEditor(() -> new funkin.ui.debug.scene3d.Scene3DEditorState(), Transition.NO_ASSETS)
+    });
+    #end
     #end
     return result;
   }
