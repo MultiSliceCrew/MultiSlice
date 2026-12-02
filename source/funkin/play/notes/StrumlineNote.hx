@@ -12,6 +12,10 @@ class StrumlineNote extends FunkinSprite
 {
   public var modchartX:Float = 0;
 
+  public var homeX:Float = Math.NaN;
+
+  public var homeY:Float = Math.NaN;
+
   public var modchartY:Float = 0;
 
   public var modchartBaseScaleX:Float = Math.NaN;

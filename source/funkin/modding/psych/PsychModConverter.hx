@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 8;
+  static final MARKER_VERSION:Int = 9;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -637,7 +637,11 @@ class PsychModConverter
       }
       Reflect.setField(holdData, directions[i], {piece: piece, end: end});
     }
-    if (holdsFound) Reflect.setField(assets, 'holdNote', {assetPath: 'images/$skin', scale: 0.7, data: holdData});
+    if (holdsFound)
+    {
+      Reflect.setField(holdData, 'alpha', 0.6);
+      Reflect.setField(assets, 'holdNote', {assetPath: 'images/$skin', scale: 0.7, data: holdData});
+    }
 
     final rgbTemplate:Bool = isRgbTemplate(storage, 'images/$skin', [
       for (i in 0...4)

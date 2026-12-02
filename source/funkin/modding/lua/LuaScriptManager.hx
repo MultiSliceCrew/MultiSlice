@@ -416,7 +416,7 @@ class LuaScriptManager
         {
           if (hold == null || !hold.alive) continue;
           final direction:Int = (hold.noteDirection : Int) % 4;
-          if (alphaLinked[index * 4 + direction]) hold.alpha = alphas[direction];
+          if (alphaLinked[index * 4 + direction]) hold.alpha = alphas[direction] * hold.baseAlpha;
         }
       }
     }

@@ -224,6 +224,9 @@ typedef NoteStyleData_Countdown =
 
 typedef NoteStyleData_HoldNote =
 {
+  @:optional
+  var alpha:Null<Float>;
+
   /**
    * Sparrow animation prefixes for the left hold, when the asset is a spritesheet instead of a hold strip.
    */

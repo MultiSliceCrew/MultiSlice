@@ -442,6 +442,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data?.assets?.holdNote?.isPixel ?? fallback?.isHoldNotePixel() ?? false;
   }
 
+  public function fetchHoldNoteAlpha():Float
+  {
+    return _data?.assets?.holdNote?.data?.alpha ?? fallback?.fetchHoldNoteAlpha() ?? 1.0;
+  }
+
   public function fetchHoldNoteScale():Float
   {
     return _data?.assets?.holdNote?.scale ?? fallback?.fetchHoldNoteScale() ?? 1.0;

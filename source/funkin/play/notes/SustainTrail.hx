@@ -23,6 +23,10 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 {
   public var modchartX:Float = 0;
 
+  public var strumDeltaApplied:Float = 0;
+
+  public var baseAlpha:Float = 1;
+
   /**
    * The triangles corresponding to the hold, followed by the endcap.
    * `top left, top right, bottom left`

@@ -53,6 +53,9 @@ Images, sounds, music, songs, shaders, videos and fonts are read from the Psych 
 - Scripts can set `noAnimation`, `noMissAnimation`, `gfNote`, `animSuffix`, `ignoreNote` and `multAlpha` on notes in `unspawnNotes` and `notes`.
 - Note splashes are placed like in Psych Engine. A `noteSplashes.txt` next to the splash image sets the animation name, the framerate range and the offset of each splash.
 - Hold notes are built from the `hold piece` and `hold end` frames of the note skin, including the old `pruple end hold` name.
+- Notes, sustains and hold covers follow their strum, like in Psych Engine. Moving a strum with `noteTweenX`, `setPropertyFromGroup('strumLineNotes', ...)` or any other way moves the notes of that lane too, and the notes copy the strum angle.
+- Sustains of converted Psych note skins are drawn at 60% opacity like in Psych Engine. Note styles can set this with `alpha` inside `assets.holdNote.data`.
+- `game.iconP1.changeIcon(name)` and `game.iconP2.changeIcon(name)` work in `runHaxeCode` and HScript.
 - Note skins made for the Psych Engine RGB shader are detected and colored with the same palette as Psych (`arrowRGB`). Pre-colored skins and charts with `disableNoteRGB` keep their own colors.
 - Lua and HScript can change the palette of a single note with `rgbShader.r`, `rgbShader.g`, `rgbShader.b`, `rgbShader.mult` and `rgbShader.enabled`.
 - Setting `texture` on a note changes only that note, like in Psych Engine. Setting it on a strum changes the whole side.

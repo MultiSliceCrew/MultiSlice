@@ -248,6 +248,8 @@ class Strumline extends FlxSpriteGroup
       child.y = 0;
       noteStyle.applyStrumlineOffsets(child);
       strumlineNotes.add(child);
+      child.homeX = child.x - child.modchartX - this.x;
+      child.homeY = child.y - child.modchartY - this.y;
     }
 
     return value;
@@ -603,6 +605,8 @@ class Strumline extends FlxSpriteGroup
       note.modchartX = 0;
       note.modchartY = 0;
       noteStyle.applyStrumlineOffsets(note);
+      note.homeX = note.x - this.x;
+      note.homeY = note.y - this.y;
     }
   }
 
@@ -734,7 +738,7 @@ class Strumline extends FlxSpriteGroup
     {
       if (note == null || !note.alive) continue;
       // Set the note's position.
-      if (!customPositionData) note.y = Strumline.noteY(noteOriginY, note.strumTime - visualSongPosition, noteRate, note.yOffset);
+      if (!customPositionData) note.y = Strumline.noteY(noteOriginY + strumDeltaY(note.direction), note.strumTime - visualSongPosition, noteRate, note.yOffset);
 
       // If the note is miss
       var isOffscreen:Bool = isDownscroll ? note.y > FlxG.height : note.y < -note.height;
@@ -813,11 +817,11 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
           else
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) + yOffset + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) + yOffset + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
         }
 
@@ -851,15 +855,19 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
           else
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
         }
       }
-    } // Update rendering of pressed keys.
+    }
+
+    followStrumPositions();
+
+    // Update rendering of pressed keys.
 
     for (dir in DIRECTIONS)
     {
@@ -1243,6 +1251,49 @@ class Strumline extends FlxSpriteGroup
     }
   }
 
+  public var followStrums:Bool = true;
+
+  public function strumDeltaX(direction:NoteDirection):Float
+  {
+    if (!followStrums) return 0;
+    final strum:Null<StrumlineNote> = getByIndex(DIRECTIONS.indexOf(direction));
+    if (strum == null || Math.isNaN(strum.homeX)) return 0;
+    return strum.x - strum.modchartX - this.x - strum.homeX;
+  }
+
+  public function strumDeltaY(direction:NoteDirection):Float
+  {
+    if (!followStrums) return 0;
+    final strum:Null<StrumlineNote> = getByIndex(DIRECTIONS.indexOf(direction));
+    if (strum == null || Math.isNaN(strum.homeY)) return 0;
+    return strum.y - strum.modchartY - this.y - strum.homeY;
+  }
+
+  function followStrumPositions():Void
+  {
+    if (customPositionData || !followStrums) return;
+    for (note in notes.members)
+    {
+      if (note == null || !note.alive) continue;
+      final delta:Float = strumDeltaX(note.direction);
+      note.x += delta - note.strumDeltaApplied;
+      note.strumDeltaApplied = delta;
+      final strum:Null<StrumlineNote> = getByIndex(DIRECTIONS.indexOf(note.direction));
+      if (strum != null)
+      {
+        note.angle += strum.angle - note.strumAngleApplied;
+        note.strumAngleApplied = strum.angle;
+      }
+    }
+    for (holdNote in holdNotes.members)
+    {
+      if (holdNote == null || !holdNote.alive) continue;
+      final delta:Float = strumDeltaX(holdNote.noteDirection);
+      holdNote.x += delta - holdNote.strumDeltaApplied;
+      holdNote.strumDeltaApplied = delta;
+    }
+  }
+
   function visualNoteY(strumTime:Float):Float
   {
     return Constants.PIXELS_PER_MS * (visualSongPosition - strumTime) * scrollSpeed * (isDownscroll ? 1 : -1);
@@ -1254,11 +1305,11 @@ class Strumline extends FlxSpriteGroup
     {
       if (isDownscroll)
       {
-        holdNote.y = this.y - INITIAL_OFFSET - holdNote.height + STRUMLINE_SIZE / 2;
+        holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET - holdNote.height + STRUMLINE_SIZE / 2;
       }
       else
       {
-        holdNote.y = this.y - INITIAL_OFFSET + STRUMLINE_SIZE / 2;
+        holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + STRUMLINE_SIZE / 2;
       }
     }
   }
@@ -1399,7 +1450,7 @@ class Strumline extends FlxSpriteGroup
       cover.playStart();
 
       cover.x = this.x;
-      cover.x += getXPos(holdNote.noteDirection);
+      cover.x += getXPos(holdNote.noteDirection) + strumDeltaX(holdNote.noteDirection);
       cover.x += STRUMLINE_SIZE / 2;
       cover.x -= cover.width / 2;
       cover.x += noteStyle.getHoldCoverOffsets()[0] * cover.scale.x;
@@ -1461,6 +1512,9 @@ class Strumline extends FlxSpriteGroup
       noteSprite.x -= (noteSprite.width - Strumline.STRUMLINE_SIZE) / 2; // Center it
       noteSprite.x -= NUDGE;
       noteSprite.modchartX = 0;
+      noteSprite.strumDeltaApplied = 0;
+      noteSprite.angle -= noteSprite.strumAngleApplied;
+      noteSprite.strumAngleApplied = 0;
       noteSprite.modchartBaseScaleX = Math.NaN;
       noteSprite.modchartBaseScaleY = Math.NaN;
       noteSprite.y = -9999;
@@ -1526,13 +1580,15 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.missedNote = false;
       holdNoteSprite.hitNote = false;
       holdNoteSprite.visible = true;
-      holdNoteSprite.alpha = 1.0;
+      holdNoteSprite.baseAlpha = noteKindStyle.fetchHoldNoteAlpha();
+      holdNoteSprite.alpha = holdNoteSprite.baseAlpha;
 
       holdNoteSprite.x = this.x;
       holdNoteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
       holdNoteSprite.x += STRUMLINE_SIZE / 2;
       holdNoteSprite.x -= holdNoteSprite.width / 2;
       holdNoteSprite.modchartX = 0;
+      holdNoteSprite.strumDeltaApplied = 0;
       holdNoteSprite.y = -9999;
 
       holdNoteSprite.graphic.destroyOnNoUse = false;

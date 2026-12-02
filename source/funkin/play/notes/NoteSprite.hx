@@ -138,6 +138,10 @@ class NoteSprite extends FunkinSprite
 
   public var modchartX:Float = 0;
 
+  public var strumDeltaApplied:Float = 0;
+
+  public var strumAngleApplied:Float = 0;
+
   public var modchartBaseScaleX:Float = Math.NaN;
 
   public var modchartBaseScaleY:Float = Math.NaN;
