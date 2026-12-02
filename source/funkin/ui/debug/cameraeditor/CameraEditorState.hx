@@ -846,6 +846,7 @@ class CameraEditorState extends UIState implements ConsoleClass
 
     menubarItemDoSongEvents.selected = true;
     menubarItemDoSongEvents.onChange = _ -> if (doSongEvents != menubarItemDoSongEvents.selected) doSongEvents = menubarItemDoSongEvents.selected;
+    funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.initialize(this);
 
     zoomToPlayhead = Save.instance.cameraEditorZoomToPlayhead.value;
     timeline.viewport.zoomToPlayhead = zoomToPlayhead;
@@ -1428,6 +1429,8 @@ class CameraEditorState extends UIState implements ConsoleClass
         replayCameraTimeline(conductorInUse.songPosition);
       }
     }
+
+    funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.update(this, elapsed);
 
     if (currentStage != null)
     {
@@ -2833,6 +2836,7 @@ class CameraEditorState extends UIState implements ConsoleClass
   function performCleanup():Void
   {
     criticalFailure = true;
+    funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.shutdown(this);
 
     // Remove reference to stage and remove sprites from it to save memory and prevent crashes.
     if (currentStage != null)
@@ -3023,6 +3027,8 @@ class CameraEditorState extends UIState implements ConsoleClass
         selectedSongEvents = [];
 
       // User Guide
+      case [FlxKey.F3, false, false, false, _]:
+        funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.toggle(this);
       case [FlxKey.F1, false, false, false, _]: // F1 -> open user guide
         onUserGuide(null);
       default:
@@ -3217,6 +3223,7 @@ class CameraEditorState extends UIState implements ConsoleClass
 
   function onViewportZoom(e:CameraViewportEvent):Void
   {
+    if (funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.onZoom(this, e)) return;
     var scaledDelta:Float = e.zoomDelta * 10.0;
     var rawScale:Float = Math.exp(scaledDelta / 100.0);
     rawScale = Math.min(1.25, Math.max(0.75, rawScale));
@@ -3240,16 +3247,19 @@ class CameraEditorState extends UIState implements ConsoleClass
 
   function onViewportPanStart(_:CameraViewportEvent):Void
   {
+    if (funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.blocksPan()) return;
     MouseUtil.mouseCamDrag(goToPoint, true, true);
   }
 
   function onViewportPan(_:CameraViewportEvent):Void
   {
+    if (funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.blocksPan()) return;
     MouseUtil.mouseCamDrag(goToPoint, false, true);
   }
 
   function onViewportGesturePan(e:CameraViewportEvent):Void
   {
+    if (funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.onGesturePan(this, e)) return;
     var zoom:Float = FlxG.camera.zoom;
     if (zoom <= 0) zoom = 1;
     goToPoint.x -= e.panDeltaX / zoom;
