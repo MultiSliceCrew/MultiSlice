@@ -6,6 +6,9 @@ import funkin.data.song.SongData.SongNoteData;
 import funkin.ui.debug.charting.commands.notes.ReplaceNotesCommand;
 import funkin.ui.debug.charting.commands.selection.SetItemSelectionCommand;
 import haxe.ui.components.Button;
+import haxe.ui.components.Canvas;
+import haxe.ui.containers.dialogs.Dialog;
+import haxe.ui.containers.dialogs.Dialog.DialogButton;
 import haxe.ui.containers.menus.Menu;
 import haxe.ui.containers.menus.MenuItem;
 import haxe.ui.containers.menus.MenuSeparator;
@@ -89,6 +92,7 @@ class ChartEditorToolsHandler
 
     tools.addComponent(section('Analysis', [
       {text: 'Chart Statistics', action: showStatistics},
+      {text: 'Note Density Graph', tooltip: 'Show how many notes each side has in every section.', action: showDensityGraph},
       {text: 'Find Problems', tooltip: 'Look for stacked notes, overlapping holds and notes past the end of the song.', action: findProblems}
     ]));
 
@@ -493,6 +497,91 @@ class ChartEditorToolsHandler
     if (best < 0) return;
     jumpTo(state, measureStart(best));
     state.info('Densest Section', 'Section ${best + 1} has $bestCount notes.');
+  }
+
+  static function showDensityGraph(state:ChartEditorState):Void
+  {
+    final notes:Array<SongNoteData> = state.currentSongChartNoteData;
+    if (notes.length == 0)
+    {
+      state.warning('No Notes', 'The chart has no notes yet.');
+      return;
+    }
+    final player:Map<Int, Int> = [];
+    final opponent:Map<Int, Int> = [];
+    var last:Int = 0;
+    var peak:Int = 1;
+    for (note in notes)
+    {
+      final measure:Int = Std.int(Math.max(0, measureAt(note.time)));
+      final side:Map<Int, Int> = note.getStrumlineIndex(SIZE) == 0 ? player : opponent;
+      final count:Int = (side.get(measure) ?? 0) + 1;
+      side.set(measure, count);
+      if (count > peak) peak = count;
+      if (measure > last) last = measure;
+    }
+    final current:Int = measureAt(playheadTime(state));
+
+    final width:Float = 760;
+    final height:Float = 300;
+    final left:Float = 36;
+    final bottom:Float = 24;
+    final top:Float = 12;
+    final graphHeight:Float = height - bottom - top;
+    final graphWidth:Float = width - left - 10;
+    final columns:Int = last + 1;
+    final column:Float = graphWidth / columns;
+
+    final canvas:Canvas = new Canvas();
+    canvas.width = width;
+    canvas.height = height;
+    final g = canvas.componentGraphics;
+    g.fillStyle(0x16151F);
+    g.roundedRectangle(0, 0, width, height, 10);
+    g.strokeStyle(0x3A3850, 1, 1);
+    for (i in 0...5)
+    {
+      final y:Float = top + graphHeight * i / 4;
+      g.moveTo(left, y);
+      g.lineTo(left + graphWidth, y);
+      g.text(Std.string(Math.round(peak * (4 - i) / 4)), 4, y - 8, 0x8A87AD, 11);
+    }
+    if (current >= 0 && current < columns)
+    {
+      g.fillStyle(0xFFFFFF, 0.08);
+      g.strokeStyle(null, 0, 0);
+      g.rectangle(left + current * column, top, Math.max(1, column), graphHeight);
+    }
+    for (side in [{counts: opponent, colors: [0xC24B99, 0x6A2456], offset: 0.0}, {counts: player, colors: [0x31A2FD, 0x175A8C], offset: 0.5}])
+    {
+      final points:Array<Float> = [left, top + graphHeight];
+      for (measure in 0...columns)
+      {
+        final value:Int = side.counts.get(measure) ?? 0;
+        points.push(left + (measure + side.offset) * column);
+        points.push(top + graphHeight - graphHeight * value / peak);
+      }
+      points.push(left + graphWidth);
+      points.push(top + graphHeight);
+      g.strokeStyle(side.colors[0], 1.5, 1);
+      g.gradientStyle(LINEAR, [side.colors[0], side.colors[1]], [0.55, 0.1], null, 90);
+      g.polygon(points);
+    }
+    final step:Int = Std.int(Math.max(1, Math.ceil(columns / 12)));
+    var label:Int = 0;
+    while (label < columns)
+    {
+      g.text(Std.string(label + 1), left + label * column, height - bottom + 4, 0x8A87AD, 11);
+      label += step;
+    }
+    g.text('Opponent', width - 170, top + 2, 0xC24B99, 12);
+    g.text('Player', width - 80, top + 2, 0x31A2FD, 12);
+
+    final dialog:Dialog = new Dialog();
+    dialog.title = 'Note Density (peak $peak notes per section)';
+    dialog.buttons = DialogButton.CLOSE;
+    dialog.addComponent(canvas);
+    dialog.showDialog(true);
   }
 
   static function showStatistics(state:ChartEditorState):Void
