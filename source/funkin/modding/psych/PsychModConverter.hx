@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 6;
+  static final MARKER_VERSION:Int = 7;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -642,26 +642,8 @@ class PsychModConverter
     for (splashPath in ['noteSplashes/noteSplashes', 'noteSplashes'])
     {
       if (!storage.isFile('images/$splashPath.png')) continue;
-      final splashNames:Array<String> = frameNames(storage, 'images/$splashPath.xml');
-      final pattern:EReg = ~/^(note splash (purple|blue|green|red) ?)(\d)\d+$/i;
-      final variants:Map<String, Array<String>> = [];
-      for (name in splashNames)
-      {
-        if (!pattern.match(name)) continue;
-        final color:String = pattern.matched(2).toLowerCase();
-        final prefix:String = pattern.matched(1) + pattern.matched(3);
-        final list:Array<String> = variants.get(color) ?? [];
-        if (!list.contains(prefix)) list.push(prefix);
-        variants.set(color, list);
-      }
-      if (Lambda.count(variants) < 4) continue;
-      final splashData:Dynamic = {enabled: true};
-      for (i in 0...4)
-      {
-        final list:Array<String> = variants.get(colors[i]);
-        list.sort(Reflect.compare);
-        Reflect.setField(splashData, '${directions[i]}Splashes', [for (prefix in list) {prefix: prefix}]);
-      }
+      final splashData:Null<Dynamic> = psychSplashData(storage, splashPath);
+      if (splashData == null) continue;
       Reflect.setField(assets, 'noteSplash', {
         assetPath: 'images/$splashPath',
         alpha: 0.6,
@@ -679,6 +661,68 @@ class PsychModConverter
       disableNoteColors: !keepColors || Path.withoutDirectory(skin) != 'NOTE_assets',
       assets: assets
     }, null, '  ');
+  }
+
+  static function psychSplashData(storage:ModStorage, splashPath:String):Null<Dynamic>
+  {
+    final names:Array<String> = frameNames(storage, 'images/$splashPath.xml');
+    if (names.length == 0) return null;
+    var anim:String = 'note splash';
+    var minFps:Int = 22;
+    var maxFps:Int = 26;
+    final offsets:Array<Array<Float>> = [];
+    final configPath:String = 'images/$splashPath.txt';
+    if (storage.isFile(configPath))
+    {
+      final lines:Array<String> = [for (line in storage.getContent(configPath).split('\n')) line.trim()];
+      if (lines.length > 0 && lines[0].length > 0) anim = lines[0];
+      if (lines.length > 1)
+      {
+        final fps:Array<String> = lines[1].split(' ');
+        final low:Null<Int> = Std.parseInt(fps[0]);
+        final high:Null<Int> = fps.length > 1 ? Std.parseInt(fps[1]) : null;
+        if (low != null) minFps = low;
+        if (high != null) maxFps = high;
+      }
+      for (i in 2...lines.length)
+      {
+        if (lines[i].length == 0) continue;
+        final parts:Array<String> = lines[i].split(' ');
+        final x:Float = Std.parseFloat(parts[0]);
+        final y:Float = parts.length > 1 ? Std.parseFloat(parts[1]) : 0;
+        offsets.push([Math.isNaN(x) ? 0 : x, Math.isNaN(y) ? 0 : y]);
+      }
+    }
+    if (offsets.length == 0) offsets.push([0, 0]);
+    final colors:Array<String> = ['purple', 'blue', 'green', 'red'];
+    final directions:Array<String> = ['left', 'down', 'up', 'right'];
+    final hasPrefix = (prefix:String) -> Lambda.exists(names, name -> name.startsWith(prefix));
+    var variants:Int = 0;
+    while (variants < 9 && Lambda.foreach(colors, color -> hasPrefix('$anim $color ${variants + 1}'))) variants++;
+    final numbered:Bool = variants > 0;
+    if (!numbered)
+    {
+      if (!Lambda.foreach(colors, color -> hasPrefix('$anim $color'))) return null;
+      variants = 1;
+    }
+    final splashData:Dynamic = {
+      enabled: true,
+      placement: 'psych',
+      framerateDefault: Std.int(Math.round((minFps + maxFps) / 2)),
+      framerateVariance: Std.int(Math.ceil(Math.abs(maxFps - minFps) / 2))
+    };
+    for (i in 0...4)
+    {
+      final list:Array<Dynamic> = [];
+      for (variant in 0...variants)
+      {
+        final data:Int = i + variant * 4;
+        final offset:Array<Float> = offsets[data % offsets.length];
+        list.push({prefix: numbered ? '$anim ${colors[i]} ${variant + 1}' : '$anim ${colors[i]}', offsets: offset});
+      }
+      Reflect.setField(splashData, '${directions[i]}Splashes', list);
+    }
+    return splashData;
   }
 
   public static function allEventNames():Array<String>

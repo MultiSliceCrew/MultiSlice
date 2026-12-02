@@ -37,6 +37,8 @@ Images, sounds, music, songs, shaders, videos and fonts are read from the Psych 
 - The `objects` list keeps its order. Characters missing from the list are drawn on top.
 - `sprite`, `square` and `animatedSprite` objects support scale, scroll, color, alpha, angle, flip, blend, animations and `filters` (low quality, high quality, story mode and freeplay).
 - An opponent whose name starts with `gf` stands in Girlfriend's place and hides her.
+- Scripts see characters at the same `x`, `y`, `offset` and midpoint as in Psych Engine, so camera scripts that use `getMidpointX` and `cameraPosition` land in the right place. `boyfriendGroup`, `dadGroup` and `gfGroup` positions match the stage JSON, and so do `defaultBoyfriendX` and the others.
+- Image paths in scripts ignore letter case, so `HUD/bar` finds `images/hud/bar.png` on Android and Linux too.
 
 ## Characters
 
@@ -44,6 +46,13 @@ Images, sounds, music, songs, shaders, videos and fonts are read from the Psych 
 - `position`, `camera_position`, `scale`, `flip_x`, `no_antialiasing`, `sing_duration`, animation offsets and indices work like in Psych Engine.
 - Characters with `danceLeft` and `danceRight` dance every beat. Other characters dance every two beats.
 - `healthbar_colors` colors the health bar.
+
+## Notes
+
+- `GF Sing`, `Alt Animation`, `Hey!` and `No Animation` notes work like in Psych Engine, and sections marked as `gfSection` or `altAnim` do too.
+- Scripts can set `noAnimation`, `noMissAnimation`, `gfNote`, `animSuffix`, `ignoreNote` and `multAlpha` on notes in `unspawnNotes` and `notes`.
+- Note splashes are placed like in Psych Engine. A `noteSplashes.txt` next to the splash image sets the animation name, the framerate range and the offset of each splash.
+- `runHaxeCode` can use `game.getLuaObject`, `game.createRuntimeShader`, `game.variables`, `game.modchartSprites` and `new Character(x, y, name, isPlayer)`.
 - Health icons in `images/icons/` can be named `icon-<name>.png` or `<name>.png`.
 
 ## Events

@@ -10,6 +10,10 @@ class NoteSplash extends funkin.graphics.FunkinSprite
   public var splashFramerate:Int = 24;
   public var splashFramerateVariance:Int = 2;
 
+  public var psychPlacement:Bool = false;
+
+  public var psychOffsets:Map<String, Array<Float>> = [];
+
   public function new(noteStyle:NoteStyle)
   {
     super(0, 0);
@@ -64,6 +68,13 @@ class NoteSplash extends funkin.graphics.FunkinSprite
 
     // Vary the speed of the animation a bit.
     animation.curAnim.frameRate = splashFramerate + FlxG.random.int(-splashFramerateVariance, splashFramerateVariance);
+
+    if (psychPlacement)
+    {
+      final offsets:Array<Float> = psychOffsets.get(animation.curAnim.name) ?? [0.0, 0.0];
+      offset.set(10 + (offsets.length > 0 ? offsets[0] : 0), 10 + (offsets.length > 1 ? offsets[1] : 0));
+      return;
+    }
 
     // Center the animation on the note splash.
     offset.set(width * 0.3, height * 0.3);

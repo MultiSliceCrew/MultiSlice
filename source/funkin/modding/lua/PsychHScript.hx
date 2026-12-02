@@ -311,8 +311,62 @@ class PsychInterp extends Interp
     };
   }
 
+  var variablesFacade:Null<Dynamic> = null;
+
+  function luaObject(tag:String):Dynamic
+  {
+    final sprite:Dynamic = manager.sprites.get(tag);
+    if (sprite != null) return sprite;
+    return manager.texts.get(tag);
+  }
+
+  function psychVariables():Dynamic
+  {
+    if (variablesFacade == null)
+    {
+      variablesFacade = {
+        get: (name:String) -> MultiSlice.getGlobal('lua:$name', null),
+        set: (name:String, value:Dynamic) -> MultiSlice.setGlobal('lua:$name', value),
+        exists: (name:String) -> MultiSlice.hasGlobal('lua:$name'),
+        remove: (name:String) ->
+        {
+          final existed:Bool = MultiSlice.hasGlobal('lua:$name');
+          MultiSlice.setGlobal('lua:$name', null);
+          return existed;
+        }
+      };
+    }
+    return variablesFacade;
+  }
+
+  override function cnew(cl:String, args:Array<Dynamic>):Dynamic
+  {
+    if (cl == 'Character' || cl == 'objects.Character' || cl == 'funkin.play.character.BaseCharacter')
+    {
+      final x:Float = LuaFunctions.toFloat(args.length > 0 ? args[0] : 0);
+      final y:Float = LuaFunctions.toFloat(args.length > 1 ? args[1] : 0);
+      final id:String = args.length > 2 && args[2] != null ? Std.string(args[2]) : 'bf';
+      return PsychLuaFunctions.psychCharacter(x, y, id, args.length > 3 && args[3] == true);
+    }
+    return super.cnew(cl, args);
+  }
+
   function gameField(f:String):Dynamic
   {
+    switch (f)
+    {
+      case 'getLuaObject':
+        return (tag:String, ?text:Bool) -> luaObject(tag);
+      case 'createRuntimeShader':
+        return (name:String) -> Preferences.useShaders ? LuaFunctions.createShader(manager, name) : null;
+      case 'variables':
+        return psychVariables();
+      case 'modchartSprites':
+        return {get: (tag:String) -> manager.sprites.get(tag), exists: (tag:String) -> manager.sprites.exists(tag)};
+      case 'modchartTexts':
+        return {get: (tag:String) -> manager.texts.get(tag), exists: (tag:String) -> manager.texts.exists(tag)};
+      default:
+    }
     if (LuaFunctions.gameHasField(manager.game, f)) return PsychLuaFunctions.NOT_FOUND;
     if (f == 'startedCountdown') return manager.countdownStarted;
     final alias:Dynamic = PsychLuaFunctions.resolveAlias(manager, f);
@@ -339,9 +393,10 @@ class PsychInterp extends Interp
       case 'wasGoodHit' | 'hitByOpponent': note.hasBeenHit;
       case 'tooLate': note.hasMissed;
       case 'canBeHit': note.mayHit;
-      case 'ignoreNote' | 'hitCausesMiss' | 'noAnimation' | 'noMissAnimation': false;
-      case 'multAlpha': 1;
-      case 'gfNote': false;
+      case 'ignoreNote' | 'hitCausesMiss' | 'noMissAnimation': funkin.modding.psych.PsychNoteFlags.bool(data, f);
+      case 'noAnimation': funkin.modding.psych.PsychNoteFlags.noAnimation(data);
+      case 'multAlpha': funkin.modding.psych.PsychNoteFlags.has(data, f) ? funkin.modding.psych.PsychNoteFlags.get(data, f) : 1;
+      case 'gfNote': funkin.modding.psych.PsychNoteFlags.isGfNote(data);
       default: PsychLuaFunctions.NOT_FOUND;
     };
   }

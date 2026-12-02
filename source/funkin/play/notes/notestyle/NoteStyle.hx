@@ -1094,6 +1094,19 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
     buildSplashAnimations(target);
 
+    target.psychPlacement = getSplashPlacement() == 'psych';
+    target.psychOffsets.clear();
+    if (target.psychPlacement)
+    {
+      for (dir in [NoteDirection.LEFT, NoteDirection.DOWN, NoteDirection.UP, NoteDirection.RIGHT])
+      {
+        final anims:Null<Array<AnimationData>> = fetchSplashAnimationData(dir);
+        if (anims == null) continue;
+        for (anim in anims)
+          target.psychOffsets.set(anim.name, anim.offsets ?? [0.0, 0.0]);
+      }
+    }
+
     target.splashFramerate = getSplashFramerate();
     target.splashFramerateVariance = getSplashFramerateVariance();
     target.alpha = _data.assets.noteSplash?.alpha ?? 1.0;
@@ -1196,6 +1209,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   public function getSplashOffsets():Array<Float>
   {
     return _data?.assets?.noteSplash?.offsets ?? fallback?.getSplashOffsets() ?? [0.0, 0.0];
+  }
+
+  public function getSplashPlacement():String
+  {
+    return _data?.assets?.noteSplash?.data?.placement ?? fallback?.getSplashPlacement() ?? 'default';
   }
 
   public function getSplashFramerate():Int

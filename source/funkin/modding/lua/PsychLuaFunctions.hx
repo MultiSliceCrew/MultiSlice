@@ -134,8 +134,8 @@ class PsychLuaFunctions
       ])
       {
         if (entry.character == null) continue;
-        script.set('default${entry.name}X', entry.character.x);
-        script.set('default${entry.name}Y', entry.character.y);
+        script.set('default${entry.name}X', groupX(entry.character));
+        script.set('default${entry.name}Y', groupY(entry.character));
       }
     }
     for (entry in [{name: 'Player', strumline: game.playerStrumline}, {name: 'Opponent', strumline: game.opponentStrumline}])
@@ -149,6 +149,64 @@ class PsychLuaFunctions
         script.set('default${entry.name}StrumY$i', strum.y);
       }
     }
+  }
+
+  public static function midpoint(object:Null<FlxSprite>, horizontal:Bool, graphic:Bool):Float
+  {
+    if (object == null) return 0.0;
+    if (Std.isOfType(object, BaseCharacter))
+    {
+      final character:BaseCharacter = cast object;
+      if (character.psychShift != null)
+      {
+        return horizontal ? character.x + character.psychShift.x + (graphic ? character.frameWidth * Math.abs(character.scale.x) : character.width) / 2 : character.y
+          + character.psychShift.y + (graphic ? character.frameHeight * Math.abs(character.scale.y) : character.height) / 2;
+      }
+    }
+    final point = graphic ? object.getGraphicMidpoint() : object.getMidpoint();
+    final value:Float = horizontal ? point.x : point.y;
+    point.put();
+    return value;
+  }
+
+  public static function psychCharacter(x:Float, y:Float, id:String, isPlayer:Bool):Null<BaseCharacter>
+  {
+    final character:Null<BaseCharacter> = funkin.modding.compat.CharacterDataParser.fetchCharacter(id);
+    if (character == null) return null;
+    character.characterType = OTHER;
+    final scale:Float = character.getBaseScale();
+    character.setScale(scale);
+    character.flipX = isPlayer ? !character.getDataFlipX() : character.getDataFlipX();
+    final growX:Float = (scale - 1) * character.frameWidth / 2;
+    final growY:Float = (scale - 1) * character.frameHeight / 2;
+    final offsetX:Float = character.globalOffsets[0] * character.scale.x;
+    final offsetY:Float = character.globalOffsets[1] * character.scale.y;
+    character.psychShift = flixel.math.FlxPoint.get(growX + offsetX, growY + offsetY);
+    character.psychGroupShift = flixel.math.FlxPoint.get(growX + offsetX, growY + offsetY);
+    character.x = x - character.psychShift.x;
+    character.y = y - character.psychShift.y;
+    character.dance(true);
+    return character;
+  }
+
+  public static function psychX(character:BaseCharacter):Float
+  {
+    return character.x + (character.psychShift?.x ?? 0);
+  }
+
+  public static function psychY(character:BaseCharacter):Float
+  {
+    return character.y + (character.psychShift?.y ?? 0);
+  }
+
+  public static function groupX(character:BaseCharacter):Float
+  {
+    return character.x + (character.psychGroupShift?.x ?? 0);
+  }
+
+  public static function groupY(character:BaseCharacter):Float
+  {
+    return character.y + (character.psychGroupShift?.y ?? 0);
   }
 
   public static function countdownIndex(step:String):Int
@@ -225,8 +283,11 @@ class PsychLuaFunctions
         noteType: note.kind ?? '',
         isSustainNote: false,
         sustainLength: note.length,
-        texture: ''
+        texture: '',
+        _note: note
       };
+      for (field in funkin.modding.psych.PsychNoteFlags.FIELDS)
+        if (funkin.modding.psych.PsychNoteFlags.has(note, field)) Reflect.setField(entry, field, funkin.modding.psych.PsychNoteFlags.get(note, field));
       entry.reloadNote = function(?prefix:String, ?skin:String, ?postfix:String):Void
       {
         funkin.modding.psych.PsychNoteSkin.apply(entry, skin != null && skin != '' ? skin : entry.texture);
@@ -592,6 +653,7 @@ class PsychLuaFunctions
       case 'dadGroup': game.currentStage?.getDad();
       case 'gfGroup': game.currentStage?.getGirlfriend();
       case 'camOther': game.camCutscene;
+      case 'singAnimations': ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
       case 'scoreTxt': game.scoreText;
       case 'camFollow': game.cameraFollowPoint;
       case 'defaultCamZoom': game.currentCameraZoom;
@@ -704,8 +766,30 @@ class PsychLuaFunctions
     return null;
   }
 
+  static function noteDataOf(item:Dynamic):Null<funkin.data.song.SongData.SongNoteData>
+  {
+    if (item == null) return null;
+    if (Std.isOfType(item, NoteSprite)) return (cast item : NoteSprite).noteData;
+    if (Reflect.hasField(item, '_note')) return Reflect.field(item, '_note');
+    return null;
+  }
+
   static function noteField(note:NoteSprite, field:String):Dynamic
   {
+    if (funkin.modding.psych.PsychNoteFlags.handles(field))
+    {
+      if (funkin.modding.psych.PsychNoteFlags.has(note.noteData, field)) return funkin.modding.psych.PsychNoteFlags.get(note.noteData, field);
+      return switch (field)
+      {
+        case 'gfNote': funkin.modding.psych.PsychNoteFlags.isGfNote(note.noteData);
+        case 'noAnimation': funkin.modding.psych.PsychNoteFlags.noAnimation(note.noteData);
+        case 'animSuffix': funkin.modding.psych.PsychNoteFlags.suffix(note.noteData) == '' ? '' : '-' + funkin.modding.psych.PsychNoteFlags.suffix(note.noteData);
+        case 'multAlpha': 1;
+        case 'hitHealth': 0.023;
+        case 'missHealth': 0.0475;
+        default: false;
+      };
+    }
     return switch (field)
     {
       case 'strumTime': note.strumTime;
@@ -750,6 +834,10 @@ class PsychLuaFunctions
           }
         case 'rgbShader.enabled' | 'noteSplashData.useRGB':
           if (args[3] == false) funkin.modding.psych.PsychNoteSkin.disableColors(game);
+        case _ if (funkin.modding.psych.PsychNoteFlags.handles(field) && noteDataOf(item) != null):
+          funkin.modding.psych.PsychNoteFlags.set(noteDataOf(item), field, args[3]);
+          if (!Std.isOfType(item, NoteSprite)) Reflect.setField(item, field, args[3]);
+          else if (field == 'multAlpha') (cast item : NoteSprite).alpha = LuaFunctions.toFloat(args[3], 1);
         default:
           LuaFunctions.setChain(item, field, args[3]);
       }
@@ -805,10 +893,10 @@ class PsychLuaFunctions
     script.addCallback('setRatingFC', _ -> null);
 
     script.addCallback('getColorFromHex', args -> (LuaFunctions.parseColor(args[0], FlxColor.WHITE) : Int));
-    script.addCallback('getMidpointX', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getMidpoint()?.x ?? 0.0);
-    script.addCallback('getMidpointY', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getMidpoint()?.y ?? 0.0);
-    script.addCallback('getGraphicMidpointX', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getGraphicMidpoint()?.x ?? 0.0);
-    script.addCallback('getGraphicMidpointY', args -> LuaFunctions.getObject(manager, Std.string(args[0]))?.getGraphicMidpoint()?.y ?? 0.0);
+    script.addCallback('getMidpointX', args -> midpoint(LuaFunctions.getObject(manager, Std.string(args[0])), true, false));
+    script.addCallback('getMidpointY', args -> midpoint(LuaFunctions.getObject(manager, Std.string(args[0])), false, false));
+    script.addCallback('getGraphicMidpointX', args -> midpoint(LuaFunctions.getObject(manager, Std.string(args[0])), true, true));
+    script.addCallback('getGraphicMidpointY', args -> midpoint(LuaFunctions.getObject(manager, Std.string(args[0])), false, true));
     script.addCallback('getScreenPositionX', args -> LuaFunctions.getObject(manager, Std.string(args[0]))
       ?.getScreenPosition(null, manager.getCamera(args[1]))?.x ?? 0.0);
     script.addCallback('getScreenPositionY', args -> LuaFunctions.getObject(manager, Std.string(args[0]))
@@ -829,7 +917,20 @@ class PsychLuaFunctions
     });
     script.addCallback('getObjectOrder', function(args:Array<Dynamic>):Dynamic
     {
-      final object:Null<FlxBasic> = LuaFunctions.getBasic(manager, Std.string(args[0]));
+      final name:String = Std.string(args[0]);
+      if (name == 'uiGroup' || name == 'noteGroup')
+      {
+        final parts:Array<Dynamic> = name == 'uiGroup' ? [game.healthBar, game.iconP1, game.iconP2, Reflect.field(game, 'healthBarBG'), Reflect.field(game, 'scoreText')] : [game.opponentStrumline, game.playerStrumline];
+        var lowest:Int = -1;
+        for (part in parts)
+        {
+          if (part == null) continue;
+          final index:Int = game.members.indexOf(part);
+          if (index >= 0 && (lowest < 0 || index < lowest)) lowest = index;
+        }
+        return lowest;
+      }
+      final object:Null<FlxBasic> = LuaFunctions.getBasic(manager, name);
       if (object == null) return -1;
       final stageIndex:Int = game.currentStage?.members.indexOf(cast object) ?? -1;
       return stageIndex >= 0 ? stageIndex : game.members.indexOf(object);
@@ -847,7 +948,7 @@ class PsychLuaFunctions
         return true;
       }
       game.remove(object, true);
-      game.insert(position, object);
+      game.insert(Std.int(Math.max(0, Math.min(position, game.members.length))), object);
       return true;
     });
 
@@ -965,7 +1066,7 @@ class PsychLuaFunctions
     {
       final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
       if (sprite == null) return false;
-      final path = funkin.assets.Paths.image(Std.string(args[1]));
+      final path = funkin.assets.Paths.image(LuaFunctions.imageKey(Std.string(args[1])));
       final width:Int = Std.int(LuaFunctions.toFloat(args[2], 0));
       final height:Int = Std.int(LuaFunctions.toFloat(args[3], 0));
       sprite.loadGraphic(funkin.assets.Assets.getFlxGraphic(path), width > 0 || height > 0, width, height);
@@ -975,7 +1076,7 @@ class PsychLuaFunctions
     {
       final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
       if (sprite == null || !Std.isOfType(sprite, FunkinSprite)) return false;
-      (cast sprite : FunkinSprite).loadSparrow(Std.string(args[1]));
+      (cast sprite : FunkinSprite).loadSparrow(LuaFunctions.imageKey(Std.string(args[1])));
       return true;
     });
 

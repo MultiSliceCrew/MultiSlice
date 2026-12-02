@@ -1354,6 +1354,16 @@ class Strumline extends FlxSpriteGroup
       splash.play(direction);
       splash.alpha = noteSplashAlpha * Preferences.splashOpacity / 100;
 
+      if (splash.psychPlacement)
+      {
+        final strum:Null<StrumlineNote> = getByDirection(direction);
+        final swagWidth:Float = 160 * 0.7;
+        splash.x = (strum != null ? strum.x : this.x + getXPos(direction)) - swagWidth * 0.95;
+        splash.y = (strum != null ? strum.y : this.y) - swagWidth;
+        splash.graphic.destroyOnNoUse = false;
+        return;
+      }
+
       splash.x = this.x;
       splash.x += getXPos(direction);
       splash.x += INITIAL_OFFSET;

@@ -1,0 +1,89 @@
+package funkin.modding.psych;
+
+import funkin.data.song.SongData.SongNoteData;
+
+class PsychNoteFlags
+{
+  public static final FIELDS:Array<String> = [
+    'noAnimation',
+    'noMissAnimation',
+    'ignoreNote',
+    'hitCausesMiss',
+    'gfNote',
+    'animSuffix',
+    'multAlpha',
+    'hitHealth',
+    'missHealth',
+    'lowPriority',
+    'blockHit'
+  ];
+
+  static var flags:haxe.ds.ObjectMap<Dynamic, Map<String, Dynamic>> = new haxe.ds.ObjectMap();
+
+  public static function clear():Void
+  {
+    flags = new haxe.ds.ObjectMap();
+  }
+
+  public static function handles(field:String):Bool
+  {
+    return FIELDS.contains(field);
+  }
+
+  public static function set(note:Null<SongNoteData>, field:String, value:Dynamic):Void
+  {
+    if (note == null) return;
+    final key:Dynamic = note;
+    var entry:Null<Map<String, Dynamic>> = flags.get(key);
+    if (entry == null)
+    {
+      entry = [];
+      flags.set(key, entry);
+    }
+    entry.set(field, value);
+  }
+
+  public static function get(note:Null<SongNoteData>, field:String):Dynamic
+  {
+    if (note == null) return null;
+    final entry:Null<Map<String, Dynamic>> = flags.get((note : Dynamic));
+    return entry == null ? null : entry.get(field);
+  }
+
+  public static function has(note:Null<SongNoteData>, field:String):Bool
+  {
+    if (note == null) return false;
+    final entry:Null<Map<String, Dynamic>> = flags.get((note : Dynamic));
+    return entry != null && entry.exists(field);
+  }
+
+  public static function bool(note:Null<SongNoteData>, field:String):Bool
+  {
+    return get(note, field) == true;
+  }
+
+  public static function isGfNote(note:Null<SongNoteData>):Bool
+  {
+    if (note == null) return false;
+    if (has(note, 'gfNote')) return bool(note, 'gfNote');
+    return note.kind == 'GF Sing';
+  }
+
+  public static function noAnimation(note:Null<SongNoteData>):Bool
+  {
+    if (note == null) return false;
+    return bool(note, 'noAnimation') || note.kind == 'No Animation';
+  }
+
+  public static function suffix(note:Null<SongNoteData>):String
+  {
+    if (note == null) return '';
+    final custom:Dynamic = get(note, 'animSuffix');
+    if (custom != null && Std.string(custom).length > 0)
+    {
+      final text:String = Std.string(custom);
+      return StringTools.startsWith(text, '-') ? text.substr(1) : text;
+    }
+    return note.kind == 'Alt Animation' ? 'alt' : '';
+  }
+}

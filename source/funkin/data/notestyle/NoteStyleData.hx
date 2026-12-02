@@ -291,6 +291,8 @@ typedef NoteStyleData_NoteSplash =
   var framerateVariance:Int;
   @:optional @:default("normal")
   var blendMode:String;
+  @:optional @:default("default")
+  var placement:String;
   @:optional
   var leftSplashes:Array<UnnamedAnimationData>;
   @:optional

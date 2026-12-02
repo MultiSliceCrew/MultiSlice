@@ -646,8 +646,12 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       if (psychPositions)
       {
         character.setScale(finalScale);
-        character.x = stageCharData.position[0] - (finalScale - 1) * character.frameWidth / 2;
-        character.y = stageCharData.position[1] - (finalScale - 1) * character.frameHeight / 2;
+        final growX:Float = (finalScale - 1) * character.frameWidth / 2;
+        final growY:Float = (finalScale - 1) * character.frameHeight / 2;
+        character.x = stageCharData.position[0] - growX;
+        character.y = stageCharData.position[1] - growY;
+        character.psychGroupShift = FlxPoint.get(growX, growY);
+        character.psychShift = FlxPoint.get(growX + character.globalOffsets[0] * character.scale.x, growY + character.globalOffsets[1] * character.scale.y);
       }
       else
       {

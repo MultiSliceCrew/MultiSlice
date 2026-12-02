@@ -159,6 +159,10 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
    */
   public var cameraFocusPoint(default, null):FlxPoint = FlxPoint.get(0, 0);
 
+  public var psychShift:Null<FlxPoint> = null;
+
+  public var psychGroupShift:Null<FlxPoint> = null;
+
   /**
    * If the x position changes, other than via changing the animation offset,
    *  then we need to update the camera focus point.
@@ -688,6 +692,37 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     // Let the character naturally transition back to their idle/dance animation
     // if the notekind is set to noanim.
     if (curNoteKind != null && curNoteKind.noanim) return;
+    if (funkin.modding.psych.PsychNoteFlags.noAnimation(noteData)) return;
+    if (funkin.modding.psych.PsychNoteFlags.isGfNote(noteData))
+    {
+      if (characterType == GF)
+      {
+        playPsychSing(noteData, false);
+        holdTimer = 0;
+      }
+      return;
+    }
+    if (noteData.kind == 'Hey!' && ((noteData.getMustHitNote() && (characterType == BF || characterType == GF))
+      || (!noteData.getMustHitNote() && characterType == DAD)))
+    {
+      final heyAnim:String = characterType == GF && hasAnimation('cheer') ? 'cheer' : 'hey';
+      if (hasAnimation(heyAnim))
+      {
+        playAnimation(heyAnim, true, true);
+        holdTimer = 0;
+        return;
+      }
+    }
+    final psychSuffix:String = funkin.modding.psych.PsychNoteFlags.suffix(noteData);
+    if (psychSuffix != '' && (curNoteKind?.suffix ?? '') == '')
+    {
+      if ((noteData.getMustHitNote() && characterType == BF) || (!noteData.getMustHitNote() && characterType == DAD))
+      {
+        playPsychSing(noteData, false);
+        holdTimer = 0;
+        return;
+      }
+    }
 
     if (noteData.getMustHitNote() && characterType == BF)
     {
@@ -734,7 +769,11 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
 
-    if (event.holdNote.noteData.getMustHitNote() && characterType == BF)
+    if (funkin.modding.psych.PsychNoteFlags.isGfNote(event.holdNote.noteData))
+    {
+      if (characterType == GF) holdTimer = 0;
+    }
+    else if (event.holdNote.noteData.getMustHitNote() && characterType == BF)
     {
       holdTimer = 0;
     }
@@ -755,7 +794,16 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
 
-    if (event.note.noteData.getMustHitNote() && characterType == BF)
+    if (funkin.modding.psych.PsychNoteFlags.isGfNote(event.note.noteData))
+    {
+      if (characterType == GF && !funkin.modding.psych.PsychNoteFlags.bool(event.note.noteData, 'noMissAnimation'))
+      {
+        playPsychSing(event.note.noteData, true);
+        holdTimer = 0;
+      }
+    }
+    else if (funkin.modding.psych.PsychNoteFlags.bool(event.note.noteData, 'noMissAnimation')) {}
+    else if (event.note.noteData.getMustHitNote() && characterType == BF)
     {
       // If the note is from the same strumline, play the miss animation.
       this.playSingAnimation(event.note.noteData.getDirection(), true);
@@ -861,6 +909,15 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
    * @param miss If true, play the miss animation instead of the sing animation.
    * @param suffix A suffix to append to the animation name, like `alt`.
    */
+  function playPsychSing(noteData:SongNoteData, miss:Bool):Void
+  {
+    final dir:NoteDirection = noteData.getDirection();
+    final suffix:String = funkin.modding.psych.PsychNoteFlags.suffix(noteData);
+    final base:String = 'sing${dir.nameUpper}${miss ? 'miss' : ''}';
+    if (suffix != '' && hasAnimation('$base-$suffix')) playSingAnimation(dir, miss, suffix);
+    else if (hasAnimation(base) || !miss) playSingAnimation(dir, miss);
+  }
+
   public function playSingAnimation(dir:NoteDirection, miss:Bool = false, ?suffix:String = ''):Void
   {
     var anim:String = 'sing${dir.nameUpper}${miss ? 'miss' : ''}${suffix != '' ? '-${suffix}' : ''}';

@@ -75,7 +75,7 @@ class LuaFunctions
       final tag:String = Std.string(args[0]);
       final sprite:FunkinSprite = new FunkinSprite(toFloat(args[2]), toFloat(args[3]));
       final image:String = args[1] == null ? '' : Std.string(args[1]);
-      if (image != '') sprite.loadTexture(image);
+      if (image != '') sprite.loadTexture(imageKey(image));
       else
         sprite.makeGraphic(1, 1, FlxColor.WHITE);
       replaceSprite(manager, tag, sprite);
@@ -85,7 +85,7 @@ class LuaFunctions
     {
       final tag:String = Std.string(args[0]);
       final sprite:FunkinSprite = new FunkinSprite(toFloat(args[2]), toFloat(args[3]));
-      final key:String = Std.string(args[1]);
+      final key:String = imageKey(Std.string(args[1]));
       final cached:Null<flixel.graphics.frames.FlxAtlasFrames> = manager.atlasCache.get(key);
       if (cached != null && cached.parent != null && cached.parent.bitmap != null) sprite.frames = cached;
       else
@@ -850,10 +850,46 @@ class LuaFunctions
     return value;
   }
 
+  static function groupCharacter(manager:LuaScriptManager, parts:Array<String>):Null<BaseCharacter>
+  {
+    if (parts.length != 2 || (parts[1] != 'x' && parts[1] != 'y')) return null;
+    return switch (parts[0])
+    {
+      case 'boyfriendGroup': manager.game.currentStage?.getBoyfriend();
+      case 'dadGroup': manager.game.currentStage?.getDad();
+      case 'gfGroup': manager.game.currentStage?.getGirlfriend();
+      default: null;
+    };
+  }
+
+  public static function imageKey(key:String):String
+  {
+    if (key == null || key.length == 0) return key;
+    final full:String = funkin.assets.Paths.image(key, false).toString();
+    if (funkin.assets.Assets.exists(full)) return key;
+    if (imageIndex == null)
+    {
+      imageIndex = [];
+      for (path in funkin.assets.Assets.list(openfl.utils.AssetType.IMAGE))
+      {
+        final value:String = path.toString();
+        imageIndex.set(value.toLowerCase(), value);
+      }
+    }
+    final actual:Null<String> = imageIndex.get(full.toLowerCase());
+    if (actual == null || actual.length != full.length) return key;
+    final start:Int = full.length - key.length - 4;
+    return start < 0 ? key : actual.substr(start, key.length);
+  }
+
+  public static var imageIndex:Null<Map<String, String>> = null;
+
   static function getPath(manager:LuaScriptManager, path:String):Dynamic
   {
     final parts:Array<String> = splitPath(path);
     if (parts.length == 0) return null;
+    final grouped:Null<BaseCharacter> = groupCharacter(manager, parts);
+    if (grouped != null) return parts[1] == 'x' ? PsychLuaFunctions.groupX(grouped) : PsychLuaFunctions.groupY(grouped);
     var current:Dynamic = resolveRoot(manager, parts[0]);
     for (i in 1...parts.length)
     {
@@ -867,6 +903,14 @@ class LuaFunctions
   {
     final parts:Array<String> = splitPath(path);
     if (parts.length == 0) return;
+    final grouped:Null<BaseCharacter> = groupCharacter(manager, parts);
+    if (grouped != null)
+    {
+      if (parts[1] == 'x') grouped.x += toFloat(value, PsychLuaFunctions.groupX(grouped)) - PsychLuaFunctions.groupX(grouped);
+      else
+        grouped.y += toFloat(value, PsychLuaFunctions.groupY(grouped)) - PsychLuaFunctions.groupY(grouped);
+      return;
+    }
     if (parts.length == 1)
     {
       if (PsychLuaFunctions.setAlias(manager, parts[0], value)) return;
@@ -949,6 +993,12 @@ class LuaFunctions
     }
     if (Std.isOfType(target, BaseCharacter))
     {
+      final character:BaseCharacter = cast target;
+      if (character.psychShift != null && key == 'x') return PsychLuaFunctions.psychX(character);
+      if (character.psychShift != null && key == 'y') return PsychLuaFunctions.psychY(character);
+      if (character.psychShift != null && key == 'offset')
+        return flixel.math.FlxPoint.get(@:privateAccess character.animOffsets[0] * character.scale.x,
+          @:privateAccess character.animOffsets[1] * character.scale.y);
       final extra:Dynamic = PsychLuaFunctions.characterField(target, key);
       if (extra != PsychLuaFunctions.NOT_FOUND) return extra;
     }
@@ -963,6 +1013,17 @@ class LuaFunctions
       final array:Array<Dynamic> = target;
       array[index] = value;
       return;
+    }
+    if (Std.isOfType(target, BaseCharacter) && (key == 'x' || key == 'y'))
+    {
+      final character:BaseCharacter = cast target;
+      if (character.psychShift != null)
+      {
+        if (key == 'x') character.x = toFloat(value, PsychLuaFunctions.psychX(character)) - character.psychShift.x;
+        else
+          character.y = toFloat(value, PsychLuaFunctions.psychY(character)) - character.psychShift.y;
+        return;
+      }
     }
     Reflect.setProperty(target, key, value);
   }

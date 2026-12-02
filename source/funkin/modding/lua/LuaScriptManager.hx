@@ -58,6 +58,8 @@ class LuaScriptManager
   {
     this.game = game;
     current = this;
+    LuaFunctions.imageIndex = null;
+    funkin.modding.psych.PsychNoteFlags.clear();
     LuaScript.onError = (_, text) -> showMessage(text, FlxColor.RED);
     extension.language.Language.onChange.add(onLanguageChange);
     lime.system.Lifecycle.onBackground.add(onAppBackground);
