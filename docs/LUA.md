@@ -68,6 +68,29 @@ Tweens with a tag call `onTweenCompleted(tag)` when they finish, like the Psych 
 
 `getAccuracy()` (from 0 to 1), `getSongProgress()` (from 0 to 1), `isBotPlay()`, `isPracticeMode()`, `isStoryMode()`, `getCurrentDifficulty()` and `getCurrentVariation()`.
 
+## Live objects
+
+`getObject(path)` returns the real object behind a tag or property path, instead of a copy. Reading and writing its fields and calling its methods changes the game directly.
+
+```lua
+local bf = getObject('boyfriend')
+bf.x = bf.x + 50
+bf:playAnimation('hey', true)
+print(bf.animation.curAnim.name)
+
+local notes = getObject('strumlines.playerStrumline.notes.members')
+print(#notes)
+```
+
+`getGame()` returns PlayState, `getCurrentState()` returns the current state and `getConductor()` returns the conductor.
+
+- Fields that hold other objects or lists are live objects too, and lists start at 1 like Lua tables.
+- Methods work with `obj:method()` and `obj.method(obj)`.
+- Live objects can be passed back to any function that takes an object.
+- `tostring(obj)` shows its class, and `==` compares the real objects.
+- `isObject(value)` tells if a value would become a live object, and `getLiveObjects()` counts the live objects that exist.
+- Errors from live objects are written to the log instead of stopping the script.
+
 ## Functions as values
 
 Lua functions can be passed straight to these functions, no tags needed:

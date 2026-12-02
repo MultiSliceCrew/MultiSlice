@@ -97,6 +97,7 @@ class LuaScript
       return;
     }
 
+    setupObjects();
     state = LuaL.newstate();
     Lua.pushnumber(state, id);
     Lua.setfield(state, Lua.REGISTRYINDEX, REGISTRY_KEY);
@@ -131,6 +132,17 @@ class LuaScript
       reportError('Error while running: ' + popError(), true);
       close();
     }
+  }
+
+  static var objectsReady:Bool = false;
+
+  static function setupObjects():Void
+  {
+    if (objectsReady) return;
+    objectsReady = true;
+    hxluajit.wrapper.LuaObject.pushHandler = (L, value) -> LuaNative.pushValue(cpp.Pointer.fromRaw(L), value, 0);
+    hxluajit.wrapper.LuaObject.readHandler = (L, index) -> LuaNative.toHaxe(cpp.Pointer.fromRaw(L), index, 0);
+    hxluajit.wrapper.LuaObject.onError = message -> lime.utils.Log.warn('[Lua object] $message');
   }
 
   function installModuleLoader():Void
@@ -658,6 +670,7 @@ private class LuaNative
       }
       return object;
     }
+    if (type == Lua.TUSERDATA) return hxluajit.wrapper.LuaObject.toHaxe(L, index);
     if (type == Lua.TFUNCTION)
     {
       final scriptId:Int = stateScriptId(L);
@@ -725,6 +738,11 @@ private class LuaNative
         LuaNative.pushValue(ptr, item, depth + 1);
         Lua.setfield(L, -2, key);
       }
+      return;
+    }
+    if (Std.isOfType(value, hxluajit.wrapper.LuaObject.LuaObjectRef))
+    {
+      hxluajit.wrapper.LuaObject.push(L, (cast value : hxluajit.wrapper.LuaObject.LuaObjectRef).object);
       return;
     }
     if (Reflect.isObject(value) && Type.getClass(value) == null)

@@ -351,6 +351,16 @@ class MultiSliceLuaFunctions
     script.addCallback('isStoryMode', args -> funkin.play.PlayStatePlaylist.isStoryMode);
     script.addCallback('getCurrentDifficulty', args -> game.currentDifficulty);
     script.addCallback('getCurrentVariation', args -> game.currentVariation);
+    script.addCallback('getObject', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Dynamic = args[0] == null ? null : LuaFunctions.getPath(manager, Std.string(args[0]));
+      return hxluajit.wrapper.LuaObject.shouldProxy(target) ? hxluajit.wrapper.LuaObject.wrap(target) : target;
+    });
+    script.addCallback('getGame', args -> hxluajit.wrapper.LuaObject.wrap(game));
+    script.addCallback('getCurrentState', args -> FlxG.state == null ? null : hxluajit.wrapper.LuaObject.wrap(FlxG.state));
+    script.addCallback('getConductor', args -> hxluajit.wrapper.LuaObject.wrap(funkin.Conductor.instance));
+    script.addCallback('isObject', args -> hxluajit.wrapper.LuaObject.shouldProxy(args[0]));
+    script.addCallback('getLiveObjects', args -> hxluajit.wrapper.LuaObject.live);
   }
 
   static var nextHandle:Int = 1;
