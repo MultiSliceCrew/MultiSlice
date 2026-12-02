@@ -64,6 +64,9 @@ typedef Stage3DSprite =
   var sprite:foxlite.flixel.FoxFlxSprite;
   var depth:Float;
   var rotation:Array<Float>;
+  var parallax:Float;
+  var diorama:Bool;
+  var wasVisible:Bool;
 }
 #end
 
@@ -72,6 +75,10 @@ class Stage3D
   public static final PIXELS_PER_UNIT:Float = 100;
 
   public static final DEFAULT_FOV:Float = 90;
+
+  public static final DIORAMA_LAYER:Int = 100000;
+
+  public static final MIN_PARALLAX:Float = 0.05;
 
   public static var current(default, null):Null<Stage3D> = null;
 
@@ -85,6 +92,12 @@ class Stage3D
 
   var cameraTween:Null<FlxTween> = null;
 
+  var collectSprites:Null<Void->Array<flixel.FlxSprite>>;
+
+  public var dioramaActive(default, null):Bool = false;
+
+  public var lastViewHeight(default, null):Float = 0;
+
   #if FEATURE_FOXLITE
   var layers:Map<Int, Stage3DLayer> = [];
 
@@ -93,11 +106,12 @@ class Stage3D
   public var models(default, null):Map<String, foxlite.FoxObject> = [];
   #end
 
-  public function new(stageId:String, addSprite:flixel.FlxSprite->Void, removeSprite:flixel.FlxSprite->Void)
+  public function new(stageId:String, addSprite:flixel.FlxSprite->Void, removeSprite:flixel.FlxSprite->Void, ?collectSprites:Void->Array<flixel.FlxSprite>)
   {
     this.stageId = stageId;
     this.addSprite = addSprite;
     this.removeSprite = removeSprite;
+    this.collectSprites = collectSprites;
     current = this;
     #if FEATURE_FOXLITE
     if (!rendererGuardAdded)
@@ -174,6 +188,109 @@ class Stage3D
     cameraTween = null;
     cameraState.reset();
   }
+
+  public static function cameraDistance(fov:Float, viewHeight:Float):Float
+  {
+    final clamped:Float = Math.max(1, Math.min(170, fov));
+    return (viewHeight / 2) / Math.tan(clamped * Math.PI / 360);
+  }
+
+  public function viewHeight():Float
+  {
+    return lastViewHeight > 0 ? lastViewHeight : FlxG.height;
+  }
+
+  public static function orbitValues(yaw:Float, pitch:Float, roll:Float, fov:Float, dolly:Float, panX:Float, panY:Float, viewHeight:Float):Dynamic
+  {
+    final distance:Float = cameraDistance(fov, viewHeight);
+    final radius:Float = Math.max(1, distance + dolly);
+    final a:Float = yaw * Math.PI / 180;
+    final b:Float = pitch * Math.PI / 180;
+    return {
+      x: panX + radius * Math.sin(a) * Math.cos(b),
+      y: panY + radius * Math.sin(b),
+      z: radius * Math.cos(a) * Math.cos(b) - distance,
+      pitch: pitch,
+      yaw: yaw,
+      roll: roll,
+      fov: fov
+    };
+  }
+
+  public function setDiorama(enabled:Bool):Void
+  {
+    #if FEATURE_FOXLITE
+    if (enabled == dioramaActive) return;
+    dioramaActive = enabled;
+    if (!enabled)
+    {
+      final kept:Array<Stage3DSprite> = [];
+      for (entry in sprites)
+      {
+        if (!entry.diorama)
+        {
+          kept.push(entry);
+          continue;
+        }
+        if (entry.prop != null) entry.prop.visible = entry.wasVisible;
+        final layer:Null<Stage3DLayer> = layers.get(DIORAMA_LAYER);
+        if (layer != null) layer.scene.remove(entry.sprite);
+        try
+        {
+          entry.sprite.destroy();
+        }
+        catch (e:Dynamic) {}
+      }
+      sprites = kept;
+      final layer:Null<Stage3DLayer> = layers.get(DIORAMA_LAYER);
+      if (layer != null)
+      {
+        layers.remove(DIORAMA_LAYER);
+        try
+        {
+          removeSprite(layer.scene);
+          layer.scene.destroy();
+        }
+        catch (e:Dynamic) {}
+      }
+      return;
+    }
+    final source:Array<flixel.FlxSprite> = collectSprites != null ? collectSprites() : [];
+    var order:Int = 0;
+    for (prop in source)
+    {
+      order++;
+      if (prop == null || !prop.visible || prop.pixels == null || hasPerspectiveSprite(prop)) continue;
+      if (Std.isOfType(prop, foxlite.FoxScene)) continue;
+      final parallax:Float = Math.max(MIN_PARALLAX, Math.min(1.5, prop.scrollFactor.x));
+      final depth:Float = cameraDistance(DEFAULT_FOV, FlxG.height) * (1 / parallax - 1) - order * 0.25;
+      addDioramaSprite(prop, depth, parallax);
+    }
+    #end
+  }
+
+  #if FEATURE_FOXLITE
+  function addDioramaSprite(prop:flixel.FlxSprite, depth:Float, parallax:Float):Void
+  {
+    final sprite:foxlite.flixel.FoxFlxSprite = new foxlite.flixel.FoxFlxSprite(prop, null, 1 / PIXELS_PER_UNIT);
+    sprite.flipX = prop.flipX;
+    sprite.flipY = prop.flipY;
+    final entry:Stage3DSprite = {
+      prop: prop,
+      hideSource: true,
+      sprite: sprite,
+      depth: depth,
+      rotation: [0, 0, 0],
+      parallax: parallax,
+      diorama: true,
+      wasVisible: prop.visible
+    };
+    sprites.push(entry);
+    prop.visible = false;
+    getLayer(DIORAMA_LAYER).scene.add(sprite);
+    updatePerspectiveSprite(entry);
+  }
+  #end
 
   public static function needsPerspective(data:StageDataProp):Bool
   {
@@ -277,7 +394,10 @@ class Stage3D
       hideSource: hideSource,
       sprite: sprite,
       depth: depth,
-      rotation: rotation.copy()
+      rotation: rotation.copy(),
+      parallax: 1,
+      diorama: false,
+      wasVisible: prop.visible
     };
     sprites.push(entry);
     if (hideSource) prop.visible = false;
@@ -317,8 +437,20 @@ class Stage3D
   function updatePerspectiveSprite(entry:Stage3DSprite):Void
   {
     final prop:flixel.FlxSprite = entry.prop;
-    final centerX:Float = prop.x + prop.width / 2;
-    final centerY:Float = prop.y + prop.height / 2;
+    var centerX:Float = prop.x + prop.width / 2;
+    var centerY:Float = prop.y + prop.height / 2;
+    if (entry.parallax != 1)
+    {
+      centerX = (centerX + FlxG.width / 2 * (entry.parallax - 1)) / entry.parallax;
+      centerY = (centerY + FlxG.height / 2 * (entry.parallax - 1)) / entry.parallax;
+      final scale:Float = 1 / entry.parallax;
+      entry.sprite.setScale(scale, scale, 1);
+    }
+    if (entry.diorama)
+    {
+      entry.sprite.visible = entry.wasVisible && prop.alive && prop.exists;
+      entry.sprite.flipX = prop.flipX;
+    }
     entry.sprite.setPosition(centerX / PIXELS_PER_UNIT, -centerY / PIXELS_PER_UNIT, -entry.depth / PIXELS_PER_UNIT);
     entry.sprite.setAngle(entry.rotation[0] ?? 0, entry.rotation[1] ?? 0, (entry.rotation[2] ?? 0) - prop.angle);
   }
@@ -335,6 +467,7 @@ class Stage3D
     layer.scene.updateHitbox();
     layer.scene.setPosition(view.viewX, view.viewY);
 
+    lastViewHeight = view.viewHeight;
     final fov:Float = Math.max(1, Math.min(170, cameraState.fov));
     final halfTan:Float = Math.tan(fov * Math.PI / 360);
     final distance:Float = (view.viewHeight / 2) / halfTan / PIXELS_PER_UNIT;
@@ -356,8 +489,9 @@ class Stage3D
     #if FEATURE_FOXLITE
     for (entry in sprites)
     {
-      if (entry.prop != null && entry.hideSource) entry.prop.visible = true;
+      if (entry.prop != null && entry.hideSource) entry.prop.visible = entry.diorama ? entry.wasVisible : true;
     }
+    dioramaActive = false;
     sprites = [];
     for (layer in layers)
     {

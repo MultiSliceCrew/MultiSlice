@@ -299,7 +299,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     }, function(sprite:FlxSprite):Void
     {
       this.remove(sprite, true);
-    });
+    }, dioramaSprites);
     var perspectiveProps:Array<{prop:StageProp, data:StageDataProp}> = [];
 
     for (dataProp in _data.props)
@@ -479,6 +479,17 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       for (model in models) layer3D.addModel(model);
     }
     #end
+  }
+
+  public function dioramaSprites():Array<FlxSprite>
+  {
+    final result:Array<FlxSprite> = [];
+    final ordered:Array<FlxSprite> = [for (member in this.members) if (member != null && member != debugIconGroup) member];
+    for (member in ordered)
+    {
+      if (member.exists && member.alive) result.push(member);
+    }
+    return result;
   }
 
   /**

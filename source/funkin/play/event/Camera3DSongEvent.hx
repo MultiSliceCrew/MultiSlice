@@ -34,8 +34,11 @@ class Camera3DSongEvent extends SongEvent
     if (data.getString('mode') == 'reset')
     {
       target.resetCamera();
+      target.setDiorama(false);
       return;
     }
+
+    target.setDiorama(data.getBool('diorama') ?? false);
 
     final values:Dynamic = {};
     for (field in FIELDS)
@@ -74,6 +77,12 @@ class Camera3DSongEvent extends SongEvent
         defaultValue: 'set',
         type: SongEventFieldType.ENUM,
         keys: ['Set' => 'set', 'Reset' => 'reset']
+      },
+      {
+        name: 'diorama',
+        title: 'Diorama (Whole Stage)',
+        defaultValue: false,
+        type: SongEventFieldType.BOOL
       },
       {
         name: 'x',
