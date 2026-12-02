@@ -57,7 +57,7 @@ class NoteHoldCover extends FlxTypedSpriteGroup<FlxSprite>
   {
     glow.setPosition(this.x, this.y);
     var direction:NoteDirection = holdNote.noteDirection;
-    if (NoteColors.isNoteColorShader(glow.shader)) glow.shader = NoteColors.shaderFor(direction);
+    if (NoteColors.isNoteColorShader(glow.shader)) glow.shader = NoteColors.psychRGB ? null : NoteColors.shaderFor(direction);
     glow.animation.play('holdCoverStart${direction.colorName.toTitleCase()}');
   }
 

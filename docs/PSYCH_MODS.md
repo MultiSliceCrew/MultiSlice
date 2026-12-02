@@ -52,6 +52,10 @@ Images, sounds, music, songs, shaders, videos and fonts are read from the Psych 
 - `GF Sing`, `Alt Animation`, `Hey!` and `No Animation` notes work like in Psych Engine, and sections marked as `gfSection` or `altAnim` do too.
 - Scripts can set `noAnimation`, `noMissAnimation`, `gfNote`, `animSuffix`, `ignoreNote` and `multAlpha` on notes in `unspawnNotes` and `notes`.
 - Note splashes are placed like in Psych Engine. A `noteSplashes.txt` next to the splash image sets the animation name, the framerate range and the offset of each splash.
+- Hold notes are built from the `hold piece` and `hold end` frames of the note skin, including the old `pruple end hold` name.
+- Note skins made for the Psych Engine RGB shader are detected and colored with the same palette as Psych (`arrowRGB`). Pre-colored skins and charts with `disableNoteRGB` keep their own colors.
+- Lua and HScript can change the palette of a single note with `rgbShader.r`, `rgbShader.g`, `rgbShader.b`, `rgbShader.mult` and `rgbShader.enabled`.
+- Setting `texture` on a note changes only that note, like in Psych Engine. Setting it on a strum changes the whole side.
 - `runHaxeCode` can use `game.getLuaObject`, `game.createRuntimeShader`, `game.variables`, `game.modchartSprites` and `new Character(x, y, name, isPlayer)`.
 - Health icons in `images/icons/` can be named `icon-<name>.png` or `<name>.png`.
 

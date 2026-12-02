@@ -229,6 +229,8 @@ class Strumline extends FlxSpriteGroup
   {
     noteStyle = value;
     NoteColors.enabled = value == null || value.allowsNoteColors();
+    NoteColors.psychRGB = value != null && value.usesPsychRGB();
+    NoteColors.psychSplashRGB = value != null && value.usesPsychSplashRGB();
 
     for (note in strumlineNotes.members)
     {
@@ -1419,7 +1421,8 @@ class Strumline extends FlxSpriteGroup
   public function buildNoteSprite(note:SongNoteData):NoteSprite
   {
     var noteKind:NoteKind = NoteKindManager.getNoteKind(note.kind);
-    var noteKindStyle:NoteStyle = NoteKindManager.getNoteStyle(note.kind, this.noteStyle.id);
+    var noteKindStyle:NoteStyle = funkin.modding.psych.PsychNoteSkin.styleOf(note);
+    if (noteKindStyle == null) noteKindStyle = NoteKindManager.getNoteStyle(note.kind, this.noteStyle.id);
     if (noteKindStyle == null) noteKindStyle = NoteKindManager.getNoteStyle(note.kind, null);
     if (noteKindStyle == null) noteKindStyle = this.noteStyle;
 
@@ -1451,6 +1454,7 @@ class Strumline extends FlxSpriteGroup
 
       noteSprite.direction = note.getDirection();
       noteSprite.noteData = note;
+      applyPsychRgb(noteSprite, note);
 
       noteSprite.x = this.x;
       noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
@@ -1474,10 +1478,32 @@ class Strumline extends FlxSpriteGroup
    * @param note The note data to build the hold note sprite for.
    * @return The hold note sprite. Will recycle a hold note sprite from the pool if available for performance.
    */
+  static var _noColorShader:Null<flixel.graphics.tile.FlxGraphicsShader> = null;
+
+  public static var NO_COLOR_SHADER(get, never):flixel.graphics.tile.FlxGraphicsShader;
+
+  static function get_NO_COLOR_SHADER():flixel.graphics.tile.FlxGraphicsShader
+  {
+    if (_noColorShader == null) _noColorShader = new flixel.graphics.tile.FlxGraphicsShader();
+    return _noColorShader;
+  }
+
+  function applyPsychRgb(noteSprite:NoteSprite, note:SongNoteData):Void
+  {
+    if (funkin.modding.psych.PsychNoteFlags.rgbDisabled(note))
+    {
+      noteSprite.shader = null;
+      return;
+    }
+    final custom:Null<NoteColors.NoteColorShader> = funkin.modding.psych.PsychNoteFlags.rgbShader(note);
+    if (custom != null) noteSprite.shader = custom;
+  }
+
   public function buildHoldNoteSprite(note:SongNoteData):SustainTrail
   {
     var noteKind:NoteKind = NoteKindManager.getNoteKind(note.kind);
-    var noteKindStyle:NoteStyle = NoteKindManager.getNoteStyle(note.kind, this.noteStyle.id);
+    var noteKindStyle:NoteStyle = funkin.modding.psych.PsychNoteSkin.styleOf(note);
+    if (noteKindStyle == null) noteKindStyle = NoteKindManager.getNoteStyle(note.kind, this.noteStyle.id);
     if (noteKindStyle == null) noteKindStyle = NoteKindManager.getNoteStyle(note.kind, null);
     if (noteKindStyle == null) noteKindStyle = this.noteStyle;
 
@@ -1491,6 +1517,8 @@ class Strumline extends FlxSpriteGroup
 
       holdNoteSprite.parentStrumline = this;
       holdNoteSprite.noteData = note;
+      holdNoteSprite.shader = funkin.modding.psych.PsychNoteFlags.rgbShader(note);
+      if (funkin.modding.psych.PsychNoteFlags.rgbDisabled(note)) holdNoteSprite.shader = NO_COLOR_SHADER;
       holdNoteSprite.strumTime = note.time;
       holdNoteSprite.noteDirection = note.getDirection();
       holdNoteSprite.fullSustainLength = note.length;

@@ -617,7 +617,8 @@ class PsychLuaFunctions
           case 'discordRPC': #if FEATURE_DISCORD_RPC Preferences.enabledDiscordRPC #else false #end;
           case 'fixedTimestep': false;
           case 'showFPS': #if FEATURE_DEBUG_DISPLAY Preferences.debugDisplay != funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode.Off #else false #end;
-          case 'arrowHSV' | 'arrowRGB' | 'arrowRGBPixel': [];
+          case 'arrowHSV': [for (i in 0...4) [0, 0, 0]];
+          case 'arrowRGB' | 'arrowRGBPixel': [for (i in 0...4) [for (color in funkin.play.notes.NoteColors.psychPalette(i)) (color : Int)]];
           case 'language': (extension.language.Language.current : String);
           case 'gameplaySettings': {scrollspeed: 1, scrolltype: 'multiplicative', songspeed: 1, healthgain: 1, healthloss: 1, instakill: false, practice: false, botplay: false, opponentplay: false};
           default: null;
@@ -632,7 +633,7 @@ class PsychLuaFunctions
           case 'SONG.song': game.currentSong?.songName;
           case 'SONG.arrowSkin': funkin.modding.psych.PsychNoteSkin.skinOfStyle(game.getNoteStyle('player'));
           case 'SONG.splashSkin': '';
-          case 'SONG.disableNoteRGB': !funkin.play.notes.NoteColors.enabled;
+          case 'SONG.disableNoteRGB': !funkin.play.notes.NoteColors.enabled || !funkin.play.notes.NoteColors.psychRGB;
           case 'SONG.speed': game.playerStrumline?.scrollSpeed ?? 1.0;
           case 'instance': game;
           default:
@@ -815,6 +816,7 @@ class PsychLuaFunctions
       final item:Dynamic = groupItem(game, Std.string(args[0]), Std.int(LuaFunctions.toFloat(args[1])));
       if (item == null) return null;
       final field:String = Std.string(args[2]);
+      if (funkin.modding.psych.PsychNoteFlags.isRgbField(field) && noteDataOf(item) != null) return funkin.modding.psych.PsychNoteFlags.getRgb(noteDataOf(item), field);
       if (Std.isOfType(item, NoteSprite)) return noteField(item, field);
       return LuaFunctions.getChain(item, field);
     });
@@ -832,8 +834,23 @@ class PsychLuaFunctions
             Reflect.setField(item, 'texture', args[3] == null ? '' : Std.string(args[3]));
             funkin.modding.psych.PsychNoteSkin.apply(item, Reflect.field(item, 'texture'));
           }
-        case 'rgbShader.enabled' | 'noteSplashData.useRGB':
+        case 'noteSplashData.useRGB':
           if (args[3] == false) funkin.modding.psych.PsychNoteSkin.disableColors(game);
+        case _ if (funkin.modding.psych.PsychNoteFlags.isRgbField(field)):
+          if (Std.isOfType(item, funkin.play.notes.StrumlineNote))
+          {
+            if (field == 'rgbShader.enabled' && args[3] == false) (cast item : funkin.play.notes.StrumlineNote).shader = null;
+          }
+          else if (noteDataOf(item) != null)
+          {
+            final shader = funkin.modding.psych.PsychNoteFlags.setRgb(noteDataOf(item), field, args[3]);
+            if (Std.isOfType(item, NoteSprite))
+            {
+              final note:NoteSprite = cast item;
+              note.shader = funkin.modding.psych.PsychNoteFlags.rgbDisabled(note.noteData) ? null : shader ?? note.shader;
+              if (note.holdNoteSprite != null) note.holdNoteSprite.shader = funkin.modding.psych.PsychNoteFlags.rgbDisabled(note.noteData) ? funkin.play.notes.Strumline.NO_COLOR_SHADER : shader;
+            }
+          }
         case _ if (funkin.modding.psych.PsychNoteFlags.handles(field) && noteDataOf(item) != null):
           funkin.modding.psych.PsychNoteFlags.set(noteDataOf(item), field, args[3]);
           if (!Std.isOfType(item, NoteSprite)) Reflect.setField(item, field, args[3]);

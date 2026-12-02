@@ -397,6 +397,7 @@ class PsychInterp extends Interp
       case 'noAnimation': funkin.modding.psych.PsychNoteFlags.noAnimation(data);
       case 'multAlpha': funkin.modding.psych.PsychNoteFlags.has(data, f) ? funkin.modding.psych.PsychNoteFlags.get(data, f) : 1;
       case 'gfNote': funkin.modding.psych.PsychNoteFlags.isGfNote(data);
+      case 'rgbShader': data == null ? null : new funkin.modding.psych.PsychRGBReference(note);
       default: PsychLuaFunctions.NOT_FOUND;
     };
   }

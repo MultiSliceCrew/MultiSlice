@@ -86,4 +86,73 @@ class PsychNoteFlags
     }
     return note.kind == 'Alt Animation' ? 'alt' : '';
   }
+
+  public static function isRgbField(field:String):Bool
+  {
+    return StringTools.startsWith(field, 'rgbShader.');
+  }
+
+  public static function rgbShader(note:Null<SongNoteData>):Null<funkin.play.notes.NoteColors.NoteColorShader>
+  {
+    final value:Dynamic = get(note, 'rgbShader');
+    return Std.isOfType(value, funkin.play.notes.NoteColors.NoteColorShader) ? value : null;
+  }
+
+  public static function rgbDisabled(note:Null<SongNoteData>):Bool
+  {
+    return get(note, 'rgbShader') == false;
+  }
+
+  public static function setRgb(note:Null<SongNoteData>, field:String, value:Dynamic):Null<funkin.play.notes.NoteColors.NoteColorShader>
+  {
+    if (note == null) return null;
+    final key:String = field.substr('rgbShader.'.length);
+    if (key == 'enabled')
+    {
+      if (value == false) set(note, 'rgbShader', false);
+      else if (rgbDisabled(note)) flags.get((note : Dynamic))?.remove('rgbShader');
+      return rgbShader(note);
+    }
+    var shader:Null<funkin.play.notes.NoteColors.NoteColorShader> = rgbShader(note);
+    if (shader == null)
+    {
+      shader = funkin.play.notes.NoteColors.customPsychShader(note.getDirection());
+      set(note, 'rgbShader', shader);
+    }
+    switch (key)
+    {
+      case 'r': shader.r = toColor(value);
+      case 'g': shader.g = toColor(value);
+      case 'b': shader.b = toColor(value);
+      case 'mult': shader.mult = value == null ? 1 : Std.parseFloat(Std.string(value));
+      default:
+    }
+    return shader;
+  }
+
+  public static function getRgb(note:Null<SongNoteData>, field:String):Dynamic
+  {
+    final key:String = field.substr('rgbShader.'.length);
+    if (key == 'enabled') return !rgbDisabled(note) && funkin.play.notes.NoteColors.enabled;
+    final shader:Null<funkin.play.notes.NoteColors.NoteColorShader> = rgbShader(note);
+    final palette:Array<flixel.util.FlxColor> = funkin.play.notes.NoteColors.psychPalette(note?.getDirection() ?? 0);
+    return switch (key)
+    {
+      case 'r': shader != null ? (shader.r : Int) : (palette[0] : Int);
+      case 'g': shader != null ? (shader.g : Int) : (palette[1] : Int);
+      case 'b': shader != null ? (shader.b : Int) : (palette[2] : Int);
+      case 'mult': shader != null ? shader.mult : 1.0;
+      default: null;
+    };
+  }
+
+  static function toColor(value:Dynamic):flixel.util.FlxColor
+  {
+    if (Std.isOfType(value, String))
+    {
+      final parsed:Null<flixel.util.FlxColor> = flixel.util.FlxColor.fromString(StringTools.startsWith(value, '0x') || StringTools.startsWith(value, '#') ? value : '#' + value);
+      return parsed ?? flixel.util.FlxColor.WHITE;
+    }
+    return flixel.util.FlxColor.fromInt(Std.int(value) | 0xFF000000);
+  }
 }

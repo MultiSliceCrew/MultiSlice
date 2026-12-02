@@ -346,6 +346,16 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data?.disableNoteColors != true;
   }
 
+  public function usesPsychRGB():Bool
+  {
+    return _data?.psychRGB == true;
+  }
+
+  public function usesPsychSplashRGB():Bool
+  {
+    return _data?.psychSplashRGB == true;
+  }
+
   static final holdStripCache:Map<String, flixel.graphics.FlxGraphic> = [];
 
   public function getHoldNoteGraphic():Null<flixel.system.FlxAssets.FlxGraphicAsset>
@@ -367,11 +377,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     var source:Null<openfl.display.BitmapData> = null;
     try
     {
-      final xmlPath:String = path.withExt('xml').toString();
-      if (!openfl.utils.Assets.exists(xmlPath)) return null;
-      source = openfl.utils.Assets.getBitmapData(path.toString(), false);
-      if (source == null) return null;
-      final atlas:FlxAtlasFrames = FlxAtlasFrames.fromSparrow(flixel.graphics.FlxGraphic.fromBitmapData(source, false, null, false), openfl.utils.Assets.getText(xmlPath));
+      final xmlPath:AssetPath = path.withExt('xml');
+      if (!xmlPath.exists()) return null;
+      source = openfl.utils.Assets.getBitmapData(path.toString(), false, false, false);
+      if (source == null || source.image == null) return null;
+      final atlas:FlxAtlasFrames = FlxAtlasFrames.fromSparrow(flixel.graphics.FlxGraphic.fromBitmapData(source, false, null, false), funkin.assets.Assets.getText(xmlPath));
       final parts:Array<Null<NoteStyleData_HoldNoteFrames>> = [data.left, data.down, data.up, data.right];
       final columns:Array<Null<flixel.graphics.frames.FlxFrame>> = [];
       for (part in parts)

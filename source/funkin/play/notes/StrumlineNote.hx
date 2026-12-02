@@ -80,7 +80,7 @@ class StrumlineNote extends FunkinSprite
     this.direction = direction;
 
     setup(noteStyle);
-    this.shader = NoteColors.shaderFor(direction);
+    this.shader = NoteColors.psychRGB ? null : NoteColors.shaderFor(direction);
 
     this.animation.onFrameChange.add(onAnimationFrame);
     this.animation.onFinish.add(onAnimationFinished);
@@ -146,6 +146,7 @@ class StrumlineNote extends FunkinSprite
   public function playAnimation(name:String = 'static', force:Bool = false, reversed:Bool = false, startFrame:Int = 0):Void
   {
     this.animation.play(name, force, reversed, startFrame);
+    if (NoteColors.psychRGB && NoteColors.isNoteColorShader(this.shader)) this.shader = name == 'static' ? null : NoteColors.shaderFor(direction);
 
     centerOffsets();
     centerOrigin();

@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 7;
+  static final MARKER_VERSION:Int = 8;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -587,7 +587,7 @@ class PsychModConverter
       final lower:String = candidate.toLowerCase();
       for (name in names)
       {
-        if (name.toLowerCase().startsWith(lower)) return candidate;
+        if (name.toLowerCase().startsWith(lower)) return name.substr(0, candidate.length);
       }
     }
     return null;
@@ -639,9 +639,20 @@ class PsychModConverter
     }
     if (holdsFound) Reflect.setField(assets, 'holdNote', {assetPath: 'images/$skin', scale: 0.7, data: holdData});
 
+    final rgbTemplate:Bool = isRgbTemplate(storage, 'images/$skin', [
+      for (i in 0...4)
+        Reflect.field(Reflect.field(noteData, directions[i]), 'prefix')
+    ]);
+    var splashTemplate:Bool = false;
+
     for (splashPath in ['noteSplashes/noteSplashes', 'noteSplashes'])
     {
       if (!storage.isFile('images/$splashPath.png')) continue;
+      splashTemplate = !Lambda.exists(frameNames(storage, 'images/$splashPath.xml'), name ->
+      {
+        final lower:String = name.toLowerCase();
+        return lower.indexOf('purple') >= 0 || lower.indexOf('green') >= 0 || lower.indexOf('blue') >= 0 || lower.indexOf(' red') >= 0;
+      });
       final splashData:Null<Dynamic> = psychSplashData(storage, splashPath);
       if (splashData == null) continue;
       Reflect.setField(assets, 'noteSplash', {
@@ -658,9 +669,87 @@ class PsychModConverter
       name: '$modId Notes',
       author: modId,
       fallback: Constants.DEFAULT_NOTE_STYLE,
-      disableNoteColors: !keepColors || Path.withoutDirectory(skin) != 'NOTE_assets',
+      disableNoteColors: !keepColors || (!rgbTemplate && Path.withoutDirectory(skin) != 'NOTE_assets'),
+      psychRGB: keepColors && rgbTemplate,
+      psychSplashRGB: keepColors && rgbTemplate && splashTemplate,
       assets: assets
     }, null, '  ');
+  }
+
+  static function isRgbTemplate(storage:ModStorage, base:String, prefixes:Array<String>):Bool
+  {
+    final xml:Null<String> = storage.isFile('$base.xml') ? storage.getContent('$base.xml') : null;
+    final bytes:Null<haxe.io.Bytes> = storage.isFile('$base.png') ? storage.getBytes('$base.png') : null;
+    if (xml == null || bytes == null) return false;
+    try
+    {
+      final image:Null<lime.graphics.Image> = lime.graphics.Image.fromBytes(bytes);
+      if (image == null) return false;
+      final averages:Array<Array<Float>> = [];
+      for (prefix in prefixes)
+      {
+        final rect:Null<Array<Int>> = subTextureRect(xml, prefix);
+        if (rect == null) return false;
+        var red:Float = 0;
+        var green:Float = 0;
+        var blue:Float = 0;
+        var count:Int = 0;
+        final step:Int = Std.int(Math.max(1, Math.min(rect[2], rect[3]) / 24));
+        var y:Int = rect[1];
+        while (y < rect[1] + rect[3] && y < image.height)
+        {
+          var x:Int = rect[0];
+          while (x < rect[0] + rect[2] && x < image.width)
+          {
+            final pixel:Int = image.getPixel32(x, y, lime.graphics.PixelFormat.ARGB32);
+            if ((pixel >>> 24) > 200)
+            {
+              red += (pixel >> 16) & 0xFF;
+              green += (pixel >> 8) & 0xFF;
+              blue += pixel & 0xFF;
+              count++;
+            }
+            x += step;
+          }
+          y += step;
+        }
+        if (count == 0) return false;
+        averages.push([red / count, green / count, blue / count]);
+      }
+      var spread:Float = 0;
+      for (average in averages)
+        for (channel in 0...3)
+          spread = Math.max(spread, Math.abs(average[channel] - averages[0][channel]));
+      return spread < 24;
+    }
+    catch (e:Dynamic)
+    {
+      return false;
+    }
+  }
+
+  static function subTextureRect(xml:String, prefix:String):Null<Array<Int>>
+  {
+    final pattern:EReg = ~/<SubTexture([^>]*)>/g;
+    var position:Int = 0;
+    while (pattern.matchSub(xml, position))
+    {
+      final attributes:String = pattern.matched(1);
+      final matched = pattern.matchedPos();
+      position = matched.pos + matched.len;
+      final name:Null<String> = attribute(attributes, 'name');
+      if (name == null || !name.startsWith(prefix)) continue;
+      final values:Array<Null<String>> = [for (key in ['x', 'y', 'width', 'height']) attribute(attributes, key)];
+      if (values.contains(null)) return null;
+      return [for (value in values) Std.parseInt(value) ?? 0];
+    }
+    return null;
+  }
+
+  static function attribute(attributes:String, key:String):Null<String>
+  {
+    final pattern:EReg = new EReg('(?:^|\\s)' + key + '="([^"]*)"', '');
+    return pattern.match(attributes) ? pattern.matched(1) : null;
   }
 
   static function psychSplashData(storage:ModStorage, splashPath:String):Null<Dynamic>

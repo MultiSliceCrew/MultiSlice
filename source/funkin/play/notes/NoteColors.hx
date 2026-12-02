@@ -10,6 +10,21 @@ class NoteColors
 
   public static var enabled:Bool = true;
 
+  public static var psychRGB:Bool = false;
+
+  public static var psychSplashRGB:Bool = false;
+
+  public static final PSYCH_RGB:Array<Array<FlxColor>> = [
+    [0xFFC24B99, 0xFFFFFFFF, 0xFF3C1F56],
+    [0xFF00FFFF, 0xFFFFFFFF, 0xFF1542B7],
+    [0xFF12FA05, 0xFFFFFFFF, 0xFF0A4447],
+    [0xFFF9393F, 0xFFFFFFFF, 0xFF651038]
+  ];
+
+  static var psychShaders:Array<Null<NoteColorShader>> = [null, null, null, null];
+
+  static var psychDesaturatedShaders:Array<Null<NoteColorShader>> = [null, null, null, null];
+
   static var shaders:Array<Null<NoteColorShader>> = [null, null, null, null];
 
   static var desaturatedShaders:Array<Null<NoteColorShader>> = [null, null, null, null];
@@ -57,9 +72,50 @@ class NoteColors
     Save.system.flush();
   }
 
+  public static function psychPalette(direction:Int):Array<FlxColor>
+  {
+    final index:Int = wrap(direction);
+    if (!isCustom(index)) return PSYCH_RGB[index].copy();
+    final main:FlxColor = get(index);
+    final dark:FlxColor = FlxColor.fromRGBFloat(main.redFloat * 0.3, main.greenFloat * 0.3, main.blueFloat * 0.35);
+    return [main, 0xFFFFFFFF, dark];
+  }
+
+  public static function psychShaderFor(direction:Int, desaturated:Bool = false):Null<NoteColorShader>
+  {
+    if (!enabled) return null;
+    final index:Int = wrap(direction);
+    final pool:Array<Null<NoteColorShader>> = desaturated ? psychDesaturatedShaders : psychShaders;
+    var shader:Null<NoteColorShader> = pool[index];
+    if (shader == null)
+    {
+      shader = new NoteColorShader();
+      if (desaturated) shader.desaturation = 0.8;
+      pool[index] = shader;
+    }
+    final palette:Array<FlxColor> = psychPalette(index);
+    shader.setPalette(palette[0], palette[1], palette[2]);
+    return shader;
+  }
+
+  public static function customPsychShader(direction:Int):NoteColorShader
+  {
+    final shader:NoteColorShader = new NoteColorShader();
+    final palette:Array<FlxColor> = psychPalette(direction);
+    shader.setPalette(palette[0], palette[1], palette[2]);
+    return shader;
+  }
+
+  public static function splashShaderFor(direction:Int):Null<NoteColorShader>
+  {
+    if (psychRGB) return psychSplashRGB ? psychShaderFor(direction) : null;
+    return shaderFor(direction);
+  }
+
   public static function shaderFor(direction:Int):Null<NoteColorShader>
   {
     final index:Int = wrap(direction);
+    if (psychRGB) return psychShaderFor(index);
     if (!enabled || !isCustom(index)) return null;
     var shader:Null<NoteColorShader> = shaders[index];
     if (shader == null)
@@ -74,6 +130,7 @@ class NoteColors
   public static function desaturatedShaderFor(direction:Int):Null<NoteColorShader>
   {
     final index:Int = wrap(direction);
+    if (psychRGB) return psychShaderFor(index, true);
     if (!enabled || !isCustom(index)) return null;
     var shader:Null<NoteColorShader> = desaturatedShaders[index];
     if (shader == null)
@@ -95,6 +152,9 @@ class NoteColors
   {
     shaders[index]?.setColors(DEFAULTS[index], get(index));
     desaturatedShaders[index]?.setColors(DEFAULTS[index], get(index));
+    final palette:Array<FlxColor> = psychPalette(index);
+    psychShaders[index]?.setPalette(palette[0], palette[1], palette[2]);
+    psychDesaturatedShaders[index]?.setPalette(palette[0], palette[1], palette[2]);
   }
 
   static inline function wrap(direction:Int):Int
@@ -110,6 +170,11 @@ class NoteColorShader extends FlxRuntimeShader
 uniform vec3 _source;
 uniform vec3 _target;
 uniform float _desat;
+uniform float _mode;
+uniform float _mult;
+uniform vec3 _r;
+uniform vec3 _g;
+uniform vec3 _b;
 
 vec3 toHsv(vec3 c)
 {
@@ -134,6 +199,16 @@ void main()
   if (color.a > 0.0)
   {
     vec3 rgb = color.rgb / color.a;
+    if (_mode > 0.5)
+    {
+      vec3 mapped = min(rgb.r * _r + rgb.g * _g + rgb.b * _b, vec3(1.0));
+      rgb = mix(rgb, mapped, _mult);
+      float shade = dot(rgb, vec3(0.299, 0.587, 0.114));
+      rgb = mix(rgb, vec3(shade), _desat);
+      color.rgb = rgb * color.a;
+      gl_FragColor = color;
+      return;
+    }
     vec3 hsv = toHsv(rgb);
     vec3 source = toHsv(_source);
     vec3 target = toHsv(_target);
@@ -154,14 +229,66 @@ void main()
 
   public var desaturation(default, set):Float = 0;
 
+  public var r(default, set):FlxColor = 0xFFFF0000;
+
+  public var g(default, set):FlxColor = 0xFF00FF00;
+
+  public var b(default, set):FlxColor = 0xFF0000FF;
+
+  public var mult(default, set):Float = 1;
+
   public function new()
   {
     super(SOURCE);
     setFloat('_desat', 0);
+    setFloat('_mode', 0);
+    setFloat('_mult', 1);
+    setFloatArray('_source', [1, 1, 1]);
+    setFloatArray('_target', [1, 1, 1]);
+    setFloatArray('_r', [1, 0, 0]);
+    setFloatArray('_g', [0, 1, 0]);
+    setFloatArray('_b', [0, 0, 1]);
+  }
+
+  public function setPalette(red:FlxColor, green:FlxColor, blue:FlxColor):Void
+  {
+    setFloat('_mode', 1);
+    r = red;
+    g = green;
+    b = blue;
+  }
+
+  function set_r(value:FlxColor):FlxColor
+  {
+    setFloat('_mode', 1);
+    setFloatArray('_r', [value.redFloat, value.greenFloat, value.blueFloat]);
+    return r = value;
+  }
+
+  function set_g(value:FlxColor):FlxColor
+  {
+    setFloat('_mode', 1);
+    setFloatArray('_g', [value.redFloat, value.greenFloat, value.blueFloat]);
+    return g = value;
+  }
+
+  function set_b(value:FlxColor):FlxColor
+  {
+    setFloat('_mode', 1);
+    setFloatArray('_b', [value.redFloat, value.greenFloat, value.blueFloat]);
+    return b = value;
+  }
+
+  function set_mult(value:Float):Float
+  {
+    value = Math.max(0, Math.min(1, value));
+    setFloat('_mult', value);
+    return mult = value;
   }
 
   public function setColors(source:FlxColor, target:FlxColor):Void
   {
+    setFloat('_mode', 0);
     setFloatArray('_source', [source.redFloat, source.greenFloat, source.blueFloat]);
     setFloatArray('_target', [target.redFloat, target.greenFloat, target.blueFloat]);
   }

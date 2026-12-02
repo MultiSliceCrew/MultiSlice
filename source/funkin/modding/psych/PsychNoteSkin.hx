@@ -41,9 +41,46 @@ class PsychNoteSkin
     if (game == null) return false;
     final style:Null<String> = styleFor(skin);
     if (style == null) return false;
+    final note:Null<funkin.data.song.SongData.SongNoteData> = noteOf(target);
+    if (note != null)
+    {
+      PsychNoteFlags.set(note, 'noteStyle', style);
+      if (Std.isOfType(target, NoteSprite)) refreshNote(cast target, style);
+      return true;
+    }
     final side:String = sideOf(target);
     if (side != 'both' && game.getNoteStyle(side) == style) return true;
     return game.setNoteStyle(style, side);
+  }
+
+  public static function noteOf(target:Dynamic):Null<funkin.data.song.SongData.SongNoteData>
+  {
+    if (target == null) return null;
+    if (Std.isOfType(target, NoteSprite)) return (cast target : NoteSprite).noteData;
+    if (Std.isOfType(target, StrumlineNote)) return null;
+    if (!Reflect.hasField(target, '_note')) return null;
+    return Reflect.field(target, '_note');
+  }
+
+  public static function styleOf(note:Null<funkin.data.song.SongData.SongNoteData>):Null<funkin.play.notes.notestyle.NoteStyle>
+  {
+    final id:Dynamic = PsychNoteFlags.get(note, 'noteStyle');
+    if (id == null) return null;
+    return funkin.data.notestyle.NoteStyleRegistry.instance.fetchEntry(Std.string(id));
+  }
+
+  static function refreshNote(note:NoteSprite, id:String):Void
+  {
+    final style:Null<funkin.play.notes.notestyle.NoteStyle> = funkin.data.notestyle.NoteStyleRegistry.instance.fetchEntry(id);
+    if (style == null || note.frames == null) return;
+    final scaleX:Float = note.scale.x;
+    final scaleY:Float = note.scale.y;
+    final oldWidth:Float = note.width;
+    note.setupNoteGraphic(style);
+    note.scale.set(scaleX, scaleY);
+    note.updateHitbox();
+    note.x -= (note.width - oldWidth) / 2;
+    note.direction = note.direction;
   }
 
   public static function disableColors(game:PlayState):Void

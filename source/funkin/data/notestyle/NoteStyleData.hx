@@ -43,6 +43,14 @@ typedef NoteStyleData =
   @:default(false)
   var disableNoteColors:Bool;
 
+  @:optional
+  @:default(false)
+  var psychRGB:Bool;
+
+  @:optional
+  @:default(false)
+  var psychSplashRGB:Bool;
+
   /**
    * Data for each of the assets in the note style.
    */
