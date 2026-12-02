@@ -2007,11 +2007,9 @@ class StageEditorState extends UIState
 
   public function notifyChange(change:String, notif:String, isError:Bool = false)
   {
-    NotificationManager.instance.addNotification({
-      title: change,
-      body: notif,
-      type: isError ? NotificationType.Error : NotificationType.Info
-    });
+    if (isError) NotificationManager.instance.error(notif, change);
+    else
+      NotificationManager.instance.info(notif, change);
   }
 
   public function createURLDialog(onComplete:lime.utils.Bytes->Void = null,

@@ -25,7 +25,8 @@ import haxe.ui.containers.HBox;
 import haxe.ui.containers.ScrollView;
 import haxe.ui.containers.VBox;
 import haxe.ui.core.Screen;
-import haxe.ui.focus.FocusManager;
+import haxe.ui.containers.dialogs.Dialogs;
+import haxe.ui.util.Shortcuts;
 import openfl.geom.Vector3D;
 
 using StringTools;
@@ -97,6 +98,10 @@ class Scene3DEditorState extends UIState
   var future:Array<String> = [];
 
   var snapshot:String = '';
+
+  var savedSnapshot:String = '';
+
+  var shortcuts:Null<Shortcuts> = null;
 
   var historyTimer:Float = 0;
 
@@ -192,7 +197,9 @@ class Scene3DEditorState extends UIState
     buildPanel();
     selected = instance.names()[0] ?? '';
     snapshot = Scene3DData.serialize(data);
+    savedSnapshot = snapshot;
     refreshAll();
+    buildShortcuts();
 
     #if FEATURE_TOUCH_CONTROLS
     addBackButton(FlxG.width - 230, FlxG.height - 160, FlxColor.WHITE, exitEditor, 0.5);
@@ -262,7 +269,7 @@ class Scene3DEditorState extends UIState
     panel.addComponent(EditorUI.title('3D Editor'));
 
     final fileRow:HBox = EditorUI.row();
-    fileRow.addComponent(EditorUI.button('New', newScene));
+    fileRow.addComponent(EditorUI.button('New', askNewScene));
     fileRow.addComponent(EditorUI.button('Open', openFile));
     fileRow.addComponent(EditorUI.button('Save', saveFile));
     fileRow.addComponent(EditorUI.button('Play', playScene));
@@ -792,7 +799,6 @@ class Scene3DEditorState extends UIState
       syncVectorSteppers();
     }
 
-    handleKeys();
   }
 
   function overUI():Bool
@@ -1037,29 +1043,28 @@ class Scene3DEditorState extends UIState
     hud.text = '${Scene3DData.string(data, 'name', 'Untitled')} [${Scene3DData.string(data, 'kind', 'game')}]  |  Tool: ${tool.toUpperCase()}  Axis: ${axis.toUpperCase()}  |  $info';
   }
 
-  function handleKeys():Void
+  function buildShortcuts():Void
   {
-    if (FocusManager.instance.focus != null) return;
-    final control:Bool = FlxG.keys.pressed.CONTROL;
-    if (control)
-    {
-      if (FlxG.keys.justPressed.Z) undo();
-      if (FlxG.keys.justPressed.Y) redo();
-      if (FlxG.keys.justPressed.S) saveFile();
-      if (FlxG.keys.justPressed.D) duplicateSelected();
-      return;
-    }
-    if (FlxG.keys.justPressed.Q) setTool('orbit');
-    if (FlxG.keys.justPressed.W) setTool('move');
-    if (FlxG.keys.justPressed.E) setTool('rotate');
-    if (FlxG.keys.justPressed.R) setTool('scale');
-    if (FlxG.keys.justPressed.X) setAxis(axis == 'x' ? 'free' : 'x');
-    if (FlxG.keys.justPressed.Y) setAxis(axis == 'y' ? 'free' : 'y');
-    if (FlxG.keys.justPressed.Z) setAxis(axis == 'z' ? 'free' : 'z');
-    if (FlxG.keys.justPressed.F) focusSelected();
-    if (FlxG.keys.justPressed.P) playScene();
-    if (FlxG.keys.justPressed.DELETE) deleteSelected();
-    if (FlxG.keys.justPressed.ESCAPE) exitEditor();
+    shortcuts = new Shortcuts()
+      .add('Ctrl+Z', undo)
+      .add('Ctrl+Y', redo)
+      .add('Ctrl+Shift+Z', redo)
+      .add('Ctrl+S', saveFile)
+      .add('Ctrl+N', askNewScene)
+      .add('Ctrl+O', openFile)
+      .add('Ctrl+D', duplicateSelected)
+      .add('Q', () -> setTool('orbit'))
+      .add('W', () -> setTool('move'))
+      .add('E', () -> setTool('rotate'))
+      .add('R', () -> setTool('scale'))
+      .add('X', () -> setAxis(axis == 'x' ? 'free' : 'x'))
+      .add('Y', () -> setAxis(axis == 'y' ? 'free' : 'y'))
+      .add('Z', () -> setAxis(axis == 'z' ? 'free' : 'z'))
+      .add('F', focusSelected)
+      .add('P', playScene)
+      .add('Delete', deleteSelected)
+      .add('Escape', exitEditor);
+    shortcuts.listen();
   }
 
   function commitHistory():Void
@@ -1108,11 +1113,17 @@ class Scene3DEditorState extends UIState
     setStatus('Redone.');
   }
 
-  function newScene():Void
+  function askNewScene():Void
+  {
+    Dialogs.prompt('Name of the new scene', 'New 3D Scene', 'Untitled', newScene);
+  }
+
+  function newScene(?name:String):Void
   {
     commitHistory();
     final kind:String = Scene3DData.string(data, 'kind', 'game');
     data = Scene3DData.defaults(kind);
+    if (name != null && StringTools.trim(name).length > 0) data.name = StringTools.trim(name);
     filePath = '';
     instance.setData(data);
     selected = '';
@@ -1131,6 +1142,7 @@ class Scene3DEditorState extends UIState
     selected = '';
     refreshAll();
     commitHistory();
+    savedSnapshot = Scene3DData.serialize(data);
     setStatus('Loaded $id.');
   }
 
@@ -1150,7 +1162,8 @@ class Scene3DEditorState extends UIState
       selected = '';
       refreshAll();
       commitHistory();
-      setStatus('Opened ${file.name}.');
+      savedSnapshot = Scene3DData.serialize(data);
+    setStatus('Opened ${file.name}.');
     });
   }
 
@@ -1167,7 +1180,9 @@ class Scene3DEditorState extends UIState
     commitHistory();
     final id:String = fileId();
     final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(Scene3DData.serialize(data));
+    final saving:String = Scene3DData.serialize(data);
     FileUtil.saveFile('Save 3D Scene', bytes, [FileUtil.FILE_FILTER_JSON], function(path:String):Void {
+      savedSnapshot = saving;
       setStatus('Saved to $path. Put it in data/${Scene3DData.PATH_PREFIX}$id.json of your mod.');
     }, null, '$id.json');
   }
@@ -1188,7 +1203,13 @@ class Scene3DEditorState extends UIState
 
   function exitEditor():Void
   {
-    funkin.ui.debug.DebugMenuState.leaveEditor();
+    commitHistory();
+    if (Scene3DData.serialize(data) == savedSnapshot)
+    {
+      funkin.ui.debug.DebugMenuState.leaveEditor();
+      return;
+    }
+    Dialogs.confirm('You have unsaved changes in this scene.\n\nLeave the editor anyway?', 'Leave Editor', () -> funkin.ui.debug.DebugMenuState.leaveEditor());
   }
 
   function setStatus(text:String):Void
@@ -1198,6 +1219,7 @@ class Scene3DEditorState extends UIState
 
   override public function destroy():Void
   {
+    shortcuts?.unlisten();
     instance?.destroy();
     super.destroy();
   }

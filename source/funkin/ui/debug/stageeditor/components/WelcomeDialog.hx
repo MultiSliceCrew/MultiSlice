@@ -3,7 +3,6 @@ package funkin.ui.debug.stageeditor.components;
 #if FEATURE_STAGE_EDITOR
 import haxe.ui.containers.dialogs.Dialog;
 import haxe.ui.containers.dialogs.Dialogs;
-import haxe.ui.containers.dialogs.MessageBox.MessageBoxType;
 import haxe.ui.components.Link;
 import funkin.save.Save;
 import funkin.util.FileUtil;
@@ -91,20 +90,11 @@ class WelcomeDialog extends Dialog
 
     if (!stageEditorState.saved)
     {
-      Dialogs.messageBox(
-        "You will lose all of your unsaved work.\n\nAre you sure? This cannot be undone.",
-        "Load Stage",
-        MessageBoxType.TYPE_YESNO,
-        true,
-        function(btn:DialogButton)
-        {
-          if (btn == DialogButton.YES)
-          {
-            stageEditorState.saved = true;
-            loadFromPreset(data);
-          }
-        }
-      );
+      Dialogs.confirm("You will lose all of your unsaved work.\n\nAre you sure? This cannot be undone.", "Load Stage", () ->
+      {
+        stageEditorState.saved = true;
+        loadFromPreset(data);
+      });
 
       return;
     }
@@ -119,20 +109,11 @@ class WelcomeDialog extends Dialog
   {
     if (!stageEditorState.saved)
     {
-      Dialogs.messageBox(
-        "You will lose all of your unsaved work.\n\nAre you sure? This cannot be undone.",
-        "Load Stage",
-        MessageBoxType.TYPE_YESNO,
-        true,
-        function(btn:DialogButton)
-        {
-          if (btn == DialogButton.YES)
-          {
-            stageEditorState.saved = true;
-            loadFromFilePath(file, state, x, y);
-          }
-        }
-      );
+      Dialogs.confirm("You will lose all of your unsaved work.\n\nAre you sure? This cannot be undone.", "Load Stage", () ->
+      {
+        stageEditorState.saved = true;
+        loadFromFilePath(file, state, x, y);
+      });
 
       return;
     }

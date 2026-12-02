@@ -96,6 +96,7 @@ import funkin.util.macro.ConsoleMacro;
 import haxe.io.Bytes;
 import haxe.io.Path;
 import haxe.ui.backend.flixel.MouseHelper;
+import haxe.ui.util.Shortcuts;
 import haxe.ui.backend.flixel.UIState;
 import haxe.ui.containers.Panel;
 import haxe.ui.containers.dialogs.Dialog.DialogButton;
@@ -889,11 +890,19 @@ class CameraEditorState extends UIState implements ConsoleClass
 
     Screen.instance.registerEvent(KeyboardEvent.KEY_DOWN, onScreenKeyDown);
 
-    // TODO: Reuse ChartEditorShortcutHandler.applyPlatformShortcutText() when more shortcuts are added.
-    #if mac
-    menubarItemUndo.shortcutText = '⌘+Z';
-    menubarItemRedo.shortcutText = '⌘+Y';
-    #end
+    menuShortcuts = new Shortcuts()
+      .add('Ctrl+N', () -> onMenubarNewChart(null), menubarItemNewChart)
+      .add('Ctrl+O', () -> onMenubarOpen(null), menubarItemOpen)
+      .add('Ctrl+S', () -> onMenubarSave(null), menubarItemSave)
+      .add('Ctrl+Shift+S', () -> onMenubarSaveAs(null), menubarItemSaveAs)
+      .add('Ctrl+Q', () -> onMenubarExit(null), menubarItemExit)
+      .add('Ctrl+R', () -> onResetCameraScroll(null), menubarItemResetCameraScroll)
+      .add('Ctrl+G', () -> onResetCameraZoom(null), menubarItemResetCameraZoom)
+      .add('Space', () -> onPlayPause(null), menubarItemPlayPause)
+      .add('Home', () -> onStopPlayback(null), menubarItemResetPlayback)
+      .add('Ctrl+Z', () -> this.undoLastCommand(), menubarItemUndo)
+      .add('Ctrl+Y', () -> this.redoLastCommand(), menubarItemRedo)
+      .add('Ctrl+Shift+Z', () -> this.redoLastCommand());
 
     if (params != null && params.loadFromPath != null)
     {
@@ -1945,11 +1954,9 @@ class CameraEditorState extends UIState implements ConsoleClass
    */
   public function notifyChange(change:String, notif:String, isError:Bool = false):Void
   {
-    NotificationManager.instance.addNotification({
-      title: change,
-      body: notif,
-      type: isError ? NotificationType.Error : NotificationType.Info
-    });
+    if (isError) NotificationManager.instance.error(notif, change);
+    else
+      NotificationManager.instance.info(notif, change);
   }
 
   /**
@@ -2901,6 +2908,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     }
   }
 
+  var menuShortcuts:Null<Shortcuts> = null;
+
   function onScreenKeyDown(event:KeyboardEvent):Void
   {
     if (isHaxeUIFocused)
@@ -2919,36 +2928,14 @@ class CameraEditorState extends UIState implements ConsoleClass
       return;
     }
 
+    if (menuShortcuts != null && menuShortcuts.handle(event)) return;
+
     // @formatter:off
 
     // see: https://haxe.org/manual/lf-pattern-matching-tuples.html
     // for how this multiple pattern matching works
     switch ([ event.keyCode, event.ctrlKey, event.altKey, event.shiftKey, hasSelection])
     {
-      // File menu
-      case [FlxKey.N, true, false, false, _]: // ctrl + n -> new chart
-        onMenubarNewChart(null);
-      case [FlxKey.O, true, false, false, _]: // ctrl + o -> open
-        onMenubarOpen(null);
-      case [FlxKey.S, true, false, false, _]: // ctrl + s -> save
-        onMenubarSave(null);
-      case [FlxKey.S, true, false, true, _]: // ctrl + shift + s -> save as
-        onMenubarSaveAs(null);
-      case [FlxKey.Q, true, false, false, _]: // ctrl + q -> exit
-        onMenubarExit(null);
-
-      // View menu
-      case [FlxKey.R, true, false, false, _]: // ctrl + r -> reset camera scroll
-        onResetCameraScroll(null);
-      case [FlxKey.G, true, false, false, _]: // ctrl + g -> reset camera zoom
-        onResetCameraZoom(null);
-
-      // Playback menu
-      case [FlxKey.SPACE, false, false, false, _]: // space -> play/pause
-        onPlayPause(null);
-      case [FlxKey.HOME, false, false, false, _]: // home -> jump to beginning
-        onStopPlayback(null);
-
       case [FlxKey.COMMA, false, false, false, _] if (currentSongChartData != null):
         var eventData = new SongEventData(0, 'FocusCamera', 1);
 
@@ -2966,12 +2953,6 @@ class CameraEditorState extends UIState implements ConsoleClass
         var cmd = new AddEventCommand(eventData);
         this.performCommand(cmd);
         selectedSongEvent = eventData;
-
-      // Edit menu
-      case [FlxKey.Z, true, false, false, _]: // ctrl + z -> undo
-        this.undoLastCommand();
-      case [FlxKey.Y, true, false, false, _] | [FlxKey.Z, true, false, true, _]: // ctrl + y or ctrl + shift + z -> redo
-        this.redoLastCommand();
 
       case [FlxKey.A, true, false, false, _] if (currentSongChartData != null): // ctrl + a -> select all timeline events
         selectedSongEvents = currentSongChartData.events.filter(e -> funkin.ui.haxeui.components.editors.timeline.TimelineUtil.isTimelineEvent(e.eventKind));
