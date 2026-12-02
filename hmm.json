@@ -200,6 +200,13 @@
       "version": "1.0.1"
     },
     {
+      "name": "hscript",
+      "type": "git",
+      "dir": null,
+      "ref": "35624e071398f2629ff4e28a575e4e24ea39ad9a",
+      "url": "https://github.com/MultiSliceCrew/hscript"
+    },
+    {
       "name": "hxp",
       "type": "git",
       "ref": "768f1ad94641e7ba6defaf4a66a65ed0812ab94b",
@@ -267,7 +274,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "01914d2cb56fc31a9bd273d68e244023c9e54c96",
+      "ref": "fb9d3b5d76ffef53553ef292baca9b335abff9fd",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
