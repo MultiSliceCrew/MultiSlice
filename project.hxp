@@ -698,13 +698,15 @@ class Project extends HXProject
       return;
     }
 
-    configureCompileDefines();
-    configureIncludeMacros();
-    configureCustomMacros();
-    configurePolymod();
-    configureHaxelibs();
-    configureASTCTextures();
-    configureAssets();
+    Timings.enabled = hasDefine('BUILD_TIMINGS');
+    Timings.step('defines', configureCompileDefines);
+    Timings.step('build info', configureBuildInfo);
+    Timings.step('macros', configureIncludeMacros);
+    Timings.step('custom macros', configureCustomMacros);
+    Timings.step('polymod', configurePolymod);
+    Timings.step('haxelibs', configureHaxelibs);
+    Timings.step('astc textures', configureASTCTextures);
+    Timings.step('assets', configureAssets);
 
     if (!isLinux())
     {
@@ -733,12 +735,28 @@ class Project extends HXProject
 
     if (!(isDisplay() || isCleanCommand()))
     {
-      checkLibraries();
+      Timings.step('library check', checkLibraries);
     }
 
     if (FEATURE_CPPIA.isEnabled(this))
     {
       configureCppiaSdk();
+    }
+
+    Timings.print('Project setup');
+  }
+
+  /**
+   * Passes the git commit, branch, local changes and CI run to the game as `MULTISLICE_*` defines,
+   * so the version text does not ask git again on every compile.
+   */
+  function configureBuildInfo():Void
+  {
+    if (isDisplay()) return;
+    final info = BuildInfo.collect();
+    for (name => value in BuildInfo.defines(info, 'MULTISLICE'))
+    {
+      setHaxedef(name, value);
     }
   }
 
@@ -2458,20 +2476,9 @@ class Project extends HXProject
 
   public function getGitCommit():String
   {
-    // Cannibalized from GitCommit.hx
-    var process = new sys.io.Process('git', ['rev-parse', 'HEAD']);
-    if (process.exitCode() != 0)
-    {
-      var message = process.stderr.readAll().toString();
-      error('Could not determine current git commit; is this a proper Git repository?');
-    }
-
-    var commitHash:String = process.stdout.readLine();
-    var commitHashSplice:String = commitHash.substr(0, 7);
-
-    process.close();
-
-    return commitHashSplice;
+    final commit:String = BuildInfo.collect().shortCommit;
+    if (commit.length == 0) error('Could not determine current git commit; is this a proper Git repository?');
+    return commit;
   }
 
   @SuppressWarnings('checkstyle:Dynamic')

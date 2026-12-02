@@ -17,6 +17,9 @@ class GitCommit
       return macro '';
     }
 
+    final fromProject:Null<String> = haxe.macro.Context.definedValue('MULTISLICE_GIT_SHORT_COMMIT');
+    if (fromProject != null && fromProject.length > 0) return macro $v{fromProject};
+
     // Get the current line number.
     var pos = haxe.macro.Context.currentPos();
 
@@ -49,6 +52,9 @@ class GitCommit
       return macro '';
     }
 
+    final fromProject:Null<String> = haxe.macro.Context.definedValue('MULTISLICE_GIT_BRANCH');
+    if (fromProject != null && fromProject.length > 0) return macro $v{fromProject};
+
     // Get the current line number.
     var pos = haxe.macro.Context.currentPos();
     var branchProcess = new sys.io.Process('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
@@ -73,6 +79,7 @@ class GitCommit
   {
     if (!haxe.macro.Context.defined('display'))
     {
+      if (haxe.macro.Context.defined('MULTISLICE_GIT_COMMIT')) return macro $v{haxe.macro.Context.defined('MULTISLICE_GIT_DIRTY')};
       var branchProcess = new sys.io.Process('git', ['diff', '--quiet']);
 
       return macro $v{branchProcess.exitCode(true) == 1};
