@@ -78,7 +78,7 @@ bf.x = bf.x + 50
 bf:playAnimation('hey', true)
 print(bf.animation.curAnim.name)
 
-local notes = getObject('strumlines.playerStrumline.notes.members')
+local notes = getObject('playerStrumline.notes.members')
 print(#notes)
 ```
 
