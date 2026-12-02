@@ -8,7 +8,8 @@ typedef GameBananaEntry =
 {
   mod:GameBananaMod,
   time:Float,
-  ?fileId:Int
+  ?fileId:Int,
+  ?latestFile:Float
 }
 
 class GameBananaLibrary
@@ -59,10 +60,22 @@ class GameBananaLibrary
     return Date.now().getTime() / 1000;
   }
 
-  public static function markInstalled(mod:GameBananaMod, fileId:Int):Void
+  public static function markInstalled(mod:GameBananaMod, fileId:Int, latestFile:Float = 0):Void
   {
     load();
-    installedMods.set(mod.id, {mod: mod, time: now(), fileId: fileId});
+    installedMods.set(mod.id, {mod: mod, time: now(), fileId: fileId, latestFile: latestFile});
+    store();
+  }
+
+  public static function refresh(details:funkin.ui.gamebanana.GameBananaAPI.GameBananaDetails):Void
+  {
+    load();
+    final entry:Null<GameBananaEntry> = installedMods.get(details.mod.id);
+    if (entry == null) return;
+    entry.mod = details.mod;
+    entry.latestFile = details.latestFile;
+    var installedFileGone:Bool = entry.fileId != null && entry.fileId > 0 && !details.files.exists(file -> file.id == entry.fileId);
+    if (installedFileGone && details.latestFile <= 0) entry.latestFile = now();
     store();
   }
 
@@ -82,8 +95,10 @@ class GameBananaLibrary
   {
     load();
     final entry:Null<GameBananaEntry> = installedMods.get(mod.id);
-    if (entry == null || mod.dateModified <= 0) return false;
-    return mod.dateModified > entry.time;
+    if (entry == null) return false;
+    final latest:Float = entry.latestFile ?? 0;
+    if (latest > 0) return latest > entry.time;
+    return mod.dateModified > 0 && mod.dateModified > entry.time;
   }
 
   public static function isFavorite(id:Int):Bool
@@ -114,6 +129,12 @@ class GameBananaLibrary
   {
     load();
     return sortedMods(favoriteMods);
+  }
+
+  public static function updatesAvailable():Array<GameBananaMod>
+  {
+    load();
+    return [for (mod in sortedMods(installedMods)) if (hasUpdate(mod)) mod];
   }
 
   public static function installed():Array<GameBananaMod>

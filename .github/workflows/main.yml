@@ -88,10 +88,12 @@ jobs:
         env:
           API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
           API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           touch .env
           echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
+          echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build windows -release -64 -DGITHUB_BUILD
@@ -179,10 +181,12 @@ jobs:
         env:
           API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
           API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           touch .env
           echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
+          echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build linux -release -64 -DGITHUB_BUILD
@@ -315,12 +319,14 @@ jobs:
         env:
           API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
           API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           touch .env
           echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
+          echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> .env
           echo "KEYSTORE_PATH=$HOME/.android-ci-keystore/release.keystore" >> .env
           echo "KEYSTORE_ALIAS=${KEYSTORE_ALIAS:-funkin}" >> .env
           echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD:-android}" >> .env
@@ -457,10 +463,12 @@ jobs:
         env:
           API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
           API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           touch .env
           echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
+          echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build mac -release -DGITHUB_BUILD
@@ -583,10 +591,12 @@ jobs:
         env:
           API_NG_APP_ID: ${{ secrets.API_NG_APP_ID }}
           API_NG_ENC_KEY: ${{ secrets.API_NG_ENC_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           touch .env
           echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
+          echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> .env
 
       - name: Build
         run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP $IOS_EXTRA_FLAGS

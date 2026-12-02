@@ -55,7 +55,10 @@ typedef GameBananaFile =
   downloads:Int,
   description:String,
   downloadUrl:String,
-  installable:Bool
+  installable:Bool,
+  dateAdded:Float,
+  archived:Bool,
+  problem:Null<String>
 }
 
 typedef GameBananaDetails =
@@ -65,7 +68,14 @@ typedef GameBananaDetails =
   downloads:Int,
   files:Array<GameBananaFile>,
   screenshots:Array<String>,
-  requirements:Array<String>
+  requirements:Array<String>,
+  version:String,
+  license:String,
+  credits:Array<String>,
+  updates:Int,
+  alternateSources:Array<String>,
+  videos:Array<String>,
+  latestFile:Float
 }
 
 typedef GameBananaPage =
@@ -87,6 +97,8 @@ class GameBananaAPI
   public static final ROOT_CATEGORIES:Array<Int> = [43771, 29202];
 
   public static final INSTALLABLE:Array<String> = ['.zip', '.fnfmod', '.rar'];
+
+  static final YOUTUBE_ID:EReg = ~/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:[^"'<>\s]*&(?:amp;)?)?v=|shorts\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
 
   static final CACHE_SECONDS:Float = 300;
 
@@ -557,6 +569,13 @@ class GameBananaAPI
       {
         final name:String = string(Reflect.field(file, '_sFile'), 'file');
         final lower:String = name.toLowerCase();
+        final antivirus:String = string(Reflect.field(file, '_sAvResult'), 'clean').toLowerCase();
+        final analysis:String = string(Reflect.field(file, '_sAnalysisResult'), 'ok').toLowerCase();
+        var problem:Null<String> = null;
+        if (!INSTALLABLE.exists(ext -> lower.endsWith(ext))) problem = 'This file type cannot be installed here, use Open Page.';
+        else if (antivirus != 'clean' && antivirus.length > 0) problem = 'GameBanana\'s virus scan flagged this file.';
+        else if (analysis != 'ok' && analysis.length > 0)
+          problem = string(Reflect.field(file, '_sAnalysisResultVerbose'), 'GameBanana could not check this file.');
         files.push({
           id: int(Reflect.field(file, '_idRow')),
           name: name,
@@ -564,8 +583,10 @@ class GameBananaAPI
           downloads: int(Reflect.field(file, '_nDownloadCount')),
           description: clean(string(Reflect.field(file, '_sDescription'))),
           downloadUrl: string(Reflect.field(file, '_sDownloadUrl')),
-          installable: INSTALLABLE.exists(ext -> lower.endsWith(ext))
-            && string(Reflect.field(file, '_sAvResult'), 'clean').toLowerCase() == 'clean'
+          installable: problem == null,
+          dateAdded: float(Reflect.field(file, '_tsDateAdded')),
+          archived: Reflect.field(file, '_bIsArchived') == true,
+          problem: problem
         });
       }
     }
@@ -590,13 +611,61 @@ class GameBananaAPI
         if (base.length > 0 && file.length > 0) screenshots.push('$base/$file');
       }
     }
+    files.sort((a, b) -> a.archived != b.archived ? (a.archived ? 1 : -1) : (b.dateAdded > a.dateAdded ? 1 : (b.dateAdded < a.dateAdded ? -1 : 0)));
+    var latestFile:Float = 0;
+    for (file in files) if (!file.archived && file.dateAdded > latestFile) latestFile = file.dateAdded;
+
+    final credits:Array<String> = [];
+    final rawCredits:Dynamic = Reflect.field(data, '_aCredits');
+    if (Std.isOfType(rawCredits, Array))
+    {
+      for (group in (rawCredits : Array<Dynamic>))
+      {
+        final authors:Dynamic = group == null ? null : Reflect.field(group, '_aAuthors');
+        if (!Std.isOfType(authors, Array)) continue;
+        final names:Array<String> = [];
+        for (author in (authors : Array<Dynamic>))
+        {
+          final name:String = clean(string(Reflect.field(author, '_sName')));
+          final role:String = clean(string(Reflect.field(author, '_sRole')));
+          if (name.length > 0) names.push(role.length > 0 ? '$name ($role)' : name);
+        }
+        if (names.length == 0) continue;
+        final title:String = clean(string(Reflect.field(group, '_sGroupName')));
+        credits.push(title.length > 0 ? '$title: ${names.join(', ')}' : names.join(', '));
+      }
+    }
+
+    final alternateSources:Array<String> = [];
+    final rawSources:Dynamic = Reflect.field(data, '_aAlternateFileSources');
+    if (Std.isOfType(rawSources, Array))
+    {
+      for (source in (rawSources : Array<Dynamic>))
+      {
+        final url:String = string(Reflect.field(source, 'url'), string(Reflect.field(source, '_sUrl')));
+        if (url.startsWith('http')) alternateSources.push(url);
+      }
+    }
+
+    final html:String = string(Reflect.field(data, '_sText'), string(Reflect.field(data, '_sDescription')));
+    final videos:Array<String> = youtubeIds(html);
+    final ratings:Dynamic = Reflect.field(data, '_aContentRatings');
+    if (ratings != null && Reflect.fields(ratings).length > 0) mod.mature = true;
+
     return {
       mod: mod,
-      description: htmlToText(string(Reflect.field(data, '_sText'), string(Reflect.field(data, '_sDescription')))),
+      description: htmlToText(html),
       downloads: int(Reflect.field(data, '_nDownloadCount')),
       files: files,
       screenshots: screenshots,
-      requirements: requirements
+      requirements: requirements,
+      version: clean(string(Reflect.field(data, '_sVersion'))),
+      license: clean(string(Reflect.field(data, '_sLicense'))),
+      credits: credits,
+      updates: int(Reflect.field(data, '_nUpdatesCount')),
+      alternateSources: alternateSources,
+      videos: videos,
+      latestFile: latestFile
     };
   }
 
@@ -624,6 +693,24 @@ class GameBananaAPI
     final file:String = string(Reflect.field(image, field), string(Reflect.field(image, '_sFile')));
     if (base.length == 0 || file.length == 0) return null;
     return '$base/$file';
+  }
+
+  public static function youtubeIds(text:String):Array<String>
+  {
+    final ids:Array<String> = [];
+    var rest:String = text;
+    while (YOUTUBE_ID.match(rest))
+    {
+      final id:String = YOUTUBE_ID.matched(1);
+      if (!ids.contains(id)) ids.push(id);
+      rest = YOUTUBE_ID.matchedRight();
+    }
+    return ids;
+  }
+
+  public static function fetchJson(url:String, onSuccess:Dynamic->Void, onError:String->Void):Void
+  {
+    requestJson(url, onSuccess, onError, 1);
   }
 
   public static function htmlToText(html:String):String
