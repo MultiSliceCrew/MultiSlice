@@ -723,6 +723,10 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     // Add the character to the scene.
     this.add(character);
 
+    #if FEATURE_FOXLITE
+    stage3D?.attachCharacter(character);
+    #end
+
     if (PlayState.instance != null)
     {
       var event:ScriptEvent = ScriptEvent.get(ADDED);

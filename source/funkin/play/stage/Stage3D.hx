@@ -5,6 +5,8 @@ import flixel.tweens.FlxTween;
 import funkin.data.stage.StageData.StageDataModel;
 import funkin.data.stage.StageData.StageDataProp;
 
+using StringTools;
+
 class Stage3DCamera
 {
   public var x:Float = 0;
@@ -68,6 +70,17 @@ typedef Stage3DSprite =
   var diorama:Bool;
   var wasVisible:Bool;
 }
+
+typedef Stage3DCharacterModel =
+{
+  var character:funkin.play.character.BaseCharacter;
+  var instance:funkin.graphics.scene3d.Scene3DInstance;
+  var settings:funkin.data.character.CharacterData.CharacterModel3DData;
+  var target:String;
+  var animations:Dynamic;
+  var lastAnimation:String;
+  var wasVisible:Bool;
+}
 #end
 
 class Stage3D
@@ -104,6 +117,10 @@ class Stage3D
   var sprites:Array<Stage3DSprite> = [];
 
   public var models(default, null):Map<String, foxlite.FoxObject> = [];
+
+  public var scenes(default, null):Map<String, funkin.graphics.scene3d.Scene3DInstance> = [];
+
+  var characterModels:Array<Stage3DCharacterModel> = [];
   #end
 
   public function new(stageId:String, addSprite:flixel.FlxSprite->Void, removeSprite:flixel.FlxSprite->Void, ?collectSprites:Void->Array<flixel.FlxSprite>)
@@ -124,6 +141,13 @@ class Stage3D
 
   #if FEATURE_FOXLITE
   static var rendererGuardAdded:Bool = false;
+
+  public static function ensureRenderer():Void
+  {
+    if (rendererGuardAdded) return;
+    rendererGuardAdded = true;
+    FlxG.signals.preDraw.add(repairRenderer);
+  }
 
   static function repairRenderer():Void
   {
@@ -334,6 +358,17 @@ class Stage3D
     final path:String = resolveModelPath(data.assetPath, stageId);
     final extension:String = haxe.io.Path.extension(path).toLowerCase();
     var root:Null<foxlite.FoxObject> = null;
+    final sceneData:Null<Dynamic> = extension == 'json' && lime.utils.Assets.exists('assets/$path') ? funkin.data.scene3d.Scene3DData.parse(lime.utils.Assets.getText('assets/$path')) : null;
+    if (sceneData != null)
+    {
+      final instance:funkin.graphics.scene3d.Scene3DInstance = new funkin.graphics.scene3d.Scene3DInstance(sceneData, haxe.io.Path.directory(path));
+      scenes.set(data.name ?? data.assetPath, instance);
+      root = instance.root;
+      applyModelTransform(root, data);
+      getLayer(data.zIndex).scene.add(root);
+      models.set(data.name ?? data.assetPath, root);
+      return root;
+    }
     try
     {
       switch (extension)
@@ -376,6 +411,91 @@ class Stage3D
   public function getModel(name:String):Null<foxlite.FoxObject>
   {
     return models.get(name);
+  }
+
+  public function getScene(name:String):Null<funkin.graphics.scene3d.Scene3DInstance>
+  {
+    return scenes.get(name);
+  }
+
+  public function attachCharacter(character:funkin.play.character.BaseCharacter):Bool
+  {
+    if (character == null || character._data == null) return false;
+    final settings:Null<funkin.data.character.CharacterData.CharacterModel3DData> = character._data.model3D;
+    if (settings == null || settings.scene == null || settings.scene.length == 0) return false;
+    detachCharacter(character);
+    final instance:Null<funkin.graphics.scene3d.Scene3DInstance> = funkin.graphics.scene3d.Scene3DInstance.fromId(settings.scene);
+    if (instance == null) return false;
+    final info:Dynamic = Reflect.field(instance.data, 'character');
+    var target:String = funkin.data.scene3d.Scene3DData.string(info, 'model', '');
+    if (target.length == 0 || instance.get(target) == null) target = instance.names()[0] ?? '';
+    final entry:Stage3DCharacterModel = {
+      character: character,
+      instance: instance,
+      settings: settings,
+      target: target,
+      animations: Reflect.field(info, 'animations') ?? {},
+      lastAnimation: '',
+      wasVisible: character.visible
+    };
+    characterModels.push(entry);
+    getLayer(character.zIndex).scene.add(instance.root);
+    if (settings.hideSprite != false) character.alpha = 0.00001;
+    updateCharacterModel(entry);
+    return true;
+  }
+
+  public function detachCharacter(character:funkin.play.character.BaseCharacter):Void
+  {
+    for (entry in characterModels.copy())
+    {
+      if (entry.character != character) continue;
+      characterModels.remove(entry);
+      for (layer in layers) layer.scene.remove(entry.instance.root);
+      if (entry.settings.hideSprite != false && character.alpha <= 0.00001) character.alpha = 1;
+      entry.instance.destroy();
+    }
+  }
+
+  public static function characterClip(animations:Dynamic, animation:String):String
+  {
+    if (animations == null || animation == null) return '';
+    var key:String = animation;
+    for (attempt in 0...4)
+    {
+      final value:Dynamic = Reflect.field(animations, key);
+      if (value != null && Std.string(value).length > 0) return Std.string(value);
+      if (key.startsWith('dance')) key = 'idle';
+      else if (key.indexOf('-') > 0) key = key.substr(0, key.lastIndexOf('-'));
+      else if (key.endsWith('miss')) key = key.substr(0, key.length - 4);
+      else
+        break;
+    }
+    return '';
+  }
+
+  function updateCharacterModel(entry:Stage3DCharacterModel):Void
+  {
+    final character:funkin.play.character.BaseCharacter = entry.character;
+    final settings = entry.settings;
+    final root:foxlite.FoxObject = entry.instance.root;
+    root.visible = character.visible && character.exists;
+    final offset:Array<Float> = settings.offset ?? [0, 0];
+    final x:Float = character.x + character.width / 2 + (offset[0] ?? 0);
+    final y:Float = character.y + character.height + (offset[1] ?? 0);
+    root.setPosition(x / PIXELS_PER_UNIT, -y / PIXELS_PER_UNIT, -(settings.depth ?? 0) / PIXELS_PER_UNIT);
+    final rotation:Array<Float> = settings.rotation ?? [0, 0, 0];
+    final flip:Float = settings.faceFlip != false && character.flipX != character.getDataFlipX() ? 180 : 0;
+    root.setAngle(rotation[0] ?? 0, (rotation[1] ?? 0) + flip, rotation[2] ?? 0);
+    final scale:Float = (settings.scale ?? 1) * character.scale.x / Math.max(0.0001, character.getBaseScale());
+    root.setScale(scale, scale, scale);
+    final animation:String = character.getCurrentAnimation() ?? '';
+    if (animation != entry.lastAnimation)
+    {
+      entry.lastAnimation = animation;
+      final clip:String = characterClip(entry.animations, animation);
+      if (clip.length > 0) entry.instance.play(entry.target, clip, animation.startsWith('idle') || animation.startsWith('dance'));
+    }
   }
 
   public function addPerspectiveProp(prop:flixel.FlxSprite, data:StageDataProp):Void
@@ -461,6 +581,7 @@ class Stage3D
     if (view == null) return;
 
     for (entry in sprites) updatePerspectiveSprite(entry);
+    for (entry in characterModels) updateCharacterModel(entry);
 
     layer.scene.scrollFactor.set(1, 1);
     layer.scene.setGraphicSize(view.viewWidth, view.viewHeight);
@@ -493,6 +614,12 @@ class Stage3D
     }
     dioramaActive = false;
     sprites = [];
+    for (entry in characterModels)
+    {
+      if (entry.settings.hideSprite != false && entry.character.alpha <= 0.00001) entry.character.alpha = 1;
+    }
+    characterModels = [];
+    scenes.clear();
     for (layer in layers)
     {
       try

@@ -149,6 +149,9 @@ class CharacterData
   @:optional
   public var healthBarColor:Null<String>;
 
+  @:optional
+  public var model3D:Null<CharacterModel3DData>;
+
   /**
    * The default time the character should sing for, in steps.
    * Values that are too low will cause the character to stop singing between notes.
@@ -492,4 +495,27 @@ typedef DeathData =
    * @default 0.0
    */
   var ?preTransitionDelay:Float;
+}
+
+typedef CharacterModel3DData =
+{
+  var scene:String;
+
+  @:optional
+  var scale:Null<Float>;
+
+  @:optional
+  var offset:Null<Array<Float>>;
+
+  @:optional
+  var depth:Null<Float>;
+
+  @:optional
+  var rotation:Null<Array<Float>>;
+
+  @:optional
+  var hideSprite:Null<Bool>;
+
+  @:optional
+  var faceFlip:Null<Bool>;
 }
