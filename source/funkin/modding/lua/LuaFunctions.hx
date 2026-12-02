@@ -44,6 +44,7 @@ class LuaFunctions
     });
     script.addCallback('setPropertyFromClass', function(args:Array<Dynamic>):Dynamic
     {
+      if (PsychLuaFunctions.setEmulatedClassProperty(manager, Std.string(args[0]), Std.string(args[1]), args[2])) return null;
       final cls:Null<Class<Dynamic>> = resolveClass(Std.string(args[0]));
       if (cls != null) setChain(cls, Std.string(args[1]), PsychLuaFunctions.resolveInstances(manager, args[2]));
       return null;
@@ -226,7 +227,7 @@ class LuaFunctions
     });
     script.addCallback('addLuaText', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = textOf(manager, args[0]);
       if (text == null) return false;
       game.add(text);
       return true;
@@ -246,25 +247,36 @@ class LuaFunctions
     });
     script.addCallback('setTextString', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
-      if (text != null) text.text = args[1] == null ? '' : Std.string(args[1]);
+      final text:Null<FlxText> = textOf(manager, args[0]);
+      final value:String = args[1] == null ? '' : Std.string(args[1]);
+      if (text != null)
+      {
+        text.text = value;
+        return null;
+      }
+      final target:Dynamic = getPath(manager, Std.string(args[0]));
+      if (Std.isOfType(target, flixel.text.FlxBitmapText))
+      {
+        (cast target : flixel.text.FlxBitmapText).text = value;
+        if (Std.string(args[0]) == 'scoreTxt') game.scoreTextLocked = true;
+      }
       return null;
     });
     script.addCallback('setTextSize', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = textOf(manager, args[0]);
       if (text != null) text.size = Std.int(toFloat(args[1], 16));
       return null;
     });
     script.addCallback('setTextColor', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = textOf(manager, args[0]);
       if (text != null) text.color = parseColor(args[1], FlxColor.WHITE);
       return null;
     });
     script.addCallback('setTextAlignment', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = textOf(manager, args[0]);
       if (text != null) text.alignment = switch (Std.string(args[1]).toLowerCase())
       {
         case 'center': CENTER;
@@ -812,6 +824,15 @@ class LuaFunctions
     final members = strumline.strumlineNotes.members;
     final lane:Int = index % 4;
     return lane < members.length ? members[lane] : null;
+  }
+
+  public static function textOf(manager:LuaScriptManager, tag:Dynamic):Null<FlxText>
+  {
+    final name:String = Std.string(tag);
+    final text:Null<FlxText> = manager.texts.get(name);
+    if (text != null) return text;
+    final found:Dynamic = getPath(manager, name);
+    return Std.isOfType(found, FlxText) ? found : null;
   }
 
   static function getObject(manager:LuaScriptManager, tag:String):Null<FlxSprite>

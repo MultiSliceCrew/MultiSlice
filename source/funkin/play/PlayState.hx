@@ -3213,8 +3213,11 @@ class PlayState extends MusicBeatSubState
     scoreTextTween = FlxTween.tween(scoreText.scale, {x: 1, y: 1}, 0.2, {onComplete: _ -> scoreTextTween = null});
   }
 
+  public var scoreTextLocked:Bool = false;
+
   function updateScoreText():Void
   {
+    if (scoreTextLocked) return;
     var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore)) + '|' + extension.language.Language.current;
     if (cacheKey == scoreTextCache) return;
     scoreTextCache = cacheKey;

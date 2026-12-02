@@ -56,6 +56,9 @@ Images, sounds, music, songs, shaders, videos and fonts are read from the Psych 
 - Note skins made for the Psych Engine RGB shader are detected and colored with the same palette as Psych (`arrowRGB`). Pre-colored skins and charts with `disableNoteRGB` keep their own colors.
 - Lua and HScript can change the palette of a single note with `rgbShader.r`, `rgbShader.g`, `rgbShader.b`, `rgbShader.mult` and `rgbShader.enabled`.
 - Setting `texture` on a note changes only that note, like in Psych Engine. Setting it on a strum changes the whole side.
+- Songs with Psych Lua or HScript scripts get the Psych Engine time bar (`timeBar`, `timeTxt`) and `botplayTxt`. `ClientPrefs.timeBarType` ('Time Left', 'Time Elapsed', 'Song Name' or 'Disabled') and `setTimeBarColors` work on it.
+- Text functions (`setTextString`, `setTextSize`, `setTextFont`, `setTextColor`, ...) also work on the game texts like `scoreTxt`, `timeTxt` and `botplayTxt`. Once a script sets the `scoreTxt` text, the game stops replacing it.
+- `ratingPercent`, `ratingName`, `ratingFC` and `totalPlayed` can be read with `getProperty`, and `setRatingPercent`, `setRatingName` and `setRatingFC` change the values the scripts see.
 - `runHaxeCode` can use `game.getLuaObject`, `game.createRuntimeShader`, `game.variables`, `game.modchartSprites` and `new Character(x, y, name, isPlayer)`.
 - Health icons in `images/icons/` can be named `icon-<name>.png` or `<name>.png`.
 

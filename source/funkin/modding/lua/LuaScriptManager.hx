@@ -56,6 +56,7 @@ class LuaScriptManager
 
   public function new(game:PlayState)
   {
+    funkin.modding.psych.PsychHud.PsychHud.timeBarType = 'Time Left';
     this.game = game;
     current = this;
     LuaFunctions.imageIndex = null;
@@ -145,7 +146,10 @@ class LuaScriptManager
       for (name in usedNoteTypes()) addUnique(hxPaths, 'assets/custom_notetypes/$name$extension');
     }
     for (path in funkin.modding.ModScope.filterGlobalScripts(hxPaths, songId)) loadHScript(path);
+    if ((scripts.length > 0 || hscripts.length > 0) && psychHud == null) psychHud = new funkin.modding.psych.PsychHud.PsychHud(game);
   }
+
+  public var psychHud:Null<funkin.modding.psych.PsychHud.PsychHud> = null;
 
   public function loadHScript(path:String):Null<PsychHScript>
   {
@@ -427,6 +431,7 @@ class LuaScriptManager
       case UPDATE:
         final update:UpdateScriptEvent = cast event;
         updateShaderTime(update.elapsed);
+        psychHud?.update(update.elapsed);
         result = callAll('onUpdate', [update.elapsed]);
       case SONG_BEAT_HIT:
         final time:SongTimeScriptEvent = cast event;
@@ -653,6 +658,8 @@ class LuaScriptManager
     }
     atlasCache.clear();
     callAll('onDestroy');
+    psychHud?.destroy();
+    psychHud = null;
     extension.language.Language.onChange.remove(onLanguageChange);
     lime.system.Lifecycle.onBackground.remove(onAppBackground);
     lime.system.Lifecycle.onForeground.remove(onAppForeground);

@@ -67,7 +67,7 @@ class PsychLuaFunctions
     script.set('version', PSYCH_VERSION);
     script.set('engineVersion', funkin.util.Constants.VERSION);
     script.set('hideHud', Preferences.hideHud);
-    script.set('timeBarType', 'Time Left');
+    script.set('timeBarType', funkin.modding.psych.PsychHud.PsychHud.timeBarType);
     script.set('scoreZoom', Preferences.scoreZoom);
     script.set('cameraZoomOnBeat', Preferences.zoomCamera);
     script.set('flashingLights', Preferences.flashingLights);
@@ -91,11 +91,22 @@ class PsychLuaFunctions
     script.set('misses', tallies.missed);
     script.set('hits', tallies.totalNotesHit);
     script.set('combo', tallies.combo);
-    final total:Int = tallies.totalNotesHit + tallies.missed;
-    final rating:Float = total == 0 ? 0 : (tallies.sick + tallies.good * 0.67 + tallies.bad * 0.34) / total;
-    script.set('rating', rating);
-    script.set('ratingName', ratingName(rating, total));
+    script.set('rating', currentRating());
+    script.set('ratingName', currentRatingName());
     script.set('ratingFC', ratingFC(tallies));
+  }
+
+  public static function currentRating():Float
+  {
+    final tallies = Highscore.tallies;
+    final total:Int = tallies.totalNotesHit + tallies.missed;
+    return total == 0 ? 0 : (tallies.sick + tallies.good * 0.67 + tallies.bad * 0.34) / total;
+  }
+
+  public static function currentRatingName():String
+  {
+    final tallies = Highscore.tallies;
+    return ratingName(currentRating(), tallies.totalNotesHit + tallies.missed);
   }
 
   static function ratingName(rating:Float, total:Int):String
@@ -575,6 +586,26 @@ class PsychLuaFunctions
     if (getProperty != null) script.addCallback('getPropertyLuaSprite', args -> getProperty([Std.string(args[0]) + '.' + Std.string(args[1])]));
   }
 
+  public static function setEmulatedClassProperty(manager:LuaScriptManager, className:String, field:String, value:Dynamic):Bool
+  {
+    switch (className)
+    {
+      case 'ClientPrefs' | 'backend.ClientPrefs':
+        final name:String = StringTools.startsWith(field, 'data.') ? field.substr(5) : field;
+        switch (name)
+        {
+          case 'timeBarType':
+            funkin.modding.psych.PsychHud.PsychHud.timeBarType = Std.string(value);
+            manager.psychHud?.refreshVisibility();
+            return true;
+          default:
+            return false;
+        }
+      default:
+        return false;
+    }
+  }
+
   public static function emulatedClassProperty(manager:LuaScriptManager, className:String, field:String):Dynamic
   {
     final game:PlayState = manager.game;
@@ -602,7 +633,7 @@ class PsychLuaFunctions
           case 'hideHud': Preferences.hideHud;
           case 'noteOffset': Preferences.globalOffset;
           case 'healthBarAlpha': Preferences.healthBarOpacity / 100;
-          case 'timeBarType': 'Time Left';
+          case 'timeBarType': funkin.modding.psych.PsychHud.PsychHud.timeBarType;
           case 'scoreZoom': Preferences.scoreZoom;
           case 'noReset': Preferences.noReset;
           case 'guitarHeroSustains': true;
@@ -656,6 +687,15 @@ class PsychLuaFunctions
       case 'camOther': game.camCutscene;
       case 'singAnimations': ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
       case 'scoreTxt': game.scoreText;
+      case 'timeBar': manager.psychHud?.timeBar;
+      case 'timeTxt': manager.psychHud?.timeTxt;
+      case 'botplayTxt': manager.psychHud?.botplayTxt;
+      case 'songPercent': manager.psychHud?.songPercent ?? 0.0;
+      case 'ratingPercent': currentRating();
+      case 'ratingName': currentRatingName();
+      case 'ratingFC': ratingFC(Highscore.tallies);
+      case 'totalPlayed': Highscore.tallies.totalNotesHit + Highscore.tallies.missed;
+      case 'totalNotesHit': Highscore.tallies.sick + Highscore.tallies.good * 0.67 + Highscore.tallies.bad * 0.34;
       case 'camFollow': game.cameraFollowPoint;
       case 'defaultCamZoom': game.currentCameraZoom;
       case 'songMisses': Highscore.tallies.missed;
@@ -905,9 +945,21 @@ class PsychLuaFunctions
       return null;
     });
     script.addCallback('getHits', _ -> Highscore.tallies.totalNotesHit);
-    script.addCallback('setRatingPercent', _ -> null);
-    script.addCallback('setRatingName', _ -> null);
-    script.addCallback('setRatingFC', _ -> null);
+    script.addCallback('setRatingPercent', function(args:Array<Dynamic>):Dynamic
+    {
+      manager.setAll('rating', LuaFunctions.toFloat(args[0], 0));
+      return null;
+    });
+    script.addCallback('setRatingName', function(args:Array<Dynamic>):Dynamic
+    {
+      manager.setAll('ratingName', Std.string(args[0]));
+      return null;
+    });
+    script.addCallback('setRatingFC', function(args:Array<Dynamic>):Dynamic
+    {
+      manager.setAll('ratingFC', Std.string(args[0]));
+      return null;
+    });
 
     script.addCallback('getColorFromHex', args -> (LuaFunctions.parseColor(args[0], FlxColor.WHITE) : Int));
     script.addCallback('getMidpointX', args -> midpoint(LuaFunctions.getObject(manager, Std.string(args[0])), true, false));
@@ -1012,16 +1064,22 @@ class PsychLuaFunctions
     });
 
     script.addCallback('luaTextExists', args -> manager.texts.exists(Std.string(args[0])));
-    script.addCallback('getTextString', args -> manager.texts.get(Std.string(args[0]))?.text ?? '');
+    script.addCallback('getTextString', function(args:Array<Dynamic>):Dynamic
+    {
+      final text:Null<FlxText> = LuaFunctions.textOf(manager, args[0]);
+      if (text != null) return text.text;
+      final target:Dynamic = LuaFunctions.getPath(manager, Std.string(args[0]));
+      return Std.isOfType(target, flixel.text.FlxBitmapText) ? (cast target : flixel.text.FlxBitmapText).text : '';
+    });
     script.addCallback('setTextFont', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = LuaFunctions.textOf(manager, args[0]);
       if (text != null) text.font = funkin.assets.Paths.font('fonts/${Std.string(args[1])}', '', false);
       return null;
     });
     script.addCallback('setTextBorder', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = LuaFunctions.textOf(manager, args[0]);
       if (text == null) return null;
       final size:Float = LuaFunctions.toFloat(args[1], 1);
       text.setBorderStyle(size > 0 ? OUTLINE : NONE, LuaFunctions.parseColor(args[2], FlxColor.BLACK), size);
@@ -1029,13 +1087,13 @@ class PsychLuaFunctions
     });
     script.addCallback('setTextWidth', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = LuaFunctions.textOf(manager, args[0]);
       if (text != null) text.fieldWidth = LuaFunctions.toFloat(args[1], text.fieldWidth);
       return null;
     });
     script.addCallback('setTextItalic', function(args:Array<Dynamic>):Dynamic
     {
-      final text:Null<FlxText> = manager.texts.get(Std.string(args[0]));
+      final text:Null<FlxText> = LuaFunctions.textOf(manager, args[0]);
       if (text != null) text.italic = args[1] == true;
       return null;
     });

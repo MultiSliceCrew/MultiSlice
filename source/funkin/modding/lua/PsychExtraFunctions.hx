@@ -236,7 +236,14 @@ class PsychExtraFunctions
       return null;
     });
 
-    script.addCallback('setTimeBarColors', _ -> null);
+    script.addCallback('setTimeBarColors', function(args:Array<Dynamic>):Dynamic
+    {
+      final bar = manager.psychHud?.timeBar;
+      if (bar == null) return false;
+      bar.setColors(args[0] == null || args[0] == '' ? null : LuaFunctions.parseColor(args[0], FlxColor.WHITE),
+        args[1] == null || args[1] == '' ? null : LuaFunctions.parseColor(args[1], FlxColor.BLACK));
+      return true;
+    });
     script.addCallback('updateScoreText', function(_):Dynamic
     {
       game.updateScoreText();
