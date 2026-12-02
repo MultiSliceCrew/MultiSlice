@@ -27,6 +27,7 @@ class ScreenshotButton extends Sprite
   var held:Bool = false;
   var lastWidth:Int = 0;
   var lastHeight:Int = 0;
+  var iconFailed:Bool = false;
 
   public static function init():Void
   {
@@ -148,9 +149,19 @@ class ScreenshotButton extends Sprite
   {
     try
     {
-      if (!openfl.utils.Assets.exists(ICON)) return;
-      final data:Null<BitmapData> = BitmapData.fromBytes(openfl.utils.Assets.getBytes(ICON));
-      if (data == null) return;
+      if (iconFailed || !openfl.utils.Assets.exists(ICON)) return;
+      var data:Null<BitmapData> = null;
+      try
+      {
+        data = BitmapData.fromBytes(openfl.utils.Assets.getBytes(ICON));
+      }
+      catch (e:Dynamic) {}
+      if (data == null) data = openfl.utils.Assets.getBitmapData(ICON, false);
+      if (data == null || data.width <= 0)
+      {
+        iconFailed = true;
+        return;
+      }
       final bitmap:Bitmap = new Bitmap(data, AUTO, true);
       icon = bitmap;
       button.addChild(bitmap);
@@ -159,10 +170,48 @@ class ScreenshotButton extends Sprite
     catch (e:Dynamic) {}
   }
 
+  var fallbackSize:Float = -1;
+
+  function drawFallback(size:Float):Void
+  {
+    if (fallbackSize == size) return;
+    fallbackSize = size;
+    final g = button.graphics;
+    g.clear();
+    final half:Float = size / 2;
+    g.beginFill(0x000000, 0.55);
+    g.drawCircle(0, 0, half);
+    g.endFill();
+    g.lineStyle(Math.max(2, size * 0.05), 0xFFFFFF, 1);
+    final bodyWidth:Float = size * 0.56;
+    final bodyHeight:Float = size * 0.38;
+    g.drawRoundRect(-bodyWidth / 2, -bodyHeight / 2 + size * 0.04, bodyWidth, bodyHeight, size * 0.1, size * 0.1);
+    g.drawRect(-size * 0.1, -bodyHeight / 2 - size * 0.04, size * 0.2, size * 0.06);
+    g.drawCircle(0, size * 0.04, size * 0.11);
+    g.lineStyle();
+  }
+
   function layout(force:Bool):Void
   {
+    if (stage == null) return;
     final picture:Null<Bitmap> = icon;
-    if (stage == null || picture == null) return;
+    if (picture == null)
+    {
+      final width:Int = stage.stageWidth;
+      final height:Int = stage.stageHeight;
+      final size:Float = Math.min(width, height) * buttonSize;
+      drawFallback(size);
+      final gap:Float = Math.min(width, height) * margin;
+      button.x = width - gap - size / 2;
+      button.y = gap + size / 2;
+      lastWidth = 0;
+      return;
+    }
+    if (fallbackSize >= 0)
+    {
+      button.graphics.clear();
+      fallbackSize = -1;
+    }
 
     final width:Int = stage.stageWidth;
     final height:Int = stage.stageHeight;

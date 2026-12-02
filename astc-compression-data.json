@@ -263,6 +263,10 @@
     "assets/ui/soundtray/",
     "assets/ui/story-mode/levels/",
     "assets/ui/title/title-screen-text-mobile/spritemap1.png",
-    "assets/ui/title/title-screen-text/spritemap1.png"
+    "assets/ui/title/title-screen-text/spritemap1.png",
+    "assets/multi/images/mobile/",
+    "assets/multi/images/bluetooth/",
+    "assets/multi/images/modchart/",
+    "assets/multi/images/quickpanel/"
   ]
 }
