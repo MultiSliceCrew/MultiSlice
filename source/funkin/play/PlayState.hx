@@ -1164,6 +1164,7 @@ class PlayState extends MusicBeatSubState
       luaScripts.loadForSong();
       luaScripts.callAll('onCreate');
       luaScripts.callAll('onCreatePost');
+      luaScripts.pushEvents(songEvents);
     }
     #end
 
@@ -2955,6 +2956,9 @@ class PlayState extends MusicBeatSubState
     var builtEventData = event.events;
 
     songEvents = builtEventData;
+    #if FEATURE_LUA
+    luaScripts?.pushEvents(songEvents, true);
+    #end
     SongEventRegistry.resetEvents(songEvents);
     customEvents.clear();
     for (songEvent in songEvents)
@@ -3583,9 +3587,10 @@ class PlayState extends MusicBeatSubState
     {
       // Press a key with no penalty.
 
-      // Play the strumline animation.
       playerStrumline.playPress(input.noteDirection);
-      trace('NO PENALTY Score: ${songScore}');
+      #if FEATURE_LUA
+      luaScripts?.callAll('onGhostTap', [(input.noteDirection : Int)]);
+      #end
     }
     else
     {

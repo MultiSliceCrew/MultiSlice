@@ -122,3 +122,12 @@ Script errors show the file, the line and the functions that led to it.
 | `onLanguageChange(code)` | The player changes the language |
 | `onAppBackground()` | The game goes to the background on mobile |
 | `onAppForeground(seconds)` | The game comes back, with the seconds spent away |
+| `goodNoteHitPre(id, direction, type, isSustain)` | Before `goodNoteHit` |
+| `opponentNoteHitPre(id, direction, type, isSustain)` | Before `opponentNoteHit` |
+| `onSpawnNote(id, direction, type, isSustain, strumTime)` | A note appears on the strumline |
+| `onGhostTap(direction)` | A key is pressed with no note to hit while ghost tapping is on |
+| `onEventPushed(name, value1, value2, strumTime)` | Once per event name when the song loads |
+| `eventEarlyTrigger(name, value1, value2, strumTime)` | For every event when the song loads, return milliseconds to run it earlier |
+| `preUpdateScore(miss)` | Before the score text updates, return `Function_Stop` to keep it |
+| `onGameOverStart()` | The game over screen opens |
+| `onGameOverConfirm(retry)` | The player retries (`true`) or leaves (`false`) from the game over screen |

@@ -9,6 +9,7 @@ import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import funkin.graphics.FunkinSprite;
 import funkin.modding.events.ScriptEvent;
+import funkin.data.song.SongData.SongEventData;
 import funkin.play.PlayState;
 
 class LuaScriptManager
@@ -453,8 +454,23 @@ class LuaScriptManager
             false,
             hit.judgement ?? ''
           ];
+          final pre:Dynamic = note.noteData.getMustHitNote() ? callAll('goodNoteHitPre', args, [note]) : callAll('opponentNoteHitPre', args, [note]);
           result = note.noteData.getMustHitNote() ? callAll('goodNoteHit', args, [note]) : callAll('opponentNoteHit', args, [note]);
+          if (pre == LuaScript.FUNCTION_STOP) result = pre;
           if (note.noteData.getMustHitNote()) refreshScore(false);
+        }
+      case NOTE_INCOMING:
+        final incoming:NoteScriptEvent = cast event;
+        final note = incoming.note;
+        if (note != null && note.noteData != null)
+        {
+          result = callAll('onSpawnNote', [
+            PsychLuaFunctions.noteIndex(game, note),
+            note.noteData.getDirection(),
+            note.noteData.kind ?? '',
+            false,
+            note.noteData.time
+          ], [note]);
         }
       case NOTE_MISS:
         final miss:NoteScriptEvent = cast event;
@@ -533,8 +549,41 @@ class LuaScriptManager
     if (result == LuaScript.FUNCTION_STOP && event.cancelable) event.cancel();
   }
 
+  var pushedEvents:Null<Array<SongEventData>> = null;
+
+  final earlyApplied:Array<SongEventData> = [];
+
+  public function pushEvents(events:Null<Array<SongEventData>>, force:Bool = false):Void
+  {
+    if (events == null || (scripts.length == 0 && hscripts.length == 0)) return;
+    if (!force && pushedEvents == events) return;
+    pushedEvents = events;
+    final seen:Map<String, Bool> = [];
+    for (data in events)
+    {
+      final value:Dynamic = data.value;
+      final psychName:Dynamic = value == null ? null : Reflect.field(value, 'psychName') ?? (data.eventKind == 'PsychEvent' ? Reflect.field(value, 'name') : null);
+      final name:String = psychName != null ? Std.string(psychName) : data.eventKind;
+      final first:String = value == null ? '' : Std.string(Reflect.field(value, 'psychValue1') ?? Reflect.field(value, 'value1') ?? '');
+      final second:String = value == null ? '' : Std.string(Reflect.field(value, 'psychValue2') ?? Reflect.field(value, 'value2') ?? '');
+      if (!seen.exists(name))
+      {
+        seen.set(name, true);
+        callAll('onEventPushed', [name, first, second, data.time]);
+      }
+      final early:Dynamic = callAll('eventEarlyTrigger', [name, first, second, data.time]);
+      final offset:Float = Std.isOfType(early, Float) || Std.isOfType(early, Int) ? (early : Float) : 0;
+      if (offset != 0 && !Math.isNaN(offset) && !earlyApplied.contains(data))
+      {
+        earlyApplied.push(data);
+        data.time -= offset;
+      }
+    }
+  }
+
   function refreshScore(miss:Bool):Void
   {
+    if (callAll('preUpdateScore', [miss]) == LuaScript.FUNCTION_STOP) return;
     for (script in scripts)
     {
       if (!script.closed) PsychLuaFunctions.updateScore(script);

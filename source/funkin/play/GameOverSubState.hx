@@ -255,6 +255,10 @@ class GameOverSubState extends MusicBeatSubState
     {
       canInput = true;
     });
+
+    #if FEATURE_LUA
+    parentPlayState?.luaScripts?.callAll('onGameOverStart');
+    #end
   }
 
   function setCameraTarget():Void
@@ -434,6 +438,9 @@ class GameOverSubState extends MusicBeatSubState
     if (!isEnding)
     {
       isEnding = true;
+      #if FEATURE_LUA
+      parentPlayState?.luaScripts?.callAll('onGameOverConfirm', [true]);
+      #end
 
       // Stop death quotes immediately.
       hasPlayedDeathQuote = true;
@@ -672,6 +679,9 @@ class GameOverSubState extends MusicBeatSubState
     if (!blueballed || isEnding) return;
     isEnding = true;
     blueballed = false;
+    #if FEATURE_LUA
+    parentPlayState?.luaScripts?.callAll('onGameOverConfirm', [false]);
+    #end
     if (parentPlayState != null) parentPlayState.deathCounter = 0;
     // PlayState.seenCutscene = false; // old thing...
     if (gameOverMusic != null) gameOverMusic.stop();
