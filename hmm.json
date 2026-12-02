@@ -211,7 +211,7 @@
     {
       "name": "hxp",
       "type": "git",
-      "ref": "768f1ad94641e7ba6defaf4a66a65ed0812ab94b",
+      "ref": "1ea36aaf3b0bcaffe4e40a2f126653d2cad32d33",
       "url": "https://github.com/MultiSliceCrew/hxp"
     },
     {
@@ -240,7 +240,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "32e82c32684d272a7e2df3ccac20afd76ab26828",
+      "ref": "35a496c1a615746941ff65f72ad46b1779e351c9",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {
