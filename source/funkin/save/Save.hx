@@ -199,6 +199,7 @@ class Save implements ConsoleClass implements ISerializable
         noAds: false,
         renderScale: null,
         invisibleHitbox: false,
+        hitboxOpacity: 100,
         invisiblePauseButton: false,
         chartEditorInPause: false,
         touchCursor: true,
@@ -1888,6 +1889,9 @@ typedef SaveDataMobileOptions =
   var renderScale:Null<Float>;
 
   var invisibleHitbox:Bool;
+
+  @:optional
+  var hitboxOpacity:Null<Int>;
 
   var invisiblePauseButton:Bool;
 

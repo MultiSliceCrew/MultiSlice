@@ -175,6 +175,19 @@ class FunkinButton extends FunkinSprite implements IFlxInput
     // Update the button, but only if touches are enabled
     if (visible)
     {
+      if (limitToBounds && status != FunkinButtonStatus.NORMAL && currentInput != null && currentInput.justReleased)
+      {
+        final other:Null<FlxTouch> = findHoldingTouch(currentInput);
+        if (other != null)
+        {
+          buttonsTouchID.remove(touchID);
+          currentInput = other;
+          touchID = other.touchPointID;
+          lastTouchID = touchID;
+          buttonsTouchID.set(touchID, this);
+        }
+      }
+
       final overlapFound:Bool = checkTouchOverlap();
       final touchReleased:Bool = (currentTouch != null && currentTouch.justReleased);
 
@@ -193,6 +206,36 @@ class FunkinButton extends FunkinSprite implements IFlxInput
     input.update();
   }
 
+  function touchOverlaps(touch:FlxTouch, camera:FlxCamera):Bool
+  {
+    final worldPos:FlxPoint = touch.getWorldPosition(camera, _point);
+    for (zone in deadZones)
+    {
+      if (zone != null && zone.overlapsPoint(worldPos, true, camera)) return false;
+    }
+    if (polygon != null && polygon.length >= 6 && polygon.length % 2 == 0) return polygonOverlapsPoint(worldPos, false, camera);
+    if (radius > 0) return circleOverlapsPoint(worldPos, camera);
+    return overlapsPoint(worldPos, true, camera);
+  }
+
+  function findHoldingTouch(exclude:Null<IFlxInput>):Null<FlxTouch>
+  {
+    for (touch in FlxG.touches.list)
+    {
+      if (touch == exclude || !touch.pressed || touch.justReleased) continue;
+      #if mobile
+      if (funkin.util.TouchUtil.isBlocked(touch)) continue;
+      #end
+      final owner:Null<FunkinButton> = buttonsTouchID.get(touch.touchPointID);
+      if (owner != null && owner != this && owner.status != FunkinButtonStatus.NORMAL) continue;
+      for (camera in cameras)
+      {
+        if (touchOverlaps(touch, camera)) return touch;
+      }
+    }
+    return null;
+  }
+
   function checkTouchOverlap(?touch:FlxTouch):Bool
   {
     final touches:Array<FlxTouch> = touch == null ? FlxG.touches.list : [touch];
@@ -204,6 +247,7 @@ class FunkinButton extends FunkinSprite implements IFlxInput
         #if mobile
         if (funkin.util.TouchUtil.isBlocked(touch)) continue;
         #end
+        if (touch.justReleased && currentInput != null && currentInput != touch && status != FunkinButtonStatus.NORMAL) continue;
         final worldPos:FlxPoint = touch.getWorldPosition(camera, _point);
 
         for (zone in deadZones)

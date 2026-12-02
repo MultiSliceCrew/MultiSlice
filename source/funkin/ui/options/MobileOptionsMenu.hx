@@ -15,11 +15,25 @@ class MobileOptionsMenu extends PreferencesMenu
   {
     createPrefItemEnum('Hitbox Mode', 'Choose how the hitbox is laid out during gameplay.', [
       "Four Lanes" => FunkinHitboxControlSchemes.FourLanes,
-      "Arrows" => FunkinHitboxControlSchemes.Arrows
+      "Arrows" => FunkinHitboxControlSchemes.Arrows,
+      "Two Thumbs (Triangles)" => FunkinHitboxControlSchemes.DoubleThumbTriangle,
+      "Two Thumbs (Squares)" => FunkinHitboxControlSchemes.DoubleThumbSquare,
+      "Two Thumbs (D-Pad)" => FunkinHitboxControlSchemes.DoubleThumbDPad
     ], function(key:String, value:FunkinHitboxControlSchemes):Void
     {
       Preferences.controlsScheme = value;
-    }, Preferences.controlsScheme == FunkinHitboxControlSchemes.FourLanes ? "Four Lanes" : "Arrows");
+    }, switch (Preferences.controlsScheme)
+      {
+        case FunkinHitboxControlSchemes.Arrows: "Arrows";
+        case FunkinHitboxControlSchemes.DoubleThumbTriangle: "Two Thumbs (Triangles)";
+        case FunkinHitboxControlSchemes.DoubleThumbSquare: "Two Thumbs (Squares)";
+        case FunkinHitboxControlSchemes.DoubleThumbDPad: "Two Thumbs (D-Pad)";
+        default: "Four Lanes";
+      });
+    createPrefItemPercentage('Hitbox Opacity', 'How visible the hitbox is when you press it. 100% is the default look.', function(value:Int):Void
+    {
+      Preferences.hitboxOpacity = value;
+    }, Preferences.hitboxOpacity, 0, 200);
     createPrefItemCheckbox('Invisible Hitbox', 'When enabled, the hitbox is hidden but still works.', function(value:Bool):Void
     {
       Preferences.invisibleHitbox = value;

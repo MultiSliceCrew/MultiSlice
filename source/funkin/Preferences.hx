@@ -1195,6 +1195,27 @@ class Preferences
     return value;
   }
 
+  public static var hitboxOpacity(get, set):Int;
+
+  static function get_hitboxOpacity():Int
+  {
+    #if mobile
+    return Save?.instance?.mobileOptions?.hitboxOpacity ?? 100;
+    #else
+    return 100;
+    #end
+  }
+
+  static function set_hitboxOpacity(value:Int):Int
+  {
+    #if mobile
+    var save:Save = Save.instance;
+    save.mobileOptions.hitboxOpacity = Std.int(Math.max(0, Math.min(200, value)));
+    Save.system.flush();
+    #end
+    return value;
+  }
+
   public static var invisiblePauseButton(get, set):Bool;
 
   static function get_invisiblePauseButton():Bool

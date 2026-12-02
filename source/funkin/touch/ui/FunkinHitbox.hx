@@ -123,10 +123,16 @@ class FunkinHint extends FunkinButton
    */
   public function initTween(style:FunkinHintAlphaStyle):Void
   {
-    final hintAlpha:Null<Array<Float>> = HINT_ALPHA_STYLE.get(style);
+    final styleAlpha:Null<Array<Float>> = HINT_ALPHA_STYLE.get(style);
     final swapValues:Bool = style == VISIBLE_TILL_PRESS;
 
-    if (hintAlpha == null || hintAlpha.length < 2) return;
+    if (styleAlpha == null || styleAlpha.length < 2) return;
+    final opacity:Float = Math.max(0.05, Preferences.hitboxOpacity / 100);
+    final hintAlpha:Array<Float> = [
+      Math.min(1, styleAlpha[0] * opacity),
+      Math.max(0.00001, Math.min(1, styleAlpha[1] * opacity)),
+      styleAlpha.length > 2 ? styleAlpha[2] : 0.05
+    ];
 
     function createTween(targetAlpha:Float, transitionTime:Float, isPressed:Bool):Void
     {
