@@ -161,14 +161,14 @@ class ChartEditorKeybindHandler
     #end
 
     // Up Arrow = Scroll Up
-    if (state.upKeyHandler.activated && state.currentLiveInputStyle != WASDKeys)
+    if (state.upKeyHandler.activated && state.currentLiveInputStyle != WASDKeys && !FlxG.keys.pressed.ALT)
     {
       scrollAmount = -ChartEditorTimeScale.currentStepPixels() * 4 * screenDirection;
       shouldPause = true;
       shouldSnap = true;
     }
     // Down Arrow = Scroll Down
-    if (state.downKeyHandler.activated && state.currentLiveInputStyle != WASDKeys)
+    if (state.downKeyHandler.activated && state.currentLiveInputStyle != WASDKeys && !FlxG.keys.pressed.ALT)
     {
       scrollAmount = ChartEditorTimeScale.currentStepPixels() * 4 * screenDirection;
       shouldPause = true;

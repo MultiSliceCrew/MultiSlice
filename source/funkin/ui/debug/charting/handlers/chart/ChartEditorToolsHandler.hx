@@ -51,6 +51,20 @@ class ChartEditorToolsHandler
       {text: 'Copy to the Other Side', tooltip: 'Add a copy of the selected notes to the other strumline.', action: copyToOtherSide}
     ]));
 
+    tools.addComponent(section('Section', [
+      {text: 'Select Section', tooltip: 'Select every note in the measure under the playhead.', action: s -> selectSection(s, false)},
+      {text: 'Select Section Side', tooltip: 'Select the notes of one strumline in the measure under the playhead.', action: s -> selectSection(s, true)},
+      null,
+      {text: 'Copy Last Section Here', tooltip: 'Copy the notes of the previous measure into the measure under the playhead.', action: s -> copySection(s, -1, 0)},
+      {text: 'Duplicate Section Forward', tooltip: 'Copy the notes of this measure into the next measure.', action: s -> copySection(s, 0, 1)},
+      {text: 'Clear Section', tooltip: 'Remove every note in the measure under the playhead.', action: clearSection},
+      {text: 'Swap Section Sides', tooltip: 'Move the player notes of this measure to the opponent and the opponent notes to the player.', action: swapSection},
+      {text: 'Mirror Section', tooltip: 'Flip the arrows of this measure from left to right.', action: s -> remapSection(s, [3, 2, 1, 0])},
+      null,
+      {text: 'Next Section', shortcut: 'Alt+Down', action: s -> jumpSection(s, 1)},
+      {text: 'Previous Section', shortcut: 'Alt+Up', action: s -> jumpSection(s, -1)}
+    ]));
+
     tools.addComponent(section('Selection', [
       {text: 'Select Player Notes', action: s -> selectWhere(s, n -> n.getStrumlineIndex(SIZE) == 0)},
       {text: 'Select Opponent Notes', action: s -> selectWhere(s, n -> n.getStrumlineIndex(SIZE) == 1)},
@@ -67,7 +81,10 @@ class ChartEditorToolsHandler
       {text: 'First Note', action: s -> jumpToEdge(s, true)},
       {text: 'Last Note', action: s -> jumpToEdge(s, false)},
       {text: 'Next Event', action: s -> jumpToEvent(s, 1)},
-      {text: 'Previous Event', action: s -> jumpToEvent(s, -1)}
+      {text: 'Previous Event', action: s -> jumpToEvent(s, -1)},
+      {text: 'Next Comment', action: s -> jumpToComment(s, 1)},
+      {text: 'Previous Comment', action: s -> jumpToComment(s, -1)},
+      {text: 'Densest Section', tooltip: 'Jump to the measure with the most notes.', action: jumpToDensest}
     ]));
 
     tools.addComponent(section('Analysis', [
@@ -103,6 +120,8 @@ class ChartEditorToolsHandler
     if (FlxG.keys.justPressed.LBRACKET) shiftSelection(state, -1);
     if (FlxG.keys.justPressed.PERIOD) jumpToNote(state, 1);
     if (FlxG.keys.justPressed.COMMA) jumpToNote(state, -1);
+    if (FlxG.keys.justPressed.DOWN) jumpSection(state, 1);
+    if (FlxG.keys.justPressed.UP) jumpSection(state, -1);
   }
 
   static function section(title:String, entries:Array<Null<ChartToolEntry>>):Menu
@@ -337,6 +356,143 @@ class ChartEditorToolsHandler
     for (note in notes)
       target = first ? Math.min(target, note.time) : Math.max(target, note.time);
     jumpTo(state, target);
+  }
+
+  static function measureAt(time:Float):Int
+  {
+    return Math.floor(Conductor.instance.getTimeInMeasures(time + 1));
+  }
+
+  static function measureStart(measure:Int):Float
+  {
+    return Conductor.instance.getMeasureTimeInMs(Math.max(0, measure));
+  }
+
+  static function notesInMeasure(state:ChartEditorState, measure:Int):Array<SongNoteData>
+  {
+    final start:Float = measureStart(measure);
+    final end:Float = measureStart(measure + 1);
+    return [for (note in state.currentSongChartNoteData) if (note.time >= start - 1 && note.time < end - 1) note];
+  }
+
+  static function selectSection(state:ChartEditorState, side:Bool):Void
+  {
+    final notes:Array<SongNoteData> = notesInMeasure(state, measureAt(playheadTime(state)));
+    if (!side)
+    {
+      selectNotes(state, notes);
+      return;
+    }
+    final player:Array<SongNoteData> = [for (note in notes) if (note.getStrumlineIndex(SIZE) == 0) note];
+    final current:Array<SongNoteData> = state.currentNoteSelection;
+    final playerSelected:Bool = player.length > 0 && current.length == player.length && player.filter(n -> current.contains(n)).length == player.length;
+    selectNotes(state, playerSelected ? [for (note in notes) if (note.getStrumlineIndex(SIZE) == 1) note] : player);
+  }
+
+  static function copySection(state:ChartEditorState, from:Int, to:Int):Void
+  {
+    final measure:Int = measureAt(playheadTime(state));
+    final source:Int = measure + from;
+    final target:Int = measure + to;
+    if (source < 0)
+    {
+      state.warning('No Section', 'There is no section before this one.');
+      return;
+    }
+    final notes:Array<SongNoteData> = notesInMeasure(state, source);
+    if (notes.length == 0)
+    {
+      state.warning('Empty Section', 'The section to copy has no notes.');
+      return;
+    }
+    final offset:Float = measureStart(target) - measureStart(source);
+    final existing:Array<SongNoteData> = notesInMeasure(state, target);
+    final copies:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      final time:Float = note.time + offset;
+      if (Lambda.exists(existing, n -> n.data == note.data && Math.abs(n.time - time) < 1)) continue;
+      copies.push(copyNote(note, time));
+    }
+    replace(state, [], copies, 'Copy Section');
+  }
+
+  static function clearSection(state:ChartEditorState):Void
+  {
+    final notes:Array<SongNoteData> = notesInMeasure(state, measureAt(playheadTime(state)));
+    if (notes.length == 0) return;
+    replace(state, notes, [], 'Clear Section');
+  }
+
+  static function swapSection(state:ChartEditorState):Void
+  {
+    final notes:Array<SongNoteData> = notesInMeasure(state, measureAt(playheadTime(state)));
+    if (notes.length == 0) return;
+    final result:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      final side:Int = note.getStrumlineIndex(SIZE) == 0 ? 1 : 0;
+      result.push(copyNote(note, null, side * SIZE + note.getDirection(SIZE)));
+    }
+    replace(state, notes, result, 'Swap Section Sides');
+  }
+
+  static function remapSection(state:ChartEditorState, map:Array<Int>):Void
+  {
+    final notes:Array<SongNoteData> = notesInMeasure(state, measureAt(playheadTime(state)));
+    if (notes.length == 0) return;
+    final result:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      final direction:Int = note.getDirection(SIZE);
+      result.push(copyNote(note, null, note.getStrumlineIndex(SIZE) * SIZE + (direction < map.length ? map[direction] : direction)));
+    }
+    replace(state, notes, result, 'Mirror Section');
+  }
+
+  static function jumpSection(state:ChartEditorState, direction:Int):Void
+  {
+    final now:Float = playheadTime(state);
+    final measure:Int = measureAt(now);
+    final start:Float = measureStart(measure);
+    final target:Int = direction < 0 && now - start > 1 ? measure : measure + direction;
+    jumpTo(state, measureStart(Std.int(Math.max(0, target))));
+  }
+
+  static function jumpToComment(state:ChartEditorState, direction:Int):Void
+  {
+    final now:Float = playheadTime(state);
+    var target:Null<Float> = null;
+    for (comment in state.currentSongChartCommentData)
+    {
+      final time:Float = comment.time;
+      if (direction > 0 && time > now + 1 && (target == null || time < target)) target = time;
+      if (direction < 0 && time < now - 1 && (target == null || time > target)) target = time;
+    }
+    if (target != null) jumpTo(state, target);
+    else
+      state.info('Comments', 'No more comments that way.');
+  }
+
+  static function jumpToDensest(state:ChartEditorState):Void
+  {
+    final counts:Map<Int, Int> = [];
+    var best:Int = -1;
+    var bestCount:Int = 0;
+    for (note in state.currentSongChartNoteData)
+    {
+      final measure:Int = measureAt(note.time);
+      final count:Int = (counts.get(measure) ?? 0) + 1;
+      counts.set(measure, count);
+      if (count > bestCount || (count == bestCount && measure < best))
+      {
+        best = measure;
+        bestCount = count;
+      }
+    }
+    if (best < 0) return;
+    jumpTo(state, measureStart(best));
+    state.info('Densest Section', 'Section ${best + 1} has $bestCount notes.');
   }
 
   static function showStatistics(state:ChartEditorState):Void
