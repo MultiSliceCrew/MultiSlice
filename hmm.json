@@ -258,7 +258,7 @@
     {
       "name": "miniaudio",
       "type": "git",
-      "ref": "f3772f2402a052af8e296a8ae7e76752c9710fe3",
+      "ref": "6c175d5c87decab345d0c4c1323367a64b254b68",
       "url": "https://github.com/MultiSliceCrew/miniaudio"
     },
     {
@@ -283,7 +283,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "3f7565ca91da51473b6d9442337a2ec8ab1320d8",
+      "ref": "e048bb55fd6dc8149d9956d9336127a5880d614f",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
