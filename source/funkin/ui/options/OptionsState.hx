@@ -80,6 +80,7 @@ class OptionsState extends MusicBeatState
     var preferences:PreferencesMenu = optionsCodex.addPage(Preferences, new PreferencesMenu());
     var gameplay:GameplayMenu = optionsCodex.addPage(Gameplay, new GameplayMenu());
     var visuals:VisualsMenu = optionsCodex.addPage(Visuals, new VisualsMenu());
+    var graphics:GraphicsMenu = optionsCodex.addPage(Graphics, new GraphicsMenu());
     var modOptions:Null<ModOptionsMenu> = ModOptionsMenu.hasOptions() ? optionsCodex.addPage(ModOptions, new ModOptionsMenu()) : null;
     var controls:ControlsMenu = optionsCodex.addPage(Controls, new ControlsMenu());
     #if FEATURE_LAG_ADJUSTMENT
@@ -97,6 +98,7 @@ class OptionsState extends MusicBeatState
       preferences.onExit.add(optionsCodex.switchPage.bind(Options));
       gameplay.onExit.add(optionsCodex.switchPage.bind(Options));
       visuals.onExit.add(optionsCodex.switchPage.bind(Options));
+      graphics.onExit.add(optionsCodex.switchPage.bind(Options));
       noteColors.onExit.add(optionsCodex.switchPage.bind(Options));
       if (modOptions != null) modOptions.onExit.add(optionsCodex.switchPage.bind(Options));
       #if mobile
@@ -288,6 +290,7 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     createItem('PREFERENCES', function() codex.switchPage(Preferences));
     createItem('GAMEPLAY', function() codex.switchPage(Gameplay));
     createItem('VISUALS', function() codex.switchPage(Visuals));
+    createItem('GRAPHICS', function() codex.switchPage(Graphics));
     if (ModOptionsMenu.hasOptions()) createItem('MOD OPTIONS', function() codex.switchPage(ModOptions));
     #if FEATURE_TOUCH_CONTROLS
     if (ControlsHandler.hasExternalInputDevice)
@@ -495,5 +498,6 @@ enum abstract OptionsMenuPageName(String) to PageName
   public var SaveData = 'saveData';
   public var Gameplay = 'gameplay';
   public var Visuals = 'visuals';
+  public var Graphics = 'graphics';
   public var ModOptions = 'modOptions';
 }

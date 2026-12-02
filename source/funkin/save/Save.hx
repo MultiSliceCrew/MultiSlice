@@ -1722,6 +1722,12 @@ typedef SaveDataOptions =
   var ?lowQuality:Bool;
 
   /**
+   * Trades visual extras for a higher and steadier framerate.
+   * @default `false`
+   */
+  var ?fpsBoost:Bool;
+
+  /**
    * Whether mods may use shaders.
    * @default `true`
    */

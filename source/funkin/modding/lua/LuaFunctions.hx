@@ -455,12 +455,12 @@ class LuaFunctions
       return null;
     });
     script.addCallback('getVar', args -> MultiSlice.getGlobal('lua:' + Std.string(args[0]), args[1]));
-    script.addCallback('initLuaShader', args -> Preferences.shaders && loadShaderSource(manager, Std.string(args[0])) != null);
+    script.addCallback('initLuaShader', args -> Preferences.useShaders && loadShaderSource(manager, Std.string(args[0])) != null);
     script.addCallback('setSpriteShader', function(args:Array<Dynamic>):Dynamic
     {
       final tag:String = Std.string(args[0]);
       final sprite:Null<FlxSprite> = getObject(manager, tag);
-      if (sprite == null || !Preferences.shaders) return false;
+      if (sprite == null || !Preferences.useShaders) return false;
       final shader:Null<FlxRuntimeShader> = createShader(manager, Std.string(args[1]));
       if (shader == null) return false;
       sprite.shader = shader;
@@ -478,7 +478,7 @@ class LuaFunctions
     script.addCallback('setCameraShader', function(args:Array<Dynamic>):Dynamic
     {
       final camera:FlxCamera = manager.getCamera(args[0]);
-      if (!Preferences.shaders) return false;
+      if (!Preferences.useShaders) return false;
       final shader:Null<FlxRuntimeShader> = createShader(manager, Std.string(args[1]));
       if (shader == null) return false;
       final filters:Array<BitmapFilter> = args[2] == true && camera.filters != null ? camera.filters.copy() : [];
@@ -762,7 +762,7 @@ class LuaFunctions
       removeFromGame(manager.game, old);
       old.destroy();
     }
-    if (!Preferences.antialiasing) sprite.antialiasing = false;
+    if (!Preferences.useAntialiasing) sprite.antialiasing = false;
     manager.sprites.set(tag, sprite);
   }
 

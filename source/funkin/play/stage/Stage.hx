@@ -72,7 +72,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     if ((filters & 4) != 0 && (filters & 8) == 0 && !PlayStatePlaylist.isStoryMode) return false;
     if ((filters & 8) != 0 && (filters & 4) == 0 && PlayStatePlaylist.isStoryMode) return false;
     if ((filters & 3) == 0) return true;
-    return Preferences.lowQuality ? (filters & 1) != 0 : (filters & 2) != 0;
+    return Preferences.useLowQuality ? (filters & 1) != 0 : (filters & 2) != 0;
   }
 
   var namedProps:Map<String, StageProp> = new Map<String, StageProp>();

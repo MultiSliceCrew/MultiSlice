@@ -74,9 +74,9 @@ class PsychLuaFunctions
     script.set('noteOffset', Preferences.globalOffset);
     script.set('healthBarAlpha', Preferences.healthBarOpacity / 100);
     script.set('noResetButton', Preferences.noReset);
-    script.set('lowQuality', Preferences.lowQuality);
-    script.set('shadersEnabled', Preferences.shaders);
-    script.set('antialiasing', Preferences.antialiasing);
+    script.set('lowQuality', Preferences.useLowQuality);
+    script.set('shadersEnabled', Preferences.useShaders);
+    script.set('antialiasing', Preferences.useAntialiasing);
     script.set('curDecBeat', 0.0);
     script.set('curDecStep', 0.0);
     updateScore(script);
@@ -533,9 +533,9 @@ class PsychLuaFunctions
           case 'flashing': Preferences.flashingLights;
           case 'camZooms': Preferences.zoomCamera;
           case 'framerate': Preferences.framerate;
-          case 'lowQuality': Preferences.lowQuality;
-          case 'shaders': Preferences.shaders;
-          case 'antialiasing' | 'globalAntialiasing': Preferences.antialiasing;
+          case 'lowQuality': Preferences.useLowQuality;
+          case 'shaders': Preferences.useShaders;
+          case 'antialiasing' | 'globalAntialiasing': Preferences.useAntialiasing;
           case 'noteSplashes': Preferences.noteSplashes;
           case 'splashAlpha': Preferences.splashOpacity / 100;
           case 'hideHud': Preferences.hideHud;

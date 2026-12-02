@@ -110,6 +110,55 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
   /**
    * Create the menu items for each of the preferences.
    */
+  function createFramerateItems():Void
+  {
+    // disable on mobile and web since it barely has any effect
+    #if !(mobile || web)
+    createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.", [
+      "Off" => WindowVSyncMode.OFF,
+      "On" => WindowVSyncMode.ON,
+      "Adaptive" => WindowVSyncMode.ADAPTIVE,
+    ], function(key:String, value:WindowVSyncMode):Void
+    {
+      trace("Setting vsync mode to " + key);
+      Preferences.vsyncMode = value;
+    }, switch (Preferences.vsyncMode)
+      {
+        case WindowVSyncMode.OFF:
+          "Off";
+        case WindowVSyncMode.ON:
+          "On";
+        case WindowVSyncMode.ADAPTIVE:
+          "Adaptive";
+      });
+    #end
+    #if !web
+    createPrefItemCheckbox(
+      'Unlocked Framerate',
+      'When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!',
+      function(value:Bool):Void
+      {
+        Preferences.unlockedFramerate = value;
+      },
+      Preferences.unlockedFramerate
+    );
+    createPrefItemNumber(
+      'FPS',
+      'The maximum framerate that the game targets.\nThis setting is mutually exclusive with Unlocked Framerate.',
+      function(value:Float)
+      {
+        Preferences.framerate = Std.int(value);
+      },
+      null,
+      Preferences.framerate,
+      30,
+      #if mobile 240 #else 500 #end,
+      5,
+      0
+    );
+    #end
+  }
+
   function createPrefItems():Void
   {
     var languageValues:Map<String, String> = [for (option in Translations.LANGUAGES) option.label => option.code];
@@ -272,52 +321,6 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.autoFullscreen = value;
     }, Preferences.autoFullscreen);
-    #end
-
-    // disable on mobile and web since it barely has any effect
-    #if !(mobile || web)
-    createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.", [
-      "Off" => WindowVSyncMode.OFF,
-      "On" => WindowVSyncMode.ON,
-      "Adaptive" => WindowVSyncMode.ADAPTIVE,
-    ], function(key:String, value:WindowVSyncMode):Void
-    {
-      trace("Setting vsync mode to " + key);
-      Preferences.vsyncMode = value;
-    }, switch (Preferences.vsyncMode)
-      {
-        case WindowVSyncMode.OFF:
-          "Off";
-        case WindowVSyncMode.ON:
-          "On";
-        case WindowVSyncMode.ADAPTIVE:
-          "Adaptive";
-      });
-    #end
-    #if !web
-    createPrefItemCheckbox(
-      'Unlocked Framerate',
-      'When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!',
-      function(value:Bool):Void
-      {
-        Preferences.unlockedFramerate = value;
-      },
-      Preferences.unlockedFramerate
-    );
-    createPrefItemNumber(
-      'FPS',
-      'The maximum framerate that the game targets.\nThis setting is mutually exclusive with Unlocked Framerate.',
-      function(value:Float)
-      {
-        Preferences.framerate = Std.int(value);
-      },
-      null,
-      Preferences.framerate,
-      30,
-      #if mobile 240 #else 500 #end,
-      5,
-      0
-    );
     #end
 
     #if FEATURE_SCREENSHOTS

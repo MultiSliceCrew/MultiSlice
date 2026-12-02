@@ -823,6 +823,7 @@ class Preferences
     setDebugDisplayBGOpacity(Preferences.debugDisplayBGOpacity / 100);
 
     toggleFramerateCap(Preferences.unlockedFramerate);
+    applyFpsBoost(Preferences.fpsBoost);
 
     Translations.init();
 
@@ -895,6 +896,56 @@ class Preferences
     save.options.splashOpacity = value;
     Save.system.flush();
     return value;
+  }
+
+  /**
+   * Trades visual extras for a higher and steadier framerate.
+   * @default `false`
+   */
+  public static var fpsBoost(get, set):Bool;
+
+  static function get_fpsBoost():Bool
+  {
+    return Save?.instance?.options?.fpsBoost ?? false;
+  }
+
+  static function set_fpsBoost(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.fpsBoost = value;
+    Save.system.flush();
+    applyFpsBoost(value);
+    return value;
+  }
+
+  public static var useLowQuality(get, never):Bool;
+
+  static function get_useLowQuality():Bool
+  {
+    return lowQuality || fpsBoost;
+  }
+
+  public static var useShaders(get, never):Bool;
+
+  static function get_useShaders():Bool
+  {
+    return shaders && !fpsBoost;
+  }
+
+  public static var useAntialiasing(get, never):Bool;
+
+  static function get_useAntialiasing():Bool
+  {
+    return antialiasing && !fpsBoost;
+  }
+
+  public static function applyFpsBoost(enabled:Bool):Void
+  {
+    #if cpp
+    final desktop:Bool = #if desktop true #else false #end;
+    cpp.vm.Gc.setMinimumWorkingMemory(enabled ? (desktop ? 96 : 48) * 1024 * 1024 : (desktop ? 20 : 8) * 1024 * 1024);
+    cpp.vm.Gc.setMinimumFreeSpace(enabled ? (desktop ? 48 : 24) * 1024 * 1024 : (desktop ? 10 : 4) * 1024 * 1024);
+    #end
   }
 
   /**
