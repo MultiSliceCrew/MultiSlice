@@ -56,6 +56,20 @@ class PixelatedIcon extends FunkinSprite
       pixel = data?.healthIcon?.isPixel ?? false;
     }
     catch (e:Dynamic) {}
+    return loadIconFile(iconId, pixel);
+  }
+
+  public function setHealthIcon(iconId:String):Bool
+  {
+    final key:String = 'icon:$iconId';
+    if (this.char == key) return this.visible;
+    this.visible = iconId != null && iconId.length > 0 && loadIconFile(iconId, iconId.endsWith('-pixel'));
+    if (this.visible) this.char = key;
+    return this.visible;
+  }
+
+  function loadIconFile(iconId:String, pixel:Bool):Bool
+  {
 
     final basePath:String = 'gameplay/characters/$iconId/icon-$iconId';
     if (!Paths.image(basePath, false).exists()) return false;

@@ -67,6 +67,16 @@ class GameOverSubState extends MusicBeatSubState
    */
   public static var blueBallSuffix:String = '';
 
+  public static var characterName:Null<String> = null;
+
+  public static var deathSoundName:Null<String> = null;
+
+  public static var loopSoundName:Null<String> = null;
+
+  public static var endSoundName:Null<String> = null;
+
+  var stageBoyfriend:Null<BaseCharacter> = null;
+
   public static function queryAssets(type:AssetType, playerCharacterId:String):Array<AssetPath>
   {
     final prefix:String = 'gameplay/playable-characters/${playerCharacterId}/game-over/';
@@ -185,6 +195,47 @@ class GameOverSubState extends MusicBeatSubState
     musicSuffix = '';
     blueBallSuffix = '';
     blueballed = false;
+    characterName = null;
+    deathSoundName = null;
+    loopSoundName = null;
+    endSoundName = null;
+  }
+
+  function songGameOver():Null<funkin.data.song.SongData.SongGameOverData>
+  {
+    return parentPlayState?.currentChart?.gameOver;
+  }
+
+  function deathCharacterName():Null<String>
+  {
+    final name:Null<String> = characterName ?? songGameOver()?.character;
+    return name == null || name.length == 0 ? null : name;
+  }
+
+  function customAudio(name:Null<String>, music:Bool):Null<String>
+  {
+    if (name == null || name.length == 0) return null;
+    final candidates:Array<String> = music ? [Paths.music(name), Paths.sound(name)] : [Paths.sound(name), Paths.music(name)];
+    for (candidate in candidates)
+    {
+      if (Assets.exists(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  function createDeathCharacter(stageBf:BaseCharacter):Null<BaseCharacter>
+  {
+    final name:Null<String> = deathCharacterName();
+    if (name == null || name == stageBf.characterId) return null;
+    final dead:Null<BaseCharacter> = funkin.modding.compat.CharacterDataParser.fetchCharacter(name);
+    if (dead == null) return null;
+    dead.resetCharacter(false);
+    dead.flipX = !dead.getDataFlipX();
+    dead.x = stageBf.x + (stageBf.width - dead.width) / 2;
+    dead.y = stageBf.y + stageBf.height - dead.height;
+    dead.cameraFocusPoint.copyFrom(stageBf.cameraFocusPoint);
+    dead.scrollFactor.copyFrom(stageBf.scrollFactor);
+    return dead;
   }
 
   override public function create():Void
@@ -225,7 +276,18 @@ class GameOverSubState extends MusicBeatSubState
     }
     else
     {
-      boyfriend = parentPlayState?.currentStage?.getBoyfriend(true);
+      final stageBf:Null<BaseCharacter> = parentPlayState?.currentStage?.getBoyfriend();
+      final dead:Null<BaseCharacter> = stageBf != null ? createDeathCharacter(stageBf) : null;
+      if (stageBf != null && dead != null)
+      {
+        stageBoyfriend = stageBf;
+        stageBf.visible = false;
+        boyfriend = dead;
+      }
+      else
+      {
+        boyfriend = parentPlayState?.currentStage?.getBoyfriend(true);
+      }
       if (boyfriend != null)
       {
         boyfriend.canPlayOtherAnims = true;
@@ -527,10 +589,19 @@ class GameOverSubState extends MusicBeatSubState
     }
     else
     {
-      // Readd Boyfriend to the stage.
       boyfriend.isDead = false;
       remove(boyfriend);
-      parentPlayState?.currentStage?.addCharacter(boyfriend, BF);
+      if (stageBoyfriend != null)
+      {
+        boyfriend.destroy();
+        boyfriend = stageBoyfriend;
+        stageBoyfriend.visible = true;
+        stageBoyfriend = null;
+      }
+      else
+      {
+        parentPlayState?.currentStage?.addCharacter(boyfriend, BF);
+      }
     }
 
     // Stop playing the music.
@@ -578,6 +649,12 @@ class GameOverSubState extends MusicBeatSubState
    */
   function resolveMusicPath(suffix:String, starting:Bool = false, ending:Bool = false):Null<String>
   {
+    if (!starting)
+    {
+      final custom:Null<String> = customAudio(ending ? (endSoundName ?? songGameOver()?.end) : (loopSoundName ?? songGameOver()?.loop), true);
+      if (custom != null) return custom;
+    }
+
     var soundName:String = 'game-over' + suffix;
     var basePath:String = getDeathAudioPath(soundName + '/' + soundName);
 
@@ -739,7 +816,7 @@ class GameOverSubState extends MusicBeatSubState
   {
     blueballed = true;
 
-    final soundPath:String = Paths.sound(getDeathAudioPath('loss-sfx' + blueBallSuffix));
+    final soundPath:String = customAudio(deathSoundName ?? songGameOver()?.sound, false) ?? Paths.sound(getDeathAudioPath('loss-sfx' + blueBallSuffix));
     if (Assets.exists(soundPath))
     {
       gameOverSfx = FunkinSound.playOnce(soundPath);

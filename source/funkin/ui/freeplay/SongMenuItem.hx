@@ -494,8 +494,12 @@ class SongMenuItem extends FlxSpriteGroup
     else
     {
       songText.text = freeplayData.fullSongName;
-      if (freeplayData.songCharacter != null) pixelIcon.setCharacter(freeplayData.songCharacter);
-      if (pixelIcon.char != freeplayData.songCharacter) pixelIcon.visible = false;
+      final customIcon:Null<String> = freeplayData.songIcon;
+      if (customIcon == null || customIcon.length == 0 || !pixelIcon.setHealthIcon(customIcon))
+      {
+        if (freeplayData.songCharacter != null) pixelIcon.setCharacter(freeplayData.songCharacter);
+        if (pixelIcon.char != freeplayData.songCharacter) pixelIcon.visible = false;
+      }
       updateBPM(Std.int(freeplayData.songStartingBpm) ?? 0);
       updateDifficultyRating(freeplayData.difficultyRating ?? 0);
       if (updateRank) updateScoringRank(freeplayData.scoringRank);

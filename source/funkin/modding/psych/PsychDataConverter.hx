@@ -330,6 +330,7 @@ class PsychDataConverter
       titleAsset: 'storymenu/$id',
       props: [],
       visible: Reflect.field(raw, 'hideStoryMode') != true,
+      freeplay: Reflect.field(raw, 'hideFreeplay') != true,
       songs: songs,
       background: background.length > 0 ? 'menubackgrounds/menu_$background' : '#F9CF51'
     };

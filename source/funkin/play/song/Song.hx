@@ -401,6 +401,8 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
         difficulty.album = metadata.playData.album;
         difficulty.stickerPack = metadata.playData.stickerPack;
         difficulty.discordRPCImage = metadata.playData.discordRPCImage;
+        difficulty.freeplayIcon = metadata.playData.freeplayIcon;
+        difficulty.gameOver = metadata.playData.gameOver;
 
         difficulty.stage = metadata.playData.stage;
         difficulty.noteStyle = metadata.playData.noteStyle;
@@ -879,6 +881,8 @@ class SongDifficulty
   public var difficultyRating:Int = 0;
   public var album:Null<String> = null;
   public var stickerPack:Null<String> = null;
+  public var freeplayIcon:Null<String> = null;
+  public var gameOver:Null<funkin.data.song.SongData.SongGameOverData> = null;
   public var discordRPCImage:Null<String> = null;
 
   /**

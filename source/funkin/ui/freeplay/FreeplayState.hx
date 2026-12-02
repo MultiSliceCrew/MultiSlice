@@ -566,6 +566,8 @@ class FreeplayState extends MusicBeatSubState
         continue;
       }
 
+      if (!level.isInFreeplay()) continue;
+
       for (songId in level.getSongs())
       {
         var song:Null<Song> = SongRegistry.instance.fetchEntry(songId, {
@@ -3969,6 +3971,14 @@ class FreeplaySongData
     // and is only accessible with the correct valid variation inputs
 
     return data.isSongNew(FreeplayState.rememberedDifficulty, curVariation);
+  }
+
+  public var songIcon(get, never):Null<String>;
+
+  function get_songIcon():Null<String>
+  {
+    var variations:Array<String> = data.getVariationsByCharacterId(FreeplayState.rememberedCharacterId);
+    return data.getDifficulty(FreeplayState.rememberedDifficulty, null, variations)?.freeplayIcon;
   }
 
   function get_songCharacter():String

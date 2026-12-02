@@ -48,6 +48,9 @@ typedef LevelData =
   @:default(true) @:optional
   var visible:Bool;
 
+  @:default(true) @:optional
+  var freeplay:Bool;
+
   /**
    * The list of song IDs included in this level.
    */

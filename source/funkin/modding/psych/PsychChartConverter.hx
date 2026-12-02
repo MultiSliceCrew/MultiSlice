@@ -133,6 +133,18 @@ class PsychChartConverter
     metadata.playData.stage = stage;
     metadata.playData.noteStyle = isPixelChart(main) || (pixelStages != null && pixelStages.contains(psychStage)) ? 'pixel' : Constants.DEFAULT_NOTE_STYLE;
     for (difficulty in difficulties) metadata.playData.ratings.set(difficulty, 0);
+    final gameOverField = (key:String) ->
+    {
+      final value:String = stringField(main, key, '').trim();
+      return value.length > 0 ? value : null;
+    };
+    final gameOver:funkin.data.song.SongData.SongGameOverData = {
+      character: gameOverField('gameOverChar'),
+      sound: gameOverField('gameOverSound'),
+      loop: gameOverField('gameOverLoop'),
+      end: gameOverField('gameOverEnd')
+    };
+    if (gameOver.character != null || gameOver.sound != null || gameOver.loop != null || gameOver.end != null) metadata.playData.gameOver = gameOver;
 
     final chart:SongChartData = new SongChartData(scrollSpeed, events, notes);
     chart.generatedBy = GENERATED_BY;

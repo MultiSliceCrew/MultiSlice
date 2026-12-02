@@ -414,6 +414,20 @@ class SongMusicData implements ICloneable<SongMusicData>
   }
 }
 
+typedef SongGameOverData =
+{
+  @:optional
+  var character:Null<String>;
+  @:optional
+  var sound:Null<String>;
+
+  @:optional
+  var loop:Null<String>;
+
+  @:optional
+  var end:Null<String>;
+}
+
 class SongPlayData implements ICloneable<SongPlayData>
 {
   /**
@@ -486,6 +500,12 @@ class SongPlayData implements ICloneable<SongPlayData>
   @:optional @:default(funkin.util.Constants.DEFAULT_PREVIEW_END_TIME)
   public var previewEnd:Float;
 
+  @:optional
+  public var freeplayIcon:Null<String>;
+
+  @:optional
+  public var gameOver:Null<SongGameOverData>;
+
   public function new()
   {
     ratings = new Map<String, Int>();
@@ -505,6 +525,13 @@ class SongPlayData implements ICloneable<SongPlayData>
     result.stickerPack = this.stickerPack;
     result.previewStart = this.previewStart;
     result.previewEnd = this.previewEnd;
+    result.freeplayIcon = this.freeplayIcon;
+    result.gameOver = this.gameOver == null ? null : {
+      character: this.gameOver.character,
+      sound: this.gameOver.sound,
+      loop: this.gameOver.loop,
+      end: this.gameOver.end
+    };
 
     return result;
   }

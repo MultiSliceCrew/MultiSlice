@@ -204,6 +204,11 @@ class Level implements IRegistryEntry<LevelData>
     return _data?.visible ?? true;
   }
 
+  public function isInFreeplay():Bool
+  {
+    return _data?.freeplay ?? true;
+  }
+
   /**
    * Build a sprite for the background of the level.
    * Can be overriden by ScriptedLevel. Not used if `isBackgroundSimple` returns true.

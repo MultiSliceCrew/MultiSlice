@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 9;
+  static final MARKER_VERSION:Int = 10;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -239,10 +239,22 @@ class PsychModConverter
     final weekSongs:Array<String> = [];
     final levelFiles:Array<{path:String, content:Null<String>}> = [];
     final weekDifficulties:Map<String, Array<String>> = [];
+    final weekIcons:Map<String, String> = [];
     for (file in listFiles(storage, 'weeks', '.json'))
     {
       final weekId:String = Path.withoutExtension(file);
       final week:Dynamic = readJson(storage, join(['weeks', file]));
+      final weekSongList:Dynamic = week == null ? null : Reflect.field(week, 'songs');
+      if (Std.isOfType(weekSongList, Array))
+      {
+        for (entry in (weekSongList : Array<Dynamic>))
+        {
+          if (!Std.isOfType(entry, Array) || (entry : Array<Dynamic>).length < 2) continue;
+          final icon:String = Std.string((entry : Array<Dynamic>)[1]).trim();
+          final songKey:String = PsychDataConverter.formatSongPath(Std.string((entry : Array<Dynamic>)[0]));
+          if (icon.length > 0 && icon != 'null' && !weekIcons.exists(songKey)) weekIcons.set(songKey, icon);
+        }
+      }
       final difficulties:Array<String> = parseDifficulties(week == null ? null : Reflect.field(week, 'difficulties'));
       if (difficulties.length > 0)
       {
@@ -294,6 +306,8 @@ class PsychModConverter
           final styleId:Null<String> = chosen == null ? null : noteStyleFor(chosen, !converted.disableNoteRGB);
           if (styleId != null) metadata = setNoteStyle(metadata, styleId);
         }
+        final weekIcon:Null<String> = weekIcons.get(PsychDataConverter.formatSongPath(folder));
+        if (weekIcon != null) metadata = setPlayDataField(metadata, 'freeplayIcon', weekIcon);
         write('gameplay/songs/$songId/$songId-metadata.json', metadata);
         write('gameplay/songs/$songId/$songId-chart.json', remapped.chart);
         songs.push(songId);
@@ -543,6 +557,16 @@ class PsychModConverter
       funkin.modding.codename.CodenameSongs.register(songId, 'songs/$folder');
       funkin.modding.codename.CodenameSongs.originalSongs.set(songId.toLowerCase(), folder);
     }
+  }
+
+  static function setPlayDataField(metadata:Null<String>, field:String, value:Dynamic):Null<String>
+  {
+    if (metadata == null) return null;
+    final data:Dynamic = try Json.parse(metadata) catch (e:Dynamic) null;
+    final playData:Dynamic = data == null ? null : Reflect.field(data, 'playData');
+    if (playData == null) return metadata;
+    Reflect.setField(playData, field, value);
+    return Json.stringify(data, null, '  ');
   }
 
   static function setNoteStyle(metadata:Null<String>, styleId:String):Null<String>
