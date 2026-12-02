@@ -240,6 +240,11 @@ class MultiSliceLuaFunctions
       }
     });
     script.addCallback('isInBackground', args -> lime.system.Lifecycle.inBackground);
+    script.addCallback('getMemoryUsed', args -> funkin.memory.MemoryManager.used);
+    script.addCallback('getMemoryBudget', args -> funkin.memory.MemoryManager.budget);
+    script.addCallback('getMemoryPressure', args -> (funkin.memory.MemoryManager.pressure : Int));
+    script.addCallback('getTextureMemory', args -> funkin.memory.MemoryManager.textures.bytes);
+    script.addCallback('trimMemory', args -> funkin.memory.MemoryManager.trim(args[0] == true));
     script.addCallback('vibrate', function(args:Array<Dynamic>):Dynamic
     {
       final duration:Float = LuaFunctions.toFloat(args[0], 0.1);

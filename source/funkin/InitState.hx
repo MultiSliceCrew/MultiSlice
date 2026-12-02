@@ -114,6 +114,8 @@ class InitState extends FlxState
 
       funkin.util.mobile.DeviceSupport.init();
 
+      funkin.memory.MemoryManager.init();
+
       #if FEATURE_HAXEUI
       funkin.ui.haxeui.HaxeUITouch.init();
       #end

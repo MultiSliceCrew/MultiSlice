@@ -1,10 +1,8 @@
 package funkin.util.plugins;
 
 import flixel.FlxBasic;
+import funkin.memory.MemoryManager;
 
-/**
- * A plugin which adds functionality to press `Ins` to immediately perform memory garbage collection.
- */
 @:nullSafety
 class MemoryGCPlugin extends FlxBasic
 {
@@ -24,14 +22,15 @@ class MemoryGCPlugin extends FlxBasic
 
     if (FlxG.keys.justPressed.INSERT)
     {
-      var perf = new funkin.util.logging.Perf();
-      funkin.util.MemoryUtil.collect(true);
-      perf.print();
+      if (FlxG.keys.pressed.SHIFT)
+      {
+        final path:Null<String> = MemoryManager.saveReport();
+        funkin.util.mobile.DeviceSupport.toast(path != null ? 'Memory report saved to $path' : 'Could not save the memory report');
+      }
+      else
+      {
+        MemoryManager.trim(FlxG.keys.pressed.CONTROL);
+      }
     }
-  }
-
-  override public function destroy():Void
-  {
-    super.destroy();
   }
 }

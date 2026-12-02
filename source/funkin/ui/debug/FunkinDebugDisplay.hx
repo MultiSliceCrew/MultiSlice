@@ -248,7 +248,7 @@ class FunkinDebugDisplay extends Sprite
 
     if (taskMemGraph != null)
     {
-      taskMemGraph.textDisplay.text = 'TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}';
+      taskMemGraph.textDisplay.text = 'TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}\nTEX MEM: ${funkin.memory.MemoryManager.format(funkin.memory.MemoryManager.textures.bytes)} (${funkin.memory.MemoryManager.textures.count})\nBUDGET: ${Math.round(funkin.memory.MemoryManager.usage * 100)}% ${funkin.memory.MemoryManager.pressure.toString()}';
     }
   }
 
@@ -283,6 +283,8 @@ class FunkinDebugDisplay extends Sprite
       {
         info.push('TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}');
       }
+
+      if (funkin.memory.MemoryManager.pressure != funkin.memory.MemoryManager.MemoryPressure.NORMAL) info.push('MEMORY: ${funkin.memory.MemoryManager.pressure.toString()}');
 
       var thermal:Null<String> = funkin.util.mobile.DeviceSupport.thermalLabel();
       if (thermal != null) info.push('THERMAL: $thermal');
