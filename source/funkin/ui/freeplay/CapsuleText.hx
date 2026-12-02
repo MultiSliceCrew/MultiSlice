@@ -2,7 +2,6 @@ package funkin.ui.freeplay;
 
 import funkin.assets.Paths;
 
-import openfl.filters.BitmapFilterQuality;
 import flixel.text.FlxText;
 import flixel.group.FlxSpriteGroup;
 import funkin.graphics.shaders.GaussianBlurShader;
@@ -26,6 +25,8 @@ class CapsuleText extends FlxSpriteGroup
 
   static inline var BLUR_OVERSHOOT:Int = 10;
 
+  static inline var GLOW_SIZE:Float = 2;
+
   var glowColor:FlxColor = 0xFF00ccff;
 
   // 255, 27 normal
@@ -36,15 +37,26 @@ class CapsuleText extends FlxSpriteGroup
     super(x, y);
 
     blurredText = CapsuleText.initText(songTitle, size);
-    blurredText.shader = new GaussianBlurShader(1);
+    blurredText.shader = new GaussianBlurShader(1.5);
     whiteText = CapsuleText.initText(songTitle, size);
     // whiteText.shader = new GaussianBlurShader(0.3);
     text = songTitle;
 
     blurredText.color = glowColor;
     whiteText.color = 0xFFFFFFFF;
+    applyGlow(glowColor);
     add(blurredText);
     add(whiteText);
+  }
+
+  /**
+   * Draws the glow as an outline of the text itself, which renders the same everywhere,
+   * instead of a filter on the text field.
+   */
+  function applyGlow(color:FlxColor):Void
+  {
+    whiteText.textField.filters = [];
+    whiteText.setBorderStyle(OUTLINE, color, GLOW_SIZE, 1);
   }
 
   static function initText(songTitle:String, size:Float):FlxText
@@ -58,15 +70,7 @@ class CapsuleText extends FlxSpriteGroup
   {
     glowColor = styleData.getCapsuleSelCol();
     blurredText.color = glowColor;
-    whiteText.textField.filters = [new openfl.filters.GlowFilter(
-      glowColor,
-      1,
-      5,
-      5,
-      210,
-      BitmapFilterQuality.MEDIUM
-    ), // new openfl.filters.BlurFilter(5, 5, BitmapFilterQuality.LOW)
-    ];
+    applyGlow(glowColor);
   }
 
   // ???? none
@@ -114,15 +118,7 @@ class CapsuleText extends FlxSpriteGroup
     blurredText.text = value;
     whiteText.text = value;
     checkClipWidth();
-    whiteText.textField.filters = [new openfl.filters.GlowFilter(
-      glowColor,
-      1,
-      5,
-      5,
-      210,
-      BitmapFilterQuality.MEDIUM
-    ), // new openfl.filters.BlurFilter(5, 5, BitmapFilterQuality.LOW)
-    ];
+    applyGlow(glowColor);
 
     return text = value;
   }
@@ -211,29 +207,13 @@ class CapsuleText extends FlxSpriteGroup
       blurredText.blend = BlendMode.ADD;
       blurredText.color = 0xFFFFFFFF;
       whiteText.color = 0xFFFFFFFF;
-      whiteText.textField.filters = [new openfl.filters.GlowFilter(
-        0xFFFFFF,
-        1,
-        5,
-        5,
-        210,
-        BitmapFilterQuality.MEDIUM
-      ), // new openfl.filters.BlurFilter(5, 5, BitmapFilterQuality.LOW)
-      ];
+      applyGlow(0xFFFFFFFF);
     }
     else
     {
       blurredText.color = glowColor;
       whiteText.color = 0xFFDDDDDD;
-      whiteText.textField.filters = [new openfl.filters.GlowFilter(
-        0xDDDDDD,
-        1,
-        5,
-        5,
-        210,
-        BitmapFilterQuality.MEDIUM
-      ), // new openfl.filters.BlurFilter(5, 5, BitmapFilterQuality.LOW)
-      ];
+      applyGlow(0xFFDDDDDD);
     }
     flickerState = !flickerState;
   }
