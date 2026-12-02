@@ -11,6 +11,7 @@ import funkin.play.notes.NoteDirection;
 #if android
 import funkin.external.android.KeyboardUtil;
 #end
+import flixel.input.FlxInputDevices;
 import lime.ui.Gamepad as LimeGamepad;
 import openfl.events.KeyboardEvent;
 import openfl.events.TouchEvent;
@@ -41,19 +42,49 @@ class ControlsHandler
    */
   public static function initInputTrackers():Void
   {
-    FlxG.stage.addEventListener(KeyboardEvent.KEY_DOWN, (_) -> lastInputTouch = false);
-    FlxG.stage.addEventListener(TouchEvent.TOUCH_BEGIN, (_) -> lastInputTouch = true);
-    FlxG.stage.addEventListener(MouseEvent.MOUSE_MOVE, (_) -> lastInputTouch = true);
-    FlxG.stage.addEventListener(MouseEvent.CLICK, (_) -> lastInputTouch = true);
+    FlxInputDevices.mouseMoveThreshold = 2;
+    FlxInputDevices.init();
+    FlxInputDevices.onChange.add(onDeviceChange);
+    onDeviceChange(FlxInputDevices.last);
 
     function doGamepad(gamepad:LimeGamepad)
     {
-      gamepad.onButtonDown.add((_) -> lastInputTouch = false);
+      gamepad.onButtonDown.add((_) -> FlxInputDevices.use(GAMEPAD));
     }
 
     for (gamepad in LimeGamepad.devices.values()) doGamepad(gamepad);
 
     LimeGamepad.onConnect.add((gamepad) -> doGamepad(gamepad));
+  }
+
+  /**
+   * The kind of device the player used last.
+   */
+  public static var lastDevice(get, never):FlxInputDeviceType;
+
+  /**
+   * Whether the player is using a controller right now.
+   */
+  public static var usingGamepad(get, never):Bool;
+
+  static function onDeviceChange(device:FlxInputDeviceType):Void
+  {
+    lastInputTouch = switch (device)
+    {
+      case KEYBOARD, GAMEPAD: false;
+      case MOUSE, TOUCH: true;
+      case NONE: lastInputTouch;
+    };
+  }
+
+  static function get_lastDevice():FlxInputDeviceType
+  {
+    return FlxInputDevices.last;
+  }
+
+  static function get_usingGamepad():Bool
+  {
+    return FlxInputDevices.usingGamepad;
   }
 
   /**

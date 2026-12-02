@@ -35,6 +35,7 @@ class HapticUtil
    */
   public static function vibrate(period:Float = Constants.DEFAULT_VIBRATION_PERIOD, duration:Float = Constants.DEFAULT_VIBRATION_DURATION, amplitude:Float = Constants.DEFAULT_VIBRATION_AMPLITUDE, sharpness:Float = Constants.DEFAULT_VIBRATION_SHARPNESS, ?targetHapticsModes:Array<HapticsMode>):Void
   {
+    if (rumbleGamepad(duration, amplitude, sharpness, targetHapticsModes)) return;
     #if FEATURE_HAPTICS
     if (!HapticUtil.hapticsAvailable) return;
 
@@ -69,6 +70,28 @@ class HapticUtil
     {
       Haptic.vibrateOneShot(duration, amplitudeValue, sharpness);
     }
+    #end
+  }
+
+  /**
+   * Rumbles the controller the player is using instead of the phone.
+   *
+   * @return Whether a controller was rumbled.
+   */
+  public static function rumbleGamepad(duration:Float, amplitude:Float, sharpness:Float = 1, ?targetHapticsModes:Array<HapticsMode>):Bool
+  {
+    #if FLX_GAMEPAD
+    if (!flixel.input.FlxInputDevices.usingGamepad) return false;
+    final gamepad:Null<flixel.input.gamepad.FlxGamepad> = flixel.input.FlxInputDevices.lastGamepad ?? FlxG.gamepads.lastActive;
+    if (gamepad == null || !gamepad.connected) return false;
+    final hapticsModes:Array<HapticsMode> = targetHapticsModes ?? [HapticsMode.ALL];
+    if (!allowed(hapticsModes.contains(HapticsMode.NOTES_ONLY))) return true;
+    final strength:Float = (amplitude * Preferences.hapticsIntensityMultiplier).clamp(0, 1);
+    final sharp:Float = (sharpness * feelMultiplier()).clamp(0, 1);
+    gamepad.rumble(strength * (1 - sharp * 0.5), strength * (0.5 + sharp * 0.5), Std.int(Math.max(30, duration * 1000)));
+    return true;
+    #else
+    return false;
     #end
   }
 
