@@ -280,6 +280,10 @@ class FunkinDebugDisplay extends Sprite
         info.push('TASK MEM: ${FlxStringUtil.formatBytes(taskMem).toLowerCase()} / ${FlxStringUtil.formatBytes(taskMemPeak).toLowerCase()}');
       }
 
+      var thermal:Null<String> = funkin.util.mobile.DeviceSupport.thermalLabel();
+      if (thermal != null) info.push('THERMAL: $thermal');
+      if (funkin.util.mobile.DeviceSupport.powerSaveMode) info.push('POWER SAVE');
+
       info.push(engineLabel());
 
       infoDisplay.text = info.join('\n');
