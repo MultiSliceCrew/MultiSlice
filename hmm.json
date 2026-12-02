@@ -266,6 +266,13 @@
       "url": "https://github.com/FunkinCrew/Newgrounds"
     },
     {
+      "name": "network",
+      "type": "git",
+      "dir": null,
+      "ref": "fcb05c6be574769ba21f2b009249e8ba4095eade",
+      "url": "https://github.com/MultiSliceCrew/network"
+    },
+    {
       "name": "openfl",
       "type": "git",
       "ref": "43cad5fc9ac644703cb7036707b8e498e793a218",

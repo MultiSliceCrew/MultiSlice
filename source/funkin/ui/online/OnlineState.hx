@@ -463,6 +463,8 @@ class OnlineState extends UIState
     {
       case 'connected':
         setStatus('Connected to ${client.address}.');
+      case 'welcome' if (message.resumed == true):
+        setStatus('Reconnected!');
       case 'welcome':
         setStatus(client.motd);
         nameField.text = client.name;
@@ -477,8 +479,6 @@ class OnlineState extends UIState
         setStatus(message.reason == 'kicked' ? 'The host removed you from the room.' : 'You left the room.');
       case 'reconnecting':
         setStatus('Connection lost, trying again in ${Std.int(message.delay)}s...');
-      case 'welcome' if (message.resumed == true):
-        setStatus('Reconnected!');
       case 'discovered':
         setStatus(client.discovered.length == 0 ? 'No servers found on this network.' : 'Found ${client.discovered.length} server(s), tap one to use it.');
       default:

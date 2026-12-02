@@ -1,0 +1,18 @@
+{
+  "name": "multislice-online-server",
+  "version": "3.0.0",
+  "description": "Online server for MultiSlice rooms, chat and score relay",
+  "main": "index.js",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test/smoke.js"
+  },
+  "dependencies": {
+    "@multislicecrew/network": "github:MultiSliceCrew/network#fcb05c6be574769ba21f2b009249e8ba4095eade"
+  }
+}

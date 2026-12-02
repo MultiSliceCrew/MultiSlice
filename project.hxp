@@ -1681,6 +1681,8 @@ class Project extends HXProject
 
     addHaxelib('extension-language'); // Translations
 
+    addHaxelib('network'); // Online mode client
+
     if (FEATURE_BLUETOOTH.isEnabled(this))
     {
       addHaxelib('extension-bluetooth'); // Bluetooth controllers

@@ -1,14 +1,13 @@
 'use strict';
 
 const config = require('./src/config');
-const { OnlineServer } = require('./src/server');
+const { createOnlineServer } = require('./src/server');
 
-const server = new OnlineServer(config);
+const server = createOnlineServer(config);
 
 server.listen().then((address) => {
-  console.log(`${config.serverName} ${config.version} listening on ${address.address}:${address.port}`);
+  console.log(`${config.serverName} ${config.version} listening on ws://${address.address}:${address.port}${config.path}`);
   if (config.discoveryPort > 0) console.log(`LAN discovery on UDP ${config.discoveryPort}`);
-  if (config.statusPort > 0) console.log(`Status page on http://${address.address}:${config.statusPort}/`);
 }).catch((error) => {
   console.error(`Could not start the server: ${error.message}`);
   process.exit(1);

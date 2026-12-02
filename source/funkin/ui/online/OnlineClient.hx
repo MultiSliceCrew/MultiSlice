@@ -5,12 +5,10 @@ import flixel.FlxG;
 import flixel.util.FlxSave;
 import flixel.util.FlxSignal.FlxTypedSignal;
 import funkin.util.mobile.DeviceSupport;
-import haxe.Json;
-import sys.net.Host;
-import sys.net.Socket;
-import sys.thread.Deque;
-import sys.thread.Mutex;
-import sys.thread.Thread;
+import network.Client;
+import network.Discovery;
+import network.Types.DiscoveredServer;
+import network.Types.NetworkError;
 
 using StringTools;
 
@@ -34,7 +32,8 @@ typedef OnlinePlayer =
   score:Float,
   accuracy:Float,
   misses:Int,
-  finished:Bool
+  finished:Bool,
+  ?spectator:Bool
 }
 
 typedef OnlineSong =
@@ -56,7 +55,8 @@ typedef OnlineRoom =
   autoStart:Bool,
   matchId:Int,
   ?song:OnlineSong,
-  players:Array<OnlinePlayer>
+  players:Array<OnlinePlayer>,
+  ?spectators:Array<OnlinePlayer>
 }
 
 typedef OnlineRoomSummary =
@@ -91,23 +91,35 @@ typedef OnlineServerEntry =
   motd:String
 }
 
-private typedef ConnectToken =
-{
-  cancelled:Bool,
-  queue:Deque<Dynamic>
-}
-
 class OnlineClient
 {
-  public static final PROTOCOL:Int = 2;
+  public static final PROTOCOL:Int = 3;
+
+  public static final GAME:String = 'multislice';
 
   public static final DEFAULT_PORT:Int = 7777;
 
   public static final DISCOVERY_PORT:Int = 7778;
 
+  static final DISCOVERY_REQUEST:String = 'MULTISLICE_DISCOVER';
+
   static final MAX_CHAT_LINES:Int = 120;
 
-  static final RECONNECT_DELAYS:Array<Float> = [1, 2, 4, 8, 15, 30];
+  static final GAME_TYPES:Map<String, String> = [
+    'ready' => 'ms_ready',
+    'song_status' => 'ms_song_status',
+    'select_song' => 'ms_select_song',
+    'room_settings' => 'ms_settings',
+    'start' => 'ms_start',
+    'loaded' => 'ms_loaded',
+    'score' => 'ms_score',
+    'finish' => 'ms_finish',
+    'chat' => 'chat',
+    'kick' => 'kick',
+    'transfer_host' => 'host',
+    'leave_room' => 'leave',
+    'bye' => 'bye'
+  ];
 
   static var _instance:Null<OnlineClient> = null;
 
@@ -132,11 +144,35 @@ class OnlineClient
     if (client.autoConnect && client.savedHost.length > 0) client.tryAutoConnect();
   }
 
+  public static function buildUrl(host:String, port:Int):String
+  {
+    final trimmed:String = host.trim();
+    if (trimmed.startsWith('ws://') || trimmed.startsWith('wss://')) return trimmed;
+    if (trimmed.startsWith('http://')) return 'ws://' + trimmed.substr(7);
+    if (trimmed.startsWith('https://')) return 'wss://' + trimmed.substr(8);
+    final hasPort:Bool = trimmed.indexOf(':') > 0 && trimmed.indexOf(']') < 0 && trimmed.split(':').length == 2;
+    return 'ws://' + (hasPort ? trimmed : '$trimmed:$port') + '/';
+  }
+
   public final onMessage:FlxTypedSignal<Dynamic->Void> = new FlxTypedSignal<Dynamic->Void>();
 
-  public var status(default, null):OnlineStatus = Disconnected;
+  public final network:Client = new Client();
 
-  public var id(default, null):Int = -1;
+  public var status(get, never):OnlineStatus;
+
+  function get_status():OnlineStatus
+  {
+    if (network.connected) return Connected;
+    if (network.connecting) return Connecting;
+    return Disconnected;
+  }
+
+  public var id(get, never):Int;
+
+  function get_id():Int
+  {
+    return network.id;
+  }
 
   public var name(default, null):String = '';
 
@@ -154,7 +190,12 @@ class OnlineClient
 
   public var lastResults(default, null):Array<OnlineRanking> = [];
 
-  public var latency(default, null):Int = -1;
+  public var latency(get, never):Int;
+
+  function get_latency():Int
+  {
+    return network.connected ? Math.round(network.latency) : -1;
+  }
 
   public var maxPlayersLimit(default, null):Int = 8;
 
@@ -162,9 +203,19 @@ class OnlineClient
 
   public var lastChat(default, null):String = '';
 
-  public var reconnecting(default, null):Bool = false;
+  public var reconnecting(get, never):Bool;
 
-  public var reconnectIn(default, null):Float = 0;
+  function get_reconnecting():Bool
+  {
+    return network.reconnecting;
+  }
+
+  public var reconnectIn(get, never):Float;
+
+  function get_reconnectIn():Float
+  {
+    return network.reconnectIn;
+  }
 
   public var discovered(default, null):Array<OnlineServerEntry> = [];
 
@@ -174,7 +225,7 @@ class OnlineClient
 
   function get_connected():Bool
   {
-    return status == Connected;
+    return network.connected;
   }
 
   public var isHost(get, never):Bool;
@@ -182,6 +233,18 @@ class OnlineClient
   function get_isHost():Bool
   {
     return room != null && room.hostId == id;
+  }
+
+  public var isSpectator(get, never):Bool;
+
+  function get_isSpectator():Bool
+  {
+    if (room == null || room.spectators == null) return false;
+    for (player in room.spectators)
+    {
+      if (player.id == id) return true;
+    }
+    return false;
   }
 
   public var savedHost(get, never):String;
@@ -219,44 +282,44 @@ class OnlineClient
     return value;
   }
 
-  var socket:Null<Socket> = null;
-
-  var token:Null<ConnectToken> = null;
-
-  var sessionToken:String = '';
-
-  final writeLock:Mutex = new Mutex();
-
-  var pingTimer:Float = 0;
-
-  var silence:Float = 0;
-
   var userClosed:Bool = false;
 
-  var reconnectAttempt:Int = 0;
-
-  var discoveryQueue:Null<Deque<Dynamic>> = null;
+  var everConnected:Bool = false;
 
   var lastHost:String = '';
 
   var lastPort:Int = DEFAULT_PORT;
+
+  var discovery:Null<Discovery> = null;
 
   final save:FlxSave = new FlxSave();
 
   function new()
   {
     save.bind('online', 'MultiSlice');
-    sessionToken = setting('token', '');
+    network.game = GAME;
+    network.protocol = PROTOCOL;
+    network.autoReconnect = true;
+    network.reconnectDelay = 1;
+    network.maxReconnectDelay = 30;
+    network.pingInterval = 2;
+    network.timeout = 20;
+    network.onRaw = handle;
+    network.onConnect = onConnected;
+    network.onDisconnect = onDisconnected;
+    network.onReconnecting = onReconnecting;
+    network.onError = onNetworkError;
     FlxG.signals.preUpdate.add(poll);
     DeviceSupport.onNetworkChange.add(online ->
     {
       if (online)
       {
-        if (status == Disconnected && !userClosed && (reconnecting || autoConnect) && targetHost().length > 0) reconnectNow();
+        if (!userClosed && network.reconnecting) network.reconnectNow();
+        else if (status == Disconnected && !userClosed && autoConnect && targetHost().length > 0) tryAutoConnect();
       }
-      else if (status != Disconnected)
+      else if (status != Disconnected && network.socket != null)
       {
-        dropConnection('No internet connection.', true);
+        network.socket.close(4002, 'No internet connection.');
       }
     });
   }
@@ -300,11 +363,10 @@ class OnlineClient
   public function connect(host:String, port:Int, playerName:String):Void
   {
     userClosed = false;
-    cancelReconnect();
-    if (host != lastHost || port != lastPort) sessionToken = '';
+    final sameServer:Bool = host == setting('sessionHost', '') && port == Std.parseInt(setting('sessionPort', '0'));
     lastHost = host;
     lastPort = port;
-    open(host, port, playerName);
+    open(host, port, playerName, sameServer ? setting('token', '') : '');
   }
 
   function tryAutoConnect():Void
@@ -313,183 +375,159 @@ class OnlineClient
     userClosed = false;
     lastHost = savedHost;
     lastPort = savedPort;
-    open(lastHost, lastPort, targetName());
+    final sameServer:Bool = lastHost == setting('sessionHost', '') && lastPort == Std.parseInt(setting('sessionPort', '0'));
+    open(lastHost, lastPort, targetName(), sameServer ? setting('token', '') : '');
   }
 
-  function open(host:String, port:Int, playerName:String):Void
+  function open(host:String, port:Int, playerName:String, session:String):Void
   {
-    closeSocket();
-    status = Connecting;
     name = playerName;
-    address = '$host:$port';
-    final current:ConnectToken = {cancelled: false, queue: new Deque<Dynamic>()};
-    token = current;
-    Thread.create(() -> readLoop(current, host, port));
+    address = host.startsWith('ws') ? host : '$host:$port';
+    everConnected = false;
+    network.session = session;
+    network.connect(buildUrl(host, port), playerName, null, session);
     onMessage.dispatch({type: 'connecting'});
-  }
-
-  static function readLoop(current:ConnectToken, host:String, port:Int):Void
-  {
-    final client:Socket = new Socket();
-    try
-    {
-      client.setTimeout(8);
-      client.connect(new Host(host), port);
-      client.setTimeout(100000);
-      client.setFastSend(true);
-    }
-    catch (e:Dynamic)
-    {
-      current.queue.add({type: '_failed', message: Std.string(e)});
-      return;
-    }
-    if (current.cancelled)
-    {
-      closeQuietly(client);
-      return;
-    }
-    current.queue.add({type: '_connected', socket: client});
-    while (!current.cancelled)
-    {
-      var line:String;
-      try
-      {
-        line = client.input.readLine();
-      }
-      catch (e:Dynamic)
-      {
-        current.queue.add({type: '_closed', message: 'Connection lost.'});
-        return;
-      }
-      if (line.length == 0) continue;
-      try
-      {
-        current.queue.add(Json.parse(line));
-      }
-      catch (e:Dynamic) {}
-    }
-  }
-
-  static function closeQuietly(target:Socket):Void
-  {
-    try
-    {
-      target.close();
-    }
-    catch (e:Dynamic) {}
-  }
-
-  function closeSocket():Void
-  {
-    if (token != null) token.cancelled = true;
-    token = null;
-    if (socket != null) closeQuietly(socket);
-    socket = null;
   }
 
   public function disconnect(?reason:String):Void
   {
-    if (status == Connected) send({type: 'bye'});
     userClosed = true;
-    sessionToken = '';
+    final wasActive:Bool = status != Disconnected || network.reconnecting;
+    network.disconnect(reason ?? 'Disconnected.');
+    network.cancelReconnect();
     store('token', '');
-    cancelReconnect();
-    dropConnection(reason ?? 'Disconnected.', false);
+    resetSession();
+    if (wasActive) onMessage.dispatch({type: 'disconnected', message: reason ?? 'Disconnected.'});
   }
 
-  function dropConnection(reason:String, allowReconnect:Bool):Void
+  function resetSession():Void
   {
-    closeSocket();
-    final wasActive:Bool = status != Disconnected;
-    status = Disconnected;
-    latency = -1;
-    if (!allowReconnect)
-    {
-      room = null;
-      rooms = [];
-      id = -1;
-      clearChat();
-      OnlineMatch.reset();
-    }
-    if (wasActive) onMessage.dispatch({type: 'disconnected', message: reason});
-    if (allowReconnect && !userClosed && targetHost().length > 0) scheduleReconnect();
-  }
-
-  function scheduleReconnect():Void
-  {
-    reconnecting = true;
-    reconnectIn = RECONNECT_DELAYS[Std.int(Math.min(reconnectAttempt, RECONNECT_DELAYS.length - 1))];
-    reconnectAttempt++;
-    onMessage.dispatch({type: 'reconnecting', delay: reconnectIn});
-  }
-
-  function reconnectNow():Void
-  {
-    reconnectIn = 0;
-    reconnecting = true;
+    room = null;
+    rooms = [];
+    clearChat();
+    OnlineMatch.reset();
   }
 
   public function cancelReconnect():Void
   {
-    reconnecting = false;
-    reconnectIn = 0;
-    reconnectAttempt = 0;
+    network.cancelReconnect();
+  }
+
+  function onConnected():Void
+  {
+    everConnected = true;
+    name = network.name;
+    motd = network.motd;
+    serverName = network.serverName;
+    maxPlayersLimit = network.limits.maxPlayers ?? 8;
+    store('token', network.session);
+    store('sessionHost', lastHost.length > 0 ? lastHost : savedHost);
+    store('sessionPort', Std.string(lastHost.length > 0 ? lastPort : savedPort));
+    if (!network.resumed) resetSession();
+    onMessage.dispatch({type: 'connected'});
+    DeviceSupport.toast(network.resumed ? 'Reconnected to $serverName' : 'Connected to $serverName');
+    onMessage.dispatch({type: 'welcome', id: id, name: name, resumed: network.resumed, server: serverName, motd: motd});
+    if (!network.resumed) listRooms();
+  }
+
+  function onDisconnected(code:Int, reason:String):Void
+  {
+    onMessage.dispatch({type: 'disconnected', message: reason.length > 0 ? reason : 'Connection lost.'});
+  }
+
+  function onReconnecting(delay:Float, attempt:Int):Void
+  {
+    if (userClosed)
+    {
+      network.cancelReconnect();
+      return;
+    }
+    if (!everConnected && attempt == 1) onMessage.dispatch({type: 'disconnected', message: 'Could not connect to $address.'});
+    onMessage.dispatch({type: 'reconnecting', delay: delay});
+  }
+
+  function onNetworkError(error:NetworkError):Void
+  {
+    if (error.code == 'protocol' || error.code == 'wrong_game' || error.code == 'refused')
+    {
+      userClosed = true;
+      network.cancelReconnect();
+    }
+    if (error.code == 'socket' && everConnected) return;
+    dispatch({type: 'error', code: error.code, message: error.message});
+  }
+
+  function report(reply:Dynamic, error:Null<NetworkError>):Void
+  {
+    if (error != null) onNetworkError(error);
   }
 
   public function send(message:Dynamic):Void
   {
-    if (socket == null || status != Connected) return;
-    var failed:Null<String> = null;
-    writeLock.acquire();
-    try
+    final type:String = Std.string(message.type);
+    final mapped:Null<String> = GAME_TYPES.get(type);
+    final packet:Dynamic = Reflect.copy(message);
+    Reflect.deleteField(packet, 'type');
+    packet.t = mapped ?? type;
+    if (type == 'leave_room')
     {
-      socket.output.writeString(Json.stringify(message) + '\n');
-      socket.output.flush();
+      network.leaveRoom();
+      return;
     }
-    catch (e:Dynamic)
-    {
-      failed = Std.string(e);
-    }
-    writeLock.release();
-    if (failed != null) dropConnection('Connection lost.', true);
+    network.raw(packet);
   }
 
   public function listRooms():Void
   {
-    send({type: 'list_rooms'});
+    network.listRooms();
+    network.info((info, error) -> {
+      if (info == null) return;
+      playersOnline = info.clients;
+      onMessage.dispatch({type: 'server_info', players: info.clients, rooms: info.rooms});
+    });
   }
 
   public function createRoom(roomName:String, ?password:String, isPrivate:Bool = false, maxPlayers:Int = 4, autoStart:Bool = false):Void
   {
     final message:Dynamic = {
-      type: 'create_room',
+      t: 'create',
       name: roomName,
-      password: password ?? '',
+      password: (password ?? '').length > 0 ? password : null,
       maxPlayers: maxPlayers,
       autoStart: autoStart
     };
     Reflect.setField(message, 'private', isPrivate);
-    send(message);
+    network.request(message, report);
   }
 
-  public function joinRoom(code:String, ?password:String):Void
+  public function joinRoom(code:String, ?password:String, spectate:Bool = false):Void
   {
-    send({type: 'join_room', code: code, password: password ?? ''});
+    network.joinRoom(code.trim().toUpperCase(), (password ?? '').length > 0 ? password : null, (joined, error) -> report(null, error), spectate);
+  }
+
+  public function spectateRoom(code:String, ?password:String):Void
+  {
+    joinRoom(code, password, true);
+  }
+
+  public function setSpectator(value:Bool):Void
+  {
+    chat(value ? '/watch' : '/play');
   }
 
   public function quickJoin():Void
   {
-    send({type: 'quick_join'});
+    network.request({t: 'quick', name: '$name\'s room', maxPlayers: 4}, report);
   }
 
   public function leaveRoom():Void
   {
-    send({type: 'leave_room'});
+    network.leaveRoom();
   }
 
   public function chat(text:String):Void
   {
-    send({type: 'chat', text: text});
+    network.chat(text);
   }
 
   public function setReady(ready:Bool):Void
@@ -499,12 +537,12 @@ class OnlineClient
 
   public function kick(playerId:Int):Void
   {
-    send({type: 'kick', id: playerId});
+    network.kick(playerId);
   }
 
   public function transferHost(playerId:Int):Void
   {
-    send({type: 'transfer_host', id: playerId});
+    network.transferHost(playerId);
   }
 
   public function updateRoom(settings:Dynamic):Void
@@ -536,6 +574,13 @@ class OnlineClient
     {
       if (player.id == playerId) return player;
     }
+    if (room.spectators != null)
+    {
+      for (player in room.spectators)
+      {
+        if (player.id == playerId) return player;
+      }
+    }
     return null;
   }
 
@@ -544,88 +589,25 @@ class OnlineClient
     if (discovering) return;
     discovering = true;
     discovered = [];
-    final queue:Deque<Dynamic> = new Deque<Dynamic>();
-    discoveryQueue = queue;
-    Thread.create(() -> discoveryLoop(queue));
-  }
-
-  static function discoveryLoop(queue:Deque<Dynamic>):Void
-  {
-    try
-    {
-      final udp:sys.net.UdpSocket = new sys.net.UdpSocket();
-      udp.setBroadcast(true);
-      udp.setBlocking(false);
-      final request:haxe.io.Bytes = haxe.io.Bytes.ofString('MULTISLICE_DISCOVER');
-      for (target in ['255.255.255.255', '127.0.0.1'])
-      {
-        try
-        {
-          final address:sys.net.Address = new sys.net.Address();
-          address.host = new Host(target).ip;
-          address.port = DISCOVERY_PORT;
-          udp.sendTo(request, 0, request.length, address);
-        }
-        catch (e:Dynamic) {}
-      }
-      final buffer:haxe.io.Bytes = haxe.io.Bytes.alloc(2048);
-      final sender:sys.net.Address = new sys.net.Address();
-      final until:Float = haxe.Timer.stamp() + 1.5;
-      while (haxe.Timer.stamp() < until)
-      {
-        var read:Int = 0;
-        try
-        {
-          read = udp.readFrom(buffer, 0, buffer.length, sender);
-        }
-        catch (e:Dynamic)
-        {
-          Sys.sleep(0.05);
-          continue;
-        }
-        if (read <= 0) continue;
-        try
-        {
-          final data:Dynamic = Json.parse(buffer.getString(0, read));
-          if (data.type == 'multislice') queue.add({data: data, host: sender.getHost().toString()});
-        }
-        catch (e:Dynamic) {}
-      }
-      udp.close();
-    }
-    catch (e:Dynamic) {}
-    queue.add({done: true});
-  }
-
-  function pollDiscovery():Void
-  {
-    if (discoveryQueue == null) return;
-    var item:Dynamic = discoveryQueue.pop(false);
-    while (item != null)
-    {
-      if (item.done == true)
-      {
-        discoveryQueue = null;
-        discovering = false;
-        onMessage.dispatch({type: 'discovered'});
-        return;
-      }
-      final data:Dynamic = item.data;
-      final host:String = Std.string(item.host);
-      final port:Int = Std.int(data.port);
-      if (!discovered.exists(entry -> entry.host == host && entry.port == port))
-      {
-        discovered.push({
-          name: Std.string(data.name),
-          host: host,
-          port: port,
-          players: Std.int(data.players),
-          rooms: Std.int(data.rooms),
-          motd: Std.string(data.motd ?? '')
-        });
-      }
-      item = discoveryQueue.pop(false);
-    }
+    final search:Discovery = new Discovery(DISCOVERY_PORT, DISCOVERY_REQUEST, GAME);
+    search.onDone = servers -> {
+      discovery = null;
+      discovering = false;
+      discovered = [
+        for (server in servers)
+          {
+            name: server.name,
+            host: server.host,
+            port: server.port,
+            players: server.clients,
+            rooms: server.rooms,
+            motd: server.motd
+          }
+      ];
+      onMessage.dispatch({type: 'discovered'});
+    };
+    discovery = search;
+    search.start();
   }
 
   function pushChat(line:String):Void
@@ -643,92 +625,98 @@ class OnlineClient
 
   function poll():Void
   {
-    final elapsed:Float = FlxG.elapsed;
-    pollDiscovery();
-    if (reconnecting && status == Disconnected)
+    network.update();
+    if (discovery != null) discovery.update();
+  }
+
+  function dispatch(message:Dynamic):Void
+  {
+    OnlineMatch.handle(Std.string(message.type), message);
+    onMessage.dispatch(message);
+  }
+
+  function updatePings(pings:Dynamic):Void
+  {
+    if (room == null) return;
+    for (field in Reflect.fields(pings))
     {
-      reconnectIn -= elapsed;
-      if (reconnectIn <= 0 && DeviceSupport.online)
-      {
-        reconnecting = false;
-        open(targetHost(), targetPort(), targetName());
-      }
+      final player:Null<OnlinePlayer> = findPlayer(Std.parseInt(field) ?? -1);
+      if (player != null) player.ping = Std.int(Reflect.field(pings, field));
     }
-    if (status == Connected)
-    {
-      pingTimer += elapsed;
-      silence += elapsed;
-      if (pingTimer >= 5)
-      {
-        pingTimer = 0;
-        send({type: 'ping', t: haxe.Timer.stamp() * 1000});
-      }
-      if (silence > 20) dropConnection('The server stopped answering.', true);
-    }
-    if (token == null) return;
-    final current:ConnectToken = token;
-    var message:Dynamic = current.queue.pop(false);
-    while (message != null)
-    {
-      silence = 0;
-      handle(message);
-      if (token != current) return;
-      message = current.queue.pop(false);
-    }
+  }
+
+  function summarize(data:Dynamic):OnlineRoomSummary
+  {
+    final meta:Dynamic = data.meta ?? {};
+    return {
+      code: data.id,
+      name: data.name,
+      players: Std.int(data.players ?? 0),
+      maxPlayers: Std.int(data.maxPlayers ?? 0),
+      state: meta.state ?? (data.started == true ? 'playing' : 'lobby'),
+      locked: data.locked == true,
+      song: meta.song,
+      host: data.host
+    };
   }
 
   function handle(message:Dynamic):Void
   {
-    final type:String = Std.string(message.type);
+    final type:String = Std.string(message.t);
     switch (type)
     {
-      case '_connected':
-        socket = message.socket;
-        status = Connected;
-        pingTimer = 0;
-        silence = 0;
-        send({type: 'hello', name: name, protocol: PROTOCOL, token: sessionToken});
-        onMessage.dispatch({type: 'connected'});
-        return;
-      case '_failed':
-        token = null;
-        status = Disconnected;
-        onMessage.dispatch({type: 'disconnected', message: 'Could not connect: ${message.message}'});
-        if (!userClosed) scheduleReconnect();
-        return;
-      case '_closed':
-        dropConnection(Std.string(message.message), true);
-        return;
-      case 'welcome':
-        id = Std.int(message.id);
-        name = message.name;
-        motd = message.motd ?? '';
-        serverName = message.server ?? '';
-        maxPlayersLimit = message.maxPlayersLimit ?? 8;
-        sessionToken = message.token ?? '';
-        store('token', sessionToken);
-        cancelReconnect();
-        if (message.resumed != true)
-        {
-          room = null;
-          clearChat();
-        }
-        DeviceSupport.toast(message.resumed == true ? 'Reconnected to $serverName' : 'Connected to $serverName');
       case 'rooms':
-        rooms = cast(message.rooms ?? []);
-        playersOnline = message.online ?? playersOnline;
-      case 'room':
+        final list:Array<Dynamic> = message.rooms ?? [];
+        rooms = [for (entry in list) summarize(entry)];
+        dispatch({type: 'rooms', rooms: rooms});
+      case 'ms_room':
         final next:Null<OnlineRoom> = message.room;
-        if (room != null && (next == null || room.code != next.code)) clearChat();
+        if (room != null && next != null && room.code != next.code) clearChat();
         room = next;
+        dispatch({type: 'room', room: room});
+      case 'joined' | 'matched':
+        clearChat();
+        final history:Array<Dynamic> = message.room.history ?? [];
+        for (entry in history)
+          pushChat(entry.system == true ? '* ${entry.text}' : '${entry.name}: ${entry.text}');
+        dispatch({type: 'joined', code: message.room.id, resumed: message.resumed == true});
       case 'left':
         room = null;
         clearChat();
+        dispatch({type: 'left', reason: 'left'});
+        listRooms();
       case 'kicked':
+        room = null;
+        clearChat();
         DeviceSupport.toast('You were removed from the room');
+        dispatch({type: 'kicked', room: message.room});
+        dispatch({type: 'left', reason: 'kicked'});
+        listRooms();
       case 'chat':
-        pushChat(message.system == true ? '* ${message.text}' : '${message.from}: ${message.text}');
-      case 'score':
+        final system:Bool = message.system == true;
+        pushChat(system ? '* ${message.text}' : '${message.name}: ${message.text}');
+        dispatch({type: 'chat', from: message.name, id: message.from, text: message.text, system: system, time: message.time});
+      case 'pings':
+        updatePings(message.pings);
+        dispatch({type: 'pings'});
+      case 'peer_away' | 'peer_back':
+        final player:Null<OnlinePlayer> = findPlayer(Std.int(message.id));
+        if (player != null) player.connected = type == 'peer_back';
+        dispatch({type: type, id: message.id});
+      case 'ms_start':
+        dispatch({
+          type: 'start',
+          matchId: message.matchId,
+          song: message.song,
+          title: message.title,
+          difficulty: message.difficulty,
+          variation: message.variation
+        });
+      case 'ms_go':
+        final at:Null<Float> = message.at;
+        final delay:Float = at != null ? Math.max(0, at - network.serverTime()) : (message.delay ?? 0);
+        dispatch({type: 'go', matchId: message.matchId, delay: delay});
+      case 'ms_score':
         final player:Null<OnlinePlayer> = findPlayer(Std.int(message.id));
         if (player != null)
         {
@@ -737,27 +725,25 @@ class OnlineClient
           player.misses = message.misses;
           player.finished = message.finished;
         }
-      case 'results':
+        dispatch({
+          type: 'score',
+          id: message.id,
+          score: message.score,
+          accuracy: message.accuracy,
+          misses: message.misses,
+          combo: message.combo,
+          finished: message.finished
+        });
+      case 'ms_results':
         lastResults = cast(message.ranking ?? []);
         pushChat('* Results:');
         for (entry in lastResults)
         {
           pushChat('*  ${entry.place}. ${entry.name}  ${Std.int(entry.score)}  ${entry.accuracy}%  ${entry.misses} misses');
         }
-      case 'error':
-        if (message.code == 'protocol')
-        {
-          userClosed = true;
-          cancelReconnect();
-        }
-      case 'ping':
-        send({type: 'pong', t: message.t});
-      case 'pong':
-        latency = Std.int(haxe.Timer.stamp() * 1000 - message.t);
+        dispatch({type: 'results', matchId: message.matchId, song: message.song, ranking: lastResults});
       default:
     }
-    OnlineMatch.handle(type, message);
-    onMessage.dispatch(message);
   }
 }
 #end

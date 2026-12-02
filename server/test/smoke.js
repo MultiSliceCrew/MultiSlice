@@ -1,138 +1,130 @@
 'use strict';
 
-const net = require('net');
 const assert = require('assert');
-const { OnlineServer } = require('../src/server');
+const { createOnlineServer } = require('../src/server');
 const baseConfig = require('../src/config');
 
 function connect(port) {
-  const socket = net.connect(port, '127.0.0.1');
-  socket.setEncoding('utf8');
-  const queue = [];
-  const waiters = [];
-  let buffer = '';
-  socket.on('data', (chunk) => {
-    buffer += chunk;
-    let index;
-    while ((index = buffer.indexOf('\n')) >= 0) {
-      const message = JSON.parse(buffer.slice(0, index));
-      buffer = buffer.slice(index + 1);
-      const waiter = waiters.findIndex((w) => w.type === message.type);
-      if (waiter >= 0) waiters.splice(waiter, 1)[0].resolve(message);
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/`);
+    const queue = [];
+    const waiters = [];
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data);
+      const index = waiters.findIndex((waiter) => waiter.type === message.t && waiter.test(message));
+      if (index >= 0) waiters.splice(index, 1)[0].resolve(message);
       else queue.push(message);
-    }
+    });
+    socket.addEventListener('error', reject);
+    socket.addEventListener('open', () => resolve({
+      socket,
+      send: (message) => socket.send(JSON.stringify(message)),
+      expect: (type, test = () => true) => new Promise((done, fail) => {
+        const found = queue.findIndex((message) => message.t === type && test(message));
+        if (found >= 0) return done(queue.splice(found, 1)[0]);
+        const timer = setTimeout(() => fail(new Error(`Timed out waiting for ${type}`)), 3000);
+        waiters.push({ type, test, resolve: (message) => { clearTimeout(timer); done(message); } });
+      }),
+      drain: (type) => { for (let i = queue.length - 1; i >= 0; i--) if (queue[i].t === type) queue.splice(i, 1); },
+      close: () => socket.close()
+    }));
   });
-  return {
-    send: (message) => socket.write(JSON.stringify(message) + '\n'),
-    expect: (type) => new Promise((resolve, reject) => {
-      const found = queue.findIndex((m) => m.type === type);
-      if (found >= 0) return resolve(queue.splice(found, 1)[0]);
-      const timer = setTimeout(() => reject(new Error(`Timed out waiting for ${type}`)), 2000);
-      waiters.push({ type, resolve: (m) => { clearTimeout(timer); resolve(m); } });
-    }),
-    drain: (type) => { for (let i = queue.length - 1; i >= 0; i--) if (queue[i].type === type) queue.splice(i, 1); },
-    close: () => socket.destroy()
-  };
+}
+
+async function hello(port, name, extra = {}) {
+  const client = await connect(port);
+  client.send({ t: 'hello', name, game: 'multislice', protocol: baseConfig.protocolVersion, ...extra });
+  client.welcome = await client.expect('welcome');
+  return client;
 }
 
 async function main() {
-  const server = new OnlineServer({ ...baseConfig, port: 0, host: '127.0.0.1', discoveryPort: 0, graceMs: 400, heartbeatMs: 100, loadTimeoutMs: 500, goDelayMs: 10 }, () => {});
-  const address = await server.listen();
-  const port = address.port;
-  let a = connect(port);
-  const b = connect(port);
-  const c = connect(port);
+  const server = createOnlineServer({ ...baseConfig, port: 0, host: '127.0.0.1', discoveryPort: 0, graceMs: 400, loadTimeoutMs: 600, goDelayMs: 10 }, () => {});
+  const { port } = await server.listen(0, '127.0.0.1');
 
-  a.send({ type: 'hello', name: 'Breno', protocol: 2 });
-  b.send({ type: 'hello', name: 'Breno', protocol: 2 });
-  c.send({ type: 'hello', name: 'Guest', protocol: 2 });
-  const welcomeA = await a.expect('welcome');
-  const welcomeB = await b.expect('welcome');
-  const welcomeC = await c.expect('welcome');
-  assert.strictEqual(welcomeA.name, 'Breno');
-  assert.strictEqual(welcomeB.name, 'Breno2');
-  assert.ok(welcomeA.token.length > 10);
+  const old = await connect(port);
+  old.send({ t: 'hello', name: 'Old', protocol: 2 });
+  assert.strictEqual((await old.expect('error')).code, 'protocol');
 
-  const old = connect(port);
-  old.send({ type: 'hello', name: 'Old', protocol: 1 });
-  const mismatch = await old.expect('error');
-  assert.strictEqual(mismatch.code, 'protocol');
+  let a = await hello(port, 'Breno');
+  const b = await hello(port, 'Breno');
+  const c = await hello(port, 'Guest');
+  assert.strictEqual(a.welcome.name, 'Breno');
+  assert.strictEqual(b.welcome.name, 'Breno2');
+  assert.ok(a.welcome.session.length > 10);
 
-  a.send({ type: 'create_room', name: 'Test', password: 'pw', maxPlayers: 3 });
-  const created = await a.expect('room');
-  const code = created.room.code;
-  assert.strictEqual(created.room.locked, true);
-  assert.strictEqual(created.room.maxPlayers, 3);
+  a.send({ t: 'create', name: 'Versus', maxPlayers: 2, password: 'pw', autoStart: false });
+  const joined = await a.expect('joined');
+  const code = joined.room.id;
+  let state = await a.expect('ms_room');
+  assert.strictEqual(state.room.code, code);
+  assert.strictEqual(state.room.maxPlayers, 2);
+  assert.strictEqual(state.room.locked, true);
 
-  b.send({ type: 'join_room', code, password: 'nope' });
-  assert.strictEqual((await b.expect('error')).code, 'password');
-  b.send({ type: 'join_room', code: code.toLowerCase(), password: 'pw' });
-  assert.strictEqual((await b.expect('room')).room.players.length, 2);
+  b.send({ t: 'join', id: code, password: 'no' });
+  assert.strictEqual((await b.expect('error')).code, 'bad_password');
+  b.send({ t: 'join', id: code, password: 'pw' });
+  await b.expect('joined');
 
-  c.send({ type: 'join_room', code, password: 'pw' });
-  await c.expect('room');
-  a.drain('room');
-  a.send({ type: 'kick', id: welcomeC.id });
-  await c.expect('kicked');
-  c.send({ type: 'join_room', code, password: 'pw' });
-  assert.ok((await c.expect('error')).message.includes('removed'));
+  c.send({ t: 'list' });
+  const listed = (await c.expect('rooms')).rooms.find((room) => room.id === code);
+  assert.strictEqual(listed.players, 2);
+  assert.strictEqual(listed.meta.state, 'lobby');
+  assert.strictEqual(listed.host, 'Breno');
 
-  a.send({ type: 'select_song', song: 'bopeebo', title: 'Bopeebo', difficulty: 'hard' });
-  b.send({ type: 'song_status', song: 'bopeebo', has: false });
-  await new Promise((r) => setTimeout(r, 50));
-  a.drain('error');
-  a.send({ type: 'start' });
-  assert.ok((await a.expect('error')).message.includes('does not have'));
-  b.send({ type: 'song_status', song: 'bopeebo', has: true });
-  b.send({ type: 'ready', ready: true });
-  await new Promise((r) => setTimeout(r, 50));
-  a.send({ type: 'start' });
-  const start = await a.expect('start');
-  await b.expect('start');
-  a.send({ type: 'loaded', matchId: start.matchId });
-  b.send({ type: 'loaded', matchId: start.matchId });
-  const go = await a.expect('go');
+  c.send({ t: 'join', id: code, password: 'pw', spectate: true });
+  await c.expect('joined');
+  state = await c.expect('ms_room');
+  assert.strictEqual(state.room.spectators.length, 1);
+
+  a.send({ t: 'chat', text: '/who' });
+  assert.ok((await a.expect('chat', (m) => m.system && m.text.includes('(host)'))).text.includes('Guest (watching)'));
+
+  b.send({ t: 'ms_select_song', song: 'bopeebo' });
+  assert.strictEqual((await b.expect('error')).code, 'not_host');
+  a.send({ t: 'ms_select_song', song: 'bopeebo', title: 'Bopeebo', difficulty: 'hard', variation: 'default' });
+  await a.expect('ms_room', (m) => m.room.song && m.room.song.song === 'bopeebo');
+
+  a.send({ t: 'ms_start' });
+  assert.strictEqual((await a.expect('error')).code, 'not_ready');
+  b.send({ t: 'ms_ready', ready: true });
+  await a.expect('ms_room', (m) => m.room.players.find((p) => p.id === b.welcome.id).ready);
+  a.send({ t: 'ms_start' });
+  const start = await b.expect('ms_start');
+  assert.strictEqual(start.song, 'bopeebo');
+
+  c.drain('ms_room');
+  a.send({ t: 'ms_loaded', matchId: start.matchId });
+  b.send({ t: 'ms_loaded', matchId: start.matchId });
+  const go = await b.expect('ms_go');
   assert.strictEqual(go.matchId, start.matchId);
-  await b.expect('go');
 
-  a.send({ type: 'score', score: 1000, accuracy: 95.5, misses: 1 });
-  assert.strictEqual((await b.expect('score')).score, 1000);
-
-  a.close();
-  await new Promise((r) => setTimeout(r, 100));
-  a = connect(port);
-  a.send({ type: 'hello', name: 'whatever', protocol: 2, token: welcomeA.token });
-  const resumed = await a.expect('welcome');
-  assert.strictEqual(resumed.resumed, true);
-  assert.strictEqual(resumed.id, welcomeA.id);
-  const back = await a.expect('room');
-  assert.strictEqual(back.room.code, code);
-
-  a.send({ type: 'finish', score: 5000, accuracy: 97, misses: 2 });
-  b.send({ type: 'finish', score: 7000, accuracy: 99, misses: 0 });
-  const results = await a.expect('results');
-  assert.strictEqual(results.ranking[0].name, 'Breno2');
-
-  a.send({ type: 'chat', text: '/host Breno2' });
-  await new Promise((r) => setTimeout(r, 50));
-  assert.strictEqual(server.rooms.get(code).hostId, welcomeB.id);
-
-  c.send({ type: 'quick_join' });
-  const quick = await c.expect('room');
-  assert.notStrictEqual(quick.room.code, code);
+  b.send({ t: 'ms_score', score: 500, accuracy: 90, misses: 2, combo: 10 });
+  assert.strictEqual((await c.expect('ms_score')).score, 500);
 
   b.close();
-  await new Promise((r) => setTimeout(r, 700));
-  assert.strictEqual(server.rooms.get(code).players.size, 1);
-  assert.strictEqual(server.rooms.get(code).hostId, welcomeA.id);
+  await a.expect('peer_away');
+  const back = await hello(port, 'x', { session: b.welcome.session });
+  assert.strictEqual(back.welcome.resumed, true);
+  await back.expect('joined', (m) => m.resumed);
 
-  a.close();
-  c.close();
-  old.close();
-  await new Promise((r) => setTimeout(r, 700));
-  assert.strictEqual(server.rooms.size, 0);
+  a.send({ t: 'ms_finish', score: 1000, accuracy: 95.5, misses: 1, combo: 50 });
+  back.send({ t: 'ms_finish', score: 700, accuracy: 80, misses: 5, combo: 20 });
+  const results = await c.expect('ms_results');
+  assert.strictEqual(results.ranking[0].name, 'Breno');
+  assert.strictEqual(results.ranking.length, 2);
+
+  a.send({ t: 'kick', id: back.welcome.id });
+  await back.expect('kicked');
+  back.send({ t: 'join', id: code, password: 'pw' });
+  assert.strictEqual((await back.expect('error')).code, 'refused');
+
+  a.send({ t: 'bye' });
+  await c.expect('ms_room', (m) => m.room.players.length === 0 && m.room.spectators.length === 1);
+
+  for (const client of [back, c]) client.close();
   await server.close();
-  console.log('All online server checks passed.');
+  console.log('Smoke test passed');
 }
 
 main().catch((error) => {
