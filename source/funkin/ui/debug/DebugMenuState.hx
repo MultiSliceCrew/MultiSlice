@@ -61,6 +61,9 @@ class DebugMenuState extends MusicBeatState
     createItem('PLAYER EDITOR', () -> openEditor(() -> new funkin.ui.debug.player.PlayerEditorState(), funkin.ui.PixelatedIcon.queryAssets));
     createItem('MENU EDITOR', () -> openEditor(() -> new funkin.ui.debug.menu.MenuEditorState(), Transition.NO_ASSETS));
     #end
+    #if (FEATURE_HAXEUI && FEATURE_FOXLITE)
+    createItem('3D EDITOR', () -> openEditor(() -> new funkin.ui.debug.scene3d.Scene3DEditorState(), Transition.NO_ASSETS));
+    #end
     #if FEATURE_CAMERA_EDITOR
     createItem('CAMERA EDITOR', () -> openEditor(() -> new funkin.ui.debug.cameraeditor.CameraEditorState(), Transition.NO_ASSETS));
     #end
