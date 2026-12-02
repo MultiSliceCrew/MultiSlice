@@ -120,10 +120,10 @@ class MenuTypedList<T:MenuListItem> extends FlxTypedGroup<T>
     var newIndex = 0;
 
     // Define unified input handlers
-    final inputUp:Bool = controls.UI_UP_P || (!_isMainMenuState && !TouchUtil.isHorizontalGesture() && SwipeUtil.swipeUp);
-    final inputDown:Bool = controls.UI_DOWN_P || (!_isMainMenuState && !TouchUtil.isHorizontalGesture() && SwipeUtil.swipeDown);
-    final inputLeft:Bool = controls.UI_LEFT_P || (!_isMainMenuState && !TouchUtil.isVerticalGesture() && SwipeUtil.swipeLeft);
-    final inputRight:Bool = controls.UI_RIGHT_P || (!_isMainMenuState && !TouchUtil.isVerticalGesture() && SwipeUtil.swipeRight);
+    final inputUp:Bool = controls.UI_UP_REPEAT || (!_isMainMenuState && !TouchUtil.isHorizontalGesture() && SwipeUtil.swipeUp);
+    final inputDown:Bool = controls.UI_DOWN_REPEAT || (!_isMainMenuState && !TouchUtil.isHorizontalGesture() && SwipeUtil.swipeDown);
+    final inputLeft:Bool = controls.UI_LEFT_REPEAT || (!_isMainMenuState && !TouchUtil.isVerticalGesture() && SwipeUtil.swipeLeft);
+    final inputRight:Bool = controls.UI_RIGHT_REPEAT || (!_isMainMenuState && !TouchUtil.isVerticalGesture() && SwipeUtil.swipeRight);
 
     // Keepin' these for keyboard/controller support on mobile platforms
     newIndex = switch (navControls)

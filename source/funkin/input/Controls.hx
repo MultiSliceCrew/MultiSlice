@@ -492,9 +492,140 @@ class Controls extends FlxActionSet
     setKeyboardScheme(scheme, false);
   }
 
+  public static var repeatDelay:Float = 0.4;
+
+  public static var repeatRate:Float = 0.075;
+
+  final pressStarts:Map<String, Float> = [];
+
+  final repeatNext:Map<String, Float> = [];
+
+  final repeatFired:Map<String, Bool> = [];
+
+  public var UI_UP_REPEAT(get, never):Bool;
+
+  inline function get_UI_UP_REPEAT():Bool
+    return repeated(Action.UI_UP);
+
+  public var UI_DOWN_REPEAT(get, never):Bool;
+
+  inline function get_UI_DOWN_REPEAT():Bool
+    return repeated(Action.UI_DOWN);
+
+  public var UI_LEFT_REPEAT(get, never):Bool;
+
+  inline function get_UI_LEFT_REPEAT():Bool
+    return repeated(Action.UI_LEFT);
+
+  public var UI_RIGHT_REPEAT(get, never):Bool;
+
+  inline function get_UI_RIGHT_REPEAT():Bool
+    return repeated(Action.UI_RIGHT);
+
   override function update():Void
   {
     super.update();
+    updateHoldState();
+  }
+
+  var lastHoldUpdate:Int = -1;
+
+  function updateHoldState():Void
+  {
+    final frame:Int = FlxG.game != null ? Std.int(FlxG.game.ticks) : 0;
+    if (frame == lastHoldUpdate) return;
+    lastHoldUpdate = frame;
+    final now:Float = haxe.Timer.stamp();
+    for (action in digitalActions)
+    {
+      if (!Std.isOfType(action, FunkinAction)) continue;
+      final funkinAction:FunkinAction = cast action;
+      final name:String = funkinAction.name;
+      if (funkinAction.checkJustPressed())
+      {
+        pressStarts.set(name, now);
+        repeatNext.set(name, now + repeatDelay);
+        repeatFired.set(name, true);
+      }
+      else if (funkinAction.checkPressed())
+      {
+        if (!pressStarts.exists(name))
+        {
+          pressStarts.set(name, now);
+          repeatNext.set(name, now + repeatDelay);
+        }
+        final next:Float = repeatNext.get(name) ?? now + repeatDelay;
+        if (now >= next)
+        {
+          repeatNext.set(name, Math.max(next + repeatRate, now));
+          repeatFired.set(name, true);
+        }
+        else
+          repeatFired.set(name, false);
+      }
+      else
+      {
+        pressStarts.remove(name);
+        repeatNext.remove(name);
+        repeatFired.set(name, false);
+      }
+    }
+  }
+
+  public function repeated(name:Action):Bool
+  {
+    updateHoldState();
+    final action:Null<FunkinAction> = byName[name];
+    if (action == null) return false;
+    return repeatFired.get(action.name) == true;
+  }
+
+  public function holdTime(name:Action):Float
+  {
+    updateHoldState();
+    final action:Null<FunkinAction> = byName[name];
+    if (action == null) return 0;
+    final start:Null<Float> = pressStarts.get(action.name);
+    return start == null ? 0 : haxe.Timer.stamp() - start;
+  }
+
+  public function anyJustPressed(names:Array<Action>):Bool
+  {
+    for (name in names)
+    {
+      if (check(name, JUST_PRESSED)) return true;
+    }
+    return false;
+  }
+
+  public function anyPressed(names:Array<Action>):Bool
+  {
+    for (name in names)
+    {
+      if (check(name, PRESSED)) return true;
+    }
+    return false;
+  }
+
+  public function anyJustReleased(names:Array<Action>):Bool
+  {
+    for (name in names)
+    {
+      if (check(name, JUST_RELEASED)) return true;
+    }
+    return false;
+  }
+
+  public function noteDirectionsPressed():Array<Bool>
+  {
+    return [NOTE_LEFT, NOTE_DOWN, NOTE_UP, NOTE_RIGHT];
+  }
+
+  public function resetHoldState():Void
+  {
+    pressStarts.clear();
+    repeatNext.clear();
+    repeatFired.clear();
   }
 
   public function check(name:Action, trigger:FlxInputState = JUST_PRESSED, gamepadOnly:Bool = false):Bool
