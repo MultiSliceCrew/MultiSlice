@@ -11,5 +11,6 @@ class GraphicsMenu extends PreferencesMenu
         Preferences.fpsBoost = value;
       }, Preferences.fpsBoost);
     createFramerateItems();
+    createGraphicsItems();
   }
 }

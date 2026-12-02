@@ -159,6 +159,37 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     #end
   }
 
+  function createGraphicsItems():Void
+  {
+    createPrefItemCheckbox('Low Quality', 'When enabled, stages and mods skip heavy decorations to run faster.', function(value:Bool):Void
+    {
+      Preferences.lowQuality = value;
+    }, Preferences.lowQuality);
+    createPrefItemCheckbox('Shaders', 'When disabled, mods cannot use shaders. Helps on weak devices.', function(value:Bool):Void
+    {
+      Preferences.shaders = value;
+    }, Preferences.shaders);
+    createPrefItemCheckbox('Antialiasing', 'When disabled, sprites made by mods are not smoothed, which is faster.', function(value:Bool):Void
+    {
+      Preferences.antialiasing = value;
+    }, Preferences.antialiasing);
+    #if FEATURE_DEBUG_DISPLAY
+    // note: technically we can do DebugDisplayMode.Advanced => DebugDisplayMode.Advanced, etc. here, but that's a bit headache inducing.
+    createPrefItemEnum('Debug Display', 'When enabled, FPS and other debug stats are displayed.', [
+      "Advanced" => DebugDisplayMode.Advanced,
+      "Simple" => DebugDisplayMode.Simple,
+      "Off" => DebugDisplayMode.Off
+    ], (key:String, value:DebugDisplayMode) ->
+      {
+        Preferences.debugDisplay = value;
+      }, Preferences.debugDisplay);
+    createPrefItemPercentage('Debug Display BG', "Adjust the debug display's background opacity.", function(value:Int):Void
+    {
+      Preferences.debugDisplayBGOpacity = value;
+    }, Preferences.debugDisplayBGOpacity);
+    #end
+  }
+
   function createPrefItems():Void
   {
     var languageValues:Map<String, String> = [for (option in Translations.LANGUAGES) option.label => option.code];
@@ -273,18 +304,6 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       },
       Preferences.flashingLights
     );
-    createPrefItemCheckbox('Low Quality', 'When enabled, stages and mods skip heavy decorations to run faster.', function(value:Bool):Void
-    {
-      Preferences.lowQuality = value;
-    }, Preferences.lowQuality);
-    createPrefItemCheckbox('Shaders', 'When disabled, mods cannot use shaders. Helps on weak devices.', function(value:Bool):Void
-    {
-      Preferences.shaders = value;
-    }, Preferences.shaders);
-    createPrefItemCheckbox('Antialiasing', 'When disabled, sprites made by mods are not smoothed, which is faster.', function(value:Bool):Void
-    {
-      Preferences.antialiasing = value;
-    }, Preferences.antialiasing);
     createPrefItemCheckbox('Anti-Crash', 'When enabled, most errors are caught and the game returns to the menu instead of closing.', function(value:Bool):Void
     {
       Preferences.antiCrash = value;
@@ -297,21 +316,6 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.subtitles = value;
     }, Preferences.subtitles);
-    #if FEATURE_DEBUG_DISPLAY
-    // note: technically we can do DebugDisplayMode.Advanced => DebugDisplayMode.Advanced, etc. here, but that's a bit headache inducing.
-    createPrefItemEnum('Debug Display', 'When enabled, FPS and other debug stats are displayed.', [
-      "Advanced" => DebugDisplayMode.Advanced,
-      "Simple" => DebugDisplayMode.Simple,
-      "Off" => DebugDisplayMode.Off
-    ], (key:String, value:DebugDisplayMode) ->
-      {
-        Preferences.debugDisplay = value;
-      }, Preferences.debugDisplay);
-    createPrefItemPercentage('Debug Display BG', "Adjust the debug display's background opacity.", function(value:Int):Void
-    {
-      Preferences.debugDisplayBGOpacity = value;
-    }, Preferences.debugDisplayBGOpacity);
-    #end
     #if !mobile
     createPrefItemCheckbox('Pause on Unfocus', 'When enabled, the game automatically pauses when losing focus.', function(value:Bool):Void
     {
