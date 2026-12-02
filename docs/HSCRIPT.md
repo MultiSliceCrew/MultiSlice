@@ -29,6 +29,15 @@ class MyStage extends Module
 | Values | `color('#FF0000')`, `rgb(r, g, b, a)`, `random(min, max)`, `randomInt(min, max)`, `chance(percent)`, `pick(array)`, `lerp(a, b, ratio)`, `clamp(value, min, max)` |
 | Input | `keyPressed('SPACE')`, `keyJustPressed('E')`, `keyJustReleased('E')` |
 | Files | `readText(path)`, `readJson(path)`, `exists(path)` |
+| Gameplay | `health()`, `setHealth(value)`, `addHealth(value)`, `score()`, `addScore(value)`, `misses()`, `combo()`, `accuracy()`, `botplay()` |
+| Notes | `strumline(player)`, `strum(index, player)`, `notesOnScreen(player)`, `scrollSpeed(player)`, `setScrollSpeed(value, duration, ease, 'both' / 'player' / 'opponent')` |
+| Characters | `character('bf' / 'dad' / 'gf' / id)`, `playAnim(character, animation, force)` |
+| Camera control | `focusOn(x, y, duration, ease)`, `focusCharacter(character, duration, ease)`, `resetCamera()`, `setBop(intensity, beatsPerBop)` |
+| Shaders | `shader(name)` loads `shaders/name.frag` and `.vert`, `applyShader(spriteOrCamera, shader)`, `clearShaders(target)`, `setShaderValue(shader, uniform, value)` |
+| Events | `on(event, callback, priority)`, `emit(event, args)` (same bus as `ScriptEvents`) |
+| Save | `save(key, value)` and `load(key, fallback)` keep values between sessions |
+| Utility | `formatTime(seconds)`, `remap(value, fromMin, fromMax, toMin, toMax)`, `wave(speed, amplitude, offset)` follows the song position |
+| Debugging | `profile(true)` starts the script profiler, `profileReport()` lists the slowest script functions |
 | Shared data | `setVar(name, value)`, `getVar(name, fallback)`, `print(value)` |
 
 `sprite()` and `animated()` load any atlas format: Sparrow, Starling, TexturePacker XML or JSON, Aseprite, Sprite Sheet Packer, libGDX, Adobe Animate and plain images. Ease names are the `FlxEase` names, like `quadOut` or `elasticInOut`.
@@ -123,3 +132,4 @@ var allowed = ScriptEvents.emit('bossPhase', [2]);
 - Errors show the scripted call stack, for example `at MyStage.onBeatHit`.
 - Loops that run for more than 5 seconds and recursion deeper than 2000 calls are stopped with an error instead of freezing the game.
 - `?.` skips the whole chain: `game?.camHUD.zoom` is `null` when `game` is `null`.
+- `throw` keeps the thrown value, and `catch (e:Type)` only catches values of that type, trying each catch in order. `catch (e)` catches anything.

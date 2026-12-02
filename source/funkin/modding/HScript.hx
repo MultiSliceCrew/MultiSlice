@@ -13,9 +13,17 @@ import flixel.util.FlxTimer;
 import funkin.audio.AudioEngine;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinSprite;
+import funkin.Highscore;
 import funkin.play.PlayState;
+import funkin.util.Constants;
 import funkin.play.character.BaseCharacter;
 import funkin.play.stage.Stage;
+import funkin.play.notes.NoteSprite;
+import funkin.play.notes.Strumline;
+import funkin.play.notes.StrumlineNote;
+import flixel.addons.display.FlxRuntimeShader;
+import openfl.filters.BitmapFilter;
+import openfl.filters.ShaderFilter;
 
 using StringTools;
 
@@ -352,6 +360,252 @@ class HScript
   public static function exists(key:String):Bool
   {
     return funkin.Paths.exists(key);
+  }
+
+  public static function health():Float
+  {
+    return PlayState.instance?.health ?? 0;
+  }
+
+  public static function setHealth(value:Float):Void
+  {
+    final play:Null<PlayState> = PlayState.instance;
+    if (play != null) play.health = clamp(value, 0, Constants.HEALTH_MAX);
+  }
+
+  public static function addHealth(value:Float):Void
+  {
+    setHealth(health() + value);
+  }
+
+  public static function score():Int
+  {
+    return Std.int(PlayState.instance?.songScore ?? 0);
+  }
+
+  public static function addScore(value:Int):Void
+  {
+    final play:Null<PlayState> = PlayState.instance;
+    if (play != null) play.songScore += value;
+  }
+
+  public static function misses():Int
+  {
+    return Highscore.tallies.missed;
+  }
+
+  public static function combo():Int
+  {
+    return Highscore.tallies.combo;
+  }
+
+  public static function accuracy():Float
+  {
+    final tallies = Highscore.tallies;
+    if (tallies.totalNotes <= 0) return 1;
+    return tallies.totalNotesHit / tallies.totalNotes;
+  }
+
+  public static function botplay():Bool
+  {
+    return PlayState.instance?.isBotPlayMode ?? false;
+  }
+
+  public static function strumline(player:Bool = true):Null<Strumline>
+  {
+    final play:Null<PlayState> = PlayState.instance;
+    if (play == null) return null;
+    return player ? play.playerStrumline : play.opponentStrumline;
+  }
+
+  public static function strum(index:Int, player:Bool = true):Null<StrumlineNote>
+  {
+    return strumline(player)?.getByIndex(index);
+  }
+
+  public static function notesOnScreen(player:Bool = true):Array<NoteSprite>
+  {
+    final line:Null<Strumline> = strumline(player);
+    if (line == null) return [];
+    return [for (note in line.notes.members) if (note != null && note.alive) note];
+  }
+
+  public static function scrollSpeed(player:Bool = true):Float
+  {
+    return strumline(player)?.scrollSpeed ?? 1;
+  }
+
+  public static function setScrollSpeed(value:Float, duration:Float = 0, ?easeName:String, target:String = 'both'):Void
+  {
+    final lines:Array<Strumline> = [];
+    if (target != 'opponent' && strumline(true) != null) lines.push(strumline(true));
+    if (target != 'player' && strumline(false) != null) lines.push(strumline(false));
+    for (line in lines)
+    {
+      if (duration <= 0) line.scrollSpeed = value;
+      else
+        tween(line, {scrollSpeed: value}, duration, easeName);
+    }
+  }
+
+  public static function character(name:Dynamic):Null<BaseCharacter>
+  {
+    if (Std.isOfType(name, BaseCharacter)) return name;
+    return switch (Std.string(name).toLowerCase())
+    {
+      case 'bf', 'boyfriend', 'player', 'player1': bf();
+      case 'dad', 'opponent', 'player2': dad();
+      case 'gf', 'girlfriend', 'player3': gf();
+      default: stage()?.getCharacter(Std.string(name));
+    }
+  }
+
+  public static function playAnim(target:Dynamic, animation:String, force:Bool = true):Bool
+  {
+    final char:Null<BaseCharacter> = character(target);
+    if (char == null) return false;
+    char.playAnimation(animation, force, force);
+    return true;
+  }
+
+  public static function focusOn(x:Float, y:Float, duration:Float = 0, ?easeName:String):Void
+  {
+    PlayState.instance?.tweenCameraToPosition(x, y, duration, easeName == null ? null : ease(easeName));
+  }
+
+  public static function focusCharacter(target:Dynamic, duration:Float = 0, ?easeName:String):Void
+  {
+    final char:Null<BaseCharacter> = character(target);
+    if (char == null) return;
+    focusOn(char.cameraFocusPoint.x, char.cameraFocusPoint.y, duration, easeName);
+  }
+
+  public static function resetCamera():Void
+  {
+    PlayState.instance?.resetCamera();
+  }
+
+  public static function setBop(intensity:Float = 1.015, rate:Int = 4):Void
+  {
+    final play:Null<PlayState> = PlayState.instance;
+    if (play == null) return;
+    play.cameraBopIntensity = intensity;
+    play.cameraZoomRate = rate;
+  }
+
+  public static function shader(name:String):Null<FlxRuntimeShader>
+  {
+    final fragment:Null<String> = readText('shaders/$name.frag');
+    final vertex:Null<String> = readText('shaders/$name.vert');
+    if (fragment == null && vertex == null) return null;
+    try
+    {
+      return new FlxRuntimeShader(fragment, vertex);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  public static function applyShader(target:Dynamic, shader:Null<FlxRuntimeShader>):Void
+  {
+    if (target == null) return;
+    if (Std.isOfType(target, FlxCamera))
+    {
+      final camera:FlxCamera = target;
+      final filters:Array<BitmapFilter> = camera.filters != null ? camera.filters.copy() : [];
+      if (shader != null) filters.push(new ShaderFilter(shader));
+      camera.filters = filters;
+      return;
+    }
+    Reflect.setProperty(target, 'shader', shader);
+  }
+
+  public static function clearShaders(target:Dynamic):Void
+  {
+    if (Std.isOfType(target, FlxCamera)) (cast target : FlxCamera).filters = [];
+    else if (target != null) Reflect.setProperty(target, 'shader', null);
+  }
+
+  public static function setShaderValue(shader:Null<FlxRuntimeShader>, name:String, value:Dynamic):Void
+  {
+    if (shader == null) return;
+    if (Std.isOfType(value, Bool)) shader.setBool(name, value);
+    else if (Std.isOfType(value, Int)) shader.setInt(name, value);
+    else if (Std.isOfType(value, Float)) shader.setFloat(name, value);
+    else if (Std.isOfType(value, Array))
+    {
+      final values:Array<Dynamic> = value;
+      if (values.length > 0 && Std.isOfType(values[0], Bool)) shader.setBoolArray(name, cast values);
+      else
+        shader.setFloatArray(name, [for (item in values) (item : Float)]);
+    }
+  }
+
+  public static function on(event:String, callback:Dynamic, priority:Int = 0):Void
+  {
+    polymod.hscript.ScriptEvents.on(event, callback, priority);
+  }
+
+  public static function emit(event:String, ?args:Array<Dynamic>):Bool
+  {
+    return polymod.hscript.ScriptEvents.emit(event, args);
+  }
+
+  public static function save(key:String, value:Dynamic):Void
+  {
+    final store:Dynamic = saveStore();
+    Reflect.setField(store, key, value);
+    funkin.save.Save.instance.flush();
+  }
+
+  public static function load(key:String, ?fallback:Dynamic):Dynamic
+  {
+    final store:Dynamic = saveStore();
+    return Reflect.hasField(store, key) ? Reflect.field(store, key) : fallback;
+  }
+
+  static function saveStore():Dynamic
+  {
+    final options:Map<String, Dynamic> = funkin.save.Save.instance.modOptions;
+    var store:Dynamic = options.get('hscript');
+    if (store == null)
+    {
+      store = {};
+      options.set('hscript', store);
+    }
+    return store;
+  }
+
+  public static function formatTime(seconds:Float):String
+  {
+    final total:Int = Std.int(Math.max(0, seconds));
+    final minutes:Int = Std.int(total / 60);
+    final rest:Int = total % 60;
+    return minutes + ':' + (rest < 10 ? '0' : '') + rest;
+  }
+
+  public static function remap(value:Float, fromMin:Float, fromMax:Float, toMin:Float, toMax:Float):Float
+  {
+    if (fromMax == fromMin) return toMin;
+    return toMin + (value - fromMin) * (toMax - toMin) / (fromMax - fromMin);
+  }
+
+  public static function wave(speed:Float = 1, amplitude:Float = 1, offset:Float = 0):Float
+  {
+    return Math.sin((songPosition() / 1000) * speed * Math.PI * 2 + offset) * amplitude;
+  }
+
+  public static function profile(enabled:Bool = true):Void
+  {
+    polymod.hscript._internal.Interp.profiling = enabled;
+    if (enabled) polymod.hscript._internal.Interp.resetProfile();
+  }
+
+  public static function profileReport(limit:Int = 20):String
+  {
+    return polymod.hscript._internal.Interp.formatProfile(limit);
   }
 
   public static function print(value:Dynamic):Void
