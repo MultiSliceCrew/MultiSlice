@@ -185,8 +185,10 @@
     },
     {
       "name": "hxdiscord_rpc",
-      "type": "haxelib",
-      "version": "1.3.0"
+      "type": "git",
+      "dir": null,
+      "ref": "ada31e1642dab066dcbbb8832327af2a06ce3aa5",
+      "url": "https://github.com/MultiSliceCrew/hxdiscord_rpc"
     },
     {
       "name": "hxjsonast",

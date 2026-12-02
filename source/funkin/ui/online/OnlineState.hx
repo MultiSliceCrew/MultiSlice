@@ -484,6 +484,32 @@ class OnlineState extends UIState
       default:
     }
     refreshAll();
+    updateDiscord();
+  }
+
+  function updateDiscord():Void
+  {
+    #if FEATURE_DISCORD_RPC
+    final room = client.room;
+    if (room == null)
+    {
+      funkin.api.discord.DiscordClient.instance.setPresence({
+        state: client.connected ? 'Browsing rooms' : 'Not connected',
+        details: 'Online',
+        showElapsed: true
+      });
+      return;
+    }
+    final song:String = room.song != null ? '${room.song.title} [${room.song.difficulty.toUpperCase()}]' : 'Choosing a song';
+    funkin.api.discord.DiscordClient.instance.setPresence({
+      state: song,
+      details: 'Online: ${room.name}',
+      showElapsed: true,
+      partyId: room.code,
+      partySize: room.players.length,
+      partyMax: room.maxPlayers
+    });
+    #end
   }
 
   function setStatus(text:String):Void

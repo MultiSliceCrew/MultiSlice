@@ -364,6 +364,12 @@ jobs:
             astc-v2-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-
             astc-v2-
 
+      - name: Setup Discord Social SDK
+        uses: ./.github/actions/discord-social-sdk
+        with:
+          platform: android
+          token: ${{ secrets.DISCORD_SDK_TOKEN }}
+
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
         with:
@@ -560,6 +566,12 @@ jobs:
           restore-keys: |
             astc-v3-ios-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-
             astc-v3-ios-
+
+      - name: Setup Discord Social SDK
+        uses: ./.github/actions/discord-social-sdk
+        with:
+          platform: ios
+          token: ${{ secrets.DISCORD_SDK_TOKEN }}
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets

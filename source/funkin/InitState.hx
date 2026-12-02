@@ -220,6 +220,10 @@ class InitState extends FlxState
       // DISCORD API SETUP
       //
       #if FEATURE_DISCORD_RPC
+      DiscordClient.instance.onStatus.add(function(status:String):Void
+      {
+        if (status == 'signIn') funkin.util.mobile.DeviceSupport.toast('Connect Discord in Options > Preferences to show what you play');
+      });
       if (Preferences.enabledDiscordRPC)
       {
         DiscordClient.instance.init();

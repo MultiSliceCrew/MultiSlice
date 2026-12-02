@@ -310,6 +310,15 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.enabledDiscordRPC = value;
     }, Preferences.enabledDiscordRPC);
+    if (funkin.api.discord.DiscordClient.instance.socialSdk)
+    {
+      createPrefItemCheckbox('Discord Account', 'Connect your Discord account so your friends see what you are playing.', function(value:Bool):Void
+      {
+        if (value) funkin.api.discord.DiscordClient.instance.signIn();
+        else
+          funkin.api.discord.DiscordClient.instance.signOut();
+      }, hxdiscord_rpc.DiscordEvents.authorized);
+    }
     #end
   }
 

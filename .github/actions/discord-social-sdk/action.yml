@@ -1,0 +1,67 @@
+name: Discord Social SDK
+description: Downloads the Discord Social SDK from the private MultiSlice-Discord release and prepares it for mobile builds. Does nothing without a token.
+
+inputs:
+  platform:
+    description: android or ios
+    required: true
+  token:
+    description: Token that can read MultiSliceCrew/MultiSlice-Discord
+    required: false
+    default: ''
+  app-id:
+    description: Discord application id
+    required: false
+    default: '1577022886256975993'
+  tag:
+    description: Release tag of MultiSlice-Discord with the SDK zip
+    required: false
+    default: v1.0.0
+
+runs:
+  using: composite
+  steps:
+    - name: Check token
+      id: check
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+      run: |
+        if [ -n "$TOKEN" ]; then
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::DISCORD_SDK_TOKEN is not set, building without Discord on ${{ inputs.platform }}"
+        fi
+        echo "script=$(haxelib libpath hxdiscord_rpc)tools/prepare_social_sdk.py" >> "$GITHUB_OUTPUT"
+
+    - name: Restore prepared SDK
+      if: steps.check.outputs.enabled == 'true'
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/discord-social-sdk
+        key: discord-social-sdk-${{ inputs.tag }}-${{ inputs.platform }}-${{ inputs.app-id }}-${{ hashFiles('.haxelib/hxdiscord_rpc/**/prepare_social_sdk.py') }}
+
+    - name: Download and prepare SDK
+      if: steps.check.outputs.enabled == 'true' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        SCRIPT: ${{ steps.check.outputs.script }}
+      run: |
+        set -e
+        download="$RUNNER_TEMP/discord-social-sdk-zip"
+        rm -rf "$download"
+        mkdir -p "$download"
+        gh release download "${{ inputs.tag }}" -R MultiSliceCrew/MultiSlice-Discord -p 'DiscordSocialSdk-*.zip' -D "$download"
+        python3 "$SCRIPT" "$download"/DiscordSocialSdk-*.zip "$RUNNER_TEMP/discord-social-sdk" --app-id "${{ inputs.app-id }}" --platforms "${{ inputs.platform }}"
+        rm -rf "$download"
+
+    - name: Use prepared SDK
+      if: steps.check.outputs.enabled == 'true'
+      shell: bash
+      run: |
+        if [ -f "$RUNNER_TEMP/discord-social-sdk/include/discordpp.h" ]; then
+          echo "DISCORD_SOCIAL_SDK=$RUNNER_TEMP/discord-social-sdk" >> "$GITHUB_ENV"
+        fi

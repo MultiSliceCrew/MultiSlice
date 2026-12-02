@@ -1,244 +1,196 @@
 package funkin.api.discord;
 
 #if FEATURE_DISCORD_RPC
-import hxdiscord_rpc.Discord;
-import hxdiscord_rpc.Types.DiscordButton;
-import hxdiscord_rpc.Types.DiscordEventHandlers;
-import hxdiscord_rpc.Types.DiscordRichPresence;
-import hxdiscord_rpc.Types.DiscordUser;
-import sys.thread.Thread;
+import hxdiscord_rpc.DiscordEvents;
 
-/**
- * Handles integration with the Discord Rich Presence API.
- */
 @:build(funkin.util.macro.EnvironmentMacro.build())
-@:nullSafety
 class DiscordClient
 {
+  public static final DEFAULT_CLIENT_ID:String = '1577022886256975993';
+
+  public static final ICON_URL:String = 'https://raw.githubusercontent.com/MultiSliceCrew/MultiSlice/dev/icons/desktop/icon256.png';
+
+  public static final PROJECT_URL:String = 'https://github.com/MultiSliceCrew/MultiSlice';
+
+  static final UPDATE_INTERVAL:Float = 0.5;
+
   @:envField
   static final DISCORD_CLIENT_ID:Null<String>;
 
-  /**
-   * The current instance of the singleton Discord client.
-   */
   public static var instance(get, never):DiscordClient;
 
   static var _instance:Null<DiscordClient> = null;
 
   static function get_instance():DiscordClient
   {
-    if (DiscordClient._instance == null) _instance = new DiscordClient();
-    if (DiscordClient._instance == null) throw "Could not initialize singleton DiscordClient!";
-    return DiscordClient._instance;
+    if (_instance == null) _instance = new DiscordClient();
+    return _instance;
   }
 
-  var handlers:DiscordEventHandlers;
-
-  /**
-   * Latest passed parameters for the presence.
-   */
   public static var presenceParamsCache:Null<DiscordClientPresenceParams>;
 
-  private function new()
+  public final onStatus:flixel.util.FlxSignal.FlxTypedSignal<String->Void> = new flixel.util.FlxSignal.FlxTypedSignal<String->Void>();
+
+  public var userName(default, null):Null<String> = null;
+
+  public var needsSignIn(default, null):Bool = false;
+
+  public var active(default, null):Bool = false;
+
+  public var socialSdk(get, never):Bool;
+
+  public var signedIn(get, never):Bool;
+
+  var timer:Float = 0;
+
+  function new() {}
+
+  static function clientId():String
   {
-    trace(' DISCORD '.bold().bg_blue() + ' Initializing event handlers...');
-
-    handlers = new DiscordEventHandlers();
-
-    handlers.ready = cpp.Function.fromStaticFunction(DiscordClientCallbacks.onReady);
-    handlers.disconnected = cpp.Function.fromStaticFunction(DiscordClientCallbacks.onDisconnected);
-    handlers.errored = cpp.Function.fromStaticFunction(DiscordClientCallbacks.onError);
+    final value:Null<String> = DISCORD_CLIENT_ID;
+    if (value == null || value.length == 0 || value.contains(' ')) return DEFAULT_CLIENT_ID;
+    return value;
   }
 
   public function init():Void
   {
-    trace(' DISCORD '.bold().bg_blue() + ' Initializing connection...');
-
-    if (!hasValidCredentials())
-    {
-      FlxG.log.warn("Tried to initialize Discord connection, but credentials are invalid!");
-      return;
-    }
-
-    @:nullSafety(Off)
-    {
-      Discord.Initialize(DISCORD_CLIENT_ID, cpp.RawPointer.addressOf(handlers), false, "");
-    }
-
-    createDaemon();
-  }
-
-  /**
-   * @returns `false` if the client ID is invalid.
-   */
-  static function hasValidCredentials():Bool
-  {
-    return !(DISCORD_CLIENT_ID == null || DISCORD_CLIENT_ID == "" || (DISCORD_CLIENT_ID != null && DISCORD_CLIENT_ID.contains(" ")));
-  }
-
-  var daemon:Null<Thread> = null;
-
-  function createDaemon():Void
-  {
-    daemon = Thread.create(doDaemonWork);
-  }
-
-  function doDaemonWork():Void
-  {
-    while (true)
-    {
-      #if DISCORD_DISABLE_IO_THREAD
-      Discord.updateConnection();
-      #end
-
-      Discord.RunCallbacks();
-      Sys.sleep(2);
-    }
+    if (active) return;
+    if (!DiscordEvents.init(clientId())) return;
+    active = true;
+    timer = 0;
+    if (!FlxG.signals.postUpdate.has(poll)) FlxG.signals.postUpdate.add(poll);
+    if (presenceParamsCache != null) setPresence(presenceParamsCache);
   }
 
   public function shutdown():Void
   {
-    trace(' DISCORD '.bold().bg_blue() + ' Shutting down...');
+    if (!active) return;
+    active = false;
+    userName = null;
+    FlxG.signals.postUpdate.remove(poll);
+    DiscordEvents.clearPresence();
+    DiscordEvents.shutdown();
+  }
 
-    Discord.Shutdown();
+  public function signIn():Void
+  {
+    if (!active) init();
+    needsSignIn = false;
+    DiscordEvents.authorize();
+  }
+
+  public function signOut():Void
+  {
+    DiscordEvents.signOut();
+    userName = null;
+    needsSignIn = socialSdk;
+    onStatus.dispatch('signedOut');
+  }
+
+  function get_socialSdk():Bool
+  {
+    return DiscordEvents.socialSdk;
+  }
+
+  function get_signedIn():Bool
+  {
+    return DiscordEvents.authorized && userName != null;
+  }
+
+  function poll():Void
+  {
+    timer -= FlxG.elapsed;
+    if (timer > 0) return;
+    timer = UPDATE_INTERVAL;
+    DiscordEvents.update();
+    DiscordEvents.pollAll(handleEvent);
+  }
+
+  function handleEvent(event:DiscordEvent):Void
+  {
+    switch (event)
+    {
+      case Ready(user):
+        userName = user.globalName != null && user.globalName.length > 0 ? user.globalName : user.username;
+        needsSignIn = false;
+        if (presenceParamsCache != null) setPresence(presenceParamsCache);
+        onStatus.dispatch('ready');
+      case Disconnected(_, _):
+        userName = null;
+        onStatus.dispatch('disconnected');
+      case Errored(_, message):
+        onStatus.dispatch('error:$message');
+      case AuthorizationRequired:
+        needsSignIn = true;
+        onStatus.dispatch('signIn');
+      default:
+    }
   }
 
   public function setPresence(params:DiscordClientPresenceParams):Void
   {
     presenceParamsCache = params;
+    if (!active) return;
 
-    var presence:DiscordRichPresence = new DiscordRichPresence();
-
-    // Presence should always be playing the game.
-    presence.type = DiscordActivityType_Playing;
-
-    // Text when hovering over the large image. We just leave this as the game name.
-    presence.largeImageText = "Friday Night Funkin'";
-
-    // State should be generally what the person is doing, like "In the Menus" or "Pico (Pico Mix) [Freeplay Hard]"
-    presence.state = cast(params.state, Null<String>) ?? "";
-    // Details should be what the person is specifically doing, including stuff like timestamps (maybe something like "03:24 elapsed").
-    presence.details = cast(params.details, Null<String>) ?? "";
-
-    // The large image displaying what the user is doing.
-    // This should probably be album art.
-    // IMPORTANT NOTE: This can be an asset key uploaded to Discord's developer panel OR any URL you like.
-    presence.largeImageKey = cast(params.largeImageKey, Null<String>) ?? "album-volume1";
-
-    // TODO: Make this use the song's album art.
-    // presence.largeImageKey = "icon";
-    // presence.largeImageKey = "https://f4.bcbits.com/img/a0746694746_16.jpg";
-
-    // The small inset image for what the user is doing.
-    // This can be the opponent's health icon?
-    // NOTE: Like largeImageKey, this can be a URL, or an asset key.
-    presence.smallImageKey = cast(params.smallImageKey, Null<String>) ?? "";
-
-    // NOTE: In previous versions, this showed as "Elapsed", but now shows as playtime and doesn't look good
-    // presence.startTimestamp = time - 10;
-    // presence.endTimestamp = time + 30;
-
-    final button1:DiscordButton = new DiscordButton();
-    button1.label = "Play on Web";
-    button1.url = Constants.URL_NEWGROUNDS;
-    presence.buttons[0] = button1;
-
-    final button2:DiscordButton = new DiscordButton();
-    button2.label = "Download";
-    button2.url = Constants.URL_ITCH;
-    presence.buttons[1] = button2;
-
-    Discord.UpdatePresence(cpp.RawConstPointer.addressOf(presence));
-  }
-}
-
-@:access(funkin.api.discord.DiscordClient)
-@:unreflective
-private class DiscordClientCallbacks
-{
-  // TODO: WHAT THE FUCK get this pointer bullfuckery out of here
-  @:noCompletion @:noDebug @:unreflective
-  public static function onReady(request:cpp.RawConstPointer<DiscordUser>):Void
-  {
-    trace(' DISCORD '.bold().bg_blue() + ' Client has connected!');
-
-    final username:String = request[0].username;
-    final globalName:String = request[0].username;
-    final discriminator:Null<Int> = Std.parseInt(request[0].discriminator);
-
-    if (discriminator != null && discriminator != 0)
+    final presence:DiscordPresence = new DiscordPresence();
+    presence.type = 0;
+    presence.state = params.state;
+    presence.details = params.details;
+    presence.statusDisplayType = 2;
+    presence.largeImageKey = imageFor(params.largeImageKey) ?? ICON_URL;
+    presence.largeImageText = 'MultiSlice ${Constants.VERSION}';
+    presence.largeImageUrl = PROJECT_URL;
+    final small:Null<String> = imageFor(params.smallImageKey);
+    if (small != null)
     {
-      trace(' DISCORD '.bold().bg_blue() + ' User: ${username}#${discriminator} (${globalName})');
+      presence.smallImageKey = small;
+      presence.smallImageText = params.smallImageText;
     }
-    else
+    applyTimestamps(presence, params);
+    if (params.partyId != null && params.partyMax != null && params.partyMax > 0)
     {
-      trace(' DISCORD '.bold().bg_blue() + ' User: @${username} (${globalName})');
+      presence.setParty(params.partyId, params.partySize ?? 1, params.partyMax);
     }
+    presence.setButton(0, 'Get MultiSlice', PROJECT_URL);
+    DiscordEvents.updatePresence(presence);
   }
 
-  @:noCompletion @:noDebug @:unreflective
-  public static function onDisconnected(errorCode:Int, message:cpp.ConstCharStar):Void
+  function applyTimestamps(presence:DiscordPresence, params:DiscordClientPresenceParams):Void
   {
-    trace(' DISCORD '.bold().bg_blue() + ' Client has disconnected! ($errorCode) "${cast (message, String)}"');
+    if (params.timeRemaining != null && params.timeRemaining > 0)
+    {
+      presence.countdown(params.timeRemaining / 1000);
+      return;
+    }
+    final game:Null<funkin.play.PlayState> = funkin.play.PlayState.instance;
+    final music = FlxG.sound.music;
+    if (game != null && !@:privateAccess game.isGamePaused && music != null && music.playing && music.length > 0)
+    {
+      presence.progress(Math.max(0, funkin.Conductor.instance.songPosition) / 1000, music.length / 1000);
+      return;
+    }
+    if (params.showElapsed == true) presence.startNow();
   }
 
-  @:noCompletion @:noDebug @:unreflective
-  public static function onError(errorCode:Int, message:cpp.ConstCharStar):Void
+  static function imageFor(key:Null<String>):Null<String>
   {
-    trace(' DISCORD '.bold().bg_blue() + ' Client has received an error! ($errorCode) "${cast (message, String)}"');
+    if (key == null || key.length == 0) return null;
+    return key.startsWith('http://') || key.startsWith('https://') ? key : null;
   }
-
-  // public var type(get, set):DiscordActivityType;
-  // public var state(get, set):String;
-  // public var details(get, set):String;
-  // public var startTimestamp(get, set):Int;
-  // public var endTimestamp(get, set):Int;
-  // public var largeImageKey(get, set):String;
-  // public var largeImageText(get, set):String;
-  // public var smallImageKey(get, set):String;
-  // public var smallImageText(get, set):String;
-  //
-  //
-  // public var partyId(get, set)
-  // public var partySize(get, set)
-  // public var partyMax(get, set)
-  // public var partyPrivacy(get, set)
-  //
-  // public var buttons(get, set)
-  //
-  // public var matchSecret(get, set)
-  // public var joinSecret(get, set)
-  // public var spectateSecret(get, set)
 }
 
 typedef DiscordClientPresenceParams =
 {
-  /**
-   * The first row of text below the game title.
-   */
   var state:String;
-
-  /**
-   * The second row of text below the game title.
-   * Use `null` to display no text.
-   */
   var details:Null<String>;
-
-  /**
-   * A large, 4-row high image to the left of the content.
-   */
   var ?largeImageKey:String;
-
-  /**
-   * A small, inset image to the bottom right of `largeImageKey`.
-   */
   var ?smallImageKey:String;
-
-  /**
-   * How much of the song is left, in milliseconds.
-   * Carried over from the old rich presence and not shown yet, `setPresence` sets no timestamps.
-  **/
+  var ?smallImageText:String;
   var ?timeRemaining:Float;
+  var ?showElapsed:Bool;
+  var ?partyId:String;
+  var ?partySize:Int;
+  var ?partyMax:Int;
 }
 
 class DiscordClientSandboxed
@@ -256,14 +208,8 @@ class DiscordClientSandboxed
 #else
 class DiscordClientSandboxed
 {
-  public static function setPresence(params:Dynamic):Void
-  {
-    // Do nothing.
-  }
+  public static function setPresence(params:Dynamic):Void {}
 
-  public static function shutdown():Void
-  {
-    // Do nothing.
-  }
+  public static function shutdown():Void {}
 }
 #end
