@@ -33,7 +33,7 @@
     {
       "name": "extension-bluetooth",
       "type": "git",
-      "ref": "f10c15f0efe7ddb80953d154867e7886809a7459",
+      "ref": "76c376cfa3b3c27c5e8e9a8851930969745b5a01",
       "url": "https://github.com/MultiSliceCrew/extension-bluetooth"
     },
     {
@@ -92,7 +92,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "da3ea0470d62da7ac64e1aab7d6522a3d2ea0959",
+      "ref": "a329e01ca6ed4f38128c72ce700342a307112535",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
