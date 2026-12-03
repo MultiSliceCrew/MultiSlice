@@ -262,6 +262,12 @@
       "url": "https://github.com/MultiSliceCrew/miniaudio"
     },
     {
+      "name": "moonchart",
+      "type": "git",
+      "ref": "0f9a74bcc7e2933ea1261db7543988600abfb6eb",
+      "url": "https://github.com/MultiSliceCrew/moonchart"
+    },
+    {
       "name": "newgrounds",
       "type": "git",
       "ref": "60162762e6ca65da011ffee7a6617f547ea5dff9",
