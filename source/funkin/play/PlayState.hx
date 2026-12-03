@@ -2606,9 +2606,11 @@ class PlayState extends MusicBeatSubState
     healthBar.updateBar();
   }
 
+  public var cameraSpeedOverride:Null<Float> = null;
+
   public function getCameraFollowRate():Float
   {
-    return Constants.DEFAULT_CAMERA_FOLLOW_RATE * (currentStage?.cameraSpeed ?? 1.0);
+    return Constants.DEFAULT_CAMERA_FOLLOW_RATE * (cameraSpeedOverride ?? currentStage?.cameraSpeed ?? 1.0);
   }
 
   /**
@@ -3752,6 +3754,13 @@ class PlayState extends MusicBeatSubState
     playerStrumline.killNote(note);
     onNoteMiss(note, event.playSound, event.healthChange);
     event.finish();
+  }
+
+  public function addLegacyCameraZoom(gameZoom:Float, hudZoom:Float):Void
+  {
+    if (!Preferences.zoomCamera || FlxG.camera.zoom >= 1.35) return;
+    if (currentCameraZoom > 0) cameraBopMultiplier += gameZoom / currentCameraZoom;
+    camHUD.zoom += hudZoom;
   }
 
   /**

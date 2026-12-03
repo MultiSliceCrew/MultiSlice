@@ -71,6 +71,8 @@ class BopCameraOnceSongEvent extends SongEvent
     // Does nothing if there is no PlayState camera or stage.
     if (PlayState.instance == null) return;
 
+    if (data.value != null && Reflect.isObject(data.value) && addLegacyZoom(data.value)) return;
+
     var cameras:DynamicAccess<Dynamic> = {};
 
     if (data.value != null && Reflect.isObject(data.value))
@@ -110,6 +112,36 @@ class BopCameraOnceSongEvent extends SongEvent
         units: 'x'
       }
     ]);
+  }
+
+  static function addLegacyZoom(value:Dynamic):Bool
+  {
+    final game:PlayState = PlayState.instance;
+    if (Reflect.field(value, 'psychName') == 'Add Camera Zoom')
+    {
+      game.addLegacyCameraZoom(parseZoom(Reflect.field(value, 'psychValue1'), 0.015), parseZoom(Reflect.field(value, 'psychValue2'), 0.03));
+      return true;
+    }
+    if (Reflect.field(value, 'cneName') == 'Add Camera Zoom')
+    {
+      final params:Dynamic = Reflect.field(value, 'cneParams');
+      final list:Array<Dynamic> = Std.isOfType(params, Array) ? params : [];
+      final amount:Float = parseZoom(list[0], 0.015);
+      if (list.length > 1 && list[1] == 'camHUD') game.addLegacyCameraZoom(0, amount);
+      else
+        game.addLegacyCameraZoom(amount, 0);
+      return true;
+    }
+    return false;
+  }
+
+  static function parseZoom(value:Dynamic, fallback:Float):Float
+  {
+    if (value == null) return fallback;
+    final text:String = StringTools.trim(Std.string(value));
+    if (text.length == 0) return fallback;
+    final parsed:Float = Std.parseFloat(text);
+    return Math.isNaN(parsed) ? fallback : parsed;
   }
 
   /**
