@@ -209,6 +209,13 @@
       "url": "https://github.com/MultiSliceCrew/hscript"
     },
     {
+      "name": "dconsole",
+      "type": "git",
+      "dir": null,
+      "ref": "efb0c8a43e1caebc9537133e7c7b85d9219b14a0",
+      "url": "https://github.com/MultiSliceCrew/dconsole"
+    },
+    {
       "name": "hxp",
       "type": "git",
       "ref": "1ea36aaf3b0bcaffe4e40a2f126653d2cad32d33",
