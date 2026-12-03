@@ -34,6 +34,7 @@ class ChartEditorWelcomeDialog extends ChartEditorBaseDialog
     this.splashImportChartLegacy.onClick = _ -> onClickLinkImport('legacy');
     this.splashImportChartOsuMania.onClick = _ -> onClickLinkImport('osumania');
     this.splashImportChartStepMania.onClick = _ -> onClickLinkImport('stepmania');
+    this.splashImportChartOther.onClick = _ -> onClickLinkImport('moonchart');
 
     // Add items to the Recent Charts list
     #if sys

@@ -7,6 +7,8 @@ import funkin.data.song.importer.FNFLegacyData;
 import funkin.data.song.importer.FNFLegacyImporter;
 import funkin.data.song.importer.OsuManiaData;
 import funkin.data.song.importer.OsuManiaImporter;
+import funkin.data.song.importer.MoonchartImporter;
+import funkin.data.song.importer.MoonchartImporter.MoonchartImportResult;
 import funkin.data.song.importer.StepManiaData;
 import funkin.data.song.importer.StepManiaImporter;
 import funkin.data.song.SongData.SongCharacterData;
@@ -1203,6 +1205,8 @@ class ChartEditorDialogHandler
         'StepMania';
       case 'osumania':
         'osu!Mania';
+      case 'moonchart':
+        'Other Formats';
       default:
         'Unknown';
     }
@@ -1215,6 +1219,8 @@ class ChartEditorDialogHandler
         [FileUtil.FILE_FILTER_SM];
       case 'osumania':
         [FileUtil.FILE_FILTER_OSU];
+      case 'moonchart':
+        [];
       default:
         null;
     }
@@ -1238,11 +1244,23 @@ class ChartEditorDialogHandler
 
     if (importExtLabel != null)
     {
-      #if FEATURE_FILE_DROP
-      importExtLabel.text = 'Drag and drop a chart.$fileExt file, or click to browse.';
-      #else
-      importExtLabel.text = 'Click to browse for a chart.$fileExt file.';
-      #end
+      if (format == 'moonchart')
+      {
+        final list:String = MoonchartImporter.extensions.join(', ');
+        #if FEATURE_FILE_DROP
+        importExtLabel.text = 'Drag and drop a chart file ($list), or click to browse.';
+        #else
+        importExtLabel.text = 'Click to browse for a chart file ($list).';
+        #end
+      }
+      else
+      {
+        #if FEATURE_FILE_DROP
+        importExtLabel.text = 'Drag and drop a chart.$fileExt file, or click to browse.';
+        #else
+        importExtLabel.text = 'Click to browse for a chart.$fileExt file.';
+        #end
+      }
     }
 
     state.isHaxeUIDialogOpen = true;
@@ -1276,7 +1294,15 @@ class ChartEditorDialogHandler
       var songMetadata:Null<SongMetadata> = null;
       var songChartData:Null<SongChartData> = null;
 
-      if (path.ext != fileExt)
+      if (format == 'moonchart')
+      {
+        if (!MoonchartImporter.supports(path.ext))
+        {
+          state.error('Failure', 'Unsupported chart file ".${path.ext}", expected one of: ${MoonchartImporter.extensions.join(', ')}');
+          return;
+        }
+      }
+      else if (path.ext != fileExt)
       {
         state.error('Failure', 'Given file extension ".${path.ext}" was not the requested extension ".$fileExt"');
         return;
@@ -1334,6 +1360,29 @@ class ChartEditorDialogHandler
           songChartData = OsuManiaImporter.migrateChartData(osuManiaData);
 
           loadedText = 'Loaded beatmap file';
+
+        case 'moonchart':
+          var result:Null<MoonchartImportResult> = null;
+          try
+          {
+            result = MoonchartImporter.importChart(content, path.ext ?? '');
+          }
+          catch (e:Dynamic)
+          {
+            state.error('Failure', 'Failed to convert chart file (${path.file}.${path.ext}): $e');
+            return;
+          }
+
+          if (result == null)
+          {
+            state.error('Failure', 'Could not detect the format of the chart file (${path.file}.${path.ext})');
+            return;
+          }
+
+          songMetadata = result.metadata;
+          songChartData = result.chartData;
+
+          loadedText = 'Loaded ${result.formatName} chart\n${result.summary}';
       }
 
       if (songMetadata == null || songMetadata == null)
