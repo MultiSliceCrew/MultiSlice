@@ -11,6 +11,12 @@ import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import openfl.display.BlendMode;
 import flixel.util.FlxColor;
+import flixel.FlxSprite;
+import flixel.graphics.FlxGraphic;
+import openfl.display.BitmapData;
+import openfl.filters.BitmapFilterQuality;
+import openfl.filters.GlowFilter;
+import openfl.geom.Point;
 
 @:nullSafety
 class CapsuleText extends FlxSpriteGroup
@@ -19,13 +25,19 @@ class CapsuleText extends FlxSpriteGroup
 
   var whiteText:FlxText;
 
+  var glowText:FlxSprite;
+
+  var glowCache:Map<Int, BitmapData> = [];
+
+  var glowSource:Null<String> = null;
+
   public var text(default, set):Null<String>;
   public var clipWidth(default, set):Int = 255;
   public var tooLong:Bool = false;
 
   static inline var BLUR_OVERSHOOT:Int = 10;
 
-  static inline var GLOW_SIZE:Float = 2;
+  static inline var GLOW_PADDING:Int = 12;
 
   var glowColor:FlxColor = 0xFF00ccff;
 
@@ -40,23 +52,72 @@ class CapsuleText extends FlxSpriteGroup
     blurredText.shader = new GaussianBlurShader(1.5);
     whiteText = CapsuleText.initText(songTitle, size);
     // whiteText.shader = new GaussianBlurShader(0.3);
+    glowText = new FlxSprite(-GLOW_PADDING, -GLOW_PADDING);
+    glowText.offset = whiteText.offset;
     text = songTitle;
 
     blurredText.color = glowColor;
     whiteText.color = 0xFFFFFFFF;
-    applyGlow(glowColor);
+    whiteText.visible = false;
     add(blurredText);
     add(whiteText);
+    add(glowText);
+    applyGlow(glowColor);
   }
 
-  /**
-   * Draws the glow as an outline of the text itself, which renders the same everywhere,
-   * instead of a filter on the text field.
-   */
   function applyGlow(color:FlxColor):Void
   {
-    whiteText.textField.filters = [];
-    whiteText.setBorderStyle(OUTLINE, color, GLOW_SIZE, 1);
+    if (whiteText == null || glowText == null) return;
+    whiteText.drawFrame(true);
+    final source:String = whiteText.text + '|' + Std.string(whiteText.size);
+    if (source != glowSource)
+    {
+      clearGlowCache();
+      glowSource = source;
+    }
+    var bitmap:Null<BitmapData> = glowCache.get(color);
+    if (bitmap == null)
+    {
+      bitmap = buildGlow(whiteText.pixels, color);
+      glowCache.set(color, bitmap);
+    }
+    glowText.loadGraphic(FlxGraphic.fromBitmapData(bitmap, false, null, false));
+    glowText.graphic.persist = true;
+    glowText.antialiasing = whiteText.antialiasing;
+    updateGlowClip();
+  }
+
+  static function buildGlow(pixels:BitmapData, color:FlxColor):BitmapData
+  {
+    final width:Int = pixels.width + GLOW_PADDING * 2;
+    final height:Int = pixels.height + GLOW_PADDING * 2;
+    final padded:BitmapData = new BitmapData(width, height, true, 0);
+    padded.copyPixels(pixels, pixels.rect, new Point(GLOW_PADDING, GLOW_PADDING), null, null, true);
+    final result:BitmapData = new BitmapData(width, height, true, 0);
+    result.applyFilter(padded, padded.rect, new Point(), new GlowFilter(color.rgb, 1, 5, 5, 210, BitmapFilterQuality.MEDIUM));
+    result.copyPixels(padded, padded.rect, new Point(), null, null, true);
+    padded.dispose();
+    return result;
+  }
+
+  function clearGlowCache():Void
+  {
+    for (bitmap in glowCache)
+      bitmap.dispose();
+    glowCache.clear();
+  }
+
+  function updateGlowClip():Void
+  {
+    if (glowText == null || glowText.graphic == null) return;
+    glowText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth + GLOW_PADDING * 2, glowText.frameHeight);
+  }
+
+  override function destroy():Void
+  {
+    if (glowText != null && glowText.graphic != null) glowText.graphic.persist = false;
+    clearGlowCache();
+    super.destroy();
   }
 
   static function initText(songTitle:String, size:Float):FlxText
@@ -79,9 +140,10 @@ class CapsuleText extends FlxSpriteGroup
 
   function set_clipWidth(value:Int):Int
   {
+    clipWidth = value;
     resetText();
     checkClipWidth(value);
-    return clipWidth = value;
+    return value;
   }
 
   /**
@@ -104,6 +166,7 @@ class CapsuleText extends FlxSpriteGroup
 
     blurredText.clipRect = new FlxRect(0, 0, wid - BLUR_OVERSHOOT, blurredText.height);
     whiteText.clipRect = new FlxRect(0, 0, wid, whiteText.height);
+    updateGlowClip();
   }
 
   function set_text(value:String):String
@@ -145,6 +208,7 @@ class CapsuleText extends FlxSpriteGroup
         whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
         blurredText.offset = whiteText.offset;
         blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
+        updateGlowClip();
       },
       onComplete: function(_)
       {
@@ -167,6 +231,7 @@ class CapsuleText extends FlxSpriteGroup
         whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
         blurredText.offset = whiteText.offset;
         blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
+        updateGlowClip();
       },
       onComplete: function(_)
       {
@@ -188,6 +253,7 @@ class CapsuleText extends FlxSpriteGroup
     whiteText.offset.x = 0;
     whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
     blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, whiteText.height);
+    updateGlowClip();
   }
 
   var flickerState:Bool = false;
@@ -204,6 +270,7 @@ class CapsuleText extends FlxSpriteGroup
     if (flickerState == true)
     {
       whiteText.blend = BlendMode.ADD;
+      glowText.blend = BlendMode.ADD;
       blurredText.blend = BlendMode.ADD;
       blurredText.color = 0xFFFFFFFF;
       whiteText.color = 0xFFFFFFFF;
