@@ -717,6 +717,9 @@ class InitState extends FlxState
     #if FLX_HSCRIPT_LIB
     funkin.util.ConsoleCommands.init();
     #end
+    #if FEATURE_DCONSOLE
+    funkin.util.DevConsole.init();
+    #end
 
     // Adds a red button to the debugger.
     // This pauses the game AND the music! This ensures the Conductor stops.

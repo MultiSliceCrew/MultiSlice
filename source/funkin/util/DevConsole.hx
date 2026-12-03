@@ -1,0 +1,150 @@
+package funkin.util;
+
+#if FEATURE_DCONSOLE
+import flixel.FlxG;
+import openfl.Lib;
+import openfl.ui.Keyboard;
+import pgr.dconsole.DC;
+
+class DevConsole
+{
+  public static final HISTORY_KEY:String = 'multislice-console';
+
+  static var ready:Bool = false;
+
+  public static function init():Void
+  {
+    if (ready) return;
+    ready = true;
+    DC.init(45, DC.ALIGN_DOWN);
+    DC.setConsoleKey(Keyboard.F8);
+    DC.setMonitorKey(Keyboard.F8, true);
+    DC.setProfilerKey(Keyboard.F8, false, true);
+    DC.setAutocompleteKey(Keyboard.TAB);
+    DC.setHistoryPersistence(HISTORY_KEY);
+    DC.setMaxEntries(800);
+    DC.setTimeLimit(5);
+    DC.setUIScale(uiScale(), 'Monsterrat');
+    #if mobile
+    DC.setTouchToggle(5, 1);
+    #end
+    DC.onShow(() -> DC.toFront());
+    Lib.current.stage.addEventListener(openfl.events.Event.RESIZE, _ -> DC.setUIScale(uiScale()));
+
+    registerObjects();
+    registerCommands();
+    registerMonitors();
+    forwardScriptErrors();
+
+    DC.logInfo('MultiSlice ${Constants.VERSION} console. Type HELP or COMMANDS.');
+  }
+
+  static function uiScale():Float
+  {
+    final stage = Lib.current.stage;
+    if (stage == null) return 1;
+    return Math.max(0.75, Math.min(2.5, Math.min(stage.stageWidth / 1280, stage.stageHeight / 720)));
+  }
+
+  static function registerObjects():Void
+  {
+    DC.registerClass(FlxG, 'FlxG');
+    DC.registerClass(funkin.Conductor, 'Conductor');
+    DC.registerClass(funkin.play.PlayState, 'PlayState');
+    DC.registerClass(funkin.Preferences, 'Preferences');
+    DC.registerClass(funkin.Paths, 'Paths');
+    DC.registerClass(funkin.memory.MemoryManager, 'MemoryManager');
+    DC.registerClass(funkin.modding.PolymodHandler, 'PolymodHandler');
+    DC.registerClass(polymod.hscript.ScriptProfiler, 'ScriptProfiler');
+    DC.registerClass(polymod.hscript.ScriptErrors, 'ScriptErrors');
+    DC.registerClass(flixel.tweens.FlxTween, 'FlxTween');
+    DC.registerClass(flixel.tweens.FlxEase, 'FlxEase');
+    DC.registerFunction(() -> FlxG.state, 'state', 'The current state');
+    DC.registerFunction(() -> funkin.play.PlayState.instance, 'game', 'The current PlayState');
+    DC.registerFunction((value:Dynamic, ?depth:Int) -> hscript.Inspect.valueToString(value, depth ?? 3, 40), 'inspectValue', 'Formats a value with nested fields');
+  }
+
+  static function registerCommands():Void
+  {
+    DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
+    DC.registerCommand(args ->
+    {
+      final path:Null<String> = funkin.memory.MemoryManager.saveReport();
+      DC.logInfo(path != null ? 'Saved memory report to $path' : funkin.memory.MemoryManager.report());
+    }, 'memoryreport', '', 'Saves or prints a full memory report');
+    DC.registerCommand(args ->
+    {
+      final freed:Float = funkin.memory.MemoryManager.trim(args.length > 0 && args[0].toLowerCase() == 'aggressive');
+      DC.logConfirmation('Freed ${funkin.memory.MemoryManager.format(freed)}');
+    }, 'trim', '', 'Frees cached memory', 'TRIM [AGGRESSIVE]');
+    DC.registerCommand(args ->
+    {
+      final mode:String = args.length > 0 ? args[0].toLowerCase() : (polymod.hscript.ScriptProfiler.enabled ? 'off' : 'on');
+      if (mode == 'off') polymod.hscript.ScriptProfiler.stop();
+      else if (mode == 'reset') polymod.hscript.ScriptProfiler.reset();
+      else
+        polymod.hscript.ScriptProfiler.start();
+      DC.logConfirmation('Script profiler ${polymod.hscript.ScriptProfiler.enabled ? 'on' : 'off'}');
+    }, 'scriptprofile', 'sprof', 'Turns the script profiler on or off', 'SCRIPTPROFILE [ON | OFF | RESET]');
+    DC.registerCommand(args ->
+    {
+      final limit:Null<Int> = args.length > 0 ? Std.parseInt(args[0]) : null;
+      DC.logInfo(polymod.hscript.ScriptProfiler.report(limit ?? 15, args.length > 1 ? args[1].toLowerCase() : 'total'));
+    }, 'scriptreport', 'srep', 'Shows the slowest script functions', 'SCRIPTREPORT [limit] [TOTAL | MAX | CALLS]');
+    DC.registerCommand(args ->
+    {
+      if (args.length > 0 && args[0].toLowerCase() == 'clear')
+      {
+        polymod.hscript.ScriptErrors.clear();
+        DC.logConfirmation('Script errors cleared');
+        return;
+      }
+      final limit:Null<Int> = args.length > 0 ? Std.parseInt(args[0]) : null;
+      DC.logInfo(polymod.hscript.ScriptErrors.report(limit ?? 10));
+    }, 'scripterrors', 'serr', 'Shows recent script errors', 'SCRIPTERRORS [limit | CLEAR]');
+    DC.registerCommand(args ->
+    {
+      final cls:Null<Class<Dynamic>> = FlxG.state == null ? null : Type.getClass(FlxG.state);
+      DC.logInfo(cls == null ? 'No state' : Type.getClassName(cls) + (FlxG.state.subState != null ? ' > ' + Type.getClassName(Type.getClass(FlxG.state.subState)) : ''));
+    }, 'state', '', 'Shows the current state and substate');
+    DC.registerCommand(args ->
+    {
+      funkin.modding.PolymodHandler.forceReloadAssets();
+      DC.logConfirmation('Reloaded mods and assets');
+    }, 'reloadmods', '', 'Reloads mods and assets');
+    DC.registerCommand(args ->
+    {
+      final mods:Array<String> = funkin.modding.PolymodHandler.loadedModIds;
+      DC.logInfo(mods.length == 0 ? 'No mods loaded' : mods.join('\n'));
+    }, 'mods', '', 'Lists loaded mods');
+    DC.registerCommand(args ->
+    {
+      final game:Null<funkin.play.PlayState> = funkin.play.PlayState.instance;
+      if (game == null)
+      {
+        DC.logWarning('Not in a song');
+        return;
+      }
+      DC.logInfo('${game.currentSong?.id ?? '?'} (${game.currentDifficulty}) at ${Math.round(funkin.Conductor.instance.songPosition)}ms, health ${Math.round(game.health * 1000) / 1000}, score ${game.songScore}');
+    }, 'song', '', 'Shows the current song');
+  }
+
+  static function registerMonitors():Void
+  {
+    DC.monitorFunction(() -> funkin.memory.MemoryManager.summary(), 'Memory');
+    DC.monitorFunction(() -> FlxG.state == null ? '' : Type.getClassName(Type.getClass(FlxG.state)), 'State');
+    DC.monitorFunction(() -> Math.round(funkin.Conductor.instance.songPosition), 'Song position');
+    DC.monitorFunction(() -> polymod.hscript.ScriptErrors.count(), 'Script errors');
+  }
+
+  static function forwardScriptErrors():Void
+  {
+    final previous = polymod.hscript.ScriptErrors.onError;
+    polymod.hscript.ScriptErrors.onError = entry ->
+    {
+      if (previous != null) previous(entry);
+      if (entry.count == 1) DC.logError(polymod.hscript.ScriptErrors.describe(entry));
+    };
+  }
+}
+#end
