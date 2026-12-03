@@ -23,7 +23,6 @@ import funkin.save.Save.SaveScoreData;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.MusicBeatState;
 import funkin.ui.transition.Transition;
-import funkin.util.MathUtil;
 import funkin.util.SwipeUtil;
 import funkin.util.TouchUtil;
 import funkin.ui.FullScreenScaleMode;
@@ -563,7 +562,7 @@ class StoryMenuState extends MusicBeatState
   {
     Conductor.instance.update();
 
-    highScoreLerp = Std.int(MathUtil.snap(MathUtil.smoothLerpPrecision(highScoreLerp, highScore, elapsed, 0.307), highScore, 1));
+    highScoreLerp = Std.int(FlxMath.smoothApproach(highScoreLerp, highScore, elapsed, 0.307, 1));
 
     scoreText.text = Translations.formatScore(highScoreLerp);
 

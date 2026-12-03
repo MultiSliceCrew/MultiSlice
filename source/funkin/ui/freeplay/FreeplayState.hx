@@ -2026,8 +2026,8 @@ class FreeplayState extends MusicBeatSubState
 
   function lerpScoreDisplays():Void
   {
-    lerpScore = MathUtil.snap(MathUtil.smoothLerpPrecision(lerpScore, intendedScore, FlxG.elapsed, 0.2), intendedScore, 1);
-    lerpCompletion = MathUtil.snap(MathUtil.smoothLerpPrecision(lerpCompletion, intendedCompletion, FlxG.elapsed, 0.5), intendedCompletion, 1 / 100);
+    lerpScore = FlxMath.smoothApproach(lerpScore, intendedScore, FlxG.elapsed, 0.2, 1);
+    lerpCompletion = FlxMath.smoothApproach(lerpCompletion, intendedCompletion, FlxG.elapsed, 0.5, 1 / 100);
 
     if (Math.isNaN(lerpScore))
     {

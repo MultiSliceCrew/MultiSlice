@@ -31,7 +31,6 @@ import funkin.ui.quickpanel.QuickPanelState;
 import funkin.ui.story.StoryMenuState;
 import funkin.ui.title.TitleState;
 import funkin.util.InputUtil;
-import funkin.util.MathUtil;
 import funkin.util.SwipeUtil;
 import funkin.util.TouchUtil;
 import funkin.util.WindowUtil;
@@ -594,8 +593,7 @@ class MainMenuState extends MusicBeatState
       gyroPan.add(FlxG.gyroscope.pitch * -1.25, FlxG.gyroscope.roll * -1.25);
 
       // our pseudo damping
-      gyroPan.x = MathUtil.smoothLerpPrecision(gyroPan.x, 0, elapsed, 2.5);
-      gyroPan.y = MathUtil.smoothLerpPrecision(gyroPan.y, 0, elapsed, 2.5);
+      gyroPan.smoothLerpTo(0, 0, elapsed, 2.5);
 
       // how far away from bg mid do we want to pan via gyroPan
       camFollow.x = bg.getGraphicMidpoint().x - gyroPan.x;

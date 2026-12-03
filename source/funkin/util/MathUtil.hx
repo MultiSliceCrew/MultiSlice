@@ -127,9 +127,7 @@ class MathUtil
    */
   public static function smoothLerpDecay(base:Float, target:Float, deltaTime:Float, halfLife:Float):Float
   {
-    if (deltaTime == 0) return base;
-    if (base == target) return target;
-    return lerp(target, base, exp2(-deltaTime / halfLife));
+    return flixel.math.FlxMath.decay(base, target, halfLife, deltaTime);
   }
 
   /**
@@ -152,9 +150,7 @@ class MathUtil
    */
   public static function smoothLerpPrecision(base:Float, target:Float, deltaTime:Float, duration:Float, precision:Float = 1 / 100):Float
   {
-    if (deltaTime == 0) return base;
-    if (base == target) return target;
-    return lerp(target, base, Math.pow(precision, deltaTime / duration));
+    return flixel.math.FlxMath.smoothLerpPrecision(base, target, deltaTime, duration, precision);
   }
 
   /**
@@ -170,7 +166,7 @@ class MathUtil
    */
   public static function snap(base:Float, target:Float, threshold:Float):Float
   {
-    return Math.abs(base - target) <= threshold ? target : base;
+    return flixel.math.FlxMath.snapWithin(base, target, threshold);
   }
 
   /**

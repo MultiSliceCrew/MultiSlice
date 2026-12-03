@@ -3,6 +3,7 @@ package funkin.ui.charSelect;
 import flixel.math.FlxPoint;
 import funkin.graphics.FunkinSprite;
 import funkin.group.FunkinGroup;
+import flixel.math.FlxMath;
 import funkin.util.MathUtil;
 import openfl.display.BlendMode;
 import flixel.tweens.FlxTween;
@@ -193,8 +194,8 @@ class CharSelectCursors extends FunkinGroup<FunkinSprite>
    */
   public function lerpToLocation(intendedPosition:FlxPoint):Void
   {
-    main.localX = MathUtil.snap(MathUtil.smoothLerpPrecision(main.localX, intendedPosition.x, FlxG.elapsed, 0.1), intendedPosition.x, 1);
-    main.localY = MathUtil.snap(MathUtil.smoothLerpPrecision(main.localY, intendedPosition.y, FlxG.elapsed, 0.1), intendedPosition.y, 1);
+    main.localX = FlxMath.smoothApproach(main.localX, intendedPosition.x, FlxG.elapsed, 0.1, 1);
+    main.localY = FlxMath.smoothApproach(main.localY, intendedPosition.y, FlxG.elapsed, 0.1, 1);
 
     lightBlue.localX = MathUtil.smoothLerpPrecision(lightBlue.localX, main.localX, FlxG.elapsed, 0.202);
     lightBlue.localY = MathUtil.smoothLerpPrecision(lightBlue.localY, main.localY, FlxG.elapsed, 0.202);
