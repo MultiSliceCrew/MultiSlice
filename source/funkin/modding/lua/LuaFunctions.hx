@@ -156,6 +156,36 @@ class LuaFunctions
         (cast target : FlxSprite).animation.playIfExists(anim, force, args[3] == true, Std.int(toFloat(args[4], 0)));
       return null;
     });
+    script.addCallback('getAtlasFrameLabels', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite == null ? [] : sprite.anim.getFrameLabels();
+    });
+    script.addCallback('getAtlasSymbols', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite == null ? [] : sprite.anim.listSymbols();
+    });
+    script.addCallback('playAtlasLabel', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite != null && sprite.anim.playFrameLabel(Std.string(args[1]), args[2] == true, args[3] == true);
+    });
+    script.addCallback('playAtlasSymbol', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite != null && sprite.anim.playSymbol(Std.string(args[1]), args[2] == true, args[3] == true);
+    });
+    script.addCallback('getAtlasCurrentLabel', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite == null ? '' : sprite.anim.currentFrameLabel;
+    });
+    script.addCallback('setAtlasLayerVisible', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite != null && sprite.timeline != null && sprite.timeline.setLayerVisible(Std.string(args[1]), args[2] != false);
+    });
     script.addCallback('characterPlayAnim', function(args:Array<Dynamic>):Dynamic
     {
       final character:Null<BaseCharacter> = getCharacter(game, Std.string(args[0]));

@@ -1011,24 +1011,8 @@ class FunkinSprite extends FlxAnimate
    */
   function addAnimationIfMissing(id:String):Bool
   {
-    @:privateAccess
-    var symbols:Array<String> = this.library.dictionary.keys().array();
-    var frameLabels:Array<String> = listAnimations();
-
-    if (frameLabels.contains(id))
-    {
-      // Animation exists as a frame label but wasn't added, so we add it
-      anim.addByFrameLabel(id, id, this.library.frameRate, false);
-      return true;
-    }
-    else if (symbols.contains(id))
-    {
-      // Animation exists as a symbol but wasn't added, so we add it
-      anim.addBySymbol(id, id, this.library.frameRate, false);
-      return true;
-    }
-
-    return false;
+    if (anim.addByFrameLabelIfFound(id, id, this.library.frameRate, false)) return true;
+    return anim.addBySymbolIfFound(id, id, this.library.frameRate, false);
   }
 
   /**
@@ -1047,16 +1031,10 @@ class FunkinSprite extends FlxAnimate
     var symbolItems:Array<animate.internal.SymbolItem> = [];
     var frames:Array<animate.internal.Frame> = [];
 
-    @:privateAccess
-    for (symbol in this.library.dictionary.keys())
+    for (symbol in this.library.findSymbols(keyword))
     {
       var symbolItem:Null<animate.internal.SymbolItem> = this.library.getSymbol(symbol);
-      if (symbolItem == null) continue;
-
-      if (symbolItem.name.contains(keyword))
-      {
-        symbolItems.push(symbolItem);
-      }
+      if (symbolItem != null) symbolItems.push(symbolItem);
     }
 
     for (symbolItem in symbolItems)
@@ -1197,22 +1175,7 @@ class FunkinSprite extends FlxAnimate
       return [];
     }
 
-    var foundLabels:Array<String> = [];
-    var mainTimeline:Null<animate.internal.Timeline> = this.library.timeline;
-
-    for (layer in mainTimeline.layers)
-    {
-      @:nullSafety(Off)
-      for (frame in layer.frames)
-      {
-        if (frame.name.rtrim() != '')
-        {
-          foundLabels.push(frame.name);
-        }
-      }
-    }
-
-    return foundLabels;
+    return this.library.timeline.getFrameLabels();
   }
 
   /**
@@ -1229,19 +1192,7 @@ class FunkinSprite extends FlxAnimate
       return null;
     }
 
-    for (layer in (timeline ?? this.timeline).layers)
-    {
-      @:nullSafety(Off)
-      for (frame in layer.frames)
-      {
-        if (frame.name == name)
-        {
-          return frame;
-        }
-      }
-    }
-
-    return null;
+    return (timeline ?? this.timeline).findFrameLabel(name);
   }
 
   /**

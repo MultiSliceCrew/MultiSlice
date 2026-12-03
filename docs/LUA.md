@@ -64,6 +64,19 @@ MultiSlice runs Psych Engine Lua scripts and adds the functions below.
 
 Tweens with a tag call `onTweenCompleted(tag)` when they finish, like the Psych ones.
 
+## Texture atlases
+
+These work on sprites loaded from an Adobe Animate texture atlas.
+
+| Function | What it does |
+| --- | --- |
+| `getAtlasFrameLabels(object)` | List of the frame labels |
+| `getAtlasSymbols(object)` | List of the symbols in the library |
+| `playAtlasLabel(object, label, force, looped)` | Adds the label as an animation if needed and plays it |
+| `playAtlasSymbol(object, symbol, force, looped)` | Adds the symbol as an animation if needed and plays it |
+| `getAtlasCurrentLabel(object)` | The frame label at the current frame |
+| `setAtlasLayerVisible(object, layer, visible)` | Shows or hides a layer by name or index |
+
 ## Game
 
 `getAccuracy()` (from 0 to 1), `getSongProgress()` (from 0 to 1), `isBotPlay()`, `isPracticeMode()`, `isStoryMode()`, `getCurrentDifficulty()` and `getCurrentVariation()`.
