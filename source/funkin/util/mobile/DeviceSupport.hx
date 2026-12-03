@@ -152,6 +152,37 @@ class DeviceSupport
       Window.startListening();
     }
     catch (e:Dynamic) {}
+    #elseif ios
+    try
+    {
+      ios.net.Network.start();
+      online = ios.net.Network.isConnected;
+      connectionType = iosNetworkType();
+      metered = ios.net.Network.isExpensive;
+      ios.net.Network.onChange.add(connected ->
+      {
+        final changed:Bool = connected != online;
+        online = connected;
+        connectionType = iosNetworkType();
+        metered = ios.net.Network.isExpensive;
+        if (changed) onNetworkChange.dispatch(online);
+      });
+    }
+    catch (e:Dynamic)
+    {
+      online = true;
+    }
+    try
+    {
+      ios.ui.Keyboard.onChange.add(visible ->
+      {
+        keyboardVisible = visible;
+        keyboardHeight = visible ? Std.int(ios.ui.Keyboard.height) : 0;
+        onKeyboardChange.dispatch(visible, keyboardHeight);
+      });
+      ios.ui.Keyboard.startMonitoring();
+    }
+    catch (e:Dynamic) {}
     #end
     startMonitor();
   }
@@ -192,6 +223,20 @@ class DeviceSupport
     #end
   }
 
+  #if ios
+  static function iosNetworkType():String
+  {
+    return switch ((ios.net.Network.type : Int))
+    {
+      case 1: 'wifi';
+      case 2: 'cellular';
+      case 3: 'ethernet';
+      case 4: 'other';
+      default: 'none';
+    };
+  }
+  #end
+
   public static function keepScreenOn(reason:String, enabled:Bool):Void
   {
     final had:Bool = screenOnReasons.length > 0;
@@ -203,6 +248,12 @@ class DeviceSupport
     try
     {
       Window.keepScreenOn = has;
+    }
+    catch (e:Dynamic) {}
+    #elseif ios
+    try
+    {
+      ios.ui.Screen.keepAwake = has;
     }
     catch (e:Dynamic) {}
     #end
@@ -267,6 +318,12 @@ class DeviceSupport
       Toast.makeText(text, long ? 1 : 0);
     }
     catch (e:Dynamic) {}
+    #elseif ios
+    try
+    {
+      ios.ui.Toast.show(text, long ? ios.ui.Toast.LONG : ios.ui.Toast.SHORT);
+    }
+    catch (e:Dynamic) {}
     #end
   }
 
@@ -283,6 +340,15 @@ class DeviceSupport
     {
       return '';
     }
+    #elseif ios
+    try
+    {
+      return ios.ui.Clipboard.text ?? '';
+    }
+    catch (e:Dynamic)
+    {
+      return '';
+    }
     #else
     return lime.system.Clipboard.text ?? '';
     #end
@@ -294,6 +360,12 @@ class DeviceSupport
     try
     {
       AndroidClipboard.setText(value, 'MultiSlice');
+    }
+    catch (e:Dynamic) {}
+    #elseif ios
+    try
+    {
+      ios.ui.Clipboard.text = value;
     }
     catch (e:Dynamic) {}
     #else

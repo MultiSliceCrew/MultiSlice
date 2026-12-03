@@ -113,11 +113,17 @@ class WindowUtil
     #if mobile
     lime.system.Lifecycle.onBackground.add(function():Void
     {
+      #if ios
+      final task:Int = ios.app.App.beginBackgroundTask('save');
+      #end
       try
       {
         funkin.save.Save.system?.flush();
       }
       catch (_:Dynamic) {}
+      #if ios
+      ios.app.App.endBackgroundTask(task);
+      #end
     });
     #end
 
