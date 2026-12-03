@@ -68,8 +68,8 @@
     {
       "name": "extension-haptics",
       "type": "git",
-      "ref": "8978b34b437f943a0d164bd6b3d8b69bd0025081",
-      "url": "https://github.com/LimeExtensions/extension-haptics"
+      "ref": "bae1f0e4b10c10ab432c0bf247941786c32ba3d9",
+      "url": "https://github.com/MultiSliceCrew/extension-haptics"
     },
     {
       "name": "extension-iapcore",
@@ -92,7 +92,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "52c04c9eb1a4f85ccf4ce85e4086e64971007947",
+      "ref": "ce383320f6cae56012f5b0fd66cd8d6fa15861e5",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
@@ -240,7 +240,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "35a496c1a615746941ff65f72ad46b1779e351c9",
+      "ref": "500f73c68932d31ed8243884fb43fa92c0d4066b",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {
