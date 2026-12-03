@@ -392,6 +392,8 @@ class Project extends HXProject
 
   static final FEATURE_DCONSOLE:FeatureFlag = "FEATURE_DCONSOLE";
 
+  static final FEATURE_SPOTIFY:FeatureFlag = "FEATURE_SPOTIFY";
+
   /**
    * `-DFEATURE_GHOST_TAPPING`
    * If this flag is enabled, misses will not be counted when it is not the player's turn.
@@ -1091,6 +1093,7 @@ class Project extends HXProject
     FEATURE_PYTHON.apply(this, FEATURE_LUA.isEnabled(this));
     FEATURE_MULTISCRIPT.apply(this, true);
     FEATURE_DCONSOLE.apply(this, isCPP());
+    FEATURE_SPOTIFY.apply(this, isCPP());
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
     FEATURE_NATIVE_CRASH_HANDLER.apply(this, isDesktop() && isCPP());
@@ -1799,6 +1802,11 @@ class Project extends HXProject
     if (FEATURE_DCONSOLE.isEnabled(this))
     {
       addHaxelib('dconsole');
+    }
+
+    if (FEATURE_SPOTIFY.isEnabled(this))
+    {
+      addHaxelib('spotify');
     }
 
     if (FEATURE_FUNKVIS.isEnabled(this))

@@ -216,6 +216,13 @@
       "url": "https://github.com/MultiSliceCrew/dconsole"
     },
     {
+      "name": "spotify",
+      "type": "git",
+      "dir": null,
+      "ref": "2769690e1a31e72ef71e1f76d7515f75cf455485",
+      "url": "https://github.com/MultiSliceCrew/spotify"
+    },
+    {
       "name": "hxp",
       "type": "git",
       "ref": "1ea36aaf3b0bcaffe4e40a2f126653d2cad32d33",
