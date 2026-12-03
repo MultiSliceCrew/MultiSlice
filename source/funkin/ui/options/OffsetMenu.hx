@@ -49,6 +49,7 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
 
   // Page<OptionsState.OptionsMenuPageName> stuff
   var offsetItem:NumberPreferenceItem;
+  var audioInfoText:Null<FlxText>;
   var items:TextMenuList;
   var preferenceItems:FlxTypedSpriteGroup<FlxSprite>;
   var backButton:FunkinBackButton;
@@ -259,12 +260,14 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
     jumpInText.setPosition(FlxG.width / 2, 150);
     jumpInText.scrollFactor.set(0, 0);
 
-    final audioInfoText:FlxText = new FlxText(16, FlxG.height - 40, FlxG.width - 32, 'Audio: ${funkin.audio.CalibratedAudio.getDeviceInfo()}');
-    audioInfoText.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 16, FlxColor.WHITE, FlxTextAlign.LEFT);
-    audioInfoText.setBorderStyle(FlxTextBorderStyle.OUTLINE, FlxColor.BLACK, 2);
-    audioInfoText.scrollFactor.set(0, 0);
-    audioInfoText.cameras = [menuCamera];
-    add(audioInfoText);
+    final infoText:FlxText = new FlxText(16, FlxG.height - 40, FlxG.width - 32, 'Audio: ${funkin.audio.CalibratedAudio.getDeviceInfo()}');
+    infoText.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 16, FlxColor.WHITE, FlxTextAlign.LEFT);
+    infoText.setBorderStyle(FlxTextBorderStyle.OUTLINE, FlxColor.BLACK, 2);
+    infoText.scrollFactor.set(0, 0);
+    infoText.cameras = [menuCamera];
+    add(infoText);
+    audioInfoText = infoText;
+    funkin.audio.CalibratedAudio.watchOutputRoute(refreshAudioInfo);
 
     countText.text = '';
     countText.alpha = 0;
@@ -1025,6 +1028,11 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
 
   // Creates a button item with a callback.
 
+  function refreshAudioInfo():Void
+  {
+    if (audioInfoText != null) audioInfoText.text = 'Audio: ${funkin.audio.CalibratedAudio.getDeviceInfo()}';
+  }
+
   function createButtonItem(name:String, callback:Void->Void):Void
   {
     var item = items.createItem(funkin.ui.FullScreenScaleMode.gameNotchSize.x, (120 * items.length) + 30, name, BOLD, callback);
@@ -1070,6 +1078,8 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
 
     PreciseInputManager.instance.onInputPressed.remove(onKeyPress);
     PreciseInputManager.instance.onInputReleased.remove(onKeyRelease);
+    funkin.audio.CalibratedAudio.stopWatchingOutputRoute();
+    audioInfoText = null;
 
     super.destroy();
   }

@@ -69,6 +69,7 @@ class DevConsole
   {
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
+    DC.registerCommand(args -> DC.logInfo('${funkin.audio.CalibratedAudio.getDeviceInfo()} | estimated output latency: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms'), 'latency', 'audio', 'Shows the audio device, output route and latency');
     DC.registerCommand(args ->
     {
       openfl.display.RenderStats.reset();

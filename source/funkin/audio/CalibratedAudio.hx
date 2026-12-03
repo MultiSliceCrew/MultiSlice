@@ -41,13 +41,49 @@ class CalibratedAudio
 
   public static function getDeviceInfo():String
   {
+    final route:String = getOutputRoute();
+    final suffix:String = route.length > 0 ? ' | Output: $route' : '';
     #if FEATURE_MINIAUDIO
     if (ready)
     {
-      return '${miniaudio.MiniAudio.device} (${miniaudio.MiniAudio.backend}, ${miniaudio.MiniAudio.sampleRate()} Hz, ${Math.round(getLatency())} ms)';
+      return '${miniaudio.MiniAudio.device} (${miniaudio.MiniAudio.backend}, ${miniaudio.MiniAudio.sampleRate()} Hz, ${Math.round(getLatency())} ms)$suffix';
     }
     #end
-    return 'Default audio output';
+    return 'Default audio output$suffix';
+  }
+
+  public static function getOutputRoute():String
+  {
+    #if android
+    return androidmanager.media.AudioLatency.describe();
+    #else
+    return '';
+    #end
+  }
+
+  public static function getOutputLatency():Float
+  {
+    #if android
+    return androidmanager.media.AudioLatency.estimatedMs;
+    #else
+    return getLatency();
+    #end
+  }
+
+  public static function watchOutputRoute(callback:Void->Void):Void
+  {
+    #if android
+    androidmanager.media.AudioLatency.startWatching();
+    androidmanager.media.AudioLatency.onRouteChange.add(_ -> callback());
+    #end
+  }
+
+  public static function stopWatchingOutputRoute():Void
+  {
+    #if android
+    androidmanager.media.AudioLatency.onRouteChange.removeAll();
+    androidmanager.media.AudioLatency.stopWatching();
+    #end
   }
 
   public static function playHitsound(?volume:Float):Void

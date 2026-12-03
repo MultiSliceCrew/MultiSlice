@@ -265,6 +265,27 @@ class PsychExtraFunctions
       if (args[2] != true && game.startingSong && !game.isInCountdown) game.startCountdown();
       return false;
     });
+    script.addCallback('setVideoVolume', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.play.cutscene.VideoCutscene.setVolume(LuaFunctions.toFloat(args[0], 1));
+      return null;
+    });
+    script.addCallback('getVideoVolume', _ -> funkin.play.cutscene.VideoCutscene.getVolume());
+    script.addCallback('fadeVideoVolume', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.play.cutscene.VideoCutscene.fadeVolume(LuaFunctions.toFloat(args[0], 0), LuaFunctions.toFloat(args[1], 1));
+      return null;
+    });
+    script.addCallback('setVideoMuted', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.play.cutscene.VideoCutscene.setMuted(args[0] != false);
+      return null;
+    });
+    script.addCallback('getVideoTime', _ -> funkin.play.cutscene.VideoCutscene.getTime());
+    script.addCallback('getVideoLength', _ -> funkin.play.cutscene.VideoCutscene.getLength());
+    script.addCallback('getVideoRemaining', _ -> funkin.play.cutscene.VideoCutscene.getRemaining());
+    script.addCallback('getVideoTimeString', args -> funkin.play.cutscene.VideoCutscene.getTimeString(args[0] == true));
+    script.addCallback('isVideoPlaying', _ -> funkin.play.cutscene.VideoCutscene.isPlaying());
     script.addCallback('startDialogue', function(args:Array<Dynamic>):Dynamic
     {
       LuaScriptManager.showMessage('Psych dialogue files are not supported yet, skipping ${Std.string(args[0])}.', FlxColor.YELLOW);

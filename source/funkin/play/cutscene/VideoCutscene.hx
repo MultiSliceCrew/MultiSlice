@@ -139,6 +139,75 @@ class VideoCutscene
     #end
   }
 
+  public static function setVolume(volume:Float):Void
+  {
+    #if hxvlc
+    if (vid != null) vid.volume = volume;
+    #end
+  }
+
+  public static function getVolume():Float
+  {
+    #if hxvlc
+    if (vid != null) return vid.volume;
+    #end
+    return 1;
+  }
+
+  public static function fadeVolume(to:Float, duration:Float = 1):Void
+  {
+    #if hxvlc
+    if (vid != null) vid.fadeVolume(to, duration);
+    #end
+  }
+
+  public static function setMuted(muted:Bool):Void
+  {
+    #if hxvlc
+    if (vid != null) vid.muted = muted;
+    #end
+  }
+
+  public static function getTime():Float
+  {
+    #if hxvlc
+    if (vid != null) return vid.time;
+    #end
+    return 0;
+  }
+
+  public static function getLength():Float
+  {
+    #if hxvlc
+    if (vid != null) return vid.length;
+    #end
+    return 0;
+  }
+
+  public static function getRemaining():Float
+  {
+    #if hxvlc
+    if (vid != null) return vid.remaining;
+    #end
+    return 0;
+  }
+
+  public static function getTimeString(showRemaining:Bool = false):String
+  {
+    #if hxvlc
+    if (vid != null) return vid.timeString(showRemaining);
+    #end
+    return '0:00';
+  }
+
+  public static function snapshot():Null<openfl.display.BitmapData>
+  {
+    #if hxvlc
+    if (vid != null) return vid.snapshot();
+    #end
+    return null;
+  }
+
   #if html5
   static function playVideoHTML5(assetPath:AssetPath):Void
   {

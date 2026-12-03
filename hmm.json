@@ -27,7 +27,7 @@
     {
       "name": "android-manager",
       "type": "git",
-      "ref": "896b408a2407012495adb24cabb1b44d761be739",
+      "ref": "e6786e44e6d4580ebc7c834be3c8d5493a44b9af",
       "url": "https://github.com/MultiSliceCrew/android-manager"
     },
     {
@@ -231,7 +231,7 @@
     {
       "name": "hxvlc",
       "type": "git",
-      "ref": "a922e0f6ea346d9b3f04347d0e6edf4d25c4a96d",
+      "ref": "8add50e04d0c094a6b1af095ab902a54d55e13e7",
       "url": "https://github.com/MultiSliceCrew/hxvlc"
     },
     {
