@@ -56,8 +56,6 @@ class Preferences
       FlxG.drawFramerate = value;
     }
 
-    funkin.util.mobile.DeviceSupport.matchRefreshRate(value);
-
     return value;
     #end
   }

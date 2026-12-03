@@ -11,7 +11,6 @@ import androidmanager.widget.Toast;
 #end
 #if mobile
 import lime.system.DeviceMonitor;
-import lime.system.MobilePerformance;
 #end
 
 enum abstract UIHaptic(Int)
@@ -47,8 +46,6 @@ class DeviceSupport
   static var loadingDepth:Int = 0;
 
   static var hintSession:Bool = false;
-
-  static var sustainedSession:Bool = false;
 
   public static final onThermalChange:FlxTypedSignal<Int->Void> = new FlxTypedSignal<Int->Void>();
 
@@ -114,31 +111,6 @@ class DeviceSupport
         if (enabled) toast('Battery saver is on, the game may run slower', true);
       });
       DeviceMonitor.start();
-    }
-    catch (e:Dynamic) {}
-    #end
-  }
-
-  public static function matchRefreshRate(framerate:Float):Void
-  {
-    #if mobile
-    try
-    {
-      if (MobilePerformance.supported) MobilePerformance.matchRefreshRate(framerate);
-    }
-    catch (e:Dynamic) {}
-    #end
-  }
-
-  static function setSustained(enabled:Bool):Void
-  {
-    #if mobile
-    try
-    {
-      if (!MobilePerformance.sustainedPerformanceSupported) return;
-      if (sustainedSession == enabled) return;
-      sustainedSession = enabled;
-      MobilePerformance.sustainedPerformance = enabled;
     }
     catch (e:Dynamic) {}
     #end
@@ -242,7 +214,6 @@ class DeviceSupport
 
   public static function startGameplayHint(targetFps:Float):Void
   {
-    setSustained(true);
     #if android
     try
     {
@@ -269,7 +240,6 @@ class DeviceSupport
 
   public static function stopGameplayHint():Void
   {
-    setSustained(false);
     #if android
     if (!hintSession) return;
     hintSession = false;
