@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 10;
+  static final MARKER_VERSION:Int = 11;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -410,10 +410,19 @@ class PsychModConverter
         final skin:String = (dir == 'images' ? '' : 'noteSkins/') + Path.withoutExtension(file);
         if (!storage.isFile('images/$skin.png')) continue;
         final names:Array<String> = frameNames(storage, 'images/$skin.xml');
-        if (firstPrefix(names, ['arrowLEFT']) != null && firstPrefix(names, ['purple0', 'purple instance', 'purple']) != null) result.push(skin);
+        if (hasNoteFrames(names)) result.push(skin);
       }
     }
     return result;
+  }
+
+  static function hasNoteFrames(names:Array<String>):Bool
+  {
+    for (color in ['purple', 'blue', 'green', 'red'])
+    {
+      if (firstPrefix(names, ['${color}0', '${color} instance', '${color}']) == null) return false;
+    }
+    return true;
   }
 
   static function stringList(value:Dynamic):Array<String>
@@ -625,6 +634,7 @@ class PsychModConverter
     final colors:Array<String> = ['purple', 'blue', 'green', 'red'];
     final noteData:Dynamic = {};
     final strumData:Dynamic = {};
+    var hasStrums:Bool = true;
     for (i in 0...4)
     {
       final color:String = colors[i];
@@ -632,10 +642,15 @@ class PsychModConverter
       final upper:String = direction.toUpperCase();
       final note:Null<String> = firstPrefix(names, ['${color}0', '${color} instance', 'note$upper', color]);
       final idle:Null<String> = firstPrefix(names, ['arrow$upper', 'static$upper', '$direction static']);
-      if (note == null || idle == null) return null;
+      if (note == null) return null;
+      Reflect.setField(noteData, direction, {prefix: note});
+      if (idle == null)
+      {
+        hasStrums = false;
+        continue;
+      }
       final press:String = firstPrefix(names, ['$direction press', 'press$upper']) ?? idle;
       final confirm:String = firstPrefix(names, ['$direction confirm', 'confirm$upper']) ?? press;
-      Reflect.setField(noteData, direction, {prefix: note});
       Reflect.setField(strumData, '${direction}Static', {prefix: idle});
       Reflect.setField(strumData, '${direction}Press', {prefix: press});
       Reflect.setField(strumData, '${direction}Confirm', {prefix: confirm});
@@ -643,9 +658,9 @@ class PsychModConverter
     }
 
     final assets:Dynamic = {
-      note: {assetPath: 'images/$skin', scale: 0.7, data: noteData},
-      noteStrumline: {assetPath: 'images/$skin', scale: 0.7, offsets: [0, 0], data: strumData}
+      note: {assetPath: 'images/$skin', scale: 0.7, data: noteData}
     };
+    if (hasStrums) Reflect.setField(assets, 'noteStrumline', {assetPath: 'images/$skin', scale: 0.7, offsets: [0, 0], data: strumData});
 
     final holdData:Dynamic = {};
     var holdsFound:Bool = true;
