@@ -254,8 +254,9 @@ class ModSecurity
 
     if (FileSystem.isDirectory(path))
     {
-      final files:Array<String> = [];
-      listFiles(path, '', files);
+      loadStoredReports();
+      final files:Array<String> = funkin.modding.ModTreeCache.listFiles(path) ?? [];
+      if (files.length == 0) listFiles(path, '', files);
       final signature:String = folderSignature(path, files);
       final previous:Null<ModSecurityReport> = reports.get(modId);
       if (previous != null && previous.signature == signature)
@@ -268,8 +269,9 @@ class ModSecurity
       for (file in files)
       {
         report.scannedFiles++;
-        checkFile(report, file, () -> readBytes(Path.join([path, file])));
+        checkFile(report, file, () -> readBytes(Path.join([path, file])), () -> readHeader(Path.join([path, file])));
       }
+      storeReport(report);
     }
     else if (path.toLowerCase().endsWith('.zip'))
     {
@@ -324,8 +326,10 @@ class ModSecurity
   {
     var total:Float = 0;
     var newest:Float = 0;
+    final tree:String = funkin.modding.ModTreeCache.stamp(root) ?? '';
     for (file in files)
     {
+      if (!isChecked(file)) continue;
       try
       {
         final stat = FileSystem.stat(Path.join([root, file]));
@@ -334,7 +338,73 @@ class ModSecurity
       }
       catch (e:Dynamic) {}
     }
-    return '${files.length}:$total:$newest';
+    return 'v$REPORT_VERSION:${files.length}:$tree:$total:$newest';
+  }
+
+  static function readHeader(path:String):Null<Bytes>
+  {
+    try
+    {
+      final input = File.read(path, true);
+      final header:Bytes = Bytes.alloc(65);
+      var read:Int = 0;
+      try
+      {
+        while (read < 65)
+        {
+          final count:Int = input.readBytes(header, read, 65 - read);
+          if (count <= 0) break;
+          read += count;
+        }
+      }
+      catch (_:haxe.io.Eof) {}
+      input.close();
+      return read == 65 ? header : header.sub(0, read);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static var storedLoaded:Bool = false;
+
+  static function loadStoredReports():Void
+  {
+    if (storedLoaded) return;
+    storedLoaded = true;
+    final stored:Dynamic = funkin.modding.ModTreeCache.getExtra('security');
+    if (stored == null || !Std.isOfType(stored, Array)) return;
+    for (item in (stored : Array<Dynamic>))
+    {
+      if (item == null || item.modId == null || reports.exists(item.modId)) continue;
+      reports.set(item.modId, {
+        modId: item.modId,
+        trust: item.trust,
+        userTrusted: false,
+        issues: Std.isOfType(item.issues, Array) ? cast item.issues : [],
+        scannedFiles: item.scannedFiles ?? 0,
+        signature: item.signature ?? ''
+      });
+    }
+  }
+
+  static function storeReport(report:ModSecurityReport):Void
+  {
+    reports.set(report.modId, report);
+    final list:Array<Dynamic> = [];
+    for (entry in reports)
+    {
+      if (entry.signature == null || entry.signature.length == 0 || !entry.signature.startsWith('v')) continue;
+      list.push({
+        modId: entry.modId,
+        trust: entry.trust,
+        issues: entry.issues,
+        scannedFiles: entry.scannedFiles,
+        signature: entry.signature
+      });
+    }
+    funkin.modding.ModTreeCache.setExtra('security', list);
   }
 
   static function readBytes(path:String):Null<Bytes>
@@ -350,7 +420,17 @@ class ModSecurity
   }
   #end
 
-  static function checkFile(report:ModSecurityReport, file:String, read:Void->Null<haxe.io.Bytes>):Void
+  static final REPORT_VERSION:Int = 1;
+
+  static final SKIPPED_EXTENSIONS:Array<String> = ['png', 'ogg', 'json', 'xml', 'txt', 'mp4', 'webm', 'ttf', 'otf', 'frag', 'vert', 'md'];
+
+  static function isChecked(file:String):Bool
+  {
+    final extension:String = haxe.io.Path.extension(file).toLowerCase();
+    return !SKIPPED_EXTENSIONS.contains(extension) || BINARY_EXTENSIONS.contains(extension);
+  }
+
+  static function checkFile(report:ModSecurityReport, file:String, read:Void->Null<haxe.io.Bytes>, ?readHeader:Void->Null<haxe.io.Bytes>):Void
   {
     final extension:String = haxe.io.Path.extension(file).toLowerCase();
 
@@ -362,10 +442,10 @@ class ModSecurity
 
     final isHScript:Bool = HSCRIPT_EXTENSIONS.contains(extension);
     final isLua:Bool = LUA_EXTENSIONS.contains(extension);
-    final needsMagic:Bool = !isHScript && !isLua && !['png', 'ogg', 'json', 'xml', 'txt', 'mp4', 'webm', 'ttf', 'otf', 'frag', 'vert', 'md'].contains(extension);
+    final needsMagic:Bool = !isHScript && !isLua && !SKIPPED_EXTENSIONS.contains(extension);
     if (!isHScript && !isLua && !needsMagic) return;
 
-    final data:Null<haxe.io.Bytes> = read();
+    final data:Null<haxe.io.Bytes> = needsMagic && readHeader != null ? readHeader() : read();
     if (data == null) return;
 
     if (needsMagic)
