@@ -187,7 +187,7 @@ class ChartEditorTimeScale
       {
         var easeDir:String = event.getString('easeDir') ?? funkin.play.event.SongEvent.DEFAULT_EASE_DIR;
         if (funkin.play.event.SongEvent.EASE_TYPE_DIR_REGEX.match(ease) || ease == 'linear') easeDir = '';
-        easeFunction = Reflect.field(flixel.tweens.FlxEase, '$ease$easeDir');
+        easeFunction = flixel.tweens.FlxEase.find('$ease$easeDir');
       }
 
       var from:Float = target;

@@ -431,7 +431,7 @@ class VirtualCameraRectangle extends FlxSpriteGroup
 
         var durSeconds = Conductor.instance.stepLengthMs * duration / 1000;
         var easeFunctionName = '$ease$easeDir';
-        var easeFunction:Null<Float->Float> = Reflect.field(FlxEase, easeFunctionName);
+        var easeFunction:Null<Float->Float> = FlxEase.find(easeFunctionName);
         if (easeFunction == null)
         {
           trace('Invalid ease function: $easeFunctionName');
@@ -474,7 +474,7 @@ class VirtualCameraRectangle extends FlxSpriteGroup
       default:
         var durSeconds = Conductor.instance.stepLengthMs * duration / 1000;
         var easeFunctionName = '$ease$easeDir';
-        var easeFunction:Null<Float->Float> = Reflect.field(FlxEase, easeFunctionName);
+        var easeFunction:Null<Float->Float> = FlxEase.find(easeFunctionName);
         if (easeFunction == null)
         {
           trace('Invalid ease function: $easeFunctionName');

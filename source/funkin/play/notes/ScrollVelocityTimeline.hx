@@ -64,7 +64,7 @@ class ScrollVelocityTimeline
       var ease:String = event.getString('ease') ?? SongEvent.DEFAULT_EASE;
       var easeDir:String = event.getString('easeDir') ?? SongEvent.DEFAULT_EASE_DIR;
       if (SongEvent.EASE_TYPE_DIR_REGEX.match(ease) || ease == 'linear') easeDir = '';
-      var easeFunction:Null<Float->Float> = (ease == 'INSTANT') ? null : Reflect.field(FlxEase, '$ease$easeDir');
+      var easeFunction:Null<Float->Float> = (ease == 'INSTANT') ? null : FlxEase.find('$ease$easeDir');
       var steps:Float = event.getFloat('duration') ?? ScrollVelocityEvent.DEFAULT_DURATION;
       var duration:Float = 0;
       if (easeFunction != null && steps > 0)

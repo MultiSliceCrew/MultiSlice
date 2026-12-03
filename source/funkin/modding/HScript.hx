@@ -200,19 +200,7 @@ class HScript
 
   public static function ease(name:String):Float->Float
   {
-    if (name == null || name.length == 0) return FlxEase.linear;
-    final value:Dynamic = Reflect.field(FlxEase, name);
-    if (value != null && Reflect.isFunction(value)) return value;
-    final lower:String = name.toLowerCase();
-    for (field in Type.getClassFields(FlxEase))
-    {
-      if (field.toLowerCase() == lower)
-      {
-        final found:Dynamic = Reflect.field(FlxEase, field);
-        if (found != null && Reflect.isFunction(found)) return found;
-      }
-    }
-    return FlxEase.linear;
+    return FlxEase.fromString(name);
   }
 
   public static function tween(target:Dynamic, values:Dynamic, duration:Float, ?easeName:String, ?onComplete:Void->Void, delay:Float = 0):FlxTween

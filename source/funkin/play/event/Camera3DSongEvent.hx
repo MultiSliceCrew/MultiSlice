@@ -58,7 +58,7 @@ class Camera3DSongEvent extends SongEvent
       return;
     }
 
-    final easeFunction:Null<Float->Float> = Reflect.field(FlxEase, '$ease$easeDir');
+    final easeFunction:Null<Float->Float> = FlxEase.find('$ease$easeDir');
     final seconds:Float = Conductor.instance.stepLengthMs * steps / Constants.MS_PER_SEC;
     target.tweenCamera(values, seconds, easeFunction ?? FlxEase.linear);
   }

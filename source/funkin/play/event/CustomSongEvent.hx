@@ -169,7 +169,7 @@ class CustomSongEvent extends SongEvent
     var ease:String = data.getString('ease') ?? 'linear';
     if (ease == 'linear') return flixel.tweens.FlxEase.linear;
     var dir:String = data.getString('easeDir') ?? 'InOut';
-    var func:Null<Float->Float> = Reflect.field(flixel.tweens.FlxEase, ease + dir);
+    var func:Null<Float->Float> = flixel.tweens.FlxEase.find(ease + dir);
     return func ?? flixel.tweens.FlxEase.linear;
   }
 

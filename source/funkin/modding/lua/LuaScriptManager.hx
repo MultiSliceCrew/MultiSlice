@@ -67,6 +67,24 @@ class LuaScriptManager
     lime.system.Lifecycle.onForeground.add(onAppForeground);
   }
 
+  function setTweensPaused(paused:Bool):Void
+  {
+    for (tween in tweens)
+      if (tween != null) tween.active = !paused;
+    for (sprite in sprites)
+    {
+      if (sprite == null) continue;
+      if (paused) flixel.tweens.FlxTween.pauseTweensOf(sprite);
+      else
+        flixel.tweens.FlxTween.resumeTweensOf(sprite);
+    }
+    final owned:Array<flixel.util.FlxTimer> = [for (timer in timers) timer];
+    if (owned.length == 0) return;
+    if (paused) flixel.util.FlxTimer.globalManager.pauseAll(timer -> owned.contains(timer));
+    else
+      flixel.util.FlxTimer.globalManager.resumeAll(timer -> owned.contains(timer));
+  }
+
   function onLanguageChange(locale:extension.language.Locale):Void
   {
     callAll('onLanguageChange', [(locale : String)]);
@@ -509,8 +527,10 @@ class LuaScriptManager
         final step:String = Std.string(countdown.step);
         result = callAll('onCountdownTick', [PsychLuaFunctions.countdownIndex(step), step]);
       case PAUSE:
+        setTweensPaused(true);
         result = callAll('onPause');
       case RESUME:
+        setTweensPaused(false);
         result = callAll('onResume');
       case GAME_OVER:
         setAll('inGameOver', true);

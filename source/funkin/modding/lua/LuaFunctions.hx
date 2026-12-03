@@ -767,9 +767,7 @@ class LuaFunctions
 
   static function getEase(value:Dynamic):Float->Float
   {
-    if (value == null) return FlxEase.linear;
-    final ease:Null<Float->Float> = Reflect.field(FlxEase, Std.string(value));
-    return ease ?? FlxEase.linear;
+    return FlxEase.fromString(value == null ? null : Std.string(value));
   }
 
   static function startTween(manager:LuaScriptManager, tag:String, target:Dynamic, values:Dynamic, duration:Float, ease:Dynamic):Bool

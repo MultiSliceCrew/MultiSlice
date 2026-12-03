@@ -33,7 +33,7 @@ class SongEventHelper
 
   static function getEaseFunc(base:String, dir:String):Dynamic
   {
-    var f = Reflect.field(FlxEase, base + dir);
+    var f = FlxEase.find(base + dir);
     if (f != null) return f;
     return FlxEase.linear;
   }

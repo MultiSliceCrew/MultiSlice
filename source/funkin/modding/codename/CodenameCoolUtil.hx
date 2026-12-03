@@ -89,7 +89,7 @@ class CodenameCoolUtil
   public static function flxeaseFromString(mainEase:String, ?suffix:String):Float->Float
   {
     if (mainEase == null || mainEase == 'linear' || mainEase == 'CLASSIC') return FlxEase.linear;
-    final func:Dynamic = Reflect.field(FlxEase, mainEase + (suffix ?? ''));
+    final func:Dynamic = FlxEase.find(mainEase + (suffix ?? ''));
     return func != null && Reflect.isFunction(func) ? cast func : FlxEase.linear;
   }
 

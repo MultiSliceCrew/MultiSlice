@@ -591,7 +591,7 @@ class ChartEditorPlaybackHandler
           var duration:Float = Conductor.instance.stepLengthMs * (data.getFloat('duration') ?? 4.0) / Constants.MS_PER_SEC;
           if (state.previewZoomTween != null) state.previewZoomTween.cancel();
           state.previewZoomTween = null;
-          var easeFunction:Null<Float->Float> = Reflect.field(flixel.tweens.FlxEase, '$ease$easeDir');
+          var easeFunction:Null<Float->Float> = flixel.tweens.FlxEase.find('$ease$easeDir');
           if (ease == 'INSTANT' || duration <= 0 || easeFunction == null)
           {
             state.previewZoom = target;

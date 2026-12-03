@@ -153,7 +153,7 @@ class FocusCameraSongEvent extends SongEvent
       default:
         var durSeconds = Conductor.instance.stepLengthMs * duration / Constants.MS_PER_SEC;
         var easeFunctionName = '$ease$easeDir';
-        var easeFunction:Null<Float->Float> = Reflect.field(FlxEase, easeFunctionName);
+        var easeFunction:Null<Float->Float> = FlxEase.find(easeFunctionName);
         if (easeFunction == null)
         {
           trace('Invalid ease function: $easeFunctionName');
