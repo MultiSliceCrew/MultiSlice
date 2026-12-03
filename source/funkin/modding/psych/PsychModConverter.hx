@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 11;
+  static final MARKER_VERSION:Int = 12;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -613,6 +613,40 @@ class PsychModConverter
     return result;
   }
 
+  static function frameSize(xml:Null<String>, prefix:Null<String>):Null<{width:Float, height:Float}>
+  {
+    if (xml == null || prefix == null) return null;
+    final pattern:EReg = ~/<SubTexture\b[^>]*>/g;
+    var position:Int = 0;
+    while (pattern.matchSub(xml, position))
+    {
+      final tag:String = pattern.matched(0);
+      final matched = pattern.matchedPos();
+      position = matched.pos + matched.len;
+      final name:Null<String> = attribute(tag, 'name');
+      if (name == null || !name.toLowerCase().startsWith(prefix.toLowerCase())) continue;
+      final width:Float = Std.parseFloat(attribute(tag, 'frameWidth') ?? attribute(tag, 'width') ?? '');
+      final height:Float = Std.parseFloat(attribute(tag, 'frameHeight') ?? attribute(tag, 'height') ?? '');
+      if (Math.isNaN(width) || Math.isNaN(height)) return null;
+      return {width: width, height: height};
+    }
+    return null;
+  }
+
+  static function strumOffsets(storage:ModStorage, xmlPath:String, notePrefix:Null<String>, strumPrefix:Null<String>):Array<Float>
+  {
+    final xml:Null<String> = storage.isFile(xmlPath) ? storage.getContent(xmlPath) : null;
+    final note = frameSize(xml, notePrefix);
+    final strum = frameSize(xml, strumPrefix);
+    if (note == null || strum == null) return [0, 0];
+    final size:Float = funkin.play.notes.Strumline.STRUMLINE_SIZE;
+    final initial:Float = -0.275 * size;
+    final noteCenterX:Float = size / 2 - 2;
+    final x:Float = noteCenterX - initial - strum.width * 0.7 / 2;
+    final y:Float = -initial + (note.height - strum.height) * 0.7 / 2;
+    return [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+  }
+
   static function firstPrefix(names:Array<String>, candidates:Array<String>):Null<String>
   {
     for (candidate in candidates)
@@ -660,7 +694,16 @@ class PsychModConverter
     final assets:Dynamic = {
       note: {assetPath: 'images/$skin', scale: 0.7, data: noteData}
     };
-    if (hasStrums) Reflect.setField(assets, 'noteStrumline', {assetPath: 'images/$skin', scale: 0.7, offsets: [0, 0], data: strumData});
+    if (hasStrums)
+    {
+      Reflect.setField(assets, 'noteStrumline', {
+        assetPath: 'images/$skin',
+        scale: 0.7,
+        offsets: strumOffsets(storage, 'images/$skin.xml', firstPrefix(names, ['${colors[0]}0', '${colors[0]} instance', 'noteLEFT', colors[0]]),
+          firstPrefix(names, ['arrowLEFT', 'staticLEFT', 'left static'])),
+        data: strumData
+      });
+    }
 
     final holdData:Dynamic = {};
     var holdsFound:Bool = true;
