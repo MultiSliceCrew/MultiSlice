@@ -59,6 +59,7 @@ class DevConsole
     DC.registerClass(polymod.hscript.ScriptErrors, 'ScriptErrors');
     DC.registerClass(flixel.tweens.FlxTween, 'FlxTween');
     DC.registerClass(flixel.tweens.FlxEase, 'FlxEase');
+    DC.registerClass(openfl.display.RenderStats, 'RenderStats');
     DC.registerFunction(() -> FlxG.state, 'state', 'The current state');
     DC.registerFunction(() -> funkin.play.PlayState.instance, 'game', 'The current PlayState');
     DC.registerFunction((value:Dynamic, ?depth:Int) -> hscript.Inspect.valueToString(value, depth ?? 3, 40), 'inspectValue', 'Formats a value with nested fields');
@@ -67,6 +68,12 @@ class DevConsole
   static function registerCommands():Void
   {
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
+    DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
+    DC.registerCommand(args ->
+    {
+      openfl.display.RenderStats.reset();
+      DC.logConfirmation('Render stats reset');
+    }, 'resetRender', 'rr', 'Resets the render stats peaks and averages');
     DC.registerCommand(args ->
     {
       final path:Null<String> = funkin.memory.MemoryManager.saveReport();
@@ -132,6 +139,7 @@ class DevConsole
   static function registerMonitors():Void
   {
     DC.monitorFunction(() -> funkin.memory.MemoryManager.summary(), 'Memory');
+    DC.monitorFunction(() -> openfl.display.RenderStats.summary(), 'Render');
     DC.monitorFunction(() -> FlxG.state == null ? '' : Type.getClassName(Type.getClass(FlxG.state)), 'State');
     DC.monitorFunction(() -> Math.round(funkin.Conductor.instance.songPosition), 'Song position');
     DC.monitorFunction(() -> polymod.hscript.ScriptErrors.count(), 'Script errors');

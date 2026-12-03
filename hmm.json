@@ -98,7 +98,7 @@
     {
       "name": "flixel-addons",
       "type": "git",
-      "ref": "20d66e72e791dd8c5ebb809418618292c55a911b",
+      "ref": "5019b71ddf0b85e7e787affa4c9bdd567ae7fab8",
       "url": "https://github.com/MultiSliceCrew/flixel-addons"
     },
     {
@@ -297,7 +297,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "dc81161a8ae464ea8d1ef85302372fc33cffe3bc",
+      "ref": "89bef7d7ce79aa5cadb957b23da220d01eaa37d6",
       "url": "https://github.com/MultiSliceCrew/openfl"
     },
     {
