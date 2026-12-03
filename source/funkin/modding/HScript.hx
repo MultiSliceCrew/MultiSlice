@@ -516,19 +516,20 @@ class HScript
     else if (target != null) Reflect.setProperty(target, 'shader', null);
   }
 
-  public static function setShaderValue(shader:Null<FlxRuntimeShader>, name:String, value:Dynamic):Void
+  public static function setShaderValue(shader:Null<FlxRuntimeShader>, name:String, value:Dynamic):Bool
   {
-    if (shader == null) return;
-    if (Std.isOfType(value, Bool)) shader.setBool(name, value);
-    else if (Std.isOfType(value, Int)) shader.setInt(name, value);
-    else if (Std.isOfType(value, Float)) shader.setFloat(name, value);
-    else if (Std.isOfType(value, Array))
-    {
-      final values:Array<Dynamic> = value;
-      if (values.length > 0 && Std.isOfType(values[0], Bool)) shader.setBoolArray(name, cast values);
-      else
-        shader.setFloatArray(name, [for (item in values) (item : Float)]);
-    }
+    if (shader == null) return false;
+    return shader.setValue(name, value);
+  }
+
+  public static function getShaderValue(shader:Null<FlxRuntimeShader>, name:String):Dynamic
+  {
+    return shader == null ? null : shader.getValue(name);
+  }
+
+  public static function setShaderValues(shader:Null<FlxRuntimeShader>, values:Dynamic):Void
+  {
+    if (shader != null) shader.setValues(values);
   }
 
   public static function on(event:String, callback:Dynamic, priority:Int = 0):Void

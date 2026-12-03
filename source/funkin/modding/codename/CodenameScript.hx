@@ -342,16 +342,7 @@ class CodenameCustomShader extends flixel.addons.display.FlxRuntimeShader
     values.set(field, value);
     try
     {
-      if (Std.isOfType(value, Bool)) setBool(field, value);
-      else if (Std.isOfType(value, Int) || Std.isOfType(value, Float)) setFloat(field, value);
-      else if (Std.isOfType(value, Array))
-      {
-        final list:Array<Dynamic> = value;
-        if (list.length > 0 && Std.isOfType(list[0], Bool)) setBoolArray(field, cast list);
-        else
-          setFloatArray(field, [for (item in list) (item : Float)]);
-      }
-      else if (Std.isOfType(value, openfl.display.BitmapData)) setBitmapData(field, value);
+      if (hasParameter(field)) setValue(field, value);
     }
     catch (_:Dynamic) {}
     return value;

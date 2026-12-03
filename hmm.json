@@ -98,8 +98,8 @@
     {
       "name": "flixel-addons",
       "type": "git",
-      "ref": "7df068dbecefa40328d60a1849126a8318b3c80e",
-      "url": "https://github.com/FunkinCrew/flixel-addons"
+      "ref": "20d66e72e791dd8c5ebb809418618292c55a911b",
+      "url": "https://github.com/MultiSliceCrew/flixel-addons"
     },
     {
       "name": "flixel-animate",

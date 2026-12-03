@@ -563,6 +563,35 @@ class LuaFunctions
       safeShader(() -> shader.setFloatArray(Std.string(args[1]), [for (value in values) toFloat(value)]));
       return null;
     });
+    script.addCallback('setShaderValue', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader == null) return false;
+      var result:Bool = false;
+      safeShader(() -> result = shader.setValue(Std.string(args[1]), args[2]));
+      return result;
+    });
+    script.addCallback('getShaderValue', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      return shader == null ? null : shader.getValue(Std.string(args[1]));
+    });
+    script.addCallback('setShaderColor', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      if (shader == null) return false;
+      return shader.setColor(Std.string(args[1]), FlxColor.parse(Std.string(args[2]), FlxColor.WHITE));
+    });
+    script.addCallback('hasShaderParameter', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      return shader != null && shader.hasParameter(Std.string(args[1]));
+    });
+    script.addCallback('getShaderParameters', function(args:Array<Dynamic>):Dynamic
+    {
+      final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);
+      return shader == null ? [] : shader.parameterNames();
+    });
     script.addCallback('getShaderFloat', function(args:Array<Dynamic>):Dynamic
     {
       final shader:Null<FlxRuntimeShader> = findShader(manager, args[0]);

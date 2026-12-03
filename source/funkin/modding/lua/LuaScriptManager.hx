@@ -38,7 +38,6 @@ class LuaScriptManager
 
   public final shaders:Map<String, flixel.addons.display.FlxRuntimeShader> = [];
 
-  var shaderTime:Float = 0;
 
   public final registeredModifiers:Array<String> = [];
 
@@ -662,12 +661,11 @@ class LuaScriptManager
 
   function updateShaderTime(elapsed:Float):Void
   {
-    shaderTime += elapsed;
     for (shader in shaders)
     {
       try
       {
-        shader.setFloat('iTime', shaderTime);
+        shader.advanceTime(elapsed);
       }
       catch (e:Dynamic) {}
     }
