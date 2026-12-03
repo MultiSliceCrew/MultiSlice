@@ -27,6 +27,8 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 
   public var baseAlpha:Float = 1;
 
+  public var speedMultiplier:Float = 1;
+
   /**
    * The triangles corresponding to the hold, followed by the endcap.
    * `top left, top right, bottom left`
@@ -345,7 +347,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
       noteStyleOffsets = noteStyle.getHoldNoteOffsets();
     }
 
-    graphicHeight = sustainHeight(sustainLength, parentStrumline?.scrollSpeed ?? 1.0);
+    graphicHeight = sustainHeight(sustainLength, (parentStrumline?.scrollSpeed ?? 1.0) * speedMultiplier);
     // instead of scrollSpeed, PlayState.SONG.speed
 
     flipY = Preferences.downscroll
@@ -371,7 +373,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   override function update(elapsed)
   {
     super.update(elapsed);
-    var currentScrollSpeed:Float = parentStrumline?.scrollSpeed ?? 1.0;
+    var currentScrollSpeed:Float = (parentStrumline?.scrollSpeed ?? 1.0) * speedMultiplier;
     if (previousScrollSpeed != currentScrollSpeed)
     {
       previousScrollSpeed = currentScrollSpeed;
@@ -400,7 +402,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 
   function triggerRedraw()
   {
-    graphicHeight = sustainHeight(sustainLength, parentStrumline?.scrollSpeed ?? 1.0);
+    graphicHeight = sustainHeight(sustainLength, (parentStrumline?.scrollSpeed ?? 1.0) * speedMultiplier);
 
     if (customVertexData)
     {
@@ -435,7 +437,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
       return;
     }
 
-    var clipHeight:Float = sustainHeight(sustainLength - (songTime - strumTime), parentStrumline?.scrollSpeed ?? 1.0).clamp(0, graphicHeight);
+    var clipHeight:Float = sustainHeight(sustainLength - (songTime - strumTime), (parentStrumline?.scrollSpeed ?? 1.0) * speedMultiplier).clamp(0, graphicHeight);
     if (clipHeight <= 0.1)
     {
       visible = false;
@@ -577,6 +579,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     sustainLength = 0;
     fullSustainLength = 0;
     noteData = null;
+    speedMultiplier = 1;
 
     hitNote = false;
     missedNote = false;

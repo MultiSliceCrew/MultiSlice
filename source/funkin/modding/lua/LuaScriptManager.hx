@@ -529,6 +529,7 @@ class LuaScriptManager
       case PAUSE:
         setTweensPaused(true);
         result = callAll('onPause');
+        if (result == LuaScript.FUNCTION_STOP) setTweensPaused(false);
       case RESUME:
         setTweensPaused(false);
         result = callAll('onResume');

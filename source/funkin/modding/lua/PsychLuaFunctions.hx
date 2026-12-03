@@ -327,6 +327,8 @@ class PsychLuaFunctions
 
   public static final NOT_FOUND:Dynamic = {};
 
+  static final cameraPosition:funkin.modding.psych.PsychCameraPosition = new funkin.modding.psych.PsychCameraPosition();
+
   public static final INSTANCE_PREFIX:String = '##PSYCHLUA_STRINGTOOBJ';
 
   public static final CLASS_ALIASES:Map<String, String> = [
@@ -698,6 +700,7 @@ class PsychLuaFunctions
       case 'totalPlayed': Highscore.tallies.totalNotesHit + Highscore.tallies.missed;
       case 'totalNotesHit': Highscore.tallies.sick + Highscore.tallies.good * 0.67 + Highscore.tallies.bad * 0.34;
       case 'camFollow': game.cameraFollowPoint;
+      case 'camFollowPos': cameraPosition;
       case 'defaultCamZoom': game.currentCameraZoom;
       case 'songMisses': Highscore.tallies.missed;
       case 'songHits': Highscore.tallies.totalNotesHit;
@@ -719,7 +722,7 @@ class PsychLuaFunctions
       case 'boyfriendCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_boyfriend'), [0, 0]);
       case 'opponentCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_opponent'), [0, 0]);
       case 'girlfriendCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_girlfriend'), [0, 0]);
-      case 'cameraSpeed': LuaFunctions.toFloat(Reflect.field(stageFile(manager), 'camera_speed'), 1);
+      case 'cameraSpeed': game.cameraSpeedOverride ?? LuaFunctions.toFloat(Reflect.field(stageFile(manager), 'camera_speed'), 1);
       case 'camZooming': Preferences.zoomCamera;
       case 'isPixelStage': Reflect.field(stageFile(manager), 'isPixelStage') == true;
       case 'stageData': stageFile(manager);
@@ -746,6 +749,9 @@ class PsychLuaFunctions
     {
       case 'defaultCamZoom':
         game.currentCameraZoom = LuaFunctions.toFloat(value, game.currentCameraZoom);
+      case 'cameraSpeed':
+        game.cameraSpeedOverride = value == null ? null : LuaFunctions.toFloat(value, 1);
+        if (game.subState == null) FlxG.camera.followLerp = game.getCameraFollowRate();
       case 'songMisses':
         Highscore.tallies.missed = Std.int(LuaFunctions.toFloat(value));
       case 'songHits':
@@ -828,6 +834,7 @@ class PsychLuaFunctions
         case 'animSuffix': funkin.modding.psych.PsychNoteFlags.suffix(note.noteData) == '' ? '' : '-' + funkin.modding.psych.PsychNoteFlags.suffix(note.noteData);
         case 'multAlpha': 1;
         case 'hitHealth': 0.023;
+        case 'multSpeed': 1.0;
         case 'missHealth': 0.0475;
         case 'noteSplashTexture' | 'noteSplashData.texture': '';
         case 'noteSplashData.a': 0.6;
@@ -862,6 +869,8 @@ class PsychLuaFunctions
       final field:String = Std.string(args[2]);
       if (funkin.modding.psych.PsychNoteFlags.isRgbField(field) && noteDataOf(item) != null) return funkin.modding.psych.PsychNoteFlags.getRgb(noteDataOf(item), field);
       if (Std.isOfType(item, NoteSprite)) return noteField(item, field);
+      if (field == 'downScroll' && Std.isOfType(item, funkin.play.notes.StrumlineNote))
+        return ((cast item : funkin.play.notes.StrumlineNote).isPlayer ? game.playerStrumline : game.opponentStrumline)?.isDownscroll ?? Preferences.downscroll;
       return LuaFunctions.getChain(item, field);
     });
     script.addCallback('setPropertyFromGroup', function(args:Array<Dynamic>):Dynamic
@@ -878,6 +887,9 @@ class PsychLuaFunctions
             Reflect.setField(item, 'texture', args[3] == null ? '' : Std.string(args[3]));
             funkin.modding.psych.PsychNoteSkin.apply(item, Reflect.field(item, 'texture'));
           }
+        case 'downScroll' if (Std.isOfType(item, funkin.play.notes.StrumlineNote)):
+          final strumline:Null<funkin.play.notes.Strumline> = (cast item : funkin.play.notes.StrumlineNote).isPlayer ? game.playerStrumline : game.opponentStrumline;
+          strumline?.setDownscroll(args[3] == true);
         case 'noteSplashData.useRGB':
           if (args[3] == false) funkin.modding.psych.PsychNoteSkin.disableColors(game);
         case _ if (funkin.modding.psych.PsychNoteFlags.isRgbField(field)):
@@ -899,6 +911,12 @@ class PsychLuaFunctions
           funkin.modding.psych.PsychNoteFlags.set(noteDataOf(item), field, args[3]);
           if (!Std.isOfType(item, NoteSprite)) Reflect.setField(item, field, args[3]);
           else if (field == 'multAlpha') (cast item : NoteSprite).alpha = LuaFunctions.toFloat(args[3], 1);
+          else if (field == 'multSpeed')
+          {
+            final note:NoteSprite = cast item;
+            note.speedMultiplier = funkin.modding.psych.PsychNoteRules.speed(note.noteData);
+            if (note.holdNoteSprite != null) note.holdNoteSprite.speedMultiplier = note.speedMultiplier;
+          }
         default:
           LuaFunctions.setChain(item, field, args[3]);
       }

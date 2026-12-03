@@ -702,7 +702,7 @@ class Strumline extends FlxSpriteGroup
 
     var songStart:Float = PlayState.instance?.startTimestamp ?? 0.0;
     var hitWindowStart:Float = conductorInUse.songPosition - Constants.HIT_WINDOW_MS;
-    var renderWindowStart:Float = Math.max(conductorInUse.songPosition, visualSongPosition) + renderDistanceMs;
+    var renderWindowStart:Float = Math.max(conductorInUse.songPosition, visualSongPosition) + renderDistanceMs / funkin.modding.psych.PsychNoteFlags.slowestSpeed;
 
     for (noteIndex in nextNoteIndex...noteData.length)
     {
@@ -738,7 +738,7 @@ class Strumline extends FlxSpriteGroup
     {
       if (note == null || !note.alive) continue;
       // Set the note's position.
-      if (!customPositionData) note.y = Strumline.noteY(noteOriginY + strumDeltaY(note.direction), note.strumTime - visualSongPosition, noteRate, note.yOffset);
+      if (!customPositionData) note.y = Strumline.noteY(noteOriginY + strumDeltaY(note.direction), note.strumTime - visualSongPosition, noteRate * note.speedMultiplier, note.yOffset);
 
       // If the note is miss
       var isOffscreen:Bool = isDownscroll ? note.y > FlxG.height : note.y < -note.height;
@@ -817,11 +817,11 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) * holdNote.speedMultiplier - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
           else
           {
-            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) + yOffset + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) * holdNote.speedMultiplier + yOffset + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
         }
 
@@ -855,11 +855,11 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) * holdNote.speedMultiplier - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
           else
           {
-            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y + strumDeltaY(holdNote.noteDirection) - INITIAL_OFFSET + visualNoteY(holdNote.strumTime) * holdNote.speedMultiplier + STRUMLINE_SIZE / 2 + holdNote.yOffset;
           }
         }
       }
@@ -1261,6 +1261,16 @@ class Strumline extends FlxSpriteGroup
     return strum.x - strum.modchartX - this.x - strum.homeX;
   }
 
+  public function setDownscroll(value:Bool):Void
+  {
+    if (isDownscroll == value) return;
+    isDownscroll = value;
+    for (holdNote in holdNotes.members)
+    {
+      if (holdNote != null) holdNote.flipY = value;
+    }
+  }
+
   public function strumDeltaY(direction:NoteDirection):Float
   {
     if (!followStrums) return 0;
@@ -1506,6 +1516,7 @@ class Strumline extends FlxSpriteGroup
 
       noteSprite.direction = note.getDirection();
       noteSprite.noteData = note;
+      noteSprite.speedMultiplier = funkin.modding.psych.PsychNoteRules.speed(note);
       applyPsychRgb(noteSprite, note);
       if (noteKindStyle != this.noteStyle && !noteKindStyle.allowsNoteColors() && NoteColors.isNoteColorShader(noteSprite.shader)) noteSprite.shader = null;
 
@@ -1572,7 +1583,9 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.setupHoldNoteGraphic(noteKindStyle);
 
       holdNoteSprite.parentStrumline = this;
+      holdNoteSprite.flipY = isDownscroll;
       holdNoteSprite.noteData = note;
+      holdNoteSprite.speedMultiplier = funkin.modding.psych.PsychNoteRules.speed(note);
       holdNoteSprite.shader = funkin.modding.psych.PsychNoteFlags.rgbShader(note);
       if (funkin.modding.psych.PsychNoteFlags.rgbDisabled(note)) holdNoteSprite.shader = NO_COLOR_SHADER;
       if (holdNoteSprite.shader == null && noteKindStyle != this.noteStyle && !noteKindStyle.allowsNoteColors()) holdNoteSprite.shader = NO_COLOR_SHADER;

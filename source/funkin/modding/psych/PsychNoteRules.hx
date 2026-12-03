@@ -55,6 +55,13 @@ class PsychNoteRules
     return active() && (PsychNoteFlags.bool(note, 'ignoreNote') || PsychNoteFlags.bool(note, 'blockHit') || PsychNoteFlags.bool(note, 'hitCausesMiss'));
   }
 
+  public static function speed(note:Null<SongNoteData>):Float
+  {
+    if (!active()) return 1;
+    final value:Float = PsychNoteFlags.float(note, 'multSpeed', 1);
+    return Math.isNaN(value) ? 1 : value;
+  }
+
   public static function hitHealth(note:Null<SongNoteData>, fallback:Float):Float
   {
     return active() ? PsychNoteFlags.float(note, 'hitHealth', fallback) : fallback;

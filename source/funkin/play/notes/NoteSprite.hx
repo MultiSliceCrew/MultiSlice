@@ -172,6 +172,8 @@ class NoteSprite extends FunkinSprite
    */
   public var lowPriority:Bool = false;
 
+  public var speedMultiplier:Float = 1;
+
   /**
    * This is true if the note is later than the strumline's hitzone (`HIT_WINDOW_MS`),
    * and thus can't be hit by the player.
@@ -298,6 +300,7 @@ class NoteSprite extends FunkinSprite
     this.hasMissed = false;
     this.handledMiss = false;
     this.holdNoteSprite = null;
+    this.speedMultiplier = 1;
 
     // The hsvShader should only be applied when it's necessary.
     // Otherwise, it should be turned off to keep note batching.

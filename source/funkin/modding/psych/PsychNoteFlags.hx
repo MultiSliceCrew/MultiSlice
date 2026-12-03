@@ -15,6 +15,7 @@ class PsychNoteFlags
     'hitHealth',
     'missHealth',
     'lowPriority',
+    'multSpeed',
     'blockHit',
     'noteSplashTexture',
     'noteSplashDisabled',
@@ -30,11 +31,14 @@ class PsychNoteFlags
 
   public static var count(default, null):Int = 0;
 
+  public static var slowestSpeed(default, null):Float = 1;
+
   public static function clear():Void
   {
     PsychSplash.reset();
     flags = new haxe.ds.ObjectMap();
     count = 0;
+    slowestSpeed = 1;
   }
 
   public static function handles(field:String):Bool
@@ -54,6 +58,11 @@ class PsychNoteFlags
       count++;
     }
     entry.set(field, value);
+    if (field == 'multSpeed')
+    {
+      final speed:Float = Std.parseFloat(Std.string(value));
+      if (!Math.isNaN(speed) && speed > 0 && speed < slowestSpeed) slowestSpeed = Math.max(0.1, speed);
+    }
   }
 
   public static function get(note:Null<SongNoteData>, field:String):Dynamic
