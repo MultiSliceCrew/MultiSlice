@@ -722,24 +722,12 @@ class InitState extends FlxState
       if (FlxG.vcr.paused)
       {
         FlxG.vcr.resume();
-
-        for (snd in FlxG.sound.list)
-        {
-          snd.resume();
-        }
-
-        FlxG.sound.music.resume();
+        FlxG.sound.resume();
       }
       else
       {
         FlxG.vcr.pause();
-
-        for (snd in FlxG.sound.list)
-        {
-          snd.pause();
-        }
-
-        FlxG.sound.music.pause();
+        FlxG.sound.pause();
       }
     });
 
@@ -749,14 +737,8 @@ class InitState extends FlxState
     {
       FlxG.game.debugger.vcr.onStep();
 
-      for (snd in FlxG.sound.list)
-      {
-        snd.pause();
-        snd.time += FlxG.elapsed * 1000;
-      }
-
-      FlxG.sound.music.pause();
-      FlxG.sound.music.time += FlxG.elapsed * 1000;
+      FlxG.sound.pause();
+      FlxG.sound.seekBy(FlxG.elapsed * 1000);
     });
 
     // Adds an additional Close Debugger button.

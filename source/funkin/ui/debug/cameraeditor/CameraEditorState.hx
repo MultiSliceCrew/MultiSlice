@@ -2505,7 +2505,7 @@ class CameraEditorState extends UIState implements ConsoleClass
       replayDadAnimWindowEnd = -1;
     }
 
-    var soundsBeforeReplay:Array<flixel.sound.FlxSound> = [for (sound in FlxG.sound.list.members) if (sound != null && sound.playing) sound];
+    var soundsBeforeReplay:Array<flixel.sound.FlxSound> = FlxG.sound.playingSounds();
     FunkinSound.suppressOneShots = true;
     stageSpritesCache = stageSprites();
 
@@ -2672,10 +2672,7 @@ class CameraEditorState extends UIState implements ConsoleClass
 
     seekEventAnimations(position);
 
-    for (sound in FlxG.sound.list.members)
-    {
-      if (sound != null && sound.playing && !soundsBeforeReplay.contains(sound)) sound.stop();
-    }
+    FlxG.sound.stopAllExcept(soundsBeforeReplay);
     FunkinSound.suppressOneShots = false;
     stageSpritesCache = null;
 

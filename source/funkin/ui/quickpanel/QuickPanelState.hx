@@ -519,9 +519,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
    */
   public function fadeScreen(out:Bool = false, instant:Bool = false):Void
   {
-    FlxTween.cancelTweensOf(bg);
-    FlxTween.cancelTweensOf(descriptionPanel);
-    FlxTween.cancelTweensOf(descriptionText);
+    FlxTween.cancelTweensOfAll([bg, descriptionPanel, descriptionText]);
 
     if (!pullTabEnabled) fadeTab(out ? 0 : 1, instant ? 0 : 0.3);
 
@@ -1494,10 +1492,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
 
     cancelMoveTween();
 
-    if (bg != null) FlxTween.cancelTweensOf(bg);
-    if (descriptionPanel != null) FlxTween.cancelTweensOf(descriptionPanel);
-    if (descriptionText != null) FlxTween.cancelTweensOf(descriptionText);
-    if (selectedIcon != null) FlxTween.cancelTweensOf(selectedIcon);
+    FlxTween.cancelTweensOfAll([bg, descriptionPanel, descriptionText, selectedIcon]);
 
     restoreMusic();
     closeBlocker();
