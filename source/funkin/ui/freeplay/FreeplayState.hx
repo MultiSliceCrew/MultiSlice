@@ -167,6 +167,8 @@ class FreeplayState extends MusicBeatSubState
    */
   var currentVariation:String = Constants.DEFAULT_VARIATION;
 
+  var menuScripts:Null<funkin.modding.menu.MenuScripts> = null;
+
   var fpScoreDisplay:FreeplayScore;
   var txtCompletion:AtlasText;
   var lerpCompletion:Float = 0;
@@ -511,6 +513,8 @@ class FreeplayState extends MusicBeatSubState
   override function create():Void
   {
     super.create();
+
+    initMenuScripts();
 
     initializeBackingCard();
 
@@ -1043,6 +1047,74 @@ class FreeplayState extends MusicBeatSubState
         onDJIntroDone();
       }
     }
+
+    menuScripts?.hook('onCreatePost');
+  }
+
+  function initMenuScripts():Void
+  {
+    final scripts:funkin.modding.menu.MenuScripts = new funkin.modding.menu.MenuScripts('FreeplayState', this);
+    scripts.cameras = [funnyCam];
+    scripts.addFunction('getSelected', _ -> curSelected);
+    scripts.addFunction('getSelectedSong', function(_):Dynamic
+    {
+      final id:Null<String> = currentCapsule?.freeplayData?.data.id;
+      return id;
+    });
+    scripts.addFunction('getSongCount', _ -> grpCapsules.countLiving());
+    scripts.addFunction('getDifficulty', _ -> currentDifficulty);
+    scripts.addFunction('getVariation', _ -> currentVariation);
+    scripts.addFunction('getCharacter', _ -> currentCharacterId);
+    scripts.addFunction('changeSelection', function(args:Array<Dynamic>):Dynamic
+    {
+      changeSelection(scriptInt(args[0], 0));
+      return curSelected;
+    });
+    scripts.addFunction('selectSong', function(args:Array<Dynamic>):Dynamic
+    {
+      final index:Int = scriptInt(args[0], 0);
+      changeSelection(index - curSelected);
+      return curSelected;
+    });
+    scripts.addFunction('changeDifficulty', function(args:Array<Dynamic>):Dynamic
+    {
+      changeDiff(scriptInt(args[0], 1));
+      return currentDifficulty;
+    });
+    scripts.addFunction('favoriteSong', function(_):Dynamic
+    {
+      favoriteSong();
+      return null;
+    });
+    scripts.addFunction('getCapsule', function(args:Array<Dynamic>):Dynamic
+    {
+      final index:Int = args[0] == null ? curSelected : scriptInt(args[0], curSelected);
+      final living:Array<SongMenuItem> = [for (capsule in grpCapsules.members) if (capsule != null && capsule.alive) capsule];
+      return index >= 0 && index < living.length ? living[index] : null;
+    });
+    menuScripts = scripts;
+    scripts.load();
+    scripts.hook('onCreate');
+  }
+
+  static function scriptInt(value:Dynamic, fallback:Int):Int
+  {
+    final parsed:Float = Std.parseFloat(Std.string(value));
+    return Math.isNaN(parsed) ? fallback : Std.int(parsed);
+  }
+
+  override function beatHit():Bool
+  {
+    final result:Bool = super.beatHit();
+    menuScripts?.hook('onBeatHit', [Conductor.instance.currentBeat]);
+    return result;
+  }
+
+  override function stepHit():Bool
+  {
+    final result:Bool = super.stepHit();
+    menuScripts?.hook('onStepHit', [Conductor.instance.currentStep]);
+    return result;
   }
 
   /**
@@ -1948,6 +2020,8 @@ class FreeplayState extends MusicBeatSubState
   {
     if (criticalFailure) return;
 
+    menuScripts?.hook('onUpdate', [elapsed]);
+
     super.update(elapsed);
 
     Conductor.instance.update(FlxG.sound?.music?.time ?? 0.0);
@@ -2022,6 +2096,8 @@ class FreeplayState extends MusicBeatSubState
 
     // If the allowPicoBulletsVibration is true, trigger vibration each update (for pico shooting bullets animation).
     if (allowPicoBulletsVibration) HapticUtil.vibrate(0, 0.01, (Constants.MAX_VIBRATION_AMPLITUDE / 3) * 2.5);
+
+    menuScripts?.hook('onUpdatePost', [elapsed]);
   }
 
   function lerpScoreDisplays():Void
@@ -2616,6 +2692,9 @@ class FreeplayState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    menuScripts?.destroy();
+    menuScripts = null;
+
     super.destroy();
 
     // remove and destroy freeplay camera
@@ -2637,6 +2716,7 @@ class FreeplayState extends MusicBeatSubState
   {
     @:privateAccess
     if (!uiStateMachine.canInteract()) return;
+    if (menuScripts?.hook('onBack') == true) return;
     backTransitioning = true;
     #if FEATURE_TOUCH_CONTROLS
     if (backButton != null)
@@ -2987,6 +3067,8 @@ class FreeplayState extends MusicBeatSubState
     albumRoll.setDifficultyStars(daSong?.data.getDifficulty(currentDifficulty, currentVariation)?.difficultyRating ?? 0);
 
     currentCapsule.selected = true; // set selected again, so it can run its getter function to initialize movement
+
+    menuScripts?.hook('onChangeDifficulty', [currentDifficulty, currentVariation]);
   }
 
   #if FEATURE_TOUCH_CONTROLS
@@ -3192,6 +3274,12 @@ class FreeplayState extends MusicBeatSubState
    */
   function capsuleOnConfirmDefault(cap:SongMenuItem, ?targetInstId:String):Void
   {
+    if (menuScripts?.hook('onAcceptSong', [cap?.freeplayData?.data.id ?? '', currentDifficulty, currentVariation]) == true)
+    {
+      uiStateMachine.transition(Idle);
+      return;
+    }
+
     uiStateMachine.transition(Exiting);
 
     var event:CapsuleScriptEvent = CapsuleScriptEvent.get(SONG_SELECTED, currentCapsule, currentDifficulty, currentVariation);
@@ -3445,6 +3533,8 @@ class FreeplayState extends MusicBeatSubState
 
     var event:CapsuleScriptEvent = CapsuleScriptEvent.get(CAPSULE_SELECTED, currentCapsule, currentDifficulty, currentVariation);
     dispatchEvent(event);
+
+    menuScripts?.hook('onSelectSong', [curSelected, currentCapsule?.freeplayData?.data.id]);
   }
 
   function queueSongPreview():Void
@@ -3596,6 +3686,7 @@ class FreeplayState extends MusicBeatSubState
     if (targetSong != null)
     {
       var isFav = targetSong.toggleFavorite();
+      menuScripts?.hook('onFavorite', [targetSong.data.id, isFav]);
       if (isFav)
       {
         selectedCapsule.favIcon.visible = true;

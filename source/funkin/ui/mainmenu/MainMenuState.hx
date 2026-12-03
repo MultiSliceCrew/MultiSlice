@@ -72,6 +72,8 @@ class MainMenuState extends MusicBeatState
   var debugButtonText:Null<flixel.text.FlxText>;
   #end
   var overrideMusic:Bool = false;
+  var menuScripts:Null<funkin.modding.menu.MenuScripts> = null;
+  final customItems:Array<{id:String, image:String}> = [];
   var uiStateMachine:UIStateMachine = new UIStateMachine();
   var canInteract(get, never):Bool;
   // Temp bandaid
@@ -174,6 +176,7 @@ class MainMenuState extends MusicBeatState
     });
 
     menuItems.enabled = true; // can move on intro
+    initMenuScripts();
     var upgradeItem:Null<AtlasMenuItem> = null;
     for (entry in MenuData.array(menu, 'items'))
     {
@@ -201,6 +204,15 @@ class MainMenuState extends MusicBeatState
         default:
           createMenuItem(itemId, itemImage, menuAction(action, value));
       }
+    }
+
+    for (custom in customItems)
+    {
+      final customId:String = custom.id;
+      createMenuItem(customId, custom.image, function()
+      {
+        if (menuScripts?.hook('onCustomItem', [customId]) != true) uiStateMachine.transition(Idle);
+      });
     }
 
     // Reset position of menu items.
@@ -313,6 +325,70 @@ class MainMenuState extends MusicBeatState
 
     // This has to come AFTER!
     initLeftWatermarkText();
+
+    menuScripts?.hook('onCreatePost');
+  }
+
+  function initMenuScripts():Void
+  {
+    final scripts:funkin.modding.menu.MenuScripts = new funkin.modding.menu.MenuScripts('MainMenuState', this);
+    scripts.addFunction('addMenuItem', function(args:Array<Dynamic>):Dynamic
+    {
+      if (args[0] == null || args[1] == null) return false;
+      customItems.push({id: Std.string(args[0]), image: Std.string(args[1])});
+      return true;
+    });
+    scripts.addFunction('getSelected', _ -> menuItems?.selectedIndex ?? -1);
+    scripts.addFunction('getSelectedId', function(_):Dynamic
+    {
+      final items:Null<MenuTypedList<AtlasMenuItem>> = menuItems;
+      return items == null ? null : items.selectedItem.name;
+    });
+    scripts.addFunction('getItemCount', _ -> menuItems?.length ?? 0);
+    scripts.addFunction('selectItem', function(args:Array<Dynamic>):Dynamic
+    {
+      final items:Null<MenuTypedList<AtlasMenuItem>> = menuItems;
+      final parsed:Null<Int> = Std.parseInt(Std.string(args[0]));
+      final index:Int = parsed ?? -1;
+      if (items == null || index < 0 || index >= items.length) return false;
+      items.selectItem(index);
+      return true;
+    });
+    scripts.addFunction('getMenuItem', function(args:Array<Dynamic>):Dynamic
+    {
+      final items:Null<MenuTypedList<AtlasMenuItem>> = menuItems;
+      final parsed:Null<Int> = Std.parseInt(Std.string(args[0]));
+      final index:Int = parsed ?? -1;
+      if (items == null || index < 0 || index >= items.length) return null;
+      return items.members[index];
+    });
+    scripts.addFunction('openFreeplay', function(_):Dynamic
+    {
+      openFreeplay();
+      return null;
+    });
+    scripts.addFunction('setInteractable', function(args:Array<Dynamic>):Dynamic
+    {
+      uiStateMachine.transition(args[0] == false ? Interacting : Idle);
+      return null;
+    });
+    menuScripts = scripts;
+    scripts.load();
+    scripts.hook('onCreate');
+  }
+
+  override function beatHit():Bool
+  {
+    final result:Bool = super.beatHit();
+    menuScripts?.hook('onBeatHit', [Conductor.instance.currentBeat]);
+    return result;
+  }
+
+  override function stepHit():Bool
+  {
+    final result:Bool = super.stepHit();
+    menuScripts?.hook('onStepHit', [Conductor.instance.currentStep]);
+    return result;
   }
 
   function initLeftWatermarkText():Void
@@ -432,7 +508,17 @@ class MainMenuState extends MusicBeatState
   {
     if (menuItems == null) return;
 
-    var item:AtlasMenuItem = new AtlasMenuItem(0, 0, name, Assets.getSparrowAtlas(Paths.image(atlas)), callback);
+    final index:Int = menuItems.length;
+    final scripted:Void->Void = function()
+    {
+      if (menuScripts?.hook('onAcceptItem', [index, name]) == true)
+      {
+        uiStateMachine.transition(Idle);
+        return;
+      }
+      callback();
+    };
+    var item:AtlasMenuItem = new AtlasMenuItem(0, 0, name, Assets.getSparrowAtlas(Paths.image(atlas)), scripted);
     item.fireInstantly = fireInstantly;
     item.ID = menuItems.length;
     item.scrollFactor.set();
@@ -484,6 +570,7 @@ class MainMenuState extends MusicBeatState
 
   function onMenuItemChange(selected:MenuListItem)
   {
+    menuScripts?.hook('onSelectItem', [selected.ID, selected.name]);
     if (#if mobile ControlsHandler.usingExternalInputDevice #else true #end) camFollow.setPosition(
       selected.getGraphicMidpoint().x,
       selected.getGraphicMidpoint().y
@@ -583,6 +670,8 @@ class MainMenuState extends MusicBeatState
 
   override function update(elapsed:Float):Void
   {
+    menuScripts?.hook('onUpdate', [elapsed]);
+
     super.update(elapsed);
 
     Conductor.instance.update();
@@ -624,6 +713,8 @@ class MainMenuState extends MusicBeatState
     handleDebugButton();
     #end
     #end
+
+    menuScripts?.hook('onUpdatePost', [elapsed]);
   }
 
   #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR))
@@ -818,6 +909,7 @@ class MainMenuState extends MusicBeatState
   function goBack():Void
   {
     if (MenuData.checkTestExit(true)) return;
+    if (menuScripts?.hook('onBack') == true) return;
     uiStateMachine.transition(Exiting);
     rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
     FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toString());
@@ -898,6 +990,8 @@ class MainMenuState extends MusicBeatState
   override function destroy():Void
   {
     FlxG.signals.postUpdate.remove(samplePanelOpen);
+    menuScripts?.destroy();
+    menuScripts = null;
     super.destroy();
   }
 }
