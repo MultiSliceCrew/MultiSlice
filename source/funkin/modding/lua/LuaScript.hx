@@ -42,6 +42,8 @@ class LuaScript
 
   public final isPython:Bool;
 
+  var source:Null<String> = null;
+
   #if FEATURE_PYTHON
   var python:Null<extension.python.PythonScript> = null;
   #end
@@ -62,26 +64,6 @@ class LuaScript
   final callbacks:Array<Array<Dynamic>->Dynamic> = [];
 
   final callbackNames:Map<String, Int> = [];
-
-  static final COMPAT:String = 'unpack = unpack or table.unpack\n'
-    + 'table.unpack = table.unpack or unpack\n'
-    + 'table.pack = table.pack or function(...) return {n = select("#", ...), ...} end\n'
-    + 'math.tointeger = math.tointeger or function(x) if type(x) == "number" and x == math.floor(x) then return x end return nil end\n'
-    + 'math.type = math.type or function(x) if type(x) ~= "number" then return nil end if x == math.floor(x) then return "integer" end return "float" end\n'
-    + 'table.move = table.move or function(a, f, e, t, b) b = b or a for i = 0, e - f do b[t + i] = a[f + i] end return b end\n'
-    + 'loadstring = loadstring or load\n'
-    + 'table.getn = table.getn or function(t) return #t end\n'
-    + 'table.maxn = table.maxn or function(t) local n = 0 for k in pairs(t) do if type(k) == "number" and k > n then n = k end end return n end\n'
-    + 'math.pow = math.pow or function(a, b) return a ^ b end\n'
-    + 'math.mod = math.mod or math.fmod\n'
-    + 'math.log10 = math.log10 or function(x) return math.log(x, 10) end\n'
-    + 'math.ldexp = math.ldexp or function(m, e) return m * 2 ^ e end\n'
-    + 'math.cosh = math.cosh or function(x) return (math.exp(x) + math.exp(-x)) / 2 end\n'
-    + 'math.sinh = math.sinh or function(x) return (math.exp(x) - math.exp(-x)) / 2 end\n'
-    + 'math.tanh = math.tanh or function(x) local a, b = math.exp(x), math.exp(-x) return (a - b) / (a + b) end\n'
-    + 'string.gfind = string.gfind or string.gmatch\n'
-    + 'setfenv = setfenv or function(f) return f end\n'
-    + 'getfenv = getfenv or function() return _G end\n';
 
   public function new(path:String, source:String, ?setup:LuaScript->Void)
   {
@@ -118,12 +100,13 @@ class LuaScript
 
     if (setup != null) setup(this);
 
-    if (LuaL.dostring(state, COMPAT) != Lua.OK) popString();
+    hxluajit.wrapper.LuaCompat.apply(state);
     if (isLuau && LuaL.dostring(state, LuauTranspiler.PRELUDE) != Lua.OK) popString();
     final chunk:String = isLuau ? LuauTranspiler.convert(source) : source;
+    this.source = chunk;
     if (LuaL.loadbuffer(state, chunk, haxe.io.Bytes.ofString(chunk).length, '@' + path) != Lua.OK)
     {
-      reportError('Could not load: ' + popString(), true);
+      reportError('Could not load: ' + hxluajit.wrapper.LuaError.format(popString(), source, path), true);
       close();
       return;
     }
@@ -272,8 +255,8 @@ class LuaScript
   {
     final text:String = popString();
     final lines:Array<String> = text.split('\n');
-    if (tracebackLines < 0 || lines.length <= tracebackLines + 2) return text;
-    return lines.slice(0, tracebackLines + 2).join('\n');
+    final trimmed:String = tracebackLines < 0 || lines.length <= tracebackLines + 2 ? text : lines.slice(0, tracebackLines + 2).join('\n');
+    return hxluajit.wrapper.LuaError.format(trimmed, source, path);
   }
 
   function startPython(source:String, ?setup:LuaScript->Void):Void
