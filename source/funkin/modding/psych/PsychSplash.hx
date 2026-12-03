@@ -31,6 +31,51 @@ class PsychSplash
 
   static var group:Null<FlxTypedGroup<FunkinSprite>> = null;
 
+  static var configs:Map<String, Null<SplashConfig>> = [];
+
+  public static function config(texture:String):Null<SplashConfig>
+  {
+    if (configs.exists(texture)) return configs.get(texture);
+    var result:Null<SplashConfig> = null;
+    try
+    {
+      final path:String = funkin.assets.Paths.image(funkin.modding.lua.LuaFunctions.imageKey(texture), false).toString();
+      final txtPath:String = haxe.io.Path.withExtension(path, 'txt');
+      if (openfl.utils.Assets.exists(txtPath))
+      {
+        final lines:Array<String> = [
+          for (line in openfl.utils.Assets.getText(txtPath).split('\n')) if (StringTools.trim(line).length > 0) StringTools.trim(line)
+        ];
+        if (lines.length > 0)
+        {
+          final fps:Array<String> = lines.length > 1 ? lines[1].split(' ') : [];
+          final minFps:Null<Int> = fps.length > 0 ? Std.parseInt(fps[0]) : null;
+          final maxFps:Null<Int> = fps.length > 1 ? Std.parseInt(fps[1]) : null;
+          final offsets:Array<Array<Float>> = [];
+          for (i in 2...lines.length)
+          {
+            final parts:Array<String> = lines[i].split(' ');
+            final x:Float = Std.parseFloat(parts[0]);
+            final y:Float = parts.length > 1 ? Std.parseFloat(parts[1]) : 0;
+            offsets.push([Math.isNaN(x) ? 0 : x, Math.isNaN(y) ? 0 : y]);
+          }
+          result = {
+            anim: lines[0],
+            minFps: minFps ?? 22,
+            maxFps: maxFps ?? (minFps ?? 26),
+            offsets: offsets
+          };
+        }
+      }
+    }
+    catch (e:Dynamic)
+    {
+      result = null;
+    }
+    configs.set(texture, result);
+    return result;
+  }
+
   public static function isField(field:String):Bool
   {
     return TEXTURE_FIELDS.contains(field) || DISABLED_FIELDS.contains(field) || EXTRA_FIELDS.contains(field);
@@ -39,6 +84,7 @@ class PsychSplash
   public static function reset():Void
   {
     atlases = [];
+    configs = [];
     group = null;
   }
 
@@ -155,8 +201,11 @@ class PsychSplash
     final splash:FunkinSprite = group.recycle(FunkinSprite, () -> new FunkinSprite());
     splash.frames = frames;
     splash.animation.destroyAnimations();
-    final prefix:String = prefixes[FlxG.random.int(0, prefixes.length - 1)];
-    splash.animation.addByPrefix('splash', prefix, 24 + FlxG.random.int(-2, 2), false);
+    final splashConfig:Null<SplashConfig> = config(texture);
+    final variant:Int = FlxG.random.int(0, prefixes.length - 1);
+    final prefix:String = prefixes[variant];
+    final frameRate:Int = splashConfig != null ? FlxG.random.int(splashConfig.minFps, Std.int(Math.max(splashConfig.minFps, splashConfig.maxFps))) : 24 + FlxG.random.int(-2, 2);
+    splash.animation.addByPrefix('splash', prefix, frameRate, false);
     splash.animation.onFinish.removeAll();
     splash.animation.onFinish.add(_ -> splash.kill());
     splash.animation.play('splash', true);
@@ -169,7 +218,22 @@ class PsychSplash
     splash.x = (strum != null ? strum.x : strumline.x) - swagWidth * 0.95;
     splash.y = (strum != null ? strum.y : strumline.y) - swagWidth;
     splash.offset.set(10, 10);
+    if (splashConfig != null && splashConfig.offsets.length > 0)
+    {
+      final animId:Int = (direction % 4) + variant * 4;
+      final offsets:Array<Float> = splashConfig.offsets[Std.int(Math.min(animId, splashConfig.offsets.length - 1))];
+      splash.offset.x += offsets[0];
+      splash.offset.y += offsets[1];
+    }
     splash.alpha = alpha * strumline.noteSplashAlpha * funkin.Preferences.splashOpacity / 100;
     return true;
   }
+}
+
+typedef SplashConfig =
+{
+  var anim:String;
+  var minFps:Int;
+  var maxFps:Int;
+  var offsets:Array<Array<Float>>;
 }

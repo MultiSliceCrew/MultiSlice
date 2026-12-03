@@ -691,6 +691,9 @@ class PsychLuaFunctions
       case 'scoreTxt': manager.psychHud != null ? (manager.psychHud.scoreTxt : Dynamic) : (game.scoreText : Dynamic);
       case 'songScore': Std.int(game.songScore);
       case 'timeBar': manager.psychHud?.timeBar;
+      case 'timeBarBG': manager.psychHud?.timeBar?.bg;
+      case 'vocals': game.vocals;
+      case 'eventNotes': pendingEvents(game);
       case 'timeTxt': manager.psychHud?.timeTxt;
       case 'botplayTxt': manager.psychHud?.botplayTxt;
       case 'songPercent': manager.psychHud?.songPercent ?? 0.0;
@@ -778,6 +781,28 @@ class PsychLuaFunctions
         return false;
     }
     return true;
+  }
+
+  static function pendingEvents(game:PlayState):Array<Dynamic>
+  {
+    final events:Null<Array<funkin.data.song.SongData.SongEventData>> = @:privateAccess game.songEvents;
+    if (events == null) return [];
+    final result:Array<Dynamic> = [];
+    for (event in events)
+    {
+      if (event == null || event.activated) continue;
+      final value:Dynamic = event.value;
+      final psychName:Dynamic = value == null ? null : Reflect.field(value, 'psychName');
+      final value1:Dynamic = value == null ? null : Reflect.field(value, 'psychValue1');
+      final value2:Dynamic = value == null ? null : Reflect.field(value, 'psychValue2');
+      result.push({
+        event: psychName != null ? Std.string(psychName) : event.eventKind,
+        value1: value1 != null ? Std.string(value1) : '',
+        value2: value2 != null ? Std.string(value2) : '',
+        strumTime: event.time
+      });
+    }
+    return result;
   }
 
   static function groupItem(game:PlayState, group:String, index:Int):Dynamic
