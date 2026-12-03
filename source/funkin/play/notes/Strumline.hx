@@ -1507,6 +1507,7 @@ class Strumline extends FlxSpriteGroup
       noteSprite.direction = note.getDirection();
       noteSprite.noteData = note;
       applyPsychRgb(noteSprite, note);
+      if (noteKindStyle != this.noteStyle && !noteKindStyle.allowsNoteColors() && NoteColors.isNoteColorShader(noteSprite.shader)) noteSprite.shader = null;
 
       noteSprite.x = this.x;
       noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
@@ -1574,6 +1575,7 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.noteData = note;
       holdNoteSprite.shader = funkin.modding.psych.PsychNoteFlags.rgbShader(note);
       if (funkin.modding.psych.PsychNoteFlags.rgbDisabled(note)) holdNoteSprite.shader = NO_COLOR_SHADER;
+      if (holdNoteSprite.shader == null && noteKindStyle != this.noteStyle && !noteKindStyle.allowsNoteColors()) holdNoteSprite.shader = NO_COLOR_SHADER;
       holdNoteSprite.strumTime = note.time;
       holdNoteSprite.noteDirection = note.getDirection();
       holdNoteSprite.fullSustainLength = note.length;

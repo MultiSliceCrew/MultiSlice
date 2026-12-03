@@ -3288,6 +3288,7 @@ class PlayState extends MusicBeatSubState
     {
       if (note == null || !note.alive) continue;
       var r = GRhythmUtil.processWindow(note, false);
+      if (r.botplayHit && funkin.modding.psych.PsychNoteRules.ignored(note.noteData)) continue;
       if (r.botplayHit)
       {
         var event:NoteScriptEvent = HitNoteScriptEvent.get(note, 0.0, 0, 'perfect', false, 0);
@@ -3361,6 +3362,7 @@ class PlayState extends MusicBeatSubState
     {
       if (note == null || !note.alive) continue;
       var r = GRhythmUtil.processWindow(note, !isBotPlayMode);
+      if (r.botplayHit && funkin.modding.psych.PsychNoteRules.botSkips(note.noteData)) r = GRhythmUtil.RES_CONTINUE;
       if (r.botplayHit)
       {
         // We call onHitNote to play the proper animations,
@@ -3393,11 +3395,17 @@ class PlayState extends MusicBeatSubState
 
       // This becomes true when the note leaves the hit window.
       // It might still be on screen.
+      if (note.hasMissed && !note.handledMiss && funkin.modding.psych.PsychNoteRules.ignored(note.noteData))
+      {
+        note.handledMiss = true;
+        continue;
+      }
       if (note.hasMissed && !note.handledMiss)
       {
         // Call an event to allow canceling the note miss.
         // NOTE: This is what handles the character animations!
-        var event:NoteScriptEvent = NoteScriptEvent.get(NOTE_MISS, note, Constants.HEALTH_MISS_PENALTY, Highscore.tallies.combo, true);
+        var event:NoteScriptEvent = NoteScriptEvent.get(NOTE_MISS, note, funkin.modding.psych.PsychNoteRules.missHealth(note.noteData, Constants.HEALTH_MISS_PENALTY),
+          Highscore.tallies.combo, true);
         dispatchEvent(event, false);
 
         // Calling event.cancelEvent() skips all the other logic! Neat!
@@ -3600,9 +3608,17 @@ class PlayState extends MusicBeatSubState
     else
     {
       // Choose the first note, deprioritizing low priority notes.
-      var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
+      var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority && !funkin.modding.psych.PsychNoteRules.lowPriority(note.noteData));
       if (targetNote == null) targetNote = notesInDirection[0];
       if (targetNote == null) continue;
+
+      if (funkin.modding.psych.PsychNoteRules.causesMiss(targetNote.noteData))
+      {
+        psychMissHit(targetNote);
+        notesInDirection.remove(targetNote);
+        playerStrumline.playPress(input.noteDirection);
+        continue;
+      }
 
       // Judge and hit the note.
       goodNoteHit(targetNote, input);
@@ -3669,6 +3685,7 @@ class PlayState extends MusicBeatSubState
         // Stop processing this hit immediately.
         return;
     }
+    healthChange = funkin.modding.psych.PsychNoteRules.hitHealth(note.noteData, healthChange);
 
     // Send the note hit event.
     var event:HitNoteScriptEvent = HitNoteScriptEvent.get(
@@ -3710,6 +3727,30 @@ class PlayState extends MusicBeatSubState
       if (!isBotPlayMode) bumpScoreText();
     }
 
+    event.finish();
+  }
+
+  function psychMissHit(note:NoteSprite):Void
+  {
+    var event:NoteScriptEvent = NoteScriptEvent.get(NOTE_MISS, note, funkin.modding.psych.PsychNoteRules.missHealth(note.noteData, Constants.HEALTH_MISS_PENALTY),
+      Highscore.tallies.combo, true);
+    dispatchEvent(event, false);
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return;
+    }
+    note.hasBeenHit = true;
+    note.handledMiss = true;
+    if (note.holdNoteSprite != null)
+    {
+      note.holdNoteSprite.missedNote = true;
+      note.holdNoteSprite.handledMiss = true;
+    }
+    if (!funkin.modding.psych.PsychSplash.handleHit(this, playerStrumline, note.noteData))
+      playerStrumline.playNoteSplash(note.noteData.getDirection());
+    playerStrumline.killNote(note);
+    onNoteMiss(note, event.playSound, event.healthChange);
     event.finish();
   }
 

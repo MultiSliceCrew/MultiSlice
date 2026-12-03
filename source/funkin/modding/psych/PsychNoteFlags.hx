@@ -28,10 +28,13 @@ class PsychNoteFlags
 
   static var flags:haxe.ds.ObjectMap<Dynamic, Map<String, Dynamic>> = new haxe.ds.ObjectMap();
 
+  public static var count(default, null):Int = 0;
+
   public static function clear():Void
   {
     PsychSplash.reset();
     flags = new haxe.ds.ObjectMap();
+    count = 0;
   }
 
   public static function handles(field:String):Bool
@@ -48,6 +51,7 @@ class PsychNoteFlags
     {
       entry = [];
       flags.set(key, entry);
+      count++;
     }
     entry.set(field, value);
   }
@@ -68,7 +72,17 @@ class PsychNoteFlags
 
   public static function bool(note:Null<SongNoteData>, field:String):Bool
   {
-    return get(note, field) == true;
+    final value:Dynamic = get(note, field);
+    return value == true || value == 'true';
+  }
+
+  public static function float(note:Null<SongNoteData>, field:String, fallback:Float):Float
+  {
+    if (!has(note, field)) return fallback;
+    final value:Dynamic = get(note, field);
+    if (value == null) return fallback;
+    final parsed:Float = Std.isOfType(value, Float) || Std.isOfType(value, Int) ? value : Std.parseFloat(Std.string(value));
+    return Math.isNaN(parsed) ? fallback : parsed;
   }
 
   public static function isGfNote(note:Null<SongNoteData>):Bool

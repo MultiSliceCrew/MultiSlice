@@ -109,6 +109,7 @@ class LuaScriptManager
   public function loadForSong():Void
   {
     final songId:String = game.currentSong?.id ?? '';
+    funkin.modding.psych.PsychNoteRules.prepare(game.currentChart?.notes);
     final stageId:String = game.currentStageId;
     final folders:Array<String> = ['scripts', 'data/scripts'];
     if (songId != '')
