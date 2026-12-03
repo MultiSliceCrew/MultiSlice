@@ -174,13 +174,21 @@ class DeviceSupport
     }
     catch (e:Dynamic) {}
     #elseif FEATURE_HAPTICS
-    final duration:Float = switch (kind)
+    if (!funkin.util.HapticUtil.hapticsAvailable) return;
+    final strength:Float = funkin.Preferences.hapticsIntensityMultiplier;
+    try
     {
-      case LONG_PRESS | REJECT: 0.03;
-      case CONFIRM: 0.02;
-      default: 0.01;
-    };
-    funkin.util.HapticUtil.vibrate(0, duration, 0.4, 0.5, [funkin.util.HapticUtil.HapticsMode.ALL, funkin.util.HapticUtil.HapticsMode.MENUS_ONLY]);
+      switch (kind)
+      {
+        case TAP: extension.haptics.Haptic.impact(extension.haptics.Haptic.HapticImpact.LIGHT, 0.6 * strength);
+        case CONFIRM: extension.haptics.Haptic.notification(extension.haptics.Haptic.HapticNotification.SUCCESS);
+        case REJECT: extension.haptics.Haptic.notification(extension.haptics.Haptic.HapticNotification.ERROR);
+        case LONG_PRESS: extension.haptics.Haptic.impact(extension.haptics.Haptic.HapticImpact.HEAVY, strength);
+        case TICK: extension.haptics.Haptic.selection();
+        case DRAG: extension.haptics.Haptic.impact(extension.haptics.Haptic.HapticImpact.SOFT, 0.5 * strength);
+      }
+    }
+    catch (e:Dynamic) {}
     #end
   }
 

@@ -314,6 +314,8 @@ class PauseSubState extends MusicBeatSubState
    */
   override public function create():Void
   {
+    HapticUtil.cancel();
+
     // Add banner ad when game is state is first loaded.
     #if FEATURE_MOBILE_ADVERTISEMENTS
     // extension.admob.Admob.onEvent.add(onBannerEvent);

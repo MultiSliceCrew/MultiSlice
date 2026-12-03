@@ -83,15 +83,29 @@ class HapticUtil
     #if FLX_GAMEPAD
     if (!flixel.input.FlxInputDevices.usingGamepad) return false;
     final gamepad:Null<flixel.input.gamepad.FlxGamepad> = flixel.input.FlxInputDevices.lastGamepad ?? FlxG.gamepads.lastActive;
-    if (gamepad == null || !gamepad.connected) return false;
+    if (gamepad == null || !gamepad.connected || !gamepad.hasRumble) return false;
     final hapticsModes:Array<HapticsMode> = targetHapticsModes ?? [HapticsMode.ALL];
-    if (!allowed(hapticsModes.contains(HapticsMode.NOTES_ONLY))) return true;
+    final gameplay:Bool = hapticsModes.contains(HapticsMode.NOTES_ONLY);
+    if (!allowed(gameplay)) return true;
     final strength:Float = (amplitude * Preferences.hapticsIntensityMultiplier).clamp(0, 1);
     final sharp:Float = (sharpness * feelMultiplier()).clamp(0, 1);
-    gamepad.rumble(strength * (1 - sharp * 0.5), strength * (0.5 + sharp * 0.5), Std.int(Math.max(30, duration * 1000)));
+    final ms:Int = Std.int(Math.max(30, duration * 1000));
+    gamepad.rumble(strength * (1 - sharp * 0.5), strength * (0.5 + sharp * 0.5), ms);
+    if (gameplay && gamepad.hasTriggerRumble) gamepad.rumbleTriggers(strength * sharp * 0.5, strength * sharp * 0.5, ms);
     return true;
     #else
     return false;
+    #end
+  }
+
+  public static function cancel():Void
+  {
+    #if FEATURE_HAPTICS
+    Haptic.cancel();
+    #end
+    #if FLX_GAMEPAD
+    final gamepad:Null<flixel.input.gamepad.FlxGamepad> = flixel.input.FlxInputDevices.lastGamepad ?? FlxG.gamepads.lastActive;
+    if (gamepad != null && gamepad.connected) gamepad.stopRumble();
     #end
   }
 
@@ -184,10 +198,33 @@ class HapticUtil
     };
   }
 
+  static var supportChecked:Bool = false;
+
+  static var supportResult:Bool = true;
+
+  static function deviceSupported():Bool
+  {
+    #if FEATURE_HAPTICS
+    if (!supportChecked)
+    {
+      supportChecked = true;
+      try
+      {
+        supportResult = Haptic.isSupported();
+      }
+      catch (e:Dynamic)
+      {
+        supportResult = true;
+      }
+    }
+    #end
+    return supportResult;
+  }
+
   static function get_hapticsAvailable():Bool
   {
     #if FEATURE_HAPTICS
-    if (Preferences.hapticsMode != HapticsMode.NONE) return true;
+    if (Preferences.hapticsMode != HapticsMode.NONE) return deviceSupported();
     #end
 
     return false;
