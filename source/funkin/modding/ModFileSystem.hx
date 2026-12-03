@@ -20,6 +20,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
   public function new(params:polymod.fs.ZipFileSystem.ZipFileSystemParams)
   {
     super(params);
+    ModTreeCache.setRoot(modRoot);
+    ModTreeCache.revalidate();
     ArchiveMods.refresh(modRoot);
   }
 
@@ -146,6 +148,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
     if (path == BLOCKED) return false;
     final target = ArchiveMods.resolve(path);
     if (target != null) return target.mount.exists(target.relative);
+    final cached:Null<Bool> = ModTreeCache.exists(path);
+    if (cached != null) return cached;
     return super.exists(path);
   }
 
@@ -237,6 +241,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
     if (path == BLOCKED) return false;
     final target = ArchiveMods.resolve(path);
     if (target != null) return target.mount.isDirectory(target.relative);
+    final cached:Null<Bool> = ModTreeCache.isDirectory(path);
+    if (cached != null) return cached;
     return super.isDirectory(path);
   }
 
@@ -260,7 +266,7 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
     if (path == BLOCKED) return [];
     final target = ArchiveMods.resolve(path);
     if (target != null) return target.mount.readDirectory(target.relative);
-    final result:Array<String> = super.readDirectory(path);
+    final result:Array<String> = ModTreeCache.readDirectory(path) ?? super.readDirectory(path);
     if (ArchiveMods.isMountRoot(path))
     {
       final filtered:Array<String> = [
@@ -287,7 +293,9 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
     if (path == BLOCKED) return null;
     final target = ArchiveMods.resolve(path);
     if (target != null) return target.mount.getBytes(target.relative);
-    return super.getFileBytes(path);
+    final resolved:Null<String> = ModTreeCache.resolve(path);
+    if (resolved == null) return null;
+    return super.getFileBytes(resolved);
   }
 
   public override function onLoadMod(modId:String):Void
@@ -334,7 +342,8 @@ class ModFileSystem extends #if sys polymod.fs.SysFileSystem #else polymod.fs.Me
     path = mapRoot(path);
     if (path == BLOCKED) return null;
     final target = ArchiveMods.resolve(path);
-    final content:Null<String> = target != null ? target.mount.getContent(target.relative) : super.getFileContent(path);
+    final resolved:Null<String> = target != null ? path : ModTreeCache.resolve(path);
+    final content:Null<String> = target != null ? target.mount.getContent(target.relative) : (resolved == null ? null : super.getFileContent(resolved));
     #else
     final content:Null<String> = super.getFileContent(path);
     #end

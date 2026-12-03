@@ -291,6 +291,10 @@ class PolymodHandler
       loadedModIds.push(mod.id);
     }
 
+    #if sys
+    ModTreeCache.save();
+    #end
+
     #if false
     // These log calls can get VERY spammy with a lot of mods, I had just 14 mods installed and it was roughly 8,000 lines of logs.
 
@@ -923,6 +927,9 @@ class PolymodHandler
   {
     scanCache.clear();
     scanSignature = null;
+    #if sys
+    ModTreeCache.revalidate();
+    #end
   }
 
   static function buildScanSignature():Null<String>
@@ -969,6 +976,8 @@ class PolymodHandler
     #if sys
     if (force || signature == null || signature != scanSignature)
     {
+      ModTreeCache.setRoot(MOD_FOLDER);
+      ModTreeCache.revalidate();
       funkin.modding.archive.ArchiveMods.refresh(MOD_FOLDER, force);
       funkin.modding.psych.ModIdClaims.reset();
       funkin.modding.codename.CodenameModConverter.registerClaims(MOD_FOLDER);
@@ -1186,6 +1195,9 @@ class PolymodHandler
     ModuleHandler.clearModuleCache();
     Polymod.clearScripts();
 
+    #if sys
+    ModTreeCache.revalidate();
+    #end
     // Forcibly reload Polymod so it finds any new files.
     // This will also register all scripts.
     funkin.modding.PolymodHandler.loadEnabledMods();
