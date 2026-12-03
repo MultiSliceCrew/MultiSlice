@@ -237,6 +237,16 @@ class CrashHandler
 
     fullContents += '\n';
 
+    fullContents += 'Recent script errors: \n';
+
+    fullContents += polymod.hscript.ScriptErrors.report(10) + '\n';
+
+    fullContents += '\n';
+
+    fullContents += '=====================\n';
+
+    fullContents += '\n';
+
     fullContents += message;
 
     fullContents += '\n';
