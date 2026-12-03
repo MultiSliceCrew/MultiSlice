@@ -1548,7 +1548,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function validateFramesCollection(frames:FlxFramesCollection):Bool
   {
-    if (frames == null) return false;
+    if (frames == null || frames.frames == null) return false;
     if (frames.frames.length == 0) return false;
 
     for (frame in frames.frames)

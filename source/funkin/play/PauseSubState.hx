@@ -362,13 +362,13 @@ class PauseSubState extends MusicBeatSubState
     // extension.admob.Admob.onEvent.remove(onBannerEvent);
     // #end
     super.destroy();
-    charterFadeTween.cancel();
+    charterFadeTween?.cancel();
     charterFadeTween = null;
-    dataFadeTimer.cancel();
+    dataFadeTimer?.cancel();
     dataFadeTimer = null;
-    hapticTimer.cancel();
+    hapticTimer?.cancel();
     hapticTimer = null;
-    pauseMusic.stop();
+    pauseMusic?.stop();
     onPause = null;
   }
 
