@@ -14,6 +14,8 @@ class DiscordClient
 
   static final UPDATE_INTERVAL:Float = 0.5;
 
+  static final UPDATE_LIMIT:Float = 2;
+
   @:envField
   static final DISCORD_CLIENT_ID:Null<String>;
 
@@ -55,6 +57,7 @@ class DiscordClient
   public function init():Void
   {
     if (active) return;
+    DiscordEvents.minUpdateInterval = UPDATE_LIMIT;
     if (!DiscordEvents.init(clientId())) return;
     active = true;
     timer = 0;
@@ -137,15 +140,9 @@ class DiscordClient
     presence.state = params.state;
     presence.details = params.details;
     presence.statusDisplayType = 2;
-    presence.largeImageKey = imageFor(params.largeImageKey) ?? ICON_URL;
-    presence.largeImageText = 'MultiSlice ${Constants.VERSION}';
-    presence.largeImageUrl = PROJECT_URL;
+    presence.setLargeImage(imageFor(params.largeImageKey) ?? ICON_URL, 'MultiSlice ${Constants.VERSION}', PROJECT_URL);
     final small:Null<String> = imageFor(params.smallImageKey);
-    if (small != null)
-    {
-      presence.smallImageKey = small;
-      presence.smallImageText = params.smallImageText;
-    }
+    if (small != null) presence.setSmallImage(small, params.smallImageText);
     applyTimestamps(presence, params);
     if (params.partyId != null && params.partyMax != null && params.partyMax > 0)
     {
@@ -174,8 +171,21 @@ class DiscordClient
 
   static function imageFor(key:Null<String>):Null<String>
   {
-    if (key == null || key.length == 0) return null;
-    return key.startsWith('http://') || key.startsWith('https://') ? key : null;
+    return hxdiscord_rpc.DiscordAssets.resolve(key);
+  }
+
+  public var status(get, never):String;
+
+  function get_status():String
+  {
+    return DiscordEvents.status;
+  }
+
+  public var lastError(get, never):Null<String>;
+
+  function get_lastError():Null<String>
+  {
+    return DiscordEvents.lastError;
   }
 }
 
