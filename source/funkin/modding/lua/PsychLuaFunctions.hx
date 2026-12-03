@@ -829,6 +829,9 @@ class PsychLuaFunctions
         case 'multAlpha': 1;
         case 'hitHealth': 0.023;
         case 'missHealth': 0.0475;
+        case 'noteSplashTexture' | 'noteSplashData.texture': '';
+        case 'noteSplashData.a': 0.6;
+        case 'noteSplashHue' | 'noteSplashSat' | 'noteSplashBrt': 0;
         default: false;
       };
     }

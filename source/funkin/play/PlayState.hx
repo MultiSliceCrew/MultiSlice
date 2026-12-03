@@ -3692,7 +3692,8 @@ class PlayState extends MusicBeatSubState
     // Display the hit on the strums
     playerStrumline.hitNote(note, !event.isComboBreak);
     funkin.audio.CalibratedAudio.playHitsound();
-    if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());
+    if (event.doesNotesplash && !funkin.modding.psych.PsychSplash.handleHit(this, playerStrumline, note.noteData))
+      playerStrumline.playNoteSplash(note.noteData.getDirection());
     if (note.isHoldNote && note.holdNoteSprite != null) playerStrumline.playNoteHoldCover(note.holdNoteSprite);
     if (vocals != null)
     {

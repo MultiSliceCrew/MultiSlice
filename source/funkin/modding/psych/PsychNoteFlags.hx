@@ -15,13 +15,22 @@ class PsychNoteFlags
     'hitHealth',
     'missHealth',
     'lowPriority',
-    'blockHit'
+    'blockHit',
+    'noteSplashTexture',
+    'noteSplashDisabled',
+    'noteSplashHue',
+    'noteSplashSat',
+    'noteSplashBrt',
+    'noteSplashData.texture',
+    'noteSplashData.disabled',
+    'noteSplashData.a'
   ];
 
   static var flags:haxe.ds.ObjectMap<Dynamic, Map<String, Dynamic>> = new haxe.ds.ObjectMap();
 
   public static function clear():Void
   {
+    PsychSplash.reset();
     flags = new haxe.ds.ObjectMap();
   }
 
