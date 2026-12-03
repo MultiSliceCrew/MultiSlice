@@ -69,7 +69,7 @@ class CapsuleText extends FlxSpriteGroup
   {
     if (whiteText == null || glowText == null) return;
     whiteText.drawFrame(true);
-    final source:String = whiteText.text + '|' + Std.string(whiteText.size);
+    final source:String = whiteText.text + '|' + whiteText.frameWidth + 'x' + whiteText.frameHeight;
     if (source != glowSource)
     {
       clearGlowCache();
