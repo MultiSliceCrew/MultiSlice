@@ -126,14 +126,14 @@ class LuaFunctions
       final sprite:Null<FlxSprite> = getObject(manager, Std.string(args[0]));
       if (sprite == null) return false;
       final name:String = Std.string(args[1]);
-      sprite.animation.addByPrefix(name, Std.string(args[2]), toFloat(args[3], 24), args[4] != false);
-      if (sprite.animation.getByName(name) == null && splashFallbacks.exists(sprite))
+      final added:Bool = sprite.animation.addByPrefixIfFound(name, Std.string(args[2]), toFloat(args[3], 24), args[4] != false);
+      if (!added && splashFallbacks.exists(sprite))
       {
         final atlas:Null<flixel.graphics.frames.FlxAtlasFrames> = Std.downcast(sprite.frames, flixel.graphics.frames.FlxAtlasFrames);
         final translated:Null<String> = atlas == null ? null : funkin.modding.psych.PsychSplash.translatePrefix(atlas, Std.string(args[2]));
-        if (translated != null) sprite.animation.addByPrefix(name, translated, toFloat(args[3], 24), args[4] != false);
+        if (translated != null) sprite.animation.addByPrefixIfFound(name, translated, toFloat(args[3], 24), args[4] != false);
       }
-      if (sprite.animation.curAnim == null && sprite.animation.getByName(name) != null) sprite.animation.play(name);
+      sprite.animation.playFirstIfIdle(name, false);
       return true;
     });
     script.addCallback('addAnimationByIndices', function(args:Array<Dynamic>):Dynamic
@@ -141,7 +141,9 @@ class LuaFunctions
       final sprite:Null<FlxSprite> = getObject(manager, Std.string(args[0]));
       if (sprite == null) return false;
       final indices:Array<Int> = parseIndices(args[3]);
-      sprite.animation.addByIndices(Std.string(args[1]), Std.string(args[2]), indices, '', toFloat(args[4], 24), args[5] == true);
+      final name:String = Std.string(args[1]);
+      if (!sprite.animation.addByIndicesIfFound(name, Std.string(args[2]), indices, '', toFloat(args[4], 24), args[5] == true)) return false;
+      sprite.animation.playFirstIfIdle(name);
       return true;
     });
     script.addCallback('playAnim', function(args:Array<Dynamic>):Dynamic
@@ -150,7 +152,8 @@ class LuaFunctions
       final anim:String = Std.string(args[1]);
       final force:Bool = args[2] == true;
       if (Std.isOfType(target, funkin.play.stage.Bopper)) (cast target : funkin.play.stage.Bopper).playAnimation(anim, force);
-      else if (Std.isOfType(target, FlxSprite) && (cast target : FlxSprite).animation.exists(anim)) (cast target : FlxSprite).animation.play(anim, force);
+      else if (Std.isOfType(target, FlxSprite))
+        (cast target : FlxSprite).animation.playIfExists(anim, force, args[3] == true, Std.int(toFloat(args[4], 0)));
       return null;
     });
     script.addCallback('characterPlayAnim', function(args:Array<Dynamic>):Dynamic
@@ -752,11 +755,7 @@ class LuaFunctions
 
   static function parseColor(value:Dynamic, fallback:FlxColor):FlxColor
   {
-    if (value == null) return fallback;
-    if (Std.isOfType(value, Int)) return (value : Int);
-    var text:String = Std.string(value);
-    if (!text.startsWith('#') && !text.startsWith('0x')) text = '#' + text;
-    return FlxColor.fromString(text) ?? fallback;
+    return FlxColor.parse(value, fallback);
   }
 
   static function parseIndices(value:Dynamic):Array<Int>

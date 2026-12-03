@@ -34,7 +34,7 @@ class PsychExtraFunctions
       if (sprite == null) return false;
       final frames:Array<Int> = LuaFunctions.parseIndices(args[2]);
       sprite.animation.add(Std.string(args[1]), frames, LuaFunctions.toFloat(args[3], 24), args[4] != false);
-      if (sprite.animation.curAnim == null) sprite.animation.play(Std.string(args[1]), true);
+      sprite.animation.playFirstIfIdle(Std.string(args[1]));
       return true;
     });
 

@@ -1137,8 +1137,8 @@ class PsychLuaFunctions
       final target:Dynamic = LuaFunctions.getPath(manager, Std.string(args[0]));
       final anim:String = Std.string(args[1]);
       if (Std.isOfType(target, funkin.play.stage.Bopper)) (cast target : funkin.play.stage.Bopper).playAnimation(anim, args[2] == true);
-      else if (Std.isOfType(target, FlxSprite) && (cast target : FlxSprite).animation.exists(anim))
-        (cast target : FlxSprite).animation.play(anim, args[2] == true);
+      else if (Std.isOfType(target, FlxSprite))
+        (cast target : FlxSprite).animation.playIfExists(anim, args[2] == true, false, Std.int(LuaFunctions.toFloat(args[3], 0)));
       return null;
     });
     script.addCallback('loadGraphic', function(args:Array<Dynamic>):Dynamic

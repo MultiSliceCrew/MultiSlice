@@ -171,11 +171,7 @@ class PsychNoteFlags
 
   static function toColor(value:Dynamic):flixel.util.FlxColor
   {
-    if (Std.isOfType(value, String))
-    {
-      final parsed:Null<flixel.util.FlxColor> = flixel.util.FlxColor.fromString(StringTools.startsWith(value, '0x') || StringTools.startsWith(value, '#') ? value : '#' + value);
-      return parsed ?? flixel.util.FlxColor.WHITE;
-    }
+    if (Std.isOfType(value, String)) return flixel.util.FlxColor.parse(value, flixel.util.FlxColor.WHITE);
     return flixel.util.FlxColor.fromInt(Std.int(value) | 0xFF000000);
   }
 }
