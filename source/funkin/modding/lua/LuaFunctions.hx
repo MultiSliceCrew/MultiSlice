@@ -76,7 +76,11 @@ class LuaFunctions
       final tag:String = Std.string(args[0]);
       final sprite:FunkinSprite = new FunkinSprite(toFloat(args[2]), toFloat(args[3]));
       final image:String = args[1] == null ? '' : Std.string(args[1]);
-      if (image != '') sprite.loadTexture(imageKey(image));
+      if (image != '')
+      {
+        sprite.loadTexture(imageKey(image));
+        if (sprite.graphic == null || sprite.frames == null) sprite.makeGraphic(1, 1, FlxColor.TRANSPARENT);
+      }
       else
         sprite.makeGraphic(1, 1, FlxColor.WHITE);
       replaceSprite(manager, tag, sprite);
@@ -99,6 +103,15 @@ class LuaFunctions
           manager.atlasCache.set(key, loaded);
         }
       }
+      final splashLike:Bool = Std.string(args[1]).toLowerCase().indexOf('splash') != -1;
+      if (splashLike) splashFallbacks.set(sprite, true);
+      if (sprite.frames == null || sprite.graphic == null)
+      {
+        final splash:Null<flixel.graphics.frames.FlxAtlasFrames> = splashLike ? funkin.modding.psych.PsychSplash.atlas('noteSplashes') : null;
+        if (splash != null) sprite.frames = splash;
+        else
+          sprite.makeGraphic(1, 1, FlxColor.TRANSPARENT);
+      }
       replaceSprite(manager, tag, sprite);
       return true;
     });
@@ -112,8 +125,15 @@ class LuaFunctions
     {
       final sprite:Null<FlxSprite> = getObject(manager, Std.string(args[0]));
       if (sprite == null) return false;
-      sprite.animation.addByPrefix(Std.string(args[1]), Std.string(args[2]), toFloat(args[3], 24), args[4] != false);
-      if (sprite.animation.curAnim == null) sprite.animation.play(Std.string(args[1]));
+      final name:String = Std.string(args[1]);
+      sprite.animation.addByPrefix(name, Std.string(args[2]), toFloat(args[3], 24), args[4] != false);
+      if (sprite.animation.getByName(name) == null && splashFallbacks.exists(sprite))
+      {
+        final atlas:Null<flixel.graphics.frames.FlxAtlasFrames> = Std.downcast(sprite.frames, flixel.graphics.frames.FlxAtlasFrames);
+        final translated:Null<String> = atlas == null ? null : funkin.modding.psych.PsychSplash.translatePrefix(atlas, Std.string(args[2]));
+        if (translated != null) sprite.animation.addByPrefix(name, translated, toFloat(args[3], 24), args[4] != false);
+      }
+      if (sprite.animation.curAnim == null && sprite.animation.getByName(name) != null) sprite.animation.play(name);
       return true;
     });
     script.addCallback('addAnimationByIndices', function(args:Array<Dynamic>):Dynamic
@@ -155,6 +175,7 @@ class LuaFunctions
       if (args[1] != false)
       {
         manager.sprites.remove(tag);
+        splashFallbacks.remove(sprite);
         sprite.destroy();
       }
       return true;
@@ -163,7 +184,15 @@ class LuaFunctions
     script.addCallback('setObjectCamera', function(args:Array<Dynamic>):Dynamic
     {
       final object:Null<FlxBasic> = getBasic(manager, Std.string(args[0]));
-      if (object != null) object.cameras = [manager.getCamera(args[1])];
+      if (object == null) return null;
+      final camera:FlxCamera = manager.getCamera(args[1]);
+      final stage = game.currentStage;
+      if (camera != game.camGame && stage != null && Std.isOfType(object, FlxSprite) && stage.members.contains(cast object))
+      {
+        stage.remove(cast object, true);
+        game.add(object);
+      }
+      object.cameras = [camera];
       return null;
     });
     script.addCallback('scaleObject', function(args:Array<Dynamic>):Dynamic
@@ -882,6 +911,8 @@ class LuaFunctions
       default: null;
     };
   }
+
+  static var splashFallbacks:haxe.ds.ObjectMap<FlxSprite, Bool> = new haxe.ds.ObjectMap();
 
   public static function imageKey(key:String):String
   {
