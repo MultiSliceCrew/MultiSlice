@@ -92,7 +92,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "ce383320f6cae56012f5b0fd66cd8d6fa15861e5",
+      "ref": "0be3f8a5155304a7c163d054e01a3e84430c206f",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
@@ -205,7 +205,7 @@
       "name": "hscript",
       "type": "git",
       "dir": null,
-      "ref": "35624e071398f2629ff4e28a575e4e24ea39ad9a",
+      "ref": "a0cf961888bb01a5c69659725d021f1087cadae8",
       "url": "https://github.com/MultiSliceCrew/hscript"
     },
     {
