@@ -21,10 +21,17 @@ class Translations
     {code: 'it', label: 'Italian'},
     {code: 'de', label: 'German'},
     {code: 'ja', label: 'Japanese'},
-    {code: 'zh-CN', label: 'Chinese (Simplified)'}
+    {code: 'zh-CN', label: 'Chinese (Simplified)'},
+    {code: 'ru', label: 'Russian'},
+    {code: 'ar', label: 'Arabic'}
   ];
 
-  static final CJK_FONTS:Map<String, String> = ['ja' => 'ui/fonts/NotoSansJP-Bold', 'zh' => 'ui/fonts/NotoSansSC-Bold'];
+  static final LANGUAGE_FONTS:Map<String, Array<String>> = [
+    'ja' => ['ui/fonts/NotoSansJP-Bold', 'otf'],
+    'zh' => ['ui/fonts/NotoSansSC-Bold', 'otf'],
+    'ru' => ['ui/fonts/NotoSans-Bold', 'ttf'],
+    'ar' => ['ui/fonts/NotoSansArabic-Bold', 'ttf']
+  ];
 
   static final FOLDERS:Array<String> = ['assets/multi/languages', 'assets/languages'];
 
@@ -63,9 +70,14 @@ class Translations
 
   public static function cjkFont():Null<String>
   {
-    final key:Null<String> = CJK_FONTS.get(Language.current.language);
-    if (key == null) return null;
-    final path:String = funkin.assets.Paths.font(key, 'otf', false);
+    return fontFor(Language.current.language);
+  }
+
+  public static function fontFor(language:String):Null<String>
+  {
+    final entry:Null<Array<String>> = LANGUAGE_FONTS.get(language);
+    if (entry == null) return null;
+    final path:String = funkin.assets.Paths.font(entry[0], entry[1], false);
     return openfl.utils.Assets.exists(path, FONT) ? path : null;
   }
 
@@ -73,13 +85,17 @@ class Translations
   {
     final font:Null<String> = cjkFont();
     flixel.text.FlxText.fontRedirect = font == null ? null : (_ -> font);
-    var fallback:Null<String> = font;
-    if (fallback == null)
-    {
-      final path:String = funkin.assets.Paths.font(CJK_FONTS.get('zh'), 'otf', false);
-      if (openfl.utils.Assets.exists(path, FONT)) fallback = path;
-    }
-    funkin.ui.AtlasText.AtlasChar.fallbackFont = fallback;
+    funkin.ui.AtlasText.AtlasChar.fallbackFont = font ?? fontFor('zh');
+  }
+
+  public static inline function isRTL():Bool
+  {
+    return Language.isRTL();
+  }
+
+  public static inline function display(text:String):String
+  {
+    return Language.display(text);
   }
 
   public static function currentCode():String
@@ -99,12 +115,12 @@ class Translations
 
   public static inline function get(key:String, ?params:Dynamic, ?defaultText:String):String
   {
-    return Language.get(key, params, defaultText);
+    return Language.getDisplay(key, params, defaultText);
   }
 
   public static function hudText(key:String, defaultText:String, ?params:Dynamic):String
   {
-    return extension.language.Text.fold(Language.get(key, params, defaultText));
+    return Language.display(extension.language.Text.fold(Language.get(key, params, defaultText)));
   }
 
   public static function formatScore(score:Float):String
@@ -115,22 +131,22 @@ class Translations
   public static function label(section:String, text:String):String
   {
     if (text == null) return '';
-    return Language.get(section + '.' + slug(text), null, text);
+    return Language.getDisplay(section + '.' + slug(text), null, text);
   }
 
   public static function prefName(name:String):String
   {
-    return Language.get('preferences.' + slug(name) + '.name', null, name);
+    return Language.getDisplay('preferences.' + slug(name) + '.name', null, name);
   }
 
   public static function prefDesc(name:String, desc:String):String
   {
-    return Language.get('preferences.' + slug(name) + '.desc', null, desc);
+    return Language.getDisplay('preferences.' + slug(name) + '.desc', null, desc);
   }
 
   public static function prefValue(value:String):String
   {
-    return Language.get('preferences.value.' + slug(value), null, value);
+    return Language.getDisplay('preferences.value.' + slug(value), null, value);
   }
 
   public static function slug(text:String):String
