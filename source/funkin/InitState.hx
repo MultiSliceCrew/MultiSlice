@@ -714,6 +714,9 @@ class InitState extends FlxState
     // Disable using ~ to open the console (we use that for the Editor menu)
     FlxG.debugger.toggleKeys = [F2];
     TrackerUtil.initTrackers();
+    #if FLX_HSCRIPT_LIB
+    funkin.util.ConsoleCommands.init();
+    #end
 
     // Adds a red button to the debugger.
     // This pauses the game AND the music! This ensures the Conductor stops.
