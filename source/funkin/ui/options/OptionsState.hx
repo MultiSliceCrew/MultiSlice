@@ -341,6 +341,15 @@ class OptionsMenu extends Page<OptionsMenuPageName>
         transition: Throbber
       });
     });
+    #if FEATURE_SPOTIFY
+    createItem('OPEN MUSIC MENU', function()
+    {
+      funkin.ui.transition.Transition.switchState(() -> new funkin.ui.music.MusicMenuState(), {
+        assetQuery: funkin.ui.music.MusicMenuState.queryAssets,
+        transition: Throbber
+      });
+    });
+    #end
 
     // Create an object for the camera to track.
     camFocusPoint = new FlxObject(0, 0, 140, 70);
