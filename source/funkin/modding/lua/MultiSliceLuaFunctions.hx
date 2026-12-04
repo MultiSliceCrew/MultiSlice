@@ -23,6 +23,7 @@ class MultiSliceLuaFunctions
     registerData(script);
     registerDevice(script);
     registerAudioEffects(script, manager);
+    registerModData(script);
     registerEffects(script, manager, game);
     registerGame(script, manager, game);
     registerCallbacks(script, manager);
@@ -138,6 +139,24 @@ class MultiSliceLuaFunctions
       return Language.formatPercent(LuaFunctions.toFloat(args[0]), args[1] == null ? 0 : Std.int(LuaFunctions.toFloat(args[1])));
     });
     script.addCallback('removeAccents', args -> Text.fold(args[0] == null ? '' : Std.string(args[0])));
+  }
+
+  static function registerModData(script:LuaScript):Void
+  {
+    final owner:() -> String = () -> funkin.modding.ModScope.ownerOf(script.path) ?? 'global';
+    script.addCallback('getModData', args -> polymod.mods.ModStorage.get(args[2] != null ? Std.string(args[2]) : owner(), Std.string(args[0]), args[1]));
+    script.addCallback('setModData', function(args:Array<Dynamic>):Dynamic
+    {
+      polymod.mods.ModStorage.set(args[2] != null ? Std.string(args[2]) : owner(), Std.string(args[0]), args[1]);
+      return null;
+    });
+    script.addCallback('removeModData', args -> polymod.mods.ModStorage.remove(args[1] != null ? Std.string(args[1]) : owner(), Std.string(args[0])));
+    script.addCallback('incrementModData', args -> polymod.mods.ModStorage.increment(args[2] != null ? Std.string(args[2]) : owner(), Std.string(args[0]), LuaFunctions.toFloat(args[1], 1)));
+    script.addCallback('getModDataKeys', args -> polymod.mods.ModStorage.keys(args[0] != null ? Std.string(args[0]) : owner()));
+    script.addCallback('getModId', _ -> owner());
+    script.addCallback('isModLoaded', args -> polymod.Polymod.isModLoaded(Std.string(args[0])));
+    script.addCallback('getLoadedMods', _ -> [for (mod in polymod.Polymod.getLoadedMods()) mod.id]);
+    script.addCallback('getModFileOwner', args -> polymod.mods.ModConflicts.ownerOf(Std.string(args[0])));
   }
 
   static function registerMath(script:LuaScript):Void

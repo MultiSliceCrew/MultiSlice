@@ -103,6 +103,20 @@ end
 
 On iOS and macOS, `shareText(text, url)` and `shareFile(path, text)` open the system share sheet and return `true`. `getControllerNames()` lists the connected controllers on every platform. `getControllerBattery(index)` (0 to 1, or -1) and `setControllerLight(index, color)` work with Apple controller support.
 
+## Mod data
+
+Each mod gets its own saved data, kept between sessions in the game's storage folder.
+
+```lua
+local plays = incrementModData('plays')
+if getModData('beatSecret', false) then
+  debugPrint('Welcome back! Play count: ' .. plays)
+end
+setModData('lastSong', songName)
+```
+
+`getModData(key, default)`, `setModData(key, value)`, `removeModData(key)`, `incrementModData(key, amount)` and `getModDataKeys()` use the mod that owns the script; pass a mod id as the last argument to read another mod's data. `getModId()` gives the current mod, `isModLoaded(id)` and `getLoadedMods()` list the loaded mods, and `getModFileOwner(path)` tells which mod provides a file. In HScript use `ModStorage`, `ModConflicts` and `ModDependencyGraph` from Polymod. The dev console has `modconflicts` and `moddeps`.
+
 ## Object order
 
 `moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.

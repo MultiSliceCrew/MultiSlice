@@ -70,6 +70,13 @@ class DevConsole
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
     DC.registerCommand(args -> DC.logInfo('${funkin.audio.CalibratedAudio.getDeviceInfo()} | estimated output latency: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms'), 'latency', 'audio', 'Shows the audio device, output route and latency');
+    DC.registerCommand(args -> DC.logInfo(polymod.mods.ModConflicts.summary()), 'modconflicts', 'mconf', 'Lists files that more than one mod provides');
+    DC.registerCommand(args ->
+    {
+      final mods:Array<polymod.Polymod.ModMetadata> = polymod.Polymod.getLoadedMods();
+      final issues:Array<String> = [for (issue in polymod.mods.ModDependencyGraph.check(mods)) polymod.mods.ModDependencyGraph.describe(issue)];
+      DC.logInfo(issues.length == 0 ? 'All ${mods.length} loaded mods have their dependencies.' : issues.join('\n'));
+    }, 'moddeps', 'mdeps', 'Checks the dependencies of the loaded mods');
     DC.registerCommand(args ->
     {
       openfl.display.RenderStats.reset();

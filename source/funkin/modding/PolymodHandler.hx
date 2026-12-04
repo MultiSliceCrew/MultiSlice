@@ -229,6 +229,7 @@ class PolymodHandler
     }
 
     polymod.hscript._internal.Interp.defaultMaxLoopSeconds = 5;
+    polymod.mods.ModStorage.directory = modDataDirectory();
     polymod.hscript._internal.Interp.maxCallDepth = 2000;
 
     var loadedModList:Array<ModMetadata> = polymod.Polymod.init({
@@ -437,6 +438,9 @@ class PolymodHandler
       funkin.audio.AudioEngine,
       funkin.audio.AudioEffects,
       funkin.audio.MusicPlaylists,
+      polymod.mods.ModStorage,
+      polymod.mods.ModConflicts,
+      polymod.mods.ModDependencyGraph,
       funkin.graphics.AtlasLoader,
       flixel.group.FlxSpriteGroup,
       flixel.FlxObject,
@@ -447,6 +451,7 @@ class PolymodHandler
     {
       Polymod.addDefaultImport(cls);
     }
+    Polymod.blacklistStaticFields(polymod.mods.ModStorage, ['directory']);
 
     #if FEATURE_GIFS
     Polymod.addDefaultImport(gifsupport.Gif);
@@ -475,6 +480,17 @@ class PolymodHandler
       Polymod.addDefaultImport(cls);
     }
     #end
+  }
+
+  public static function modDataDirectory():String
+  {
+    var base:String = '';
+    try
+    {
+      base = lime.system.System.applicationStorageDirectory ?? '';
+    }
+    catch (_:Dynamic) {}
+    return haxe.io.Path.join([base.length > 0 ? base : '.', 'mod-data']);
   }
 
   /**
