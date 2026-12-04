@@ -14,8 +14,8 @@ outputs:
     description: Commit of Lime used by hmm.json.
     value: ${{ steps.refs.outputs.lime }}
   hxcpp-ref:
-    description: Commit of hxcpp used by hmm.json.
-    value: ${{ steps.refs.outputs.hxcpp }}
+    description: Version of the hxcpp sources that compiled objects depend on.
+    value: ${{ steps.cache-version.outputs.value }}
 
 runs:
   using: composite
@@ -69,7 +69,13 @@ runs:
           fi
         done || true
         haxelib --global run hmm install -q
-        cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml
+        tool=".haxelib/hxcpp/git"
+        if [ -f "$tool/hxcpp.n" ] && [ "$(cat "$tool/.tool-ref" 2>/dev/null)" = "${{ steps.refs.outputs.hxcpp }}" ]; then
+          echo "hxcpp build tool is up to date"
+        else
+          (cd "$tool/tools/hxcpp" && haxe compile.hxml)
+          echo "${{ steps.refs.outputs.hxcpp }}" > "$tool/.tool-ref"
+        fi
 
     - name: Save dependency cache
       if: steps.cache-haxelib.outputs.cache-hit != 'true'
@@ -90,11 +96,22 @@ runs:
           gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true
         done || true
 
+    - name: Compute compile cache version
+      id: cache-version
+      shell: bash
+      run: |
+        trees=$(git -C .haxelib/hxcpp/git rev-parse HEAD:include HEAD:src HEAD:toolchain 2>/dev/null || true)
+        if [ "$(echo "$trees" | grep -c .)" = "3" ]; then
+          echo "value=$(echo "$trees" | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        else
+          echo "value=${{ steps.refs.outputs.hxcpp }}" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Restore compile cache
       uses: MultiSliceCrew/lime-addons/actions/restore@main
       with:
         key: multislice-${{ inputs.platform }}
-        version: ${{ steps.refs.outputs.hxcpp }}
+        version: ${{ steps.cache-version.outputs.value }}
         path: ${{ github.workspace }}/.hxcpp_cache
         size-mb: '3072'
         threads: ${{ inputs.platform == 'windows' && '8' || '' }}
