@@ -119,15 +119,16 @@ class MobileOptionsMenu extends PreferencesMenu
       Preferences.screenStyle = value;
     }, Preferences.screenStyle == "Full" ? "Full" : "Original");
     #if android
-    createPrefItemEnum('Storage Type', 'Where mods, charts and backups are kept. External uses the .MultiSlice folder.', [
-      "Data" => StorageType.Data,
-      "Media" => StorageType.Media,
-      "Obb" => StorageType.Obb,
-      "External" => StorageType.External
-    ], function(key:String, value:StorageType):Void
-    {
-      StorageUtil.switchTo(value);
-    }, Std.string(StorageUtil.storageType));
+    final storageTypes:Map<String, StorageType> = [];
+    for (type in StorageUtil.availableTypes())
+      storageTypes.set(type, type);
+    storageTypes.set(StorageUtil.storageType, StorageUtil.storageType);
+    createPrefItemEnum('Storage Type',
+      'Where mods, charts and backups are kept. External uses the .MultiSlice folder. Now: ${StorageUtil.describe(StorageUtil.storageType)}', storageTypes,
+      function(key:String, value:StorageType):Void
+      {
+        if (value != StorageUtil.storageType) StorageUtil.switchTo(value);
+      }, Std.string(StorageUtil.storageType));
     #end
   }
 }

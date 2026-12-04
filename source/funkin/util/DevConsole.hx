@@ -107,6 +107,30 @@ class DevConsole
       if (modId != null) DC.logConfirmation('Imported mod "$modId". Reload mods to use it.');
       else if (error.length > 0) DC.logError('Import failed: $error');
     }), 'importmod', 'imod', 'Picks a mod .zip and extracts it into the mods folder');
+    DC.registerCommand(args ->
+    {
+      final action:String = args.length > 0 ? args[0].toLowerCase() : '';
+      switch (action)
+      {
+        case 'set' if (args.length > 1):
+          funkin.util.mobile.StorageUtil.switchTo(funkin.util.mobile.StorageUtil.StorageType.parse(args[1]), false, {
+            onProgress: (ratio, file) -> DC.logInfo('${Math.round(ratio * 100)}% $file'),
+            onComplete: (success, message) -> success ? DC.logConfirmation(message) : DC.logError(message)
+          });
+        case 'backup':
+          final file:Null<String> = funkin.util.mobile.StorageUtil.backupSaves();
+          file != null ? DC.logConfirmation('Save backed up to $file') : DC.logError('Could not back up the save');
+        case 'restore':
+          funkin.util.mobile.StorageUtil.restoreLatestSave() ? DC.logConfirmation('Restored the latest save backup, restart to apply it') : DC.logError('No save backup found');
+        default:
+          final lines:Array<String> = ['Current: ${funkin.util.mobile.StorageUtil.storageType} at ${Sys.getCwd()}'];
+          for (type in funkin.util.mobile.StorageUtil.StorageType.ALL)
+            lines.push('${funkin.util.mobile.StorageUtil.isAvailable(type) ? '+' : '-'} ${funkin.util.mobile.StorageUtil.describe(type)}');
+          lines.push('Used by game files: ${androidmanager.content.Storage.formatBytes(funkin.util.mobile.StorageUtil.usedSpace())}');
+          lines.push('Save backups: ${funkin.util.mobile.StorageUtil.listSaveBackups().length}');
+          DC.logInfo(lines.join('\n'));
+      }
+    }, 'storage', 'stor', 'Shows storage info, moves storage or backs up the save', 'STORAGE [SET <TYPE> | BACKUP | RESTORE]');
     #end
     DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.cameras()), 'cameras', 'cams', 'Lists the cameras with zoom, scroll, alpha and filters');
     DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.objects(args.length > 0 ? args[0] : null, args.length > 1 ? Std.parseInt(args[1]) ?? 15 : 15)), 'objects',
