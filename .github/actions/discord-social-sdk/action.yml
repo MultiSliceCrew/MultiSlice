@@ -50,13 +50,24 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         SCRIPT: ${{ steps.check.outputs.script }}
       run: |
-        set -e
         download="$RUNNER_TEMP/discord-social-sdk-zip"
         rm -rf "$download"
         mkdir -p "$download"
-        gh release download "${{ inputs.tag }}" -R MultiSliceCrew/MultiSlice-Discord -p 'DiscordSocialSdk-*.zip' -D "$download"
-        python3 "$SCRIPT" "$download"/DiscordSocialSdk-*.zip "$RUNNER_TEMP/discord-social-sdk" --app-id "${{ inputs.app-id }}" --platforms "${{ inputs.platform }}"
-        rm -rf "$download"
+        repo="MultiSliceCrew/MultiSlice-Discord"
+        status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo")
+        if [ "$status" != "200" ]; then
+          echo "::warning::DISCORD_SDK_TOKEN cannot read $repo (HTTP $status). Check that the token has access to that repository with Contents read-only and that MultiSliceCrew approved it. Building without Discord on ${{ inputs.platform }}."
+          exit 0
+        fi
+        if ! gh release download "${{ inputs.tag }}" -R "$repo" -p 'DiscordSocialSdk-*.zip' -D "$download"; then
+          echo "::warning::Release ${{ inputs.tag }} of $repo has no DiscordSocialSdk-*.zip the token can download. Building without Discord on ${{ inputs.platform }}."
+          exit 0
+        fi
+        if ! python3 "$SCRIPT" "$download"/DiscordSocialSdk-*.zip "$RUNNER_TEMP/discord-social-sdk" --app-id "${{ inputs.app-id }}" --platforms "${{ inputs.platform }}"; then
+          echo "::warning::Could not prepare the Discord Social SDK. Building without Discord on ${{ inputs.platform }}."
+          rm -rf "$RUNNER_TEMP/discord-social-sdk"
+        fi
+        rm -rf "$download""
 
     - name: Use prepared SDK
       if: steps.check.outputs.enabled == 'true'
