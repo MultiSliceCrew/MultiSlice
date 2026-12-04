@@ -4,6 +4,8 @@ import flixel.FlxSprite;
 
 import flixel.FlxG;
 import flixel.addons.transition.FlxTransitionableState;
+import flixel.FlxCamera;
+import flixel.FlxObject;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
 import flixel.text.FlxText;
@@ -238,6 +240,10 @@ class ModMenuState extends MusicBeatState
     }
 
     instance = this;
+
+    #if (FLX_MOUSE && !mobile)
+    Cursor.show();
+    #end
 
     camCharacters.bgColor.alpha = 0;
     camHUD.bgColor.alpha = 0;
@@ -681,6 +687,11 @@ class ModMenuState extends MusicBeatState
       }
       #end
 
+      #if (FLX_MOUSE && !mobile)
+      handleMouse(elapsed);
+      if (mouseList != null || mouseButton != null) return;
+      #end
+
       handleKeyboard(elapsed);
     }
     else if (uiState.is(Exiting) && scene.isShocking && (controls.ACCEPT_P #if FEATURE_TOUCH_CONTROLS || TouchUtil.justPressed #end))
@@ -689,31 +700,237 @@ class ModMenuState extends MusicBeatState
     }
   }
 
-  function handleMouse():Void
+  #if (FLX_MOUSE && !mobile)
+  final mouseDragThreshold:Float = 8;
+  var mouseList:Null<ModMenuItemList> = null;
+  var mouseItem:Null<ModMenuItem> = null;
+  var mouseStartY:Float = 0;
+  var mouseLastY:Float = 0;
+  var mouseScrolling:Bool = false;
+  var mouseReordering:Bool = false;
+  var mouseReorderSlot:Int = -1;
+  var mouseActive:Bool = false;
+  var mouseButton:Null<ModMenuSelection> = null;
+
+  function mouseOver(object:Null<FlxObject>, ?camera:FlxCamera):Bool
   {
-    if (lists.hasTransitions || !uiState.canInteract()) return;
+    if (object == null || !object.visible || !object.exists) return false;
+    final cam:FlxCamera = camera ?? object.cameras[0];
+    final point:FlxPoint = FlxG.mouse.getWorldPosition(cam);
+    final result:Bool = object.overlapsPoint(point, true, cam);
+    point.put();
+    return result;
+  }
+
+  function mouseItemIn(itemList:ModMenuItemList, box:FunkinSprite):Null<ModMenuItem>
+  {
+    if (!mouseOver(box)) return null;
+    final point:FlxPoint = FlxG.mouse.getWorldPosition(box.cameras[0]);
+    final inView:Bool = point.y >= box.y + 60 && point.y <= box.y + box.height - 15;
+    point.put();
+    if (!inView) return null;
+    for (item in itemList.modItems)
+    {
+      if (mouseOver(item)) return item;
+    }
+    return null;
+  }
+
+  function mouseButtonAt():Null<ModMenuSelection>
+  {
+    if (mouseOver(hitboxOpenFolder)) return OpenModsFolder;
+    if (mouseOver(buttonDone)) return Done;
+    if (mouseOver(buttonBackToMenu)) return BackToMenu;
+    if (buttonGameBanana != null && buttonGameBanana.visible && mouseOver(buttonGameBanana, camHUD)) return GameBanana;
+    return null;
+  }
+
+  function mouseSelect(target:ModMenuSelection, ?item:ModMenuItem):Void
+  {
+    if (selection != target)
+    {
+      oldSelection = selection;
+      selection = target;
+      handleSelection();
+    }
+    if (item == null) return;
+    final list:ModMenuItemList = target == DisabledModList ? disabledModItems : enabledModItems;
+    if (list.selectedModItem != item)
+    {
+      list.selectModItem(item, false);
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    }
+  }
+
+  function resetMouse():Void
+  {
+    if (mouseReordering) enabledModItems.deselect();
+    mouseList = null;
+    mouseItem = null;
+    mouseScrolling = false;
+    mouseReordering = false;
+    mouseReorderSlot = -1;
+    mouseButton = null;
+  }
+
+  function handleMouseReorder():Void
+  {
+    if (mouseItem == null) return;
+    final itemCount:Int = enabledModItems.modItems.length;
+    final point:FlxPoint = FlxG.mouse.getWorldPosition(rightRectangle.cameras[0]);
+    final localY:Float = point.y - enabledModItems.y - enabledModItems.scrollOffset - ModMenuItemList.ITEM_Y_OFFSET + 8;
+    point.put();
+
+    var slot:Int = itemCount - 1 - Math.floor(localY / 112);
+    if (slot < 0) slot = 0;
+    if (slot > itemCount - 1) slot = itemCount - 1;
+    if (slot == mouseReorderSlot) return;
+
+    final index:Int = enabledModItems.modItems.indexOf(mouseItem);
+    if (slot == index)
+    {
+      mouseReorderSlot = slot;
+      return;
+    }
+
+    lists.reorder(mouseItem, slot > index);
+    if (enabledModItems.modItems.indexOf(mouseItem) == index) mouseReorderSlot = slot;
+    else
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+  }
+
+  function pressMouseButton(target:ModMenuSelection):Void
+  {
+    switch (target)
+    {
+      case OpenModsFolder:
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        openFolderAnimator.playAnimation('accept');
+        openFolderAnimator.onFinish = () ->
+        {
+          openModsFolder();
+          openFolderAnimator.playAnimation('deselect');
+        };
+      case GameBanana:
+        openGameBanana();
+      case Done:
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        playElectrocutionSequence();
+      case BackToMenu:
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.4);
+        pressBackButton();
+      default:
+    }
+  }
+
+  function handleMouse(elapsed:Float):Bool
+  {
+    if (!FlxG.mouse.visible && !FlxG.mouse.justMoved && !FlxG.mouse.justPressed && FlxG.mouse.wheel == 0) return mouseActive;
+    if (FlxG.mouse.justMoved || FlxG.mouse.justPressed || FlxG.mouse.justPressedRight || FlxG.mouse.wheel != 0) mouseActive = true;
+    if (!mouseActive) return false;
+
+    if (lists.hasTransitions || uiState.is(Exiting) || backPressStage > 0)
+    {
+      resetMouse();
+      Cursor.cursorMode = Default;
+      return true;
+    }
+
+    final hoverDisabled:Null<ModMenuItem> = mouseItemIn(disabledModItems, leftRectangle);
+    final hoverEnabled:Null<ModMenuItem> = hoverDisabled == null ? mouseItemIn(enabledModItems, rightRectangle) : null;
+    final hoverButton:Null<ModMenuSelection> = hoverDisabled == null && hoverEnabled == null ? mouseButtonAt() : null;
+
+    if (FlxG.mouse.wheel != 0)
+    {
+      if (mouseOver(leftRectangle)) disabledModItems.scrollBy(FlxG.mouse.wheel * 60);
+      else if (mouseOver(rightRectangle)) enabledModItems.scrollBy(FlxG.mouse.wheel * 60);
+    }
 
     if (FlxG.mouse.justPressed)
     {
-      var target:FlxPoint = FlxG.mouse.getWorldPosition();
-      if (buttonBackToMenu.overlapsPoint(target))
+      resetMouse();
+      if (hoverDisabled != null)
       {
-        backToMainMenu();
+        mouseList = disabledModItems;
+        mouseItem = hoverDisabled;
       }
-      else if (buttonOpenFolder.overlapsPoint(target))
+      else if (hoverEnabled != null)
       {
-        openModsFolder();
+        mouseList = enabledModItems;
+        mouseItem = hoverEnabled;
       }
-      else if (buttonGameBanana != null && buttonGameBanana.visible && buttonGameBanana.overlapsPoint(target, true, camHUD))
+      else if (mouseOver(leftRectangle))
+        mouseList = disabledModItems;
+      else if (mouseOver(rightRectangle))
+        mouseList = enabledModItems;
+      else
+        mouseButton = hoverButton;
+
+      if (mouseButton == BackToMenu) playBackButtonAnimation('press', true);
+      mouseStartY = FlxG.mouse.viewY;
+      mouseLastY = mouseStartY;
+    }
+    else if (FlxG.mouse.pressed && mouseList != null)
+    {
+      final y:Float = FlxG.mouse.viewY;
+      if (mouseReordering)
       {
-        openGameBanana();
+        handleMouseReorder();
       }
-      else if (buttonDone.overlapsPoint(target))
+      else if (!mouseScrolling && Math.abs(y - mouseStartY) >= mouseDragThreshold)
       {
-        applyModlist();
+        if (mouseList == enabledModItems && mouseItem != null && !mouseItem.locked && !enabledModItems.isPinnedItem(mouseItem))
+        {
+          mouseReordering = true;
+          mouseReorderSlot = enabledModItems.modItems.indexOf(mouseItem);
+          enabledModItems.selectModItem(mouseItem, false);
+          FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        }
+        else
+          mouseScrolling = true;
+      }
+      if (mouseScrolling) mouseList.scrollBy(y - mouseLastY);
+      mouseLastY = y;
+    }
+    else if (FlxG.mouse.justReleased)
+    {
+      if (mouseItem != null && !mouseScrolling && !mouseReordering && !mouseItem.locked && mouseOver(mouseItem))
+      {
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        enabledModItems.repositionItems();
+        disabledModItems.repositionItems();
+        if (mouseList == disabledModItems) lists.enable(mouseItem, false);
+        else
+          lists.disable(mouseItem, false);
+        selection = mouseList == disabledModItems ? DisabledModList : EnabledModList;
+      }
+      else if (mouseButton != null)
+      {
+        if (mouseButtonAt() == mouseButton) pressMouseButton(mouseButton);
+        else if (mouseButton == BackToMenu) playBackButtonAnimation('idle', true);
+      }
+      resetMouse();
+    }
+    else if (!FlxG.mouse.pressed && mouseList == null && mouseButton == null)
+    {
+      if (FlxG.mouse.justMoved)
+      {
+        if (hoverDisabled != null) mouseSelect(DisabledModList, hoverDisabled);
+        else if (hoverEnabled != null) mouseSelect(EnabledModList, hoverEnabled);
+        else if (hoverButton != null) mouseSelect(hoverButton);
       }
     }
+
+    if (FlxG.mouse.justPressedRight && (hoverDisabled != null || hoverEnabled != null))
+    {
+      mouseSelect(hoverDisabled != null ? DisabledModList : EnabledModList, hoverDisabled ?? hoverEnabled);
+      toggleSelectedTrust();
+    }
+
+    Cursor.cursorMode = mouseReordering ? Grabbing : (mouseScrolling ? Scroll : ((hoverDisabled != null || hoverEnabled != null || hoverButton != null) ? Pointer : Default));
+    return true;
   }
+  #end
 
   var acceptDelay:Float = 0;
   var oldSelection:ModMenuSelection = DisabledModList;
