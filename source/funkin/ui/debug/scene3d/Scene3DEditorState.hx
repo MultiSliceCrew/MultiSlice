@@ -1064,6 +1064,16 @@ class Scene3DEditorState extends UIState
       .add('P', playScene)
       .add('Delete', deleteSelected)
       .add('Escape', exitEditor);
+    haxe.ui.containers.dialogs.CommandPalette.clear();
+    for (command in [
+      ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y'], ['Save Scene', 'Ctrl+S'], ['New Scene', 'Ctrl+N'], ['Open Scene', 'Ctrl+O'], ['Duplicate', 'Ctrl+D'],
+      ['Orbit Tool', 'Q'], ['Move Tool', 'W'], ['Rotate Tool', 'E'], ['Scale Tool', 'R'], ['Focus Selection', 'F'], ['Play Scene', 'P'], ['Delete', 'Delete'],
+      ['Exit Editor', 'Escape']
+    ])
+    {
+      haxe.ui.containers.dialogs.CommandPalette.register(command[0], () -> shortcuts.trigger(command[1]), command[1], 'Scene');
+    }
+    haxe.ui.containers.dialogs.CommandPalette.bind(shortcuts);
     shortcuts.listen();
   }
 

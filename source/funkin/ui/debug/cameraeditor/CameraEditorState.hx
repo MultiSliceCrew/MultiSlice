@@ -904,6 +904,16 @@ class CameraEditorState extends UIState implements ConsoleClass
       .add('Ctrl+Y', () -> this.redoLastCommand(), menubarItemRedo)
       .add('Ctrl+Shift+Z', () -> this.redoLastCommand());
 
+    haxe.ui.containers.dialogs.CommandPalette.clear();
+    for (command in [
+      ['New Chart', 'Ctrl+N'], ['Open', 'Ctrl+O'], ['Save', 'Ctrl+S'], ['Save As', 'Ctrl+Shift+S'], ['Exit', 'Ctrl+Q'], ['Reset Camera Scroll', 'Ctrl+R'],
+      ['Reset Camera Zoom', 'Ctrl+G'], ['Play or Pause', 'Space'], ['Back to Start', 'Home'], ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y']
+    ])
+    {
+      haxe.ui.containers.dialogs.CommandPalette.register(command[0], () -> menuShortcuts.trigger(command[1]), command[1], 'Camera');
+    }
+    haxe.ui.containers.dialogs.CommandPalette.bind(menuShortcuts);
+
     if (params != null && params.loadFromPath != null)
     {
       try
