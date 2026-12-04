@@ -18,6 +18,8 @@ env:
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
   HXCPP_FAST_LINK: '1'
   HXCPP_SLOWEST: '15'
+  HXCPP_MEM_PER_JOB_MB: '1200'
+  HXCPP_COMPILE_RETRIES: '2'
   LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev mold
 
 jobs:

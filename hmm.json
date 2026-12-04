@@ -68,7 +68,7 @@
     {
       "name": "extension-haptics",
       "type": "git",
-      "ref": "bae1f0e4b10c10ab432c0bf247941786c32ba3d9",
+      "ref": "63b3b25c5acafc1cc0c16e2ae2bac81e5514c6fb",
       "url": "https://github.com/MultiSliceCrew/extension-haptics"
     },
     {
@@ -173,7 +173,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "21411d1658829925eb483718d6a20e39747c1098",
+      "ref": "b81215a10216d094304a2ada7c464c3a7bd0d990",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {
