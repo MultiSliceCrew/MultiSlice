@@ -54,7 +54,9 @@ class PsychDataConverter
       }
     }
 
-    final healthIcon:String = PsychChartConverter.stringField(raw, 'healthicon', id);
+    var healthIcon:String = PsychChartConverter.stringField(raw, 'healthicon', id);
+    if (healthIcon.startsWith('icons/')) healthIcon = healthIcon.substr('icons/'.length);
+    if (healthIcon.startsWith('icon-') && healthIcon.length > 'icon-'.length) healthIcon = healthIcon.substr('icon-'.length);
     final pixel:Bool = Reflect.field(raw, 'no_antialiasing') == true;
     final result:Dynamic = {
       version: '1.0.2',
