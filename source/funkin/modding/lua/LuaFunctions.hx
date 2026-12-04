@@ -812,7 +812,7 @@ class LuaFunctions
     return Math.isNaN(parsed) ? fallback : parsed;
   }
 
-  static function parseColor(value:Dynamic, fallback:FlxColor):FlxColor
+  public static function parseColor(value:Dynamic, fallback:FlxColor):FlxColor
   {
     return FlxColor.parse(value, fallback);
   }

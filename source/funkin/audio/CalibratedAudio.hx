@@ -56,6 +56,8 @@ class CalibratedAudio
   {
     #if android
     return androidmanager.media.AudioLatency.describe();
+    #elseif ios
+    return extension.macro.apple.AudioSession.describe();
     #else
     return '';
     #end
@@ -65,6 +67,9 @@ class CalibratedAudio
   {
     #if android
     return androidmanager.media.AudioLatency.estimatedMs;
+    #elseif ios
+    final latency:Float = extension.macro.apple.AudioSession.outputLatency() + extension.macro.apple.AudioSession.bufferDuration();
+    return latency > 0 ? latency : getLatency();
     #else
     return getLatency();
     #end
@@ -75,6 +80,10 @@ class CalibratedAudio
     #if android
     androidmanager.media.AudioLatency.startWatching();
     androidmanager.media.AudioLatency.onRouteChange.add(_ -> callback());
+    #elseif ios
+    extension.macro.apple.AudioSession.watch();
+    extension.macro.Events.off('audio.route');
+    extension.macro.Events.on('audio.route', _ -> callback());
     #end
   }
 
@@ -83,6 +92,8 @@ class CalibratedAudio
     #if android
     androidmanager.media.AudioLatency.onRouteChange.removeAll();
     androidmanager.media.AudioLatency.stopWatching();
+    #elseif ios
+    extension.macro.Events.off('audio.route');
     #end
   }
 

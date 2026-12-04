@@ -99,6 +99,10 @@ end
 
 `repeat` can be `all`, `one` or `none`. Other functions: `playlistNext(tag)`, `playlistPrevious(tag)`, `pausePlaylist(tag)`, `resumePlaylist(tag)`, `setPlaylistVolume(tag, volume)`, `stopPlaylist(tag, fadeSeconds)`, `getPlaylistTrack(tag)`, `getPlaylistTime(tag)` (milliseconds) and `isPlaylistPlaying(tag)`. `onPlaylistFinished(tag)` runs when the list ends. Playlists stop when the state changes.
 
+## Sharing and controllers
+
+On iOS and macOS, `shareText(text, url)` and `shareFile(path, text)` open the system share sheet and return `true`. `getControllerNames()` lists the connected controllers on every platform. `getControllerBattery(index)` (0 to 1, or -1) and `setControllerLight(index, color)` work with Apple controller support.
+
 ## Object order
 
 `moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.

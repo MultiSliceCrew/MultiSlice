@@ -305,6 +305,48 @@ class MultiSliceLuaFunctions
       return fallback;
       #end
     });
+    script.addCallback('shareText', function(args:Array<Dynamic>):Dynamic
+    {
+      #if (ios || mac)
+      extension.macro.apple.Share.text(Std.string(args[0] ?? ''), args[1] == null ? null : Std.string(args[1]));
+      return true;
+      #else
+      return false;
+      #end
+    });
+    script.addCallback('shareFile', function(args:Array<Dynamic>):Dynamic
+    {
+      #if (ios || mac)
+      extension.macro.apple.Share.file(Std.string(args[0] ?? ''), args[1] == null ? null : Std.string(args[1]));
+      return true;
+      #else
+      return false;
+      #end
+    });
+    script.addCallback('getControllerNames', function(_):Dynamic
+    {
+      #if (ios || mac)
+      return extension.macro.apple.Controllers.names() ?? [];
+      #else
+      return [for (gamepad in FlxG.gamepads.getActiveGamepads()) gamepad.name ?? 'Controller'];
+      #end
+    });
+    script.addCallback('getControllerBattery', function(args:Array<Dynamic>):Dynamic
+    {
+      #if (ios || mac)
+      return extension.macro.apple.Controllers.batteryLevel(Std.int(LuaFunctions.toFloat(args[0], 0)));
+      #else
+      return -1;
+      #end
+    });
+    script.addCallback('setControllerLight', function(args:Array<Dynamic>):Dynamic
+    {
+      #if (ios || mac)
+      return extension.macro.apple.Controllers.setLight(Std.int(LuaFunctions.toFloat(args[0], 0)), LuaFunctions.parseColor(args[1], FlxColor.WHITE));
+      #else
+      return false;
+      #end
+    });
     script.addCallback('isSystemDarkMode', function(_):Dynamic
     {
       #if android
