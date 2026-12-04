@@ -236,7 +236,19 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       filePath = parts[1];
     }
 
-    return Paths.file(filePath, ext, false, lib);
+    final direct:AssetPath = Paths.file(filePath, ext, false, lib);
+    if (direct.exists()) return direct;
+
+    final legacyFolder:String = ext == 'png' || ext == 'xml' ? 'images/' : (ext == Constants.EXT_SOUND ? 'sounds/' : '');
+    if (legacyFolder.length == 0 || filePath.startsWith(legacyFolder)) return direct;
+
+    for (library in (lib == null ? [null, 'shared'] : [lib, null]))
+    {
+      final legacy:AssetPath = Paths.file(legacyFolder + filePath, ext, false, library);
+      if (legacy.exists()) return legacy;
+    }
+
+    return direct;
   }
 
   public function getNoteAssetPath():Null<AssetPath>

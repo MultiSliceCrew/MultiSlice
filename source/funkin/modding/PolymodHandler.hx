@@ -229,6 +229,7 @@ class PolymodHandler
     }
 
     polymod.hscript._internal.Interp.defaultMaxLoopSeconds = 5;
+    polymod.hscript._internal.PolymodScriptClass.allowFieldShadowing = true;
     polymod.mods.ModStorage.directory = modDataDirectory();
     polymod.hscript._internal.Interp.maxCallDepth = 2000;
 
@@ -552,6 +553,7 @@ class PolymodHandler
     Polymod.addImportAlias('funkin.play.cutscene.VideoCutscene', funkin.modding.compat.VideoCutscene);
     Polymod.addImportAlias('funkin.data.character.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
     Polymod.addImportAlias('funkin.FunkinMemory', funkin.memory.FunkinMemory);
+    Polymod.addImportAlias('funkin.util.Sequence', funkin.util.TimerUtil.Sequence);
     #if html5
     Polymod.addImportAlias('funkin.graphics.video.FunkinVideoSprite', funkin.modding.compat.HTML5Video);
     #end
