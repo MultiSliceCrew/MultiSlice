@@ -101,6 +101,9 @@ class DevConsole
       }
       DC.logInfo(lime.addons.Profiler.report());
     }, 'profiler', 'prof', 'Shows the timed parts of the game', 'PROFILER [RESET]');
+    DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.cameras()), 'cameras', 'cams', 'Lists the cameras with zoom, scroll, alpha and filters');
+    DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.objects(args.length > 0 ? args[0] : null, args.length > 1 ? Std.parseInt(args[1]) ?? 15 : 15)), 'objects',
+      'objs', 'Lists the largest visible sprites with camera, alpha and blend', 'OBJECTS [CAMERA] [COUNT]');
     DC.registerCommand(args -> DC.logInfo(polymod.mods.ModConflicts.summary()), 'modconflicts', 'mconf', 'Lists files that more than one mod provides');
     DC.registerCommand(args ->
     {
