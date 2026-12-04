@@ -117,6 +117,23 @@ setModData('lastSong', songName)
 
 `getModData(key, default)`, `setModData(key, value)`, `removeModData(key)`, `incrementModData(key, amount)` and `getModDataKeys()` use the mod that owns the script; pass a mod id as the last argument to read another mod's data. `getModId()` gives the current mod, `isModLoaded(id)` and `getLoadedMods()` list the loaded mods, and `getModFileOwner(path)` tells which mod provides a file. In HScript use `ModStorage`, `ModConflicts` and `ModDependencyGraph` from Polymod. The dev console has `modconflicts` and `moddeps`.
 
+## Adaptive quality
+
+`startAdaptiveQuality(levels, targetFps, startLevel)` follows the frame rate and calls `onQualityChange(level, previous)` when the game should use more or fewer effects. Level `levels - 1` is the best one.
+
+```lua
+function onCreatePost()
+  startAdaptiveQuality(3, 60)
+end
+
+function onQualityChange(level)
+  setProperty('rain.visible', level >= 1)
+  setProperty('grain.visible', level >= 2)
+end
+```
+
+`getQualityLevel()`, `setQualityLevel(level)`, `stopAdaptiveQuality()` and `getAverageFPS()` are also there. It stops when the state changes.
+
 ## Object order
 
 `moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.

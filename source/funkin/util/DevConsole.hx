@@ -70,6 +70,37 @@ class DevConsole
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
     DC.registerCommand(args -> DC.logInfo('${funkin.audio.CalibratedAudio.getDeviceInfo()} | estimated output latency: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms'), 'latency', 'audio', 'Shows the audio device, output route and latency');
+    DC.registerCommand(args ->
+    {
+      final mode:String = args.length > 0 ? args[0].toLowerCase() : '';
+      if (mode == 'off')
+      {
+        lime.addons.FrameStats.stop();
+        DC.logConfirmation('Frame stats off');
+      }
+      else if (mode == 'reset')
+      {
+        lime.addons.FrameStats.reset();
+        DC.logConfirmation('Frame stats reset');
+      }
+      else if (!lime.addons.FrameStats.running)
+      {
+        lime.addons.FrameStats.start();
+        DC.logConfirmation('Frame stats on, run FRAMES again to see them');
+      }
+      else
+        DC.logInfo(lime.addons.FrameStats.summary());
+    }, 'frames', 'fs', 'Shows FPS, frame times, 1% lows and hitches', 'FRAMES [OFF | RESET]');
+    DC.registerCommand(args ->
+    {
+      if (args.length > 0 && args[0].toLowerCase() == 'reset')
+      {
+        lime.addons.Profiler.reset();
+        DC.logConfirmation('Profiler reset');
+        return;
+      }
+      DC.logInfo(lime.addons.Profiler.report());
+    }, 'profiler', 'prof', 'Shows the timed parts of the game', 'PROFILER [RESET]');
     DC.registerCommand(args -> DC.logInfo(polymod.mods.ModConflicts.summary()), 'modconflicts', 'mconf', 'Lists files that more than one mod provides');
     DC.registerCommand(args ->
     {

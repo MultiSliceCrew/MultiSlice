@@ -24,6 +24,7 @@ class MultiSliceLuaFunctions
     registerDevice(script);
     registerAudioEffects(script, manager);
     registerModData(script);
+    registerQuality(script, manager);
     registerEffects(script, manager, game);
     registerGame(script, manager, game);
     registerCallbacks(script, manager);
@@ -139,6 +140,41 @@ class MultiSliceLuaFunctions
       return Language.formatPercent(LuaFunctions.toFloat(args[0]), args[1] == null ? 0 : Std.int(LuaFunctions.toFloat(args[1])));
     });
     script.addCallback('removeAccents', args -> Text.fold(args[0] == null ? '' : Std.string(args[0])));
+  }
+
+  static var qualityHooked:Bool = false;
+
+  static function registerQuality(script:LuaScript, manager:LuaScriptManager):Void
+  {
+    script.addCallback('startAdaptiveQuality', function(args:Array<Dynamic>):Dynamic
+    {
+      if (!qualityHooked)
+      {
+        qualityHooked = true;
+        FlxG.signals.preStateSwitch.add(() ->
+        {
+          lime.addons.AdaptiveQuality.stop();
+          lime.addons.AdaptiveQuality.onChange = null;
+        });
+      }
+      lime.addons.AdaptiveQuality.onChange = (level, previous) -> manager.callAll('onQualityChange', [level, previous]);
+      lime.addons.AdaptiveQuality.start(Std.int(LuaFunctions.toFloat(args[0], 3)), LuaFunctions.toFloat(args[1], FlxG.drawFramerate),
+        args[2] == null ? null : Std.int(LuaFunctions.toFloat(args[2], 0)));
+      return lime.addons.AdaptiveQuality.level;
+    });
+    script.addCallback('stopAdaptiveQuality', function(_):Dynamic
+    {
+      lime.addons.AdaptiveQuality.stop();
+      lime.addons.AdaptiveQuality.onChange = null;
+      return null;
+    });
+    script.addCallback('getQualityLevel', _ -> lime.addons.AdaptiveQuality.level);
+    script.addCallback('setQualityLevel', function(args:Array<Dynamic>):Dynamic
+    {
+      lime.addons.AdaptiveQuality.setLevel(Std.int(LuaFunctions.toFloat(args[0], 0)));
+      return lime.addons.AdaptiveQuality.level;
+    });
+    script.addCallback('getAverageFPS', _ -> lime.addons.AdaptiveQuality.running ? lime.addons.AdaptiveQuality.averageFps : (FlxG.elapsed > 0 ? 1 / FlxG.elapsed : 0));
   }
 
   static function registerModData(script:LuaScript):Void

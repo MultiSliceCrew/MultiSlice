@@ -266,7 +266,7 @@
     {
       "name": "lime-addons",
       "type": "git",
-      "ref": "c0bd1129570a8e7cd9180d6ff1acb2fa9cdb9225",
+      "ref": "83c4e520b5d8a79222e98d28267eedf187d5c52c",
       "url": "https://github.com/MultiSliceCrew/lime-addons"
     },
     {
@@ -278,7 +278,7 @@
     {
       "name": "moonchart",
       "type": "git",
-      "ref": "0f9a74bcc7e2933ea1261db7543988600abfb6eb",
+      "ref": "70314f7fe1ea52a2b58267ea1ed91ebd7e87833f",
       "url": "https://github.com/MultiSliceCrew/moonchart"
     },
     {

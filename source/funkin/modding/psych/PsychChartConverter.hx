@@ -80,8 +80,7 @@ class PsychChartConverter
       final list:Array<SongNoteData> = [];
       final isV1:Bool = stringField(body, 'format', '').startsWith('psych_v1');
       readNotes(body, isV1, baseBpm, list, noteTypes, chart == charts[0] ? events : null, eventNames);
-      list.sort((a, b) -> a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
-      notes.set(difficulty, list);
+      notes.set(difficulty, removeStackedNotes(list));
     }
 
     final rawEvents:Array<Dynamic> = [];
@@ -244,6 +243,20 @@ class PsychChartConverter
         output.push(new SongNoteData(time, lane, length, kind));
       }
     }
+  }
+
+  public static var removeStacked:Bool = true;
+
+  public static function removeStackedNotes(list:Array<SongNoteData>):Array<SongNoteData>
+  {
+    if (!removeStacked)
+    {
+      list.sort((a, b) -> a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+      return list;
+    }
+    final basic:Array<moonchart.formats.BasicFormat.BasicNote> = [for (note in list) {time: note.time, lane: note.data, length: note.length, type: note.kind ?? ''}];
+    final cleaned = moonchart.backend.ChartTools.cleanupNotes(basic, {trimOverlappingHolds: false});
+    return [for (note in cleaned) new SongNoteData(note.time, note.lane, note.length, note.type)];
   }
 
   static function noteKind(value:Dynamic):String

@@ -44,7 +44,8 @@ class MoonchartImporter
     moonchart.Moonchart.DEFAULT_DIFF = Constants.DEFAULT_DIFFICULTY;
     final source = Converter.load(format, content, metaContent);
     final stats = ChartStats.analyze(source);
-    final converted = Converter.stringify(Converter.convert(source, FNF_VSLICE));
+    final cleaned = moonchart.backend.ChartTools.convert(source, FNF_VSLICE, {minHoldLength: 10});
+    final converted = Converter.stringify(cleaned.chart);
     if (converted.data == null || converted.meta == null) return null;
 
     final metadata:Null<SongMetadata> = SongRegistry.instance.parseEntryMetadataRaw(converted.meta, 'moonchart');
@@ -55,7 +56,7 @@ class MoonchartImporter
       metadata: metadata,
       chartData: chartData,
       formatName: Converter.info(format).name,
-      summary: ChartStats.summary(stats)
+      summary: ChartStats.summary(stats) + ' | ' + moonchart.backend.ChartTools.summary(cleaned.report)
     };
   }
 }
