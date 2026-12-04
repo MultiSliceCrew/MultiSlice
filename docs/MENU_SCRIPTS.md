@@ -36,7 +36,7 @@ Lua (`.lua`, `.luau`, `.py`) and HScript (`.hx`, `.hscript`, `.hxs`) files are l
 
 Properties: `getProperty`, `setProperty`, `getPropertyFromClass`, `setPropertyFromClass`, `callMethod`, `callMethodFromClass`. Paths start at the state, or at a tag created by the script (`getProperty('bg.alpha')`, `setProperty('myText.text', 'Hi')`).
 
-Objects: `makeLuaSprite`, `makeAnimatedLuaSprite`, `makeGraphic`, `loadGraphic`, `addAnimationByPrefix`, `addAnimationByIndices`, `playAnim`, `scaleObject`, `setGraphicSize`, `setScrollFactor`, `screenCenter`, `setObjectOrder`, `getObjectOrder`, `addLuaSprite`, `removeLuaSprite`, `luaSpriteExists`.
+Objects: `makeLuaSprite`, `makeAnimatedLuaSprite`, `makeGraphic`, `loadGraphic`, `addAnimationByPrefix`, `addAnimationByIndices`, `playAnim`, `scaleObject`, `setGraphicSize`, `setScrollFactor`, `screenCenter`, `setObjectOrder`, `getObjectOrder`, `moveObjectToFront`, `moveObjectToBack`, `moveObjectBefore`, `moveObjectAfter`, `swapObjectOrder`, `addLuaSprite`, `removeLuaSprite`, `luaSpriteExists`.
 
 Text: `makeLuaText`, `setTextString`, `getTextString`, `setTextSize`, `setTextColor`, `setTextFont`, `setTextAlignment`, `setTextBorder`, `addLuaText`, `removeLuaText`.
 

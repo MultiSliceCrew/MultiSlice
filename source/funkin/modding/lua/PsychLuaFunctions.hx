@@ -783,6 +783,62 @@ class PsychLuaFunctions
     return true;
   }
 
+  static function reorder(manager:LuaScriptManager, tag:Dynamic, mode:String, otherTag:Dynamic):Bool
+  {
+    final game:PlayState = manager.game;
+    final object:Null<FlxBasic> = LuaFunctions.getBasic(manager, Std.string(tag));
+    if (object == null) return false;
+    final other:Null<FlxBasic> = otherTag == null ? null : LuaFunctions.getBasic(manager, Std.string(otherTag));
+    if ((mode == 'before' || mode == 'after' || mode == 'swap') && other == null) return false;
+    final stage = game.currentStage;
+    if (stage != null && stage.members.contains(cast object))
+    {
+      var lowest:Int = 0;
+      var highest:Int = 0;
+      for (member in stage.members)
+      {
+        if (member == null || member == object) continue;
+        if (member.zIndex < lowest) lowest = member.zIndex;
+        if (member.zIndex > highest) highest = member.zIndex;
+      }
+      switch (mode)
+      {
+        case 'front':
+          object.zIndex = highest + 1;
+        case 'back':
+          object.zIndex = lowest - 1;
+        case 'before':
+          object.zIndex = other.zIndex - 1;
+        case 'after':
+          object.zIndex = other.zIndex + 1;
+        case 'swap':
+          final z:Int = object.zIndex;
+          object.zIndex = other.zIndex;
+          other.zIndex = z;
+        default:
+          return false;
+      }
+      stage.refresh();
+      return true;
+    }
+    switch (mode)
+    {
+      case 'front':
+        game.moveToFront(object);
+      case 'back':
+        game.moveToBack(object);
+      case 'before':
+        game.insertBefore(other, object);
+      case 'after':
+        game.insertAfter(other, object);
+      case 'swap':
+        return game.swap(object, other);
+      default:
+        return false;
+    }
+    return true;
+  }
+
   static function pendingEvents(game:PlayState):Array<Dynamic>
   {
     final events:Null<Array<funkin.data.song.SongData.SongEventData>> = @:privateAccess game.songEvents;
@@ -1063,10 +1119,17 @@ class PsychLuaFunctions
         stage.refresh();
         return true;
       }
-      game.remove(object, true);
-      game.insert(Std.int(Math.max(0, Math.min(position, game.members.length))), object);
+      final index:Int = Std.int(Math.max(0, Math.min(position, game.members.length)));
+      if (game.contains(object)) game.moveMember(object, index);
+      else
+        game.insert(index, object);
       return true;
     });
+    script.addCallback('moveObjectToFront', args -> reorder(manager, args[0], 'front', null));
+    script.addCallback('moveObjectToBack', args -> reorder(manager, args[0], 'back', null));
+    script.addCallback('moveObjectBefore', args -> reorder(manager, args[0], 'before', args[1]));
+    script.addCallback('moveObjectAfter', args -> reorder(manager, args[0], 'after', args[1]));
+    script.addCallback('swapObjectOrder', args -> reorder(manager, args[0], 'swap', args[1]));
 
     script.addCallback('startCountdown', function(_):Dynamic
     {

@@ -64,6 +64,10 @@ MultiSlice runs Psych Engine Lua scripts and adds the functions below.
 
 Tweens with a tag call `onTweenCompleted(tag)` when they finish, like the Psych ones.
 
+## Object order
+
+`moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.
+
 ## Texture atlases
 
 These work on sprites loaded from an Adobe Animate texture atlas.

@@ -173,9 +173,47 @@ class MenuLuaFunctions
     {
       final object:Null<FlxBasic> = basicOf(scripts, args[0]);
       if (object == null) return false;
-      scripts.state.remove(object, true);
-      scripts.state.insert(Std.int(LuaFunctions.toFloat(args[1], 0)), object);
+      final index:Int = Std.int(LuaFunctions.toFloat(args[1], 0));
+      if (scripts.state.contains(object)) scripts.state.moveMember(object, index);
+      else
+        scripts.state.insert(index, object);
       return true;
+    });
+    script.addCallback('moveObjectToFront', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = basicOf(scripts, args[0]);
+      if (object == null || !scripts.state.contains(object)) return false;
+      scripts.state.moveToFront(object);
+      return true;
+    });
+    script.addCallback('moveObjectToBack', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = basicOf(scripts, args[0]);
+      if (object == null || !scripts.state.contains(object)) return false;
+      scripts.state.moveToBack(object);
+      return true;
+    });
+    script.addCallback('moveObjectBefore', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = basicOf(scripts, args[0]);
+      final other:Null<FlxBasic> = basicOf(scripts, args[1]);
+      if (object == null || other == null) return false;
+      scripts.state.insertBefore(other, object);
+      return true;
+    });
+    script.addCallback('moveObjectAfter', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = basicOf(scripts, args[0]);
+      final other:Null<FlxBasic> = basicOf(scripts, args[1]);
+      if (object == null || other == null) return false;
+      scripts.state.insertAfter(other, object);
+      return true;
+    });
+    script.addCallback('swapObjectOrder', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<FlxBasic> = basicOf(scripts, args[0]);
+      final other:Null<FlxBasic> = basicOf(scripts, args[1]);
+      return object != null && other != null && scripts.state.swap(object, other);
     });
     script.addCallback('getObjectOrder', function(args:Array<Dynamic>):Dynamic
     {
