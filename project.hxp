@@ -2956,40 +2956,12 @@ class Project extends HXProject
       return null;
     }
 
-    var envFile = File.getContent(file);
-
-    if (envFile == null)
-    {
-      warn('Failed to parse environment file: ${file}');
-      return null;
-    }
-
     var env = new Map<String, Dynamic>();
 
-    for (line in envFile.split('\n'))
+    for (key => value in Env.load(file))
     {
-      line = line.trim();
-
-      if (line.length <= 0 || line.startsWith('#') || shouldExcludeEnvKey(line))
-      {
-        continue;
-      }
-
-      final index:Int = line.indexOf('=');
-
-      if (index == -1)
-      {
-        continue;
-      }
-
-      final value:String = line.substr(index + 1);
-
-      if (value.length == 0)
-      {
-        continue;
-      }
-
-      env.set(stripEnvTargetPrefix(line.substr(0, index)), value);
+      if (value.length == 0 || shouldExcludeEnvKey(key)) continue;
+      env.set(stripEnvTargetPrefix(key), value);
     }
 
     return env;
@@ -3087,6 +3059,18 @@ class Project extends HXProject
       return;
     }
 
+    final cache:Cache = new Cache('.hxp-cache.json');
+    final inputs:Array<String> = ['./astc-compression-data.json'].concat([
+      for (file in Glob.find('./assets', ['**/*.png'], null, false)) file
+    ]);
+    final outputReady:Bool = FileSystem.exists('./astc-textures') && FileSystem.readDirectory('./astc-textures').length > 0;
+
+    if (!isCleanFlag() && outputReady && !cache.changed('astc', inputs))
+    {
+      info('ASTC textures are up to date.');
+      return;
+    }
+
     info('Compressing ASTC textures...');
 
     var args:Array<String> = ['run', 'astc-compressor', 'compress-from-json'];
@@ -3098,7 +3082,11 @@ class Project extends HXProject
       args = args.concat(['-clean']);
     }
 
-    Sys.command('haxelib', args);
+    if (Sys.command('haxelib', args) == 0)
+    {
+      cache.update('astc', inputs);
+      cache.save();
+    }
 
     info('Done compressing ASTC textures.');
   }
