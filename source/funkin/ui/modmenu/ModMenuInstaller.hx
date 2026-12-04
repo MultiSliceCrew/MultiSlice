@@ -94,11 +94,14 @@ class ModMenuInstaller
    */
   var animDone:Bool = true;
 
-  #if FEATURE_ONE_CLICK_INSTALL
+  #if (FEATURE_ONE_CLICK_INSTALL || android)
   /**
    * The pop up for one click install.
    */
   public var popup(default, null):ModMenuInstallPopup;
+  #end
+
+  #if FEATURE_ONE_CLICK_INSTALL
 
   /**
    * The pending installation we have.
@@ -135,7 +138,7 @@ class ModMenuInstaller
     if (ModMenuState.instance == null) return;
     buildDropOverlay(camera);
 
-    #if FEATURE_ONE_CLICK_INSTALL
+    #if (FEATURE_ONE_CLICK_INSTALL || android)
     popup = new ModMenuInstallPopup();
     popup.zIndex = topZIndex + 1;
     popup.setCamera(camera);
@@ -758,6 +761,52 @@ class ModMenuInstaller
   }
 
   // Getters / helpers
+
+  #if android
+  public var importing(default, null):Bool = false;
+
+  public function importZip():Void
+  {
+    if (importing || popup.isBlocking()) return;
+    importing = true;
+    setInputEnabled(false);
+    popup.showBusy('Import Mod', 'Pick a .zip file');
+
+    PolymodHandler.importModZip((modId:Null<String>, error:String) ->
+    {
+      importing = false;
+      setInputEnabled(true);
+
+      if (modId == null)
+      {
+        if (error.length == 0) popup.hide();
+        else
+        {
+          popup.showResult('Import Failed', error);
+          funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.REJECT);
+        }
+        return;
+      }
+
+      final path:String = Path.join([Sys.getCwd(), PolymodHandler.MOD_FOLDER, modId]);
+      polymod.mods.ModLayout.extraMarkers = ['pack.json', 'pack.png', '_multislice_psych.json', '_multislice_codename.json'];
+      final issues:Array<polymod.mods.ModLayout.ModLayoutIssue> = polymod.mods.ModLayout.repair(path);
+      final fatal:Array<String> = [for (issue in issues) if (polymod.mods.ModLayout.isFatal(issue)) polymod.mods.ModLayout.describe(issue)];
+
+      if (fatal.length > 0)
+      {
+        popup.showResult('Import Failed', fatal.join('\n'));
+        funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.REJECT);
+        return;
+      }
+
+      onInstalled();
+      popup.showResult(modId, 'Installed!');
+      funkin.util.mobile.DeviceSupport.toast('$modId installed');
+      funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
+    }, (ratio:Float) -> popup.showProgress('Import Mod', 'Extracting... ${Math.round(ratio * 100)}%', ratio));
+  }
+  #end
 
   function get_topZIndex():Int
   {

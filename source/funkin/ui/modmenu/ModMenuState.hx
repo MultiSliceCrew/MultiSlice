@@ -589,6 +589,9 @@ class ModMenuState extends MusicBeatState
     installer.setQueueCount(count);
   }
 
+  #end
+
+  #if (FEATURE_ONE_CLICK_INSTALL || android)
   /**
    * Handles input while the install overlay is up, and swallows everything else.
    */
@@ -597,7 +600,9 @@ class ModMenuState extends MusicBeatState
     switch (installer.popup.state)
     {
       case Downloading:
+        #if FEATURE_ONE_CLICK_INSTALL
         if (controls.BACK_P #if FEATURE_TOUCH_CONTROLS || installer.popup.wasTapped() #end) installer.cancelOneClick();
+        #end
 
       case Result:
         // The card clears itself, this is only here for a player who doesn't want to wait on it.
@@ -667,7 +672,31 @@ class ModMenuState extends MusicBeatState
 
   function handleInput(elapsed:Float):Void
   {
-    #if FEATURE_ONE_CLICK_INSTALL
+    #if android
+    final androidBack:Bool = FlxG.android.justReleased.BACK;
+    #else
+    final androidBack:Bool = false;
+    #end
+
+    #if FEATURE_HAXEUI
+    if (haxe.ui.containers.dialogs.ActionSheet.current != null || modDialog != null)
+    {
+      if (androidBack)
+      {
+        if (!haxe.ui.containers.dialogs.ActionSheet.dismiss() && modDialog != null) modDialog.hideDialog(haxe.ui.containers.dialogs.Dialog.DialogButton.CANCEL);
+      }
+      return;
+    }
+    #end
+
+    if (androidBack && uiState.canInteract() && #if (FEATURE_ONE_CLICK_INSTALL || android) !installer.popup.isBlocking() #else true #end)
+    {
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.4);
+      pressBackButton();
+      return;
+    }
+
+    #if (FEATURE_ONE_CLICK_INSTALL || android)
     // The install overlay is modal, so it gets first refusal on every input.
     if (installer.popup != null && installer.popup.isBlocking())
     {
@@ -1252,12 +1281,22 @@ class ModMenuState extends MusicBeatState
 
   function toggleSelectedTrust():Void
   {
-    final item:Null<ModMenuItem> = switch (selection)
+    toggleTrust(switch (selection)
     {
       case DisabledModList: disabledModItems.selectedModItem;
       case EnabledModList: enabledModItems.selectedModItem;
       default: null;
-    }
+    });
+  }
+
+  function isTrustBlocked(item:Null<ModMenuItem>):Bool
+  {
+    final modId:Null<String> = item?.getModId();
+    return modId != null && funkin.modding.ModSecurity.getTrust(modId) == BLOCKED;
+  }
+
+  function toggleTrust(item:Null<ModMenuItem>):Void
+  {
     if (item == null) return;
     final modId:Null<String> = item.getModId();
     if (modId == null || funkin.modding.ModSecurity.getTrust(modId) != BLOCKED) return;
@@ -1311,9 +1350,29 @@ class ModMenuState extends MusicBeatState
   var touchLastY:Float = 0;
   var touchScrolling:Bool = false;
   final touchReorderHoldTime:Float = 0.1;
+  final touchMenuHoldTime:Float = 0.6;
+  final touchFlingFriction:Float = 0.04;
   var touchHoldTimer:Float = 0;
+  var touchMenuTimer:Float = 0;
   var touchReordering:Bool = false;
+  var touchReorderMoved:Bool = false;
   var touchReorderSlot:Int = -1;
+  var touchVelocity:Float = 0;
+  var flingList:Null<ModMenuItemList> = null;
+  var flingVelocity:Float = 0;
+
+  function updateFling(elapsed:Float):Void
+  {
+    if (flingList == null) return;
+    if (TouchUtil.justPressed || Math.abs(flingVelocity) < 30)
+    {
+      flingList = null;
+      flingVelocity = 0;
+      return;
+    }
+    flingList.scrollBy(flingVelocity * elapsed);
+    flingVelocity *= Math.pow(touchFlingFriction, elapsed);
+  }
 
   function handleTouchReorder():Void
   {
@@ -1337,6 +1396,8 @@ class ModMenuState extends MusicBeatState
     }
 
     lists.reorder(touchItem, slot > index);
+    touchReorderMoved = true;
+    funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.TICK);
 
     if (enabledModItems.modItems.indexOf(touchItem) == index) touchReorderSlot = slot;
     else
@@ -1367,8 +1428,11 @@ class ModMenuState extends MusicBeatState
     if (touchReordering) enabledModItems.deselect();
 
     touchReordering = false;
+    touchReorderMoved = false;
     touchReorderSlot = -1;
     touchHoldTimer = 0;
+    touchMenuTimer = 0;
+    touchVelocity = 0;
     touchList = null;
     touchItem = null;
     touchScrolling = false;
@@ -1376,6 +1440,8 @@ class ModMenuState extends MusicBeatState
 
   function handleTouch(elapsed:Float):Void
   {
+    updateFling(elapsed);
+
     if (lists.hasTransitions || uiState.is(Exiting) || backPressStage > 0 || TouchUtil.touch == null)
     {
       resetTouch();
@@ -1419,6 +1485,7 @@ class ModMenuState extends MusicBeatState
           touchReordering = true;
           touchReorderSlot = enabledModItems.modItems.indexOf(touchItem);
           enabledModItems.selectModItem(touchItem, false);
+          funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.DRAG);
 
           return;
         }
@@ -1430,7 +1497,24 @@ class ModMenuState extends MusicBeatState
         touchLastY = touchY;
       }
 
-      if (touchScrolling) touchList.scrollBy(touchY - touchLastY);
+      if (touchScrolling)
+      {
+        touchList.scrollBy(touchY - touchLastY);
+        if (elapsed > 0) touchVelocity = touchVelocity * 0.6 + ((touchY - touchLastY) / elapsed) * 0.4;
+      }
+
+      if (!touchScrolling && touchItem != null && !touchReorderMoved && Math.abs(touchY - touchStartY) < touchScrollThreshold)
+      {
+        touchMenuTimer += elapsed;
+        if (touchMenuTimer >= touchMenuHoldTime)
+        {
+          final item:ModMenuItem = touchItem;
+          final fromEnabled:Bool = touchList == enabledModItems;
+          resetTouch();
+          openModActions(item, fromEnabled);
+          return;
+        }
+      }
 
       touchLastY = touchY;
     }
@@ -1440,6 +1524,7 @@ class ModMenuState extends MusicBeatState
       {
         FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
 
+        funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.TAP);
         if (touchList == disabledModItems)
         {
           lists.enable(touchItem, false);
@@ -1450,6 +1535,12 @@ class ModMenuState extends MusicBeatState
         }
 
         selection = (touchList == disabledModItems) ? DisabledModList : EnabledModList;
+      }
+
+      if (touchScrolling && Math.abs(touchVelocity) > 120)
+      {
+        flingList = touchList;
+        flingVelocity = touchVelocity;
       }
 
       resetTouch();
@@ -1794,10 +1885,132 @@ class ModMenuState extends MusicBeatState
   /**
    * Open the folder where the user's mods are stored.
    */
+  #if FEATURE_HAXEUI
+  var modDialog:Null<haxe.ui.containers.dialogs.Dialog> = null;
+
+  function trackDialog(dialog:haxe.ui.containers.dialogs.Dialog):Void
+  {
+    modDialog = dialog;
+    dialog.registerEvent(haxe.ui.containers.dialogs.Dialog.DialogEvent.DIALOG_CLOSED, _ -> if (modDialog == dialog) modDialog = null);
+  }
+  #end
+
+  function openModActions(item:Null<ModMenuItem>, fromEnabled:Bool):Void
+  {
+    if (item == null) return;
+    funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.LONG_PRESS);
+    #if FEATURE_HAXEUI
+    final actions:Array<haxe.ui.containers.dialogs.ActionSheet.ActionSheetItem> = [];
+    actions.push({
+      label: fromEnabled ? 'Disable' : 'Enable',
+      disabled: item.locked,
+      action: () ->
+      {
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        if (fromEnabled) lists.disable(item, false);
+        else
+          lists.enable(item, false);
+        selection = fromEnabled ? EnabledModList : DisabledModList;
+      }
+    });
+    if (isTrustBlocked(item))
+    {
+      final trusted:Bool = funkin.modding.ModSecurity.isUserTrusted(item.getModId());
+      actions.push({label: trusted ? 'Block scripts again' : 'Allow scripts', destructive: !trusted, action: () -> toggleTrust(item)});
+    }
+    actions.push({label: 'Details', action: () -> showModDetails(item)});
+    #if sys
+    final path:Null<String> = item.mod?.modPath;
+    if (path != null && sys.FileSystem.exists(path))
+    {
+      if (polymod.mods.ModLayout.isNested(path)) actions.push({
+        label: 'Fix folder layout',
+        detail: 'The files are inside an extra folder',
+        action: () ->
+        {
+          polymod.mods.ModLayout.repair(path);
+          refreshModList();
+        }
+      });
+      actions.push({label: 'Delete', destructive: true, disabled: item.locked, action: () -> confirmDeleteMod(item, path)});
+    }
+    #end
+    haxe.ui.containers.dialogs.ActionSheet.open(item.getModTitle() ?? item.getModId(), actions);
+    #else
+    toggleTrust(item);
+    #end
+  }
+
+  #if FEATURE_HAXEUI
+  function showModDetails(item:ModMenuItem):Void
+  {
+    final lines:Array<String> = ['ID: ${item.getModId()}'];
+    final version:Dynamic = item.getModVersion();
+    if (version != null) lines.push('Version: ${Std.string(version)}');
+    if (item.mod != null)
+    {
+      final authors:String = polymod.mods.ModSearch.authorsOf(item.mod);
+      if (authors.length > 0) lines.push('By: $authors');
+    }
+    #if sys
+    final path:Null<String> = item.mod?.modPath;
+    if (path != null && sys.FileSystem.exists(path))
+    {
+      lines.push('Size: ${formatSize(polymod.mods.ModLayout.size(path))}');
+      final issues:Array<String> = [
+        for (issue in polymod.mods.ModLayout.check(path, false))
+          if (!issue.match(polymod.mods.ModLayout.ModLayoutIssue.MissingIcon(_))) polymod.mods.ModLayout.describe(issue)
+      ];
+      if (issues.length > 0) lines.push('Problems:\n- ' + issues.join('\n- '));
+    }
+    #end
+    final description:Null<String> = item.getModDescription();
+    if (description != null && description.length > 0) lines.push('\n$description');
+    trackDialog(haxe.ui.containers.dialogs.Dialogs.messageBox(lines.join('\n'), item.getModTitle() ?? item.getModId()));
+  }
+
+  static function formatSize(bytes:Float):String
+  {
+    if (bytes >= 1024 * 1024 * 1024) return '${Math.round(bytes / (1024 * 1024 * 1024) * 10) / 10} GB';
+    if (bytes >= 1024 * 1024) return '${Math.round(bytes / (1024 * 1024) * 10) / 10} MB';
+    if (bytes >= 1024) return '${Math.round(bytes / 1024)} KB';
+    return '${Math.round(bytes)} B';
+  }
+
+  #if sys
+  function confirmDeleteMod(item:ModMenuItem, path:String):Void
+  {
+    final title:String = item.getModTitle() ?? item.getModId();
+    trackDialog(haxe.ui.containers.dialogs.Dialogs.confirm('Delete "$title"? Its files will be removed from the device.', 'Delete Mod', () ->
+    {
+      try
+      {
+        polymod.mods.ModLayout.removeTree(path);
+        funkin.util.mobile.DeviceSupport.toast('$title deleted');
+        funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
+      }
+      catch (e:Dynamic)
+      {
+        funkin.util.logging.AntiCrash.notify('Could not delete $title: $e');
+      }
+      refreshModList();
+    }));
+  }
+  #end
+  #end
+
   function openModsFolder():Void
   {
     #if android
-    DataFolderUtil.openDataFolder();
+    #if FEATURE_HAXEUI
+    haxe.ui.containers.dialogs.ActionSheet.open('Mods', [
+      {label: 'Import mod (.zip)', action: () -> installer.importZip()},
+      {label: 'Open mods folder', action: DataFolderUtil.openDataFolder},
+      {label: 'Refresh list', action: () -> refreshModList()}
+    ]);
+    #else
+    installer.importZip();
+    #end
     #elseif ios
     System.openURL('shareddocuments://');
     #elseif js
