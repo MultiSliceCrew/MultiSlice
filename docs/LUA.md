@@ -45,6 +45,11 @@ MultiSlice runs Psych Engine Lua scripts and adds the functions below.
 | `isCharging()` | Whether the device is charging |
 | `isInBackground()` | Whether the app is in the background |
 | `vibrate(seconds, strength)` | Vibrates on phones that support it, respecting the haptics option |
+| `vibratePattern(steps or preset)` | Plays `{{seconds, strength, sharpness}, ...}` (strength `0` is a pause) or a preset: `heartbeat`, `explosion`, `countdown`, `success`, `failure` |
+| `vibrateBeats(count, ?bpm)` | Pulses on the beat, the first of every four stronger. Uses the song BPM by default |
+| `vibratePrimitive(name, ?scale)` | `click`, `thud`, `spin`, `quick_rise`, `slow_rise`, `quick_fall`, `tick` or `low_tick`. Real primitives on Android 12+ |
+| `playHapticFile(path)` | Plays an Apple `.ahap` file, converted on Android |
+| `startRumble(?strength, ?sharpness, ?pulse)` / `stopRumble()` | Vibration that keeps going until stopped, a state switch or the app pausing. `pulse` beats it on and off |
 | `getWindowTitle()` / `setWindowTitle(text)` | Window title on desktop |
 | `getTimestamp()` | Seconds since 1970 |
 

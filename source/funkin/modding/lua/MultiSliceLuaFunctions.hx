@@ -460,6 +460,43 @@ class MultiSliceLuaFunctions
       funkin.util.HapticUtil.gameplay(duration, amplitude);
       return null;
     });
+    script.addCallback('vibratePattern', function(args:Array<Dynamic>):Dynamic
+    {
+      #if FEATURE_HAPTICS
+      if (Std.isOfType(args[0], String)) return funkin.util.HapticUtil.playPattern(funkin.util.HapticUtil.presetPattern(args[0]));
+      final steps:Null<Array<Dynamic>> = Std.isOfType(args[0], Array) ? args[0] : null;
+      if (steps == null) return false;
+      final pattern:extension.haptics.HapticPattern = new extension.haptics.HapticPattern();
+      for (step in steps)
+      {
+        final values:Array<Dynamic> = Std.isOfType(step, Array) ? step : [step];
+        final strength:Float = LuaFunctions.toFloat(values[1], 0.7);
+        if (strength <= 0) pattern.pause(LuaFunctions.toFloat(values[0], 0.1));
+        else
+          pattern.buzz(LuaFunctions.toFloat(values[0], 0.1), strength, LuaFunctions.toFloat(values[2], 0.5));
+      }
+      return funkin.util.HapticUtil.playPattern(pattern);
+      #else
+      return false;
+      #end
+    });
+    script.addCallback('vibrateBeats', args -> funkin.util.HapticUtil.beats(Std.int(LuaFunctions.toFloat(args[0], 4)),
+      args[1] == null ? funkin.Conductor.instance.bpm : LuaFunctions.toFloat(args[1], 120)));
+    script.addCallback('vibratePrimitive', args -> funkin.util.HapticUtil.primitive(Std.string(args[0] ?? 'click'), LuaFunctions.toFloat(args[1], 1)));
+    script.addCallback('playHapticFile', function(args:Array<Dynamic>):Dynamic
+    {
+      final path:String = Std.string(args[0]);
+      for (candidate in ['assets/$path', path, Paths.file(path)])
+        if (openfl.utils.Assets.exists(candidate)) return funkin.util.HapticUtil.playAhap(openfl.utils.Assets.getText(candidate));
+      return false;
+    });
+    script.addCallback('startRumble', args -> funkin.util.HapticUtil.startRumble(LuaFunctions.toFloat(args[0], 0.5), LuaFunctions.toFloat(args[1], 0.3),
+      LuaFunctions.toFloat(args[2], 0)));
+    script.addCallback('stopRumble', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.util.HapticUtil.stopRumble();
+      return null;
+    });
     script.addCallback('getWindowTitle', function(args:Array<Dynamic>):Dynamic
     {
       return FlxG.stage?.window?.title ?? '';

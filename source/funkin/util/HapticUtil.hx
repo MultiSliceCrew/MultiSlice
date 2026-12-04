@@ -109,6 +109,106 @@ class HapticUtil
     #end
   }
 
+  public static function playPattern(pattern:Dynamic, gameplay:Bool = true):Bool
+  {
+    #if FEATURE_HAPTICS
+    if (!allowed(gameplay) || !hapticsAvailable || pattern == null) return false;
+    final haptic:extension.haptics.HapticPattern = cast pattern;
+    if (haptic.durations.length == 0) return false;
+    haptic.copy().scale(Preferences.hapticsIntensityMultiplier).play();
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  public static function presetPattern(name:String):Dynamic
+  {
+    #if FEATURE_HAPTICS
+    return switch (name.toLowerCase())
+    {
+      case 'heartbeat': extension.haptics.HapticPattern.heartbeat();
+      case 'explosion': extension.haptics.HapticPattern.explosion();
+      case 'countdown': extension.haptics.HapticPattern.countdown();
+      case 'success': extension.haptics.HapticPattern.success();
+      case 'failure' | 'fail': extension.haptics.HapticPattern.failure();
+      default: null;
+    }
+    #else
+    return null;
+    #end
+  }
+
+  public static function beats(count:Int, bpm:Float, gameplay:Bool = true):Bool
+  {
+    #if FEATURE_HAPTICS
+    return playPattern(new extension.haptics.HapticPattern().beats(bpm, count), gameplay);
+    #else
+    return false;
+    #end
+  }
+
+  public static function primitive(name:String, scale:Float = 1, gameplay:Bool = true):Bool
+  {
+    #if FEATURE_HAPTICS
+    if (!allowed(gameplay) || !hapticsAvailable) return false;
+    final type:Null<extension.haptics.Haptic.HapticPrimitive> = switch (name.toLowerCase().replace(' ', '_'))
+    {
+      case 'click': CLICK;
+      case 'thud': THUD;
+      case 'spin': SPIN;
+      case 'quick_rise' | 'rise': QUICK_RISE;
+      case 'slow_rise': SLOW_RISE;
+      case 'quick_fall' | 'fall': QUICK_FALL;
+      case 'tick': TICK;
+      case 'low_tick': LOW_TICK;
+      default: null;
+    }
+    if (type == null) return false;
+    Haptic.primitive(type, (scale * Preferences.hapticsIntensityMultiplier).clamp(0, 1));
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  public static function playAhap(json:String, gameplay:Bool = true):Bool
+  {
+    #if FEATURE_HAPTICS
+    if (!allowed(gameplay) || !hapticsAvailable || json == null || json.length == 0) return false;
+    Haptic.playAhap(json);
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  static var rumbleHooked:Bool = false;
+
+  public static function startRumble(amplitude:Float = 0.5, sharpness:Float = 0.3, pulse:Float = 0, gameplay:Bool = true):Bool
+  {
+    #if FEATURE_HAPTICS
+    if (!allowed(gameplay) || !hapticsAvailable) return false;
+    if (!rumbleHooked)
+    {
+      rumbleHooked = true;
+      FlxG.signals.preStateSwitch.add(stopRumble);
+      lime.system.Lifecycle.onBackground.add(stopRumble);
+    }
+    Haptic.startRumble((amplitude * Preferences.hapticsIntensityMultiplier).clamp(0, Constants.MAX_VIBRATION_AMPLITUDE), sharpness * feelMultiplier(), pulse);
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  public static function stopRumble():Void
+  {
+    #if FEATURE_HAPTICS
+    Haptic.stopRumble();
+    #end
+  }
+
   static final MIN_INTERVAL:Float = 0.012;
 
   static var lastVibration:Float = 0;
