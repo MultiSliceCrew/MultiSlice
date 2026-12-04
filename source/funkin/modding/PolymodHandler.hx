@@ -435,6 +435,7 @@ class PolymodHandler
       flixel.util.FlxTimer,
       funkin.modding.HScript,
       funkin.audio.AudioEngine,
+      funkin.audio.AudioEffects,
       funkin.graphics.AtlasLoader,
       flixel.group.FlxSpriteGroup,
       flixel.FlxObject,

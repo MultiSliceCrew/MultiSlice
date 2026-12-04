@@ -68,6 +68,23 @@ Tweens with a tag call `onTweenCompleted(tag)` when they finish, like the Psych 
 
 On Android 12 and newer, `getSystemAccentColor(fallback)` gives the Material You accent color, `getSystemColor(palette, shade, fallback)` reads any system color (`accent1`, `accent2`, `accent3`, `neutral1`, `neutral2`, shades from 0 to 1000), `hasSystemColors()` tells if they exist and `isSystemDarkMode()` tells if the phone is in dark mode. Other platforms return the fallback.
 
+## Audio effects
+
+Effects work on native builds. The target can be `music` (or `inst`), `vocals`, `player`, `opponent`, `song` (music and vocals) or a sound tag from `playSound`.
+
+```lua
+addAudioEffect('muffle', 'song', 'lowpass', {cutoff = 600})
+tweenAudioEffect('muffle', 'cutoff', 20000, 2, 'quadOut')
+addAudioEffect('crunch', 'opponent', 'bitcrush', {bits = 6, downsample = 4})
+addAudioEffect('level', 'music', 'meter')
+local peak = getAudioLevel('level')
+removeAudioEffect('crunch')
+```
+
+Types: `lowpass`, `highpass`, `bandpass` (`cutoff`, `order`), `notch` (`frequency`, `q`), `peak` (`frequency`, `gainDB`, `q`), `lowshelf`, `highshelf` (`frequency`, `gainDB`, `slope`), `delay`/`echo` (`delay` in seconds, `decay`), `reverb` (`roomSize`, `damping`, `width`, `wet`, `dry`, `mode`), `gain` (`gain`, `db`, `muted`, `smoothing`), `pan` (`pan`), `width` (`width`, 0 to 2), `bitcrush` (`bits`, `downsample`, `mix`), `distortion` (`drive`, `mix`, `output`) and `meter` (`decay`).
+
+Other functions: `setAudioEffect(tag, field, value)`, `getAudioEffect(tag, field)`, `setAudioEffectEnabled(tag, enabled)`, `clearAudioEffects(target)`, `audioEffectExists(tag)`, `getAudioEffectTypes()`, `getAudioEffectFields(type)` and `getAudioLevel(tag, decibels)`. Effects are removed when the state changes. In HScript use `AudioEffects.add(tag, target, type, params)` or the `audioEffect`, `setAudioEffect` and `removeAudioEffect` helpers.
+
 ## Object order
 
 `moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.

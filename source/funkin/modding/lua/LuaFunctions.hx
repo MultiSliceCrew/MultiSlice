@@ -823,7 +823,7 @@ class LuaFunctions
     return [for (part in Std.string(value).split(',')) Std.int(toFloat(StringTools.trim(part)))];
   }
 
-  static function getEase(value:Dynamic):Float->Float
+  public static function getEase(value:Dynamic):Float->Float
   {
     return FlxEase.fromString(value == null ? null : Std.string(value));
   }

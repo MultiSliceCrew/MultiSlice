@@ -22,9 +22,42 @@ class MultiSliceLuaFunctions
     registerStrings(script);
     registerData(script);
     registerDevice(script);
+    registerAudioEffects(script, manager);
     registerEffects(script, manager, game);
     registerGame(script, manager, game);
     registerCallbacks(script, manager);
+  }
+
+  static function registerAudioEffects(script:LuaScript, manager:LuaScriptManager):Void
+  {
+    script.addCallback('addAudioEffect', function(args:Array<Dynamic>):Dynamic
+    {
+      return funkin.audio.AudioEffects.add(Std.string(args[0]), args[1] ?? 'music', Std.string(args[2] ?? 'lowpass'), args[3], manager.sounds);
+    });
+    script.addCallback('setAudioEffect', args -> funkin.audio.AudioEffects.set(Std.string(args[0]), Std.string(args[1]), args[2]));
+    script.addCallback('getAudioEffect', args -> funkin.audio.AudioEffects.getValue(Std.string(args[0]), Std.string(args[1])));
+    script.addCallback('tweenAudioEffect', function(args:Array<Dynamic>):Dynamic
+    {
+      final tag:String = Std.string(args[0]);
+      final name:String = Std.string(args[1]);
+      final current:Dynamic = funkin.audio.AudioEffects.getValue(tag, name);
+      final from:Float = current == null ? 0 : LuaFunctions.toFloat(current, 0);
+      final to:Float = LuaFunctions.toFloat(args[2], from);
+      final ease:Float->Float = LuaFunctions.getEase(args[4]);
+      FlxTween.num(from, to, LuaFunctions.toFloat(args[3], 1), {ease: ease}, value -> funkin.audio.AudioEffects.set(tag, name, value));
+      return null;
+    });
+    script.addCallback('setAudioEffectEnabled', args -> funkin.audio.AudioEffects.setEnabled(Std.string(args[0]), args[1] != false));
+    script.addCallback('removeAudioEffect', args -> funkin.audio.AudioEffects.remove(Std.string(args[0])));
+    script.addCallback('clearAudioEffects', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.audio.AudioEffects.clear(args[0], manager.sounds);
+      return null;
+    });
+    script.addCallback('audioEffectExists', args -> funkin.audio.AudioEffects.exists(Std.string(args[0])));
+    script.addCallback('getAudioEffectTypes', _ -> funkin.audio.AudioEffects.TYPES.copy());
+    script.addCallback('getAudioEffectFields', args -> funkin.audio.AudioEffects.fields(Std.string(args[0])));
+    script.addCallback('getAudioLevel', args -> funkin.audio.AudioEffects.getLevel(Std.string(args[0]), args[1] == true));
   }
 
   static function registerLanguage(script:LuaScript):Void

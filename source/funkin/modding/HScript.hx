@@ -247,6 +247,21 @@ class HScript
     return AudioEngine.playMusic(key, {volume: volume, loop: loop, restart: true});
   }
 
+  public static function audioEffect(tag:String, target:Dynamic, type:String, ?params:Dynamic):Bool
+  {
+    return funkin.audio.AudioEffects.add(tag, target, type, params);
+  }
+
+  public static function setAudioEffect(tag:String, name:String, value:Dynamic):Bool
+  {
+    return funkin.audio.AudioEffects.set(tag, name, value);
+  }
+
+  public static function removeAudioEffect(tag:String):Bool
+  {
+    return funkin.audio.AudioEffects.remove(tag);
+  }
+
   public static function shake(intensity:Float = 0.01, duration:Float = 0.2, ?camera:FlxCamera):Void
   {
     (camera ?? camGame()).shake(intensity, duration);
