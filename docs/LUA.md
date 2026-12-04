@@ -85,6 +85,20 @@ Types: `lowpass`, `highpass`, `bandpass` (`cutoff`, `order`), `notch` (`frequenc
 
 Other functions: `setAudioEffect(tag, field, value)`, `getAudioEffect(tag, field)`, `setAudioEffectEnabled(tag, enabled)`, `clearAudioEffects(target)`, `audioEffectExists(tag)`, `getAudioEffectTypes()`, `getAudioEffectFields(type)` and `getAudioLevel(tag, decibels)`. Effects are removed when the state changes. In HScript use `AudioEffects.add(tag, target, type, params)` or the `audioEffect`, `setAudioEffect` and `removeAudioEffect` helpers.
 
+## Music playlists
+
+Playlists play on the low latency engine, next to the song audio. Tracks are music keys or file paths. Times are in seconds.
+
+```lua
+playPlaylist('menu', {'freakyMenu', 'mods/mymod/music/extra.ogg'}, {crossfade = 2, shuffle = true, repeat = 'all', volume = 0.8, pauseMusic = true})
+
+function onPlaylistTrack(tag, index, track)
+  debugPrint(tag .. ' now playing ' .. track)
+end
+```
+
+`repeat` can be `all`, `one` or `none`. Other functions: `playlistNext(tag)`, `playlistPrevious(tag)`, `pausePlaylist(tag)`, `resumePlaylist(tag)`, `setPlaylistVolume(tag, volume)`, `stopPlaylist(tag, fadeSeconds)`, `getPlaylistTrack(tag)`, `getPlaylistTime(tag)` (milliseconds) and `isPlaylistPlaying(tag)`. `onPlaylistFinished(tag)` runs when the list ends. Playlists stop when the state changes.
+
 ## Object order
 
 `moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.

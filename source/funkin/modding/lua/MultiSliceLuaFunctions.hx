@@ -57,6 +57,43 @@ class MultiSliceLuaFunctions
     script.addCallback('audioEffectExists', args -> funkin.audio.AudioEffects.exists(Std.string(args[0])));
     script.addCallback('getAudioEffectTypes', _ -> funkin.audio.AudioEffects.TYPES.copy());
     script.addCallback('getAudioEffectFields', args -> funkin.audio.AudioEffects.fields(Std.string(args[0])));
+    script.addCallback('playPlaylist', function(args:Array<Dynamic>):Dynamic
+    {
+      final tag:String = Std.string(args[0]);
+      final tracks:Array<String> = [];
+      if (args[1] is Array) for (track in (args[1] : Array<Dynamic>))
+        tracks.push(Std.string(track));
+      else if (args[1] != null) tracks.push(Std.string(args[1]));
+      final options:Dynamic = args[2] ?? {};
+      return funkin.audio.MusicPlaylists.play(tag, tracks, {
+        crossfade: LuaFunctions.toFloat(Reflect.field(options, 'crossfade'), 0) * 1000,
+        shuffle: Reflect.field(options, 'shuffle') == true,
+        repeat: Reflect.field(options, 'loop') == false ? 'none' : Std.string(Reflect.field(options, 'repeat') ?? 'all'),
+        volume: LuaFunctions.toFloat(Reflect.field(options, 'volume'), 1),
+        pauseMusic: Reflect.field(options, 'pauseMusic') == true
+      }, (index, track) -> manager.callAll('onPlaylistTrack', [tag, index + 1, track]), () -> manager.callAll('onPlaylistFinished', [tag]));
+    });
+    script.addCallback('playlistNext', args -> funkin.audio.MusicPlaylists.next(Std.string(args[0])));
+    script.addCallback('playlistPrevious', args -> funkin.audio.MusicPlaylists.previous(Std.string(args[0])));
+    script.addCallback('pausePlaylist', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.audio.MusicPlaylists.pause(Std.string(args[0]));
+      return null;
+    });
+    script.addCallback('resumePlaylist', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.audio.MusicPlaylists.resume(Std.string(args[0]));
+      return null;
+    });
+    script.addCallback('setPlaylistVolume', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.audio.MusicPlaylists.setVolume(Std.string(args[0]), LuaFunctions.toFloat(args[1], 1));
+      return null;
+    });
+    script.addCallback('stopPlaylist', args -> funkin.audio.MusicPlaylists.stop(Std.string(args[0]), LuaFunctions.toFloat(args[1], 0) * 1000));
+    script.addCallback('getPlaylistTrack', args -> funkin.audio.MusicPlaylists.getTrack(Std.string(args[0])));
+    script.addCallback('getPlaylistTime', args -> funkin.audio.MusicPlaylists.getTime(Std.string(args[0])));
+    script.addCallback('isPlaylistPlaying', args -> funkin.audio.MusicPlaylists.isPlaying(Std.string(args[0])));
     script.addCallback('getAudioLevel', args -> funkin.audio.AudioEffects.getLevel(Std.string(args[0]), args[1] == true));
   }
 
