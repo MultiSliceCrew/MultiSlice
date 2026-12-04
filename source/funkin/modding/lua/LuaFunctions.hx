@@ -186,6 +186,40 @@ class LuaFunctions
       final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
       return sprite != null && sprite.timeline != null && sprite.timeline.setLayerVisible(Std.string(args[1]), args[2] != false);
     });
+    script.addCallback('swapAtlasSymbol', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return false;
+      if (args[2] == null)
+      {
+        sprite.resetSymbol(Std.string(args[1]));
+        return true;
+      }
+      return sprite.swapSymbol(Std.string(args[1]), Std.string(args[2]));
+    });
+    script.addCallback('setAtlasSymbolVisible', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return false;
+      sprite.setSymbolVisible(Std.string(args[1]), args[2] != false);
+      return true;
+    });
+    script.addCallback('setAtlasSymbolColor', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return false;
+      if (args[2] == null) sprite.clearSymbolColor(Std.string(args[1]));
+      else
+        sprite.setSymbolColor(Std.string(args[1]), parseColor(args[2], FlxColor.WHITE), args[3] == null ? null : toFloat(args[3], 1));
+      return true;
+    });
+    script.addCallback('clearAtlasSymbolChanges', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return false;
+      sprite.clearSymbolOverrides();
+      return true;
+    });
     script.addCallback('characterPlayAnim', function(args:Array<Dynamic>):Dynamic
     {
       final character:Null<BaseCharacter> = getCharacter(game, Std.string(args[0]));

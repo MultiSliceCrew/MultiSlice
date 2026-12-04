@@ -150,6 +150,10 @@ These work on sprites loaded from an Adobe Animate texture atlas.
 | `playAtlasSymbol(object, symbol, force, looped)` | Adds the symbol as an animation if needed and plays it |
 | `getAtlasCurrentLabel(object)` | The frame label at the current frame |
 | `setAtlasLayerVisible(object, layer, visible)` | Shows or hides a layer by name or index |
+| `swapAtlasSymbol(object, symbol, replacement)` | Draws another symbol wherever `symbol` is used, leave `replacement` out to undo |
+| `setAtlasSymbolVisible(object, symbol, visible)` | Shows or hides every use of a symbol |
+| `setAtlasSymbolColor(object, symbol, color, alpha)` | Tints every use of a symbol, leave `color` out to clear |
+| `clearAtlasSymbolChanges(object)` | Removes all symbol swaps, hides and tints |
 
 ## Game
 
