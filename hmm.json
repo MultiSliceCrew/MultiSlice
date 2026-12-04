@@ -161,7 +161,7 @@
     {
       "name": "haxeui-core",
       "type": "git",
-      "ref": "fe6090c2e4b857cc9d021375d52cfdb7b7d9f9eb",
+      "ref": "d07e262229bc11e75b4dd2df16f315e121d2eb1c",
       "url": "https://github.com/MultiSliceCrew/haxeui-core"
     },
     {
@@ -303,7 +303,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "ee906454f6fd129462a20cac2f5e43d7928f22a5",
+      "ref": "30599295fbc7089a5f67919462b76158ad7b8e1f",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
