@@ -727,7 +727,7 @@ class PsychLuaFunctions
       case 'opponentCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_opponent'), [0, 0]);
       case 'girlfriendCameraOffset': floatArray(Reflect.field(stageFile(manager), 'camera_girlfriend'), [0, 0]);
       case 'cameraSpeed': game.cameraSpeedOverride ?? LuaFunctions.toFloat(Reflect.field(stageFile(manager), 'camera_speed'), 1);
-      case 'camZooming': Preferences.zoomCamera;
+      case 'camZooming': Preferences.zoomCamera && game.camZooming;
       case 'isPixelStage': Reflect.field(stageFile(manager), 'isPixelStage') == true;
       case 'stageData': stageFile(manager);
       default: NOT_FOUND;

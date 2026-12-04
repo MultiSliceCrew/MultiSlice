@@ -408,6 +408,8 @@ class PlayState extends MusicBeatSubState
    */
   public var cameraZoomRate:Float = Constants.DEFAULT_ZOOM_RATE;
 
+  public var camZooming:Bool = true;
+
   /**
    * How many beats (quarter notes) the zoom rate is offset.
    * For if you want the zoom to happen off-beat.
@@ -1525,15 +1527,18 @@ class PlayState extends MusicBeatSubState
     var isTransitionOverlay:Bool = subState is FlxTransition;
     if (subState == null || isTransitionOverlay)
     {
-      if (!debugUnbindCameraZoom) FlxG.camera.zoom = currentCameraZoom * cameraBopMultiplier;
-
-      if (cameraZoomRate > 0.0)
+      if (camZooming)
       {
-        cameraBopMultiplier = FlxMath.lerp(1.0, cameraBopMultiplier, Math.pow(decayRate, dt));
         if (!debugUnbindCameraZoom) FlxG.camera.zoom = currentCameraZoom * cameraBopMultiplier;
-      }
 
-      camHUD.zoom = FlxMath.lerp(defaultHUDCameraZoom, camHUD.zoom, Math.pow(decayRate, dt));
+        if (cameraZoomRate > 0.0)
+        {
+          cameraBopMultiplier = FlxMath.lerp(1.0, cameraBopMultiplier, Math.pow(decayRate, dt));
+          if (!debugUnbindCameraZoom) FlxG.camera.zoom = currentCameraZoom * cameraBopMultiplier;
+        }
+
+        camHUD.zoom = FlxMath.lerp(defaultHUDCameraZoom, camHUD.zoom, Math.pow(decayRate, dt));
+      }
     }
 
     var bf:Null<BaseCharacter> = currentStage?.getBoyfriend();
@@ -2181,6 +2186,7 @@ class PlayState extends MusicBeatSubState
 
     if (
       Preferences.zoomCamera
+      && camZooming
       && camHUD.zoom < (MAX_RELATIVE_CAM_ZOOM * defaultHUDCameraZoom)
       && cameraZoomRate > 0
       && (Conductor.instance.currentStep + cameraZoomRateOffset * Constants.STEPS_PER_BEAT) % (cameraZoomRate * Constants.STEPS_PER_BEAT) == 0
@@ -4122,6 +4128,60 @@ class PlayState extends MusicBeatSubState
   #if FEATURE_LUA
   public var luaScripts:Null<funkin.modding.lua.LuaScriptManager> = null;
   #end
+
+  public function setOnLuas(name:String, value:Dynamic, ?ignoreSelf:Bool, ?exclusions:Array<String>):Void
+  {
+    #if FEATURE_LUA
+    if (luaScripts != null) for (script in luaScripts.scripts)
+      script.set(name, value);
+    #end
+  }
+
+  public function callOnLuas(name:String, ?args:Array<Dynamic>, ?ignoreStops:Bool, ?ignoreSelf:Bool, ?exclusions:Array<String>, ?excludeValues:Array<Dynamic>):Dynamic
+  {
+    #if FEATURE_LUA
+    if (luaScripts != null) return luaScripts.callLuaOnly(name, args ?? []);
+    #end
+    return null;
+  }
+
+  public function setOnHScript(name:String, value:Dynamic, ?exclusions:Array<String>):Void
+  {
+    #if FEATURE_LUA
+    if (luaScripts != null) for (script in luaScripts.hscripts)
+      script.set(name, value);
+    #end
+  }
+
+  public function callOnHScript(name:String, ?args:Array<Dynamic>, ?ignoreStops:Bool, ?exclusions:Array<String>, ?excludeValues:Array<Dynamic>):Dynamic
+  {
+    #if FEATURE_LUA
+    if (luaScripts != null) return luaScripts.callHScriptOnly(name, args ?? []);
+    #end
+    return null;
+  }
+
+  public function setOnScripts(name:String, value:Dynamic, ?exclusions:Array<String>):Void
+  {
+    #if FEATURE_LUA
+    if (luaScripts != null) luaScripts.setAll(name, value);
+    #end
+  }
+
+  public function callOnScripts(name:String, ?args:Array<Dynamic>, ?ignoreStops:Bool, ?exclusions:Array<String>, ?excludeValues:Array<Dynamic>):Dynamic
+  {
+    #if FEATURE_LUA
+    if (luaScripts != null) return luaScripts.callAll(name, args ?? []);
+    #end
+    return null;
+  }
+
+  public function addTextToDebug(text:String, ?color:FlxColor):Void
+  {
+    #if FEATURE_LUA
+    funkin.modding.lua.LuaScriptManager.showMessage(text, color ?? FlxColor.WHITE);
+    #end
+  }
 
   #if FEATURE_MULTISCRIPT
   public var multiScripts:Null<funkin.modding.multiscript.MultiScriptManager> = null;
