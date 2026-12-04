@@ -97,6 +97,11 @@ class MultiSliceLuaFunctions
     script.addCallback('getPlaylistTime', args -> funkin.audio.MusicPlaylists.getTime(Std.string(args[0])));
     script.addCallback('isPlaylistPlaying', args -> funkin.audio.MusicPlaylists.isPlaying(Std.string(args[0])));
     script.addCallback('getAudioLevel', args -> funkin.audio.AudioEffects.getLevel(Std.string(args[0]), args[1] == true));
+    script.addCallback('getAudioGainReduction', args -> funkin.audio.AudioEffects.getGainReduction(Std.string(args[0])));
+    script.addCallback('syncAudioEffect', args -> {
+      final bpm:Float = args[1] == null ? funkin.Conductor.instance.bpm : Std.parseFloat(Std.string(args[1]));
+      return funkin.audio.AudioEffects.syncToBpm(Std.string(args[0]), bpm, args[2] == null ? 1 : Std.parseFloat(Std.string(args[2])));
+    });
   }
 
   static function registerLanguage(script:LuaScript):Void

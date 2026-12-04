@@ -16,6 +16,10 @@ import lime.media.filters.ReverbFilter;
 import lime.media.filters.bridge.BridgeFilter;
 import lime.media.filters.bridge.BridgeFilterProcessor;
 import lime.media.filters.bridge.processors.BitCrushProcessor;
+import lime.media.filters.bridge.processors.CompressorProcessor;
+import lime.media.filters.bridge.processors.LimiterProcessor;
+import lime.media.filters.bridge.processors.NoiseGateProcessor;
+import lime.media.filters.bridge.processors.TremoloProcessor;
 import lime.media.filters.bridge.processors.DistortionProcessor;
 import lime.media.filters.bridge.processors.GainProcessor;
 import lime.media.filters.bridge.processors.MeterProcessor;
@@ -126,6 +130,26 @@ class AudioEffect
     #end
   }
 
+  public function getGainReduction():Float
+  {
+    #if lime_miniaudio
+    var reduction:Float = 0;
+    for (entry in entries)
+      if (entry.processor is CompressorProcessor) reduction = Math.max(reduction, cast(entry.processor, CompressorProcessor).gainReduction);
+    return reduction;
+    #else
+    return 0;
+    #end
+  }
+
+  public function syncToBpm(bpm:Float, beatsPerCycle:Float = 1):Void
+  {
+    #if lime_miniaudio
+    for (entry in entries)
+      if (entry.processor is TremoloProcessor) cast(entry.processor, TremoloProcessor).sync(bpm, beatsPerCycle);
+    #end
+  }
+
   public function dispose():Void
   {
     #if lime_miniaudio
@@ -144,7 +168,7 @@ class AudioEffects
 {
   public static final TYPES:Array<String> = [
     'lowpass', 'highpass', 'bandpass', 'notch', 'peak', 'lowshelf', 'highshelf', 'delay', 'echo', 'reverb', 'gain', 'pan', 'width', 'bitcrush',
-    'distortion', 'meter'
+    'distortion', 'meter', 'compressor', 'limiter', 'tremolo', 'gate'
   ];
 
   static final effects:Map<String, AudioEffect> = [];
@@ -282,6 +306,19 @@ class AudioEffects
     return effect == null ? (decibels ? -100 : 0) : effect.getLevel(decibels);
   }
 
+  public static function getGainReduction(tag:String):Float
+  {
+    return effects.get(tag)?.getGainReduction() ?? 0;
+  }
+
+  public static function syncToBpm(tag:String, bpm:Float, beatsPerCycle:Float = 1):Bool
+  {
+    final effect:Null<AudioEffect> = effects.get(tag);
+    if (effect == null) return false;
+    effect.syncToBpm(bpm, beatsPerCycle);
+    return true;
+  }
+
   public static function remove(tag:String):Bool
   {
     final effect:Null<AudioEffect> = effects.get(tag);
@@ -344,7 +381,11 @@ class AudioEffects
     'width' => ['width'],
     'bitcrush' => ['bits', 'downsample', 'mix'],
     'distortion' => ['drive', 'mix', 'output'],
-    'meter' => ['decay']
+    'meter' => ['decay'],
+    'compressor' => ['threshold', 'ratio', 'attack', 'release', 'makeup'],
+    'limiter' => ['ceiling', 'release'],
+    'tremolo' => ['rate', 'depth', 'stereoPhase'],
+    'gate' => ['threshold', 'attack', 'release', 'hold']
   ];
 
   public static function hasField(type:String, field:String):Bool
@@ -427,6 +468,11 @@ class AudioEffects
       case 'bitcrush': new BitCrushProcessor(Std.int(num(params, 'bits', 8)), Std.int(num(params, 'downsample', 1)), num(params, 'mix', 1));
       case 'distortion': new DistortionProcessor(num(params, 'drive', 4), num(params, 'mix', 1), num(params, 'output', 1));
       case 'meter': new MeterProcessor(num(params, 'decay', 0.9));
+      case 'compressor': new CompressorProcessor(num(params, 'threshold', -18), num(params, 'ratio', 4), num(params, 'attack', 0.005), num(params, 'release', 0.12),
+          num(params, 'makeup', 0));
+      case 'limiter': new LimiterProcessor(num(params, 'ceiling', -1), num(params, 'release', 0.05));
+      case 'tremolo': new TremoloProcessor(num(params, 'rate', 5), num(params, 'depth', 0.5), num(params, 'stereoPhase', 0));
+      case 'gate': new NoiseGateProcessor(num(params, 'threshold', -45), num(params, 'attack', 0.002), num(params, 'release', 0.08), num(params, 'hold', 0.03));
       default: null;
     }
     if (processor != null) for (field => value in params)

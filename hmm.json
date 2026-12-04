@@ -167,7 +167,7 @@
     {
       "name": "haxeui-flixel",
       "type": "git",
-      "ref": "ab439bc17afe30f657ca83679b401bf1081e4990",
+      "ref": "c872dde73bc05ae1a6db19ebda38fffe6c77298a",
       "url": "https://github.com/MultiSliceCrew/haxeui-flixel"
     },
     {
@@ -254,7 +254,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "3f486b91a16806dd5142f8fdb10204e0b787fff7",
+      "ref": "b10a8188ce4db34c2a1a588e680668f9dd31241f",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {

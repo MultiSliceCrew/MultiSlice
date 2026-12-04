@@ -81,7 +81,9 @@ local peak = getAudioLevel('level')
 removeAudioEffect('crunch')
 ```
 
-Types: `lowpass`, `highpass`, `bandpass` (`cutoff`, `order`), `notch` (`frequency`, `q`), `peak` (`frequency`, `gainDB`, `q`), `lowshelf`, `highshelf` (`frequency`, `gainDB`, `slope`), `delay`/`echo` (`delay` in seconds, `decay`), `reverb` (`roomSize`, `damping`, `width`, `wet`, `dry`, `mode`), `gain` (`gain`, `db`, `muted`, `smoothing`), `pan` (`pan`), `width` (`width`, 0 to 2), `bitcrush` (`bits`, `downsample`, `mix`), `distortion` (`drive`, `mix`, `output`) and `meter` (`decay`).
+Types: `lowpass`, `highpass`, `bandpass` (`cutoff`, `order`), `notch` (`frequency`, `q`), `peak` (`frequency`, `gainDB`, `q`), `lowshelf`, `highshelf` (`frequency`, `gainDB`, `slope`), `delay`/`echo` (`delay` in seconds, `decay`), `reverb` (`roomSize`, `damping`, `width`, `wet`, `dry`, `mode`), `gain` (`gain`, `db`, `muted`, `smoothing`), `pan` (`pan`), `width` (`width`, 0 to 2), `bitcrush` (`bits`, `downsample`, `mix`), `distortion` (`drive`, `mix`, `output`), `meter` (`decay`), `compressor` (`threshold`, `ratio`, `attack`, `release`, `makeup`), `limiter` (`ceiling`, `release`), `tremolo` (`rate`, `depth`, `stereoPhase`) and `gate` (`threshold`, `attack`, `release`, `hold`).
+
+`getAudioGainReduction(tag)` returns the compressor reduction in dB. `syncAudioEffect(tag, ?bpm, ?beatsPerCycle)` locks a tremolo to the song BPM.
 
 Other functions: `setAudioEffect(tag, field, value)`, `getAudioEffect(tag, field)`, `setAudioEffectEnabled(tag, enabled)`, `clearAudioEffects(target)`, `audioEffectExists(tag)`, `getAudioEffectTypes()`, `getAudioEffectFields(type)` and `getAudioLevel(tag, decibels)`. Effects are removed when the state changes. In HScript use `AudioEffects.add(tag, target, type, params)` or the `audioEffect`, `setAudioEffect` and `removeAudioEffect` helpers.
 
