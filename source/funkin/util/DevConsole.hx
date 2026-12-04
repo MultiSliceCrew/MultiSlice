@@ -101,6 +101,13 @@ class DevConsole
       }
       DC.logInfo(lime.addons.Profiler.report());
     }, 'profiler', 'prof', 'Shows the timed parts of the game', 'PROFILER [RESET]');
+    #if android
+    DC.registerCommand(args -> funkin.modding.PolymodHandler.importModZip((modId, error) ->
+    {
+      if (modId != null) DC.logConfirmation('Imported mod "$modId". Reload mods to use it.');
+      else if (error.length > 0) DC.logError('Import failed: $error');
+    }), 'importmod', 'imod', 'Picks a mod .zip and extracts it into the mods folder');
+    #end
     DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.cameras()), 'cameras', 'cams', 'Lists the cameras with zoom, scroll, alpha and filters');
     DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.objects(args.length > 0 ? args[0] : null, args.length > 1 ? Std.parseInt(args[1]) ?? 15 : 15)), 'objects',
       'objs', 'Lists the largest visible sprites with camera, alpha and blend', 'OBJECTS [CAMERA] [COUNT]');
