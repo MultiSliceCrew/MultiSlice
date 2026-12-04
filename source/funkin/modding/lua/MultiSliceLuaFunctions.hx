@@ -207,6 +207,42 @@ class MultiSliceLuaFunctions
 
   static function registerDevice(script:LuaScript):Void
   {
+    script.addCallback('hasSystemColors', function(_):Dynamic
+    {
+      #if android
+      return androidmanager.os.SystemTheme.dynamicColors;
+      #else
+      return false;
+      #end
+    });
+    script.addCallback('getSystemColor', function(args:Array<Dynamic>):Dynamic
+    {
+      final fallback:Int = args[2] == null ? 0xFFFFFFFF : Std.int(LuaFunctions.toFloat(args[2], 0xFFFFFFFF));
+      #if android
+      final palette:String = args[0] == null ? 'accent1' : Std.string(args[0]);
+      return androidmanager.os.SystemTheme.color(palette, Std.int(LuaFunctions.toFloat(args[1], 500)), fallback);
+      #else
+      return fallback;
+      #end
+    });
+    script.addCallback('getSystemAccentColor', function(args:Array<Dynamic>):Dynamic
+    {
+      final fallback:Int = args[0] == null ? 0xFFFFFFFF : Std.int(LuaFunctions.toFloat(args[0], 0xFFFFFFFF));
+      #if android
+      final accent:Int = androidmanager.os.SystemTheme.accent;
+      return accent == 0 ? fallback : accent;
+      #else
+      return fallback;
+      #end
+    });
+    script.addCallback('isSystemDarkMode', function(_):Dynamic
+    {
+      #if android
+      return androidmanager.os.SystemTheme.darkMode;
+      #else
+      return false;
+      #end
+    });
     script.addCallback('getFPS', args -> FlxG.elapsed > 0 ? Math.round(1 / FlxG.elapsed) : 0);
     script.addCallback('getFramerateCap', args -> FlxG.drawFramerate);
     script.addCallback('getMemoryMB', function(args:Array<Dynamic>):Dynamic

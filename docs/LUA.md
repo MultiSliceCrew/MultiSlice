@@ -64,6 +64,10 @@ MultiSlice runs Psych Engine Lua scripts and adds the functions below.
 
 Tweens with a tag call `onTweenCompleted(tag)` when they finish, like the Psych ones.
 
+## System colors
+
+On Android 12 and newer, `getSystemAccentColor(fallback)` gives the Material You accent color, `getSystemColor(palette, shade, fallback)` reads any system color (`accent1`, `accent2`, `accent3`, `neutral1`, `neutral2`, shades from 0 to 1000), `hasSystemColors()` tells if they exist and `isSystemDarkMode()` tells if the phone is in dark mode. Other platforms return the fallback.
+
 ## Object order
 
 `moveObjectToFront(object)`, `moveObjectToBack(object)`, `moveObjectBefore(object, other)`, `moveObjectAfter(object, other)` and `swapObjectOrder(object, other)` change the draw order. Objects inside the stage are ordered by `zIndex`, everything else by its place in the state.
