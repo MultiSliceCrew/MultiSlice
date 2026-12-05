@@ -186,7 +186,7 @@ class CapsuleText extends FlxSpriteGroup
     return text = value;
   }
 
-  var moveTimer:FlxTimer = new FlxTimer();
+  var moveTimer:FlxTimer = new FlxTimer(FreeplayState.timerManager);
   var moveTween:Null<FlxTween>;
 
   public function initMove():Void
@@ -262,7 +262,7 @@ class CapsuleText extends FlxSpriteGroup
   public function flickerText():Void
   {
     resetText();
-    flickerTimer = new FlxTimer().start(1 / 24, flickerProgress, 19);
+    flickerTimer = new FlxTimer(FreeplayState.timerManager).start(1 / 24, flickerProgress, 19);
   }
 
   function flickerProgress(timer:FlxTimer):Void

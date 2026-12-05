@@ -217,7 +217,7 @@ class InstrumentalSelector extends FunkinSprite
 
     scale.x = scale.y = 0.5 * baseScale;
 
-    moveShitDownTimer = new FlxTimer().start(2 / 24, function(tmr)
+    moveShitDownTimer = new FlxTimer(FreeplayState.timerManager).start(2 / 24, function(tmr)
     {
       scale.x = scale.y = 1 * baseScale;
       whiteShader.colorSet = false;

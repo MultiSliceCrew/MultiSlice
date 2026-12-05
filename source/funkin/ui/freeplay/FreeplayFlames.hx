@@ -73,15 +73,11 @@ class FreeplayFlames extends FlxSpriteGroup
   {
     // Stop all existing timers.
     // This fixes a bug where quickly switching difficulties would show flames.
-    for (timer in timers)
-    {
-      timer.active = false;
-      timer.destroy();
-      timers.remove(timer);
-    }
+    cancelTimers();
 
-    this.properPositions = false;
     this.flameCount = value;
+    if (members == null) return value;
+    this.properPositions = false;
     var visibleCount:Int = 0;
     for (i in 0...5)
     {
@@ -91,14 +87,10 @@ class FreeplayFlames extends FlxSpriteGroup
       {
         if (!flame.visible)
         {
-          var nextTimer:FlxTimer = new FlxTimer().start(flameTimer * visibleCount, function(currentTimer:FlxTimer)
+          var nextTimer:FlxTimer = new FlxTimer(FreeplayState.timerManager).start(flameTimer * visibleCount, function(currentTimer:FlxTimer)
           {
-            if (i >= this.flameCount)
-            {
-              trace('EARLY EXIT');
-              return;
-            }
             timers.remove(currentTimer);
+            if (members == null || !flame.exists || i >= this.flameCount) return;
             flame.animation.play("flame", true);
             flame.visible = true;
           });
@@ -115,11 +107,26 @@ class FreeplayFlames extends FlxSpriteGroup
     return this.flameCount;
   }
 
+  function cancelTimers():Void
+  {
+    for (timer in timers)
+      timer.cancel();
+    timers.resize(0);
+  }
+
+  override function destroy():Void
+  {
+    cancelTimers();
+    super.destroy();
+  }
+
   function setFlamePositions()
   {
+    if (members == null) return;
     for (i in 0...5)
     {
       var flame:FlxSprite = members[i];
+      if (flame == null) continue;
       flame.x = flameX + (flameSpreadX * i);
       flame.y = flameY + (flameSpreadY * i);
     }

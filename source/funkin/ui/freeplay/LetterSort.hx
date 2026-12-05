@@ -181,7 +181,7 @@ class LetterSort extends FlxSpriteGroup
     var arrowToMove:FlxSprite = diff < 0 ? leftArrow : rightArrow;
     arrowToMove.offset.x = 3 * multiPosOrNeg;
 
-    new FlxTimer().start(2 / 24, function(_)
+    new FlxTimer(FreeplayState.timerManager).start(2 / 24, function(_)
     {
       arrowToMove.offset.x = 0;
     });
@@ -197,7 +197,7 @@ class LetterSort extends FlxSpriteGroup
   {
     var ezTimer:Int->FlxSprite->Float->Void = function(frameNum:Int, spr:FlxSprite, offsetNum:Float)
     {
-      new FlxTimer().start(frameNum / 24, function(_)
+      new FlxTimer(FreeplayState.timerManager).start(frameNum / 24, function(_)
       {
         spr.offset.x = offsetNum;
       });
@@ -220,13 +220,13 @@ class LetterSort extends FlxSpriteGroup
     {
       letter.offset.x = positions[0] * multiPosOrNeg;
 
-      new FlxTimer().start(1 / 24, function(_)
+      new FlxTimer(FreeplayState.timerManager).start(1 / 24, function(_)
       {
         letter.offset.x = positions[1] * multiPosOrNeg;
         if (index == 0) letter.visible = false;
       });
 
-      new FlxTimer().start(2 / 24, function(_)
+      new FlxTimer(FreeplayState.timerManager).start(2 / 24, function(_)
       {
         letter.offset.x = positions[2] * multiPosOrNeg;
         if (index == 0.) letter.visible = true;

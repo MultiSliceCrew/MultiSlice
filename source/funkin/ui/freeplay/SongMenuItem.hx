@@ -271,7 +271,7 @@ class SongMenuItem extends FlxSpriteGroup
   {
     sparkle.setPosition(FlxG.random.float(ranking.x - 20, ranking.x + 3), FlxG.random.float(ranking.y - 29, ranking.y + 4));
     sparkle.animation.play('sparkle', true);
-    sparkleTimer = new FlxTimer().start(FlxG.random.float(1.2, 4.5), sparkleEffect);
+    sparkleTimer = new FlxTimer(FreeplayState.timerManager).start(FlxG.random.float(1.2, 4.5), sparkleEffect);
   }
 
   function checkWeek():Void
@@ -546,7 +546,7 @@ class SongMenuItem extends FlxSpriteGroup
 
     if (newRank == PERFECT_GOLD)
     {
-      sparkleTimer = new FlxTimer().start(1, sparkleEffect);
+      sparkleTimer = new FlxTimer(FreeplayState.timerManager).start(1, sparkleEffect);
       sparkle.visible = true;
     }
   }
@@ -565,11 +565,11 @@ class SongMenuItem extends FlxSpriteGroup
     songText.scale.x = 1.7;
     songText.scale.y = 0.2;
 
-    new FlxTimer().start(1 / 24, function(_)
+    new FlxTimer(FreeplayState.timerManager).start(1 / 24, function(_)
     {
       songText.scale.x = 0.4;
       songText.scale.y = 1.4;
-      new FlxTimer().start(2 / 24, function(_)
+      new FlxTimer(FreeplayState.timerManager).start(2 / 24, function(_)
       {
         songText.scale.x = songText.scale.y = 1;
       });
@@ -668,7 +668,7 @@ class SongMenuItem extends FlxSpriteGroup
   {
     frameInTypeBeat = 0;
 
-    new FlxTimer().start((1 / 24) * maxTimer, function(doShit)
+    new FlxTimer(FreeplayState.timerManager).start((1 / 24) * maxTimer, function(doShit)
     {
       doJumpIn = true;
       doLerp = true;
@@ -682,7 +682,7 @@ class SongMenuItem extends FlxSpriteGroup
     }
     else
     {
-      new FlxTimer().start((xFrames.length / 24) * 2.5, function(_)
+      new FlxTimer(FreeplayState.timerManager).start((xFrames.length / 24) * 2.5, function(_)
       {
         visible = true;
         capsule.alpha = 1;

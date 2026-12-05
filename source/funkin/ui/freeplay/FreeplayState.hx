@@ -510,8 +510,17 @@ class FreeplayState extends MusicBeatSubState
     backingImage.loadTexture(styleData == null ? 'ui/freeplay/backgrounds/bf/week1' : styleData.getBgAssetKey());
   }
 
+  /**
+   * Timers of the freeplay menu. They are stopped when the menu closes, so a timer can not touch sprites that were already destroyed.
+   */
+  public static var timerManager(default, null):Null<flixel.util.FlxTimer.FlxTimerManager> = null;
+
   override function create():Void
   {
+    stopTimers();
+    timerManager = new flixel.util.FlxTimer.FlxTimerManager();
+    FlxG.plugins.addPlugin(timerManager);
+
     super.create();
 
     initMenuScripts();
@@ -770,7 +779,7 @@ class FreeplayState extends MusicBeatSubState
     fnfHighscoreSpr.updateHitbox();
     add(fnfHighscoreSpr);
 
-    highscoreTimer = new FlxTimer().start(FlxG.random.float(12, 50), function(tmr)
+    highscoreTimer = new FlxTimer(timerManager).start(FlxG.random.float(12, 50), function(tmr)
     {
       if (fnfHighscoreSpr == null) return;
 
@@ -944,7 +953,7 @@ class FreeplayState extends MusicBeatSubState
         wait: 0.1
       });
 
-      new FlxTimer().start(1 / 24, function(handShit)
+      new FlxTimer(timerManager).start(1 / 24, function(handShit)
       {
         fnfHighscoreSpr.visible = true;
         topLeftCornerText.visible = true;
@@ -957,7 +966,7 @@ class FreeplayState extends MusicBeatSubState
         txtCompletion.visible = true;
         intendedCompletion = 0;
 
-        new FlxTimer().start(1.5 / 24, function(bold)
+        new FlxTimer(timerManager).start(1.5 / 24, function(bold)
         {
           sillyStroke.width = 0;
           sillyStroke.height = 0;
@@ -1414,7 +1423,7 @@ class FreeplayState extends MusicBeatSubState
 
     capsuleToRank.setPosition((FlxG.width / 2) - (capsuleToRank.capsule.width / 2), (FlxG.height / 2) - (capsuleToRank.capsule.height / 2));
 
-    new FlxTimer().start(0.5, _ ->
+    new FlxTimer(timerManager).start(0.5, _ ->
     {
       rankDisplayNew(fromResults, capsuleToRank);
     });
@@ -1449,7 +1458,7 @@ class FreeplayState extends MusicBeatSubState
       'scale.y': 0.9
     }, 0.1);
 
-    new FlxTimer().start(0.1, _ ->
+    new FlxTimer(timerManager).start(0.1, _ ->
     {
       capsuleToRank.fakeRanking.visible = false;
       capsuleToRank.fakeBlurredRanking.visible = false;
@@ -1507,7 +1516,7 @@ class FreeplayState extends MusicBeatSubState
       IntervalShake.shake(capsuleToRank, 0.3, 1 / 30, 0.1, 0, FlxEase.quadOut);
     });
 
-    new FlxTimer().start(0.4, _ ->
+    new FlxTimer(timerManager).start(0.4, _ ->
     {
       FlxTween.tween(funnyCam, {
         'zoom': 1
@@ -1527,7 +1536,7 @@ class FreeplayState extends MusicBeatSubState
       });
     });
 
-    new FlxTimer().start(0.6, _ ->
+    new FlxTimer(timerManager).start(0.6, _ ->
     {
       rankAnimSlam(fromResults, capsuleToRank);
     });
@@ -1571,7 +1580,7 @@ class FreeplayState extends MusicBeatSubState
     }, 0.5, {
       ease: FlxEase.expoOut
     });
-    new FlxTimer().start(0.5, _ ->
+    new FlxTimer(timerManager).start(0.5, _ ->
     {
       dispatchEvent(new CapsuleScriptEvent(FREEPLAY_CAPSULE_SLAM, currentCapsule, currentDifficulty, currentVariation, fromResultsParams?.newRank));
 
@@ -1644,7 +1653,7 @@ class FreeplayState extends MusicBeatSubState
           if (index > curSelected)
           {
             // capsule.color = FlxColor.RED;
-            new FlxTimer().start(distFromSelected / 20, _ ->
+            new FlxTimer(timerManager).start(distFromSelected / 20, _ ->
             {
               capsule.doLerp = false;
 
@@ -1665,7 +1674,7 @@ class FreeplayState extends MusicBeatSubState
           if (index < curSelected)
           {
             // capsule.color = FlxColor.BLUE;
-            new FlxTimer().start(distFromSelected / 20, _ ->
+            new FlxTimer(timerManager).start(distFromSelected / 20, _ ->
             {
               capsule.doLerp = false;
 
@@ -1688,7 +1697,7 @@ class FreeplayState extends MusicBeatSubState
       }
     });
 
-    new FlxTimer().start(2, _ ->
+    new FlxTimer(timerManager).start(2, _ ->
     {
       prepForNewRank = false;
     });
@@ -1849,7 +1858,7 @@ class FreeplayState extends MusicBeatSubState
     // Get this character's transition delay, with a reasonable default.
     var transitionDelay:Float = currentCharacter.getFreeplayDJData()?.getCharSelectTransitionDelay() ?? 0.25;
 
-    new FlxTimer().start(transitionDelay, _ ->
+    new FlxTimer(timerManager).start(transitionDelay, _ ->
     {
       transitionToCharSelect();
     });
@@ -1905,7 +1914,7 @@ class FreeplayState extends MusicBeatSubState
     FunkinSound.emptyPartialQueue();
 
     // Passing the currrent Freeplay character to the CharSelect so we can start it with that character selected
-    new FlxTimer().start(0.9, _ ->
+    new FlxTimer(timerManager).start(0.9, _ ->
     {
       funkin.assets.FunkinAssetCache.instance.preparePurgeCache();
       FlxG.signals.preStateSwitch.addOnce(() ->
@@ -2306,7 +2315,7 @@ class FreeplayState extends MusicBeatSubState
       FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // if (dj != null) dj.confirm();
       dj?.onConfirm();
-      new FlxTimer().start(styleData?.getStartDelay(), function(tmr:FlxTimer)
+      new FlxTimer(timerManager).start(styleData?.getStartDelay(), function(tmr:FlxTimer)
       {
         var chartEditorParams = {
           loadFromTemplate: targetSongID,
@@ -2359,7 +2368,7 @@ class FreeplayState extends MusicBeatSubState
       FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // if (dj != null) dj.confirm();
       dj?.onConfirm();
-      new FlxTimer().start(styleData?.getStartDelay(), function(tmr:FlxTimer)
+      new FlxTimer(timerManager).start(styleData?.getStartDelay(), function(tmr:FlxTimer)
       {
         var cameraEditorParams = {
           loadFromTemplate: targetSongID,
@@ -2586,13 +2595,13 @@ class FreeplayState extends MusicBeatSubState
           FlxG.touches.flickManager.destroy();
           _flickEnded = true;
 
-          new FlxTimer().start(0.21, (afteranim) ->
+          new FlxTimer(timerManager).start(0.21, (afteranim) ->
           {
             currentCapsule.doLerp = true;
             generateSongList(currentFilter, true, false, true);
             FlxG.touches.flickManager.destroy();
           });
-          new FlxTimer().start(0.3, (afteranim) ->
+          new FlxTimer(timerManager).start(0.3, (afteranim) ->
           {
             draggingDifficulty = false;
           });
@@ -2607,13 +2616,13 @@ class FreeplayState extends MusicBeatSubState
           FlxG.touches.flickManager.destroy();
           _flickEnded = true;
 
-          new FlxTimer().start(0.21, (afteranim) ->
+          new FlxTimer(timerManager).start(0.21, (afteranim) ->
           {
             currentCapsule.doLerp = true;
             generateSongList(currentFilter, true, false, true);
             FlxG.touches.flickManager.destroy();
           });
-          new FlxTimer().start(0.3, (afteranim) ->
+          new FlxTimer(timerManager).start(0.3, (afteranim) ->
           {
             draggingDifficulty = false;
           });
@@ -2690,12 +2699,23 @@ class FreeplayState extends MusicBeatSubState
   }
   #end
 
+  static function stopTimers():Void
+  {
+    final manager:Null<flixel.util.FlxTimer.FlxTimerManager> = timerManager;
+    if (manager == null) return;
+    timerManager = null;
+    manager.forEach(timer -> timer.active = false);
+    manager.clear();
+    FlxG.plugins.remove(manager);
+    FlxG.signals.postUpdate.addOnce(manager.destroy);
+  }
+
   override public function destroy():Void
   {
     menuScripts?.destroy();
     menuScripts = null;
 
-    super.destroy();
+    stopTimers();
 
     // remove and destroy freeplay camera
     if (FlxG.cameras.list.contains(funnyCam)) FlxG.cameras.remove(funnyCam);
@@ -2797,7 +2817,7 @@ class FreeplayState extends MusicBeatSubState
       _parentState.persistentDraw = true;
     }
 
-    new FlxTimer().start(longestTimer, (_) ->
+    new FlxTimer(timerManager).start(longestTimer, (_) ->
     {
       FlxTransitionableState.skipNextTransIn = true;
       FlxTransitionableState.skipNextTransOut = true;
@@ -3024,7 +3044,7 @@ class FreeplayState extends MusicBeatSubState
 
       diffSprite.offset.y += 5;
       diffSprite.alpha = 0.5;
-      new FlxTimer().start(1 / 24, function(swag)
+      new FlxTimer(timerManager).start(1 / 24, function(swag)
       {
         diffSprite.alpha = 1;
         diffSprite.updateHitbox();
@@ -3332,14 +3352,14 @@ class FreeplayState extends MusicBeatSubState
     // Start vibration after half of second.
     if (HapticUtil.hapticsAvailable)
     {
-      new FlxTimer().start(0.5, function(tmr)
+      new FlxTimer(timerManager).start(0.5, function(tmr)
       {
         switch (currentCharacterId)
         {
           // Toggles the bool that allows vibration on update.
           case 'pico':
             allowPicoBulletsVibration = true;
-            new FlxTimer().start(0.5, function(tmr)
+            new FlxTimer(timerManager).start(0.5, function(tmr)
             {
               allowPicoBulletsVibration = false;
             });
@@ -3351,7 +3371,7 @@ class FreeplayState extends MusicBeatSubState
       });
     }
 
-    new FlxTimer().start(styleData?.getStartDelay(), (tmr:FlxTimer) ->
+    new FlxTimer(timerManager).start(styleData?.getStartDelay(), (tmr:FlxTimer) ->
     {
       #if FEATURE_TOUCH_CONTROLS
       if (backButton != null)
@@ -3610,12 +3630,12 @@ class FreeplayState extends MusicBeatSubState
 
           var fadeStart:Float = (FlxG.sound.music.length / Constants.MS_PER_SEC) - 2;
 
-          previewTimers.push(new FlxTimer().start(fadeStart, (_) ->
+          previewTimers.push(new FlxTimer(timerManager).start(fadeStart, (_) ->
           {
             FlxG.sound.music.fadeOut(2, 0);
           }));
 
-          previewTimers.push(new FlxTimer().start(FlxG.sound.music.length / Constants.MS_PER_SEC, (_) ->
+          previewTimers.push(new FlxTimer(timerManager).start(FlxG.sound.music.length / Constants.MS_PER_SEC, (_) ->
           {
             playCurSongPreview();
           }));
@@ -3727,7 +3747,7 @@ class FreeplayState extends MusicBeatSubState
         FunkinSound.playSoundOnce(Paths.sound('ui/freeplay/sounds/unfavorite'), {
           volume: 1
         });
-        new FlxTimer().start(0.2, _ ->
+        new FlxTimer(timerManager).start(0.2, _ ->
         {
           selectedCapsule.favIcon.visible = false;
           selectedCapsule.favIconBlurred.visible = false;
@@ -3842,7 +3862,7 @@ class DifficultySelector extends FlxSprite
 
     this.shader = whiteShader;
 
-    new FlxTimer().start(2 / 24, function(tmr)
+    new FlxTimer(FreeplayState.timerManager).start(2 / 24, function(tmr)
     {
       scale.x = scale.y = 1;
       @:nullSafety(Off) this.shader = null;

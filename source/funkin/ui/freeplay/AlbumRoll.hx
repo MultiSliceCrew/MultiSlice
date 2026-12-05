@@ -38,6 +38,8 @@ class AlbumRoll extends FlxSpriteGroup
   var newAlbumArt:FunkinSprite;
   var albumTitle:Null<FunkinSprite> = null;
   var difficultyStars:DifficultyStars;
+
+  var introTimer:Null<FlxTimer> = null;
   var _exitMovers:Null<FreeplayState.ExitMoverData>;
   var _exitMoversCharSel:Null<FreeplayState.ExitMoverData>;
   var albumData:Null<Album> = null;
@@ -188,8 +190,11 @@ class AlbumRoll extends FlxSpriteGroup
     difficultyStars.visible = false;
     difficultyStars.flameCheck();
 
-    new FlxTimer().start(0.75, function(_)
+    introTimer?.cancel();
+    introTimer = new FlxTimer(FreeplayState.timerManager).start(0.75, function(_)
     {
+      introTimer = null;
+      if (!exists || difficultyStars == null) return;
       showTitle();
       showStars();
       if (albumTitle != null) albumTitle.animation.play('switch');
@@ -264,6 +269,7 @@ class AlbumRoll extends FlxSpriteGroup
    */
   public function showStars():Void
   {
+    if (difficultyStars == null || !difficultyStars.exists) return;
     difficultyStars.visible = true;
     difficultyStars.flameCheck();
   }
@@ -290,7 +296,9 @@ class AlbumRoll extends FlxSpriteGroup
 
   override function destroy():Void
   {
-    newAlbumArt.replaceSymbolGraphic(ALBUM_ART_SYMBOL, null);
+    introTimer?.cancel();
+    introTimer = null;
+    newAlbumArt?.replaceSymbolGraphic(ALBUM_ART_SYMBOL, null);
 
     super.destroy();
   }

@@ -128,6 +128,7 @@ class DifficultyStars extends FlxSpriteGroup
 
   public function flameCheck():Void
   {
+    if (flames == null || flames.members == null) return;
     if (difficulty > 10)
     {
       flames.flameCount = difficulty - 10;
