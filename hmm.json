@@ -270,6 +270,12 @@
       "url": "https://github.com/MultiSliceCrew/lime-addons"
     },
     {
+      "name": "lime-debug",
+      "type": "git",
+      "ref": "32621ad67ba72c0034730ca218f991efa7591e9c",
+      "url": "https://github.com/MultiSliceCrew/lime-debug"
+    },
+    {
       "name": "miniaudio",
       "type": "git",
       "ref": "63e5686e0920f37fcbcc079935f5ceeaa45c9368",

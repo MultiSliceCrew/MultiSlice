@@ -68,6 +68,31 @@ class DevConsole
   static function registerCommands():Void
   {
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
+    DC.registerCommand(args ->
+    {
+      if (!lime.debug.Debug.ENABLED)
+      {
+        DC.logError('The debug tools are only in debug builds');
+        return;
+      }
+      if (args.length > 0 && args[0].toLowerCase() == 'off')
+      {
+        funkin.util.DebugTools.stopServer();
+        DC.logConfirmation('Debug server stopped');
+        return;
+      }
+      if (lime.debug.DebugServer.running)
+      {
+        DC.logInfo(funkin.util.DebugTools.address());
+        return;
+      }
+      final port:Int = args.length > 0 ? Std.parseInt(args[0]) ?? funkin.util.DebugTools.DEFAULT_PORT : funkin.util.DebugTools.DEFAULT_PORT;
+      if (funkin.util.DebugTools.startServer(port)) DC.logConfirmation('Debug server on ${funkin.util.DebugTools.address()}');
+      else
+        DC.logError('Could not start the debug server on port $port');
+    }, 'debugserver', 'dbs', 'Starts the debug server to see the log, watches and profiler from a browser, debugserver off stops it');
+    DC.registerCommand(args -> DC.logInfo(lime.debug.Debug.run(args.length > 0 ? args.shift() : 'help', args)), 'dbg', 'db',
+      'Runs a lime-debug command: help, dump, trace, profile, watches, system, log, level, mute, gc');
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
     DC.registerCommand(args ->
     {

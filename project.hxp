@@ -1751,6 +1751,8 @@ class Project extends HXProject
     // addHaxelib('openfl'); // Game engine backend
 
     addHaxelib('lime-addons'); // Faster builds and runtime performance helpers
+    addHaxelib('lime-debug'); // Log, watches, profiler and a debug server in debug builds
+    if (FEATURE_DEBUG_FUNCTIONS.isEnabled(this)) setHaxedef('lime_debug_force');
 
     addHaxelib('flixel'); // Game engine
 
