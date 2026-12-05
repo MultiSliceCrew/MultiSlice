@@ -1668,6 +1668,7 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_LUA
     luaScripts?.callAll('onUpdatePost', [elapsed]);
     luaScripts?.syncNoteAlpha();
+    luaScripts?.syncHealthBar();
     #end
 
     #if FEATURE_MULTISCRIPT
@@ -2608,7 +2609,19 @@ class PlayState extends MusicBeatSubState
     final opponentColor:Null<FlxColor> = opponent?.getHealthBarColor();
     final playerColor:Null<FlxColor> = player?.getHealthBarColor();
     if (opponentColor == null && playerColor == null) return;
-    healthBar.createFilledBar(opponentColor ?? Constants.COLOR_HEALTH_BAR_RED, playerColor ?? Constants.COLOR_HEALTH_BAR_GREEN);
+    setHealthBarColors(opponentColor ?? Constants.COLOR_HEALTH_BAR_RED, playerColor ?? Constants.COLOR_HEALTH_BAR_GREEN);
+  }
+
+  public var healthBarColors(default, null):Array<FlxColor> = [Constants.COLOR_HEALTH_BAR_RED, Constants.COLOR_HEALTH_BAR_GREEN];
+
+  public function setHealthBarColors(?opponent:FlxColor, ?player:FlxColor):Void
+  {
+    if (opponent != null) healthBarColors[0] = opponent;
+    if (player != null) healthBarColors[1] = player;
+    if (healthBar == null) return;
+    if (healthBar.fillDirection == LEFT_TO_RIGHT) healthBar.createFilledBar(healthBarColors[1], healthBarColors[0]);
+    else
+      healthBar.createFilledBar(healthBarColors[0], healthBarColors[1]);
     healthBar.updateBar();
   }
 

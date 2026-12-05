@@ -169,6 +169,14 @@ class LuaScriptManager
 
   public var psychHud:Null<funkin.modding.psych.PsychHud.PsychHud> = null;
 
+  public var healthBarBGOwned:Map<String, Bool> = [];
+
+  public function syncHealthBar():Void
+  {
+    if (psychHud == null) return;
+    funkin.modding.psych.PsychHealthBar.attach(game.healthBar, game.healthBarBG, healthBarBGOwned);
+  }
+
   public function loadHScript(path:String):Null<PsychHScript>
   {
     var source:Null<String> = null;

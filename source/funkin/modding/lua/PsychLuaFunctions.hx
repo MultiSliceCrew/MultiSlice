@@ -1287,9 +1287,8 @@ class PsychLuaFunctions
     script.addCallback('getModSetting', args -> MultiSlice.getModOption(args[1] == null ? '' : Std.string(args[1]), Std.string(args[0]), null));
     script.addCallback('setHealthBarColors', function(args:Array<Dynamic>):Dynamic
     {
-      if (game.healthBar == null) return null;
-      game.healthBar.createFilledBar(LuaFunctions.parseColor(args[0], FlxColor.RED), LuaFunctions.parseColor(args[1], FlxColor.LIME));
-      game.healthBar.updateBar();
+      game.setHealthBarColors(args[0] == null ? null : LuaFunctions.parseColor(args[0], FlxColor.RED),
+        args[1] == null ? null : LuaFunctions.parseColor(args[1], FlxColor.LIME));
       return null;
     });
 

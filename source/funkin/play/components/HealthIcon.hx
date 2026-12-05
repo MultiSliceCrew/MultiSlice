@@ -45,6 +45,8 @@ class HealthIcon extends FunkinSprite
    */
   public var autoUpdate:Bool = true;
 
+  public var followBarY:Bool = true;
+
   /**
    * Since the `scale` of the sprite dynamically changes over time,
    * this value allows you to set a relative scale for the icon.
@@ -300,7 +302,7 @@ class HealthIcon extends FunkinSprite
             - (this.width - POSITION_OFFSET);
       }
       // Keep the icon centered vertically on the health bar.
-      this.y = PlayState.instance.healthBar.y - (this.height / 2); // - (PlayState.instance.healthBar.height / 2)
+      if (followBarY) this.y = PlayState.instance.healthBar.y - (this.height / 2);
     }
   }
 

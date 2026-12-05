@@ -1120,6 +1120,17 @@ class LuaFunctions
       }
       return;
     }
+    if (parts[0] == 'healthBar' && parts[1] == 'y')
+    {
+      for (icon in [manager.game.iconP1, manager.game.iconP2]) if (icon != null) icon.followBarY = false;
+    }
+    if ((parts[0] == 'iconP1' || parts[0] == 'iconP2') && parts[1] == 'y')
+    {
+      final icon:Null<funkin.play.components.HealthIcon> = parts[0] == 'iconP1' ? manager.game.iconP1 : manager.game.iconP2;
+      if (icon != null) icon.followBarY = false;
+    }
+    if (parts[0] == 'healthBarBG') manager.healthBarBGOwned.set(parts[1], true);
+    else if (parts[0] == 'healthBar' && parts.length > 2 && parts[1] == 'bg') manager.healthBarBGOwned.set(parts[2], true);
     var current:Dynamic = resolveRoot(manager, parts[0]);
     for (i in 1...parts.length - 1)
     {
@@ -1193,6 +1204,11 @@ class LuaFunctions
       final extra:Dynamic = PsychLuaFunctions.characterField(target, key);
       if (extra != PsychLuaFunctions.NOT_FOUND) return extra;
     }
+    if (Std.isOfType(target, flixel.ui.FlxBar) && funkin.modding.psych.PsychHealthBar.isHealthBar(target))
+    {
+      final extra:Dynamic = funkin.modding.psych.PsychHealthBar.getField(cast target, key);
+      if (extra != funkin.modding.psych.PsychHealthBar.NOT_FOUND) return extra;
+    }
     return Reflect.getProperty(target, key);
   }
 
@@ -1216,6 +1232,8 @@ class LuaFunctions
         return;
       }
     }
+    if (Std.isOfType(target, flixel.ui.FlxBar) && funkin.modding.psych.PsychHealthBar.isHealthBar(target)
+      && funkin.modding.psych.PsychHealthBar.setField(cast target, key, value)) return;
     Reflect.setProperty(target, key, value);
   }
 
