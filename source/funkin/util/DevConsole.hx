@@ -71,6 +71,12 @@ class DevConsole
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
     DC.registerCommand(args ->
     {
+      if (args.length > 0 && args[0].toLowerCase() == '16bit')
+      {
+        openfl.utils.TextureFit.pack16 = args.length < 2 || args[1].toLowerCase() != 'off';
+        DC.logConfirmation('Big images use ${openfl.utils.TextureFit.pack16 ? '16-bit' : '32-bit'} textures, reload the song to apply');
+        return;
+      }
       if (args.length > 0)
       {
         final size:Null<Int> = args[0].toLowerCase() == 'auto' ? 0 : Std.parseInt(args[0]);
@@ -83,7 +89,7 @@ class DevConsole
         return;
       }
       DC.logInfo(funkin.graphics.TextureBudget.report());
-    }, 'textures', 'tex', 'Shows texture memory and the biggest images, textures [size|auto] sets the size limit');
+    }, 'textures', 'tex', 'Shows texture memory and the biggest images, textures [size|auto] sets the size limit, textures 16bit [on|off] halves big texture memory');
     #if sys
     DC.registerCommand(args ->
     {

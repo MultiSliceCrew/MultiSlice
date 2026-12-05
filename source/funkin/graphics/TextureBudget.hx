@@ -25,6 +25,7 @@ class TextureBudget
       case MID: 4096;
       default: 0;
     };
+    TextureFit.pack16 = funkin.util.mobile.DeviceTierUtil.tier == LOW;
     #end
 
     final memory:Float = deviceMemoryMB();
@@ -80,6 +81,7 @@ class TextureBudget
     FlxG.log.warn('Memory pressure is ${pressure.toString()}: ${MemoryMonitor.report()}');
     final current:Int = TextureFit.limit();
     if (current > MIN_SIZE) setLimit(current > 0 ? Std.int(current / 2) : 4096);
+    TextureFit.pack16 = true;
     if (pressure == MemoryPressure.CRITICAL)
     {
       #if cpp
