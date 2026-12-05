@@ -1,0 +1,64 @@
+package funkin.graphics;
+
+import openfl.display.RenderStats;
+import openfl.utils.TextureFit;
+
+class TextureBudget
+{
+  public static inline final MIN_SIZE:Int = 2048;
+  public static inline final BUDGET_SHARE:Float = 0.3;
+
+  static var started:Bool = false;
+
+  public static function init():Void
+  {
+    if (started) return;
+    started = true;
+
+    #if mobile
+    TextureFit.maxSize = switch (funkin.util.mobile.DeviceTierUtil.tier)
+    {
+      case LOW: 2048;
+      case MID: 4096;
+      default: 0;
+    };
+    #end
+
+    final memory:Float = deviceMemoryMB();
+    if (memory > 0) TextureFit.memoryBudget = memory * 1024 * 1024 * BUDGET_SHARE;
+
+    RenderStats.onUploadFailed.add(onUploadFailed);
+  }
+
+  public static function setLimit(size:Int):Void
+  {
+    TextureFit.maxSize = size <= 0 ? 0 : Std.int(Math.max(MIN_SIZE, size));
+  }
+
+  static function deviceMemoryMB():Float
+  {
+    #if android
+    return funkin.external.android.DeviceUtil.getTotalMemory();
+    #elseif ios
+    return extension.macro.apple.Device.memoryMB();
+    #else
+    return 0;
+    #end
+  }
+
+  static function onUploadFailed(width:Int, height:Int, error:String):Void
+  {
+    FlxG.log.warn('Texture upload failed: ${width}x${height} $error');
+    if (error != 'OUT_OF_MEMORY') return;
+    final current:Int = TextureFit.limit();
+    if (current <= MIN_SIZE) return;
+    setLimit(current > 0 ? Std.int(current / 2) : 4096);
+    FlxG.log.warn('Out of texture memory, big images now load at up to ${TextureFit.limit()}px');
+  }
+
+  public static function report():String
+  {
+    return [TextureFit.report(), 'failed uploads: ${RenderStats.failedUploads}' + (RenderStats.lastUploadError.length > 0 ? ' (last: ${RenderStats.lastUploadError})' : ''),
+      FlxG.bitmap.memoryReport(8)].join('\n');
+  }
+}

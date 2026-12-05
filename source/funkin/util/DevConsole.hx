@@ -69,6 +69,21 @@ class DevConsole
   {
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
+    DC.registerCommand(args ->
+    {
+      if (args.length > 0)
+      {
+        final size:Null<Int> = args[0].toLowerCase() == 'auto' ? 0 : Std.parseInt(args[0]);
+        if (size == null) DC.logError('Use textures [size|auto]');
+        else
+        {
+          funkin.graphics.TextureBudget.setLimit(size);
+          DC.logConfirmation('Images load at up to ${openfl.utils.TextureFit.limit()}px, reload the song to apply');
+        }
+        return;
+      }
+      DC.logInfo(funkin.graphics.TextureBudget.report());
+    }, 'textures', 'tex', 'Shows texture memory and the biggest images, textures [size|auto] sets the size limit');
     #if FEATURE_FOXLITE
     DC.registerCommand(args ->
     {

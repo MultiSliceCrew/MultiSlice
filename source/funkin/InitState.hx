@@ -172,6 +172,8 @@ class InitState extends FlxState
       funkin.util.mobile.IncomingFilesHandler.init();
       #end
 
+      funkin.graphics.TextureBudget.init();
+
       // This ain't a pixel art game! (most of the time)
       FlxSprite.defaultAntialiasing = true;
 

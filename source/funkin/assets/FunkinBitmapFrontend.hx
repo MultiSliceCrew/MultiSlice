@@ -164,6 +164,17 @@ class FunkinBitmapFrontend extends flixel.system.frontEnds.BitmapFrontEnd
   // This is wildly different from the original approach of FunkinAssetCache where we recache the asset if it exists. But we need this internally for the other bitmapfrontend
   // functions to work properly, otherwise we'd need to override every single function that gets a graphic from the cache without needing it to be specifically loaded in memory.
 
+  override public function graphics():Array<FlxGraphic>
+  {
+    final result:Array<FlxGraphic> = [];
+    for (key in stagedFlxGraphic.keys())
+    {
+      final graphic:Null<FlxGraphic> = stagedFlxGraphic.get(key, false);
+      if (graphic != null) result.push(graphic);
+    }
+    return result;
+  }
+
   override public function get(assetPath:String):Null<FlxGraphic>
   {
     return stagedFlxGraphic.get(assetPath);
