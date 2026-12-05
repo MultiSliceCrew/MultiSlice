@@ -16,6 +16,10 @@ class OnlineMatch
 {
   static final SCORE_INTERVAL:Float = 0.5;
 
+  static final HUD_INTERVAL:Float = 0.1;
+
+  static var hudTimer:Float = 0;
+
   public static var active(default, null):Bool = false;
 
   static var finishSent:Bool = false;
@@ -38,8 +42,24 @@ class OnlineMatch
 
   static var lastSongChecked:String = '';
 
+  static var sync:Null<network.SyncState> = null;
+
+  static function closeSync():Void
+  {
+    sync?.destroy();
+    sync = null;
+  }
+
+  static function openSync():Void
+  {
+    closeSync();
+    if (!OnlineClient.exists) return;
+    sync = new network.SyncState(OnlineClient.instance.network, 'match', 10);
+  }
+
   public static function reset():Void
   {
+    closeSync();
     waitingState = null;
     goReceived = false;
     active = false;
@@ -68,6 +88,7 @@ class OnlineMatch
       case 'results':
         active = false;
         waitingState = null;
+        closeSync();
       default:
     }
   }
@@ -89,6 +110,7 @@ class OnlineMatch
     active = true;
     finishSent = false;
     scoreTimer = 0;
+    openSync();
     hud = null;
     hudOwner = null;
 
@@ -171,11 +193,26 @@ class OnlineMatch
     }
 
     if (waitingState != null || finishSent) return;
+    if (sync != null)
+    {
+      final live:Dynamic = collect(state, 'live');
+      sync.set('score', live.score);
+      sync.set('accuracy', live.accuracy);
+      sync.set('misses', live.misses);
+      sync.set('combo', live.combo);
+      sync.set('health', state.health);
+      sync.update(elapsed);
+    }
     scoreTimer += elapsed;
+    hudTimer += elapsed;
     if (scoreTimer >= SCORE_INTERVAL)
     {
       scoreTimer = 0;
       client.send(collect(state, 'score'));
+    }
+    if (hudTimer >= HUD_INTERVAL)
+    {
+      hudTimer = 0;
       refreshHud(client);
     }
   }
@@ -191,7 +228,16 @@ class OnlineMatch
       final player:OnlinePlayer = players[index];
       final marker:String = player.id == client.id ? '>' : ' ';
       final done:String = player.finished ? ' (done)' : '';
-      lines.push('$marker${index + 1}. ${player.name}: ${Std.int(player.score)}$done');
+      var score:Float = player.score;
+      var extra:String = '';
+      if (sync != null && player.id != client.id && sync.has(player.id) && !player.finished)
+      {
+        score = Math.max(score, sync.sample(player.id, 'score', player.score));
+        final combo:Int = Std.int(sync.sample(player.id, 'combo', 0));
+        final health:Float = sync.sample(player.id, 'health', 1);
+        extra = ' x$combo ${Math.round(health / 2 * 100)}%';
+      }
+      lines.push('$marker${index + 1}. ${player.name}: ${Std.int(score)}$extra$done');
     }
     hud.text = lines.join('\n');
   }
