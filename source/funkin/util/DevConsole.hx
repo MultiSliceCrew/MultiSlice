@@ -84,6 +84,27 @@ class DevConsole
         DC.logInfo(stage3D.describe());
     }, 'stage3d', 's3d', 'Shows what the 3D stage renders, to find out why it is empty');
     #end
+    #if FEATURE_MULTISCRIPT
+    DC.registerCommand(args ->
+    {
+      final manager = funkin.modding.multiscript.MultiScriptManager.current;
+      if (manager == null) DC.logError('No MultiScript scripts are running');
+      else
+        DC.logConfirmation('Reloaded ${manager.reloadAll()} script(s)');
+    }, 'msreload', 'msr', 'Reloads the running MultiScript scripts and keeps their data');
+    DC.registerCommand(args ->
+    {
+      final manager = funkin.modding.multiscript.MultiScriptManager.current;
+      if (manager == null) DC.logError('No MultiScript scripts are running');
+      else if (args.length > 0 && args[0].toLowerCase() == 'start')
+      {
+        manager.startProfile();
+        DC.logConfirmation('Profiling MultiScript, run msprofile again for the report');
+      }
+      else
+        DC.logInfo(manager.profileReport(args.length > 0 ? Std.parseInt(args[0]) ?? 10 : 10));
+    }, 'msprofile', 'msp', 'msprofile start, then msprofile [limit] for the slowest MultiScript functions');
+    #end
     DC.registerCommand(args -> DC.logInfo('${funkin.audio.CalibratedAudio.getDeviceInfo()} | estimated output latency: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms'), 'latency', 'audio', 'Shows the audio device, output route and latency');
     DC.registerCommand(args ->
     {

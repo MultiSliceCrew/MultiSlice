@@ -234,6 +234,35 @@ class MultiScriptManager
     return buffer.toString();
   }
 
+  public function reloadAll():Int
+  {
+    var count:Int = 0;
+    for (script in scripts.copy())
+    {
+      final data:Dynamic = readAsset(script.name);
+      if (data == null || !Std.isOfType(data, String)) continue;
+      if (script.reload(data)) count++;
+    }
+    return count;
+  }
+
+  public function startProfile():Void
+  {
+    for (script in scripts) script.startProfile();
+  }
+
+  public function profileReport(limit:Int = 10):String
+  {
+    final parts:Array<String> = [];
+    for (script in scripts)
+    {
+      final report:String = script.profileReport(limit);
+      script.stopProfile();
+      if (report.length > 0) parts.push('[${script.name}]\n$report');
+    }
+    return parts.length > 0 ? parts.join('\n') : 'No profile data';
+  }
+
   public function destroy():Void
   {
     for (script in scripts.copy()) script.destroy();
