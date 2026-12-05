@@ -308,7 +308,7 @@ class Paths implements ConsoleClass
 
   public static function healthIcon(id:String):String
   {
-    return image('gameplay/characters/$id/icon-$id');
+    return image(funkin.play.components.IconPaths.pathOr(id));
   }
 
   public static function stageData(id:String):String

@@ -248,7 +248,7 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
 
     // Get the character's health icon path.
     var healthIconId:String = _data?.healthIcon?.id ?? Constants.DEFAULT_HEALTH_ICON;
-    var healthIconPath:AssetPath = Paths.image('gameplay/characters/$healthIconId/icon-$healthIconId');
+    var healthIconPath:AssetPath = Paths.image(funkin.play.components.IconPaths.pathOr(healthIconId));
 
     var results:Array<AssetPath> = [];
 

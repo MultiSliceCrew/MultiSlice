@@ -433,12 +433,12 @@ class HealthIcon extends FunkinSprite
 
   static function iconExists(charId:String):Bool
   {
-    return funkin.assets.Paths.image('gameplay/characters/$charId/icon-$charId', false).exists();
+    return IconPaths.exists(charId);
   }
 
   static function isNewSpritesheet(charId:String):Bool
   {
-    return funkin.assets.Paths.xml('gameplay/characters/$charId/icon-$charId', false).exists();
+    return IconPaths.hasAtlas(charId);
   }
 
   function loadCharacter(charId:Null<String>):Void
@@ -456,14 +456,14 @@ class HealthIcon extends FunkinSprite
 
     if (!isLegacyStyle)
     {
-      loadSparrow('gameplay/characters/$charId/icon-$charId');
+      loadSparrow(IconPaths.pathOr(charId));
 
       loadAnimationNew();
     }
     else
     {
       loadGraphic(
-        Paths.image('gameplay/characters/$charId/icon-$charId'),
+        Paths.image(IconPaths.pathOr(charId)),
         true,
         isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE,
         isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE

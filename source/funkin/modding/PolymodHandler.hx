@@ -182,6 +182,7 @@ class PolymodHandler
     buildImports();
 
     funkin.Paths.clearCache();
+    funkin.play.components.IconPaths.clearCache();
 
     // The scripts that were stopped by an error are gone now, so let the new ones run.
     funkin.modding.ScriptGuard.clear();
@@ -1248,6 +1249,7 @@ class PolymodHandler
   public static function forceReloadAssets():Void
   {
     ModScope.clearCache();
+    funkin.play.components.IconPaths.clearCache();
     // Forcibly clear scripts so that scripts can be edited.
     ModuleHandler.clearModuleCache();
     Polymod.clearScripts();

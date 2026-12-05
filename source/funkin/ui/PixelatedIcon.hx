@@ -71,8 +71,9 @@ class PixelatedIcon extends FunkinSprite
   function loadIconFile(iconId:String, pixel:Bool):Bool
   {
 
-    final basePath:String = 'gameplay/characters/$iconId/icon-$iconId';
-    if (!Paths.image(basePath, false).exists()) return false;
+    final resolved:Null<String> = funkin.play.components.IconPaths.resolve(iconId);
+    if (resolved == null) return false;
+    final basePath:String = resolved;
 
     this.animation.destroyAnimations();
     if (Paths.xml(basePath, false).exists())
