@@ -495,22 +495,26 @@ class PolymodHandler
         if (onComplete != null) onComplete(null, '');
         return;
       }
-      final uri:String = uris[0];
-      final root:String = androidmanager.content.FileManager.commonRoot(androidmanager.content.FileManager.listZip(uri));
-      var name:String = root.length > 0 ? root.substr(0, root.length - 1) : '';
-      if (name.length == 0)
-      {
-        final info = androidmanager.content.FileManager.getUriInfo(uri);
-        name = info != null && info.name != null ? haxe.io.Path.withoutExtension(info.name) : 'imported-mod';
-      }
-      name = ~/[^A-Za-z0-9 _.\-]/g.replace(name, '_');
-      if (name.length == 0 || name == '.' || name == '..') name = 'imported-mod';
-      final target:String = haxe.io.Path.join([Sys.getCwd(), MOD_FOLDER, name]);
-      androidmanager.content.FileManager.extractZip(uri, target, (count, error) ->
-      {
-        if (onComplete != null) onComplete(error.length == 0 && count > 0 ? name : null, error.length > 0 ? error : (count <= 0 ? 'The zip is empty' : ''));
-      }, (read, total, _) -> if (onProgress != null && total > 0) onProgress(read / total), true, root);
+      importModZipUri(uris[0], onComplete, onProgress);
     }, ['application/zip', 'application/x-zip-compressed', 'application/octet-stream']);
+  }
+
+  public static function importModZipUri(uri:String, ?onComplete:(modId:Null<String>, error:String) -> Void, ?onProgress:Float->Void):Void
+  {
+    final root:String = androidmanager.content.FileManager.commonRoot(androidmanager.content.FileManager.listZip(uri));
+    var name:String = root.length > 0 ? root.substr(0, root.length - 1) : '';
+    if (name.length == 0)
+    {
+      final info = androidmanager.content.FileManager.getUriInfo(uri);
+      name = info != null && info.name != null ? haxe.io.Path.withoutExtension(info.name) : 'imported-mod';
+    }
+    name = ~/[^A-Za-z0-9 _.\-]/g.replace(name, '_');
+    if (name.length == 0 || name == '.' || name == '..') name = 'imported-mod';
+    final target:String = haxe.io.Path.join([Sys.getCwd(), MOD_FOLDER, name]);
+    androidmanager.content.FileManager.extractZip(uri, target, (count, error) ->
+    {
+      if (onComplete != null) onComplete(error.length == 0 && count > 0 ? name : null, error.length > 0 ? error : (count <= 0 ? 'The zip is empty' : ''));
+    }, (read, total, _) -> if (onProgress != null && total > 0) onProgress(read / total), true, root);
   }
   #end
 

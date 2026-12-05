@@ -688,6 +688,10 @@ class ModMenuState extends MusicBeatState
       }
     }
 
+    #if android
+    if (uiState.canInteract()) funkin.util.mobile.IncomingFilesHandler.installNext(installer);
+    #end
+
     installer.update(elapsed);
   }
 

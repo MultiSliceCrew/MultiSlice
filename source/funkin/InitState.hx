@@ -168,6 +168,10 @@ class InitState extends FlxState
       funkin.util.mobile.FNFLoaderProvider.init();
       #end
 
+      #if android
+      funkin.util.mobile.IncomingFilesHandler.init();
+      #end
+
       // This ain't a pixel art game! (most of the time)
       FlxSprite.defaultAntialiasing = true;
 

@@ -1,6 +1,8 @@
 package funkin.extensions;
 
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.net.Uri;
 import android.os.Build;
 import android.os.FileUtils;
@@ -66,6 +68,9 @@ public class FNFLoaderExtension extends Extension
             }
             break;
           default:
+            if (isModArchive(uri))
+              break;
+
             try
             {
               lastFNFC = copyFNFCToCache(uri);
@@ -140,6 +145,32 @@ public class FNFLoaderExtension extends Extension
       if (output != null) output.delete();
       return null;
     }
+  }
+
+  private static boolean isModArchive(Uri uri)
+  {
+    String name = uri.getLastPathSegment();
+
+    if ("content".equals(uri.getScheme()))
+    {
+      Cursor cursor = null;
+      try
+      {
+        cursor = mainContext.getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null);
+        if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0))
+          name = cursor.getString(0);
+      }
+      catch (Exception e)
+      {
+      }
+      finally
+      {
+        if (cursor != null)
+          cursor.close();
+      }
+    }
+
+    return name != null && name.toLowerCase().endsWith(".zip");
   }
 
   private static String fnfcCacheName(Uri uri)

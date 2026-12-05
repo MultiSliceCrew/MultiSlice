@@ -57,11 +57,11 @@ class FNFLoaderProvider
     }
     #elseif android
     final staticField = funkin.external.android.JNIUtil.createStaticField('funkin/extensions/FNFLoaderExtension', 'lastFNFC', 'Ljava/lang/String;');
+    final launched:Null<String> = staticField != null ? staticField.get() : null;
 
-    if (staticField != null)
-    {
-      return staticField.get();
-    }
+    if (launched != null) return launched;
+
+    return funkin.util.mobile.IncomingFilesHandler.takeLaunchChart();
     #end
 
     return null;

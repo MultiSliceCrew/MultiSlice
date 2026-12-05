@@ -1566,6 +1566,66 @@ class Project extends HXProject
     }
 
     {
+      final zipIntentFilter:Xml = Xml.createElement('intent-filter');
+
+      final action:Xml = Xml.createElement('action');
+      action.set('android:name', 'android.intent.action.VIEW');
+      zipIntentFilter.addChild(action);
+
+      for (categoryName in ["android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"])
+      {
+        final category:Xml = Xml.createElement('category');
+        category.set('android:name', categoryName);
+        zipIntentFilter.addChild(category);
+      }
+
+      final zipIntentFilterDatas:Map<String, Array<String>> = [
+        "android:mimeType" => ["application/zip", "application/x-zip-compressed"],
+        "android:scheme" => ["file", "content"],
+        "android:pathPattern" => [
+          ".*\\.zip",
+          ".*\\..*\\.zip",
+          ".*\\..*\\..*\\.zip",
+          ".*\\..*\\..*\\..*\\.zip"
+        ]
+      ];
+
+      for (key => values in zipIntentFilterDatas)
+      {
+        for (value in values)
+        {
+          final data:Xml = Xml.createElement("data");
+          data.set(key, value);
+          zipIntentFilter.addChild(data);
+        }
+      }
+
+      intentFilters.push(zipIntentFilter);
+    }
+
+    for (actionName in ["android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"])
+    {
+      final shareIntentFilter:Xml = Xml.createElement('intent-filter');
+
+      final action:Xml = Xml.createElement('action');
+      action.set('android:name', actionName);
+      shareIntentFilter.addChild(action);
+
+      final category:Xml = Xml.createElement('category');
+      category.set('android:name', 'android.intent.category.DEFAULT');
+      shareIntentFilter.addChild(category);
+
+      for (mimeType in ["application/zip", "application/x-zip-compressed"])
+      {
+        final data:Xml = Xml.createElement("data");
+        data.set("android:mimeType", mimeType);
+        shareIntentFilter.addChild(data);
+      }
+
+      intentFilters.push(shareIntentFilter);
+    }
+
+    {
       // FNFMod URL Scheme Intent Filter
       final fnfModUrlSchemeIntentFilter:Xml = Xml.createElement("intent-filter");
 

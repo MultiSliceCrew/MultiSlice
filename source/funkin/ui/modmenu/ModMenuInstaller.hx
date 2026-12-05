@@ -765,14 +765,14 @@ class ModMenuInstaller
   #if android
   public var importing(default, null):Bool = false;
 
-  public function importZip():Void
+  public function importZip(?uri:String):Void
   {
     if (importing || popup.isBlocking()) return;
     importing = true;
     setInputEnabled(false);
-    popup.showBusy('Import Mod', 'Pick a .zip file');
+    popup.showBusy('Import Mod', uri == null ? 'Pick a .zip file' : 'Reading the zip...');
 
-    PolymodHandler.importModZip((modId:Null<String>, error:String) ->
+    final onComplete = (modId:Null<String>, error:String) ->
     {
       importing = false;
       setInputEnabled(true);
@@ -804,7 +804,11 @@ class ModMenuInstaller
       popup.showResult(modId, 'Installed!');
       funkin.util.mobile.DeviceSupport.toast('$modId installed');
       funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
-    }, (ratio:Float) -> popup.showProgress('Import Mod', 'Extracting... ${Math.round(ratio * 100)}%', ratio));
+    };
+    final onProgress = (ratio:Float) -> popup.showProgress('Import Mod', 'Extracting... ${Math.round(ratio * 100)}%', ratio);
+
+    if (uri == null) PolymodHandler.importModZip(onComplete, onProgress);
+    else PolymodHandler.importModZipUri(uri, onComplete, onProgress);
   }
   #end
 
