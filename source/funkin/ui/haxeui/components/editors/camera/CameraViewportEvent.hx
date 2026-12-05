@@ -14,6 +14,8 @@ class CameraViewportEvent extends UIEvent
   public var zoomDelta:Float = 0;
   public var panDeltaX:Float = 0;
   public var panDeltaY:Float = 0;
+  public var zoomCenterX:Float = Math.NaN;
+  public var zoomCenterY:Float = Math.NaN;
 
   public function new(type:String)
   {
@@ -31,6 +33,8 @@ class CameraViewportEvent extends UIEvent
     c.zoomDelta = zoomDelta;
     c.panDeltaX = panDeltaX;
     c.panDeltaY = panDeltaY;
+    c.zoomCenterX = zoomCenterX;
+    c.zoomCenterY = zoomCenterY;
     postClone(c);
     return c;
   }

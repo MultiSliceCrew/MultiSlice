@@ -42,14 +42,32 @@ class CameraViewport extends Box
     dispatch(panEvent);
   }
 
+  public function containsPoint(x:Float, y:Float):Bool
+  {
+    return x >= screenLeft && x <= screenLeft + width && y >= screenTop && y <= screenTop + height;
+  }
+
+  public function handleTouchDrag(startX:Float, startY:Float, deltaX:Float, deltaY:Float):Bool
+  {
+    if (!containsPoint(startX, startY) || Screen.instance.hasSolidComponentUnderPoint(startX, startY)) return false;
+    if (deltaX == 0 && deltaY == 0) return true;
+    var panEvent:CameraViewportEvent = new CameraViewportEvent(CameraViewportEvent.GESTURE_PAN);
+    panEvent.panDeltaX = deltaX;
+    panEvent.panDeltaY = deltaY;
+    dispatch(panEvent);
+    return true;
+  }
+
   public function handleTouchGesture(panX:Float, panY:Float, zoomRatio:Float, centerX:Float, centerY:Float):Bool
   {
-    if (centerX < screenLeft || centerX > screenLeft + width || centerY < screenTop || centerY > screenTop + height) return false;
+    if (!containsPoint(centerX, centerY)) return false;
 
     if (zoomRatio != 1)
     {
       var zoomEvent:CameraViewportEvent = new CameraViewportEvent(CameraViewportEvent.ZOOM);
       zoomEvent.zoomDelta = Math.log(zoomRatio) * 10;
+      zoomEvent.zoomCenterX = centerX;
+      zoomEvent.zoomCenterY = centerY;
       dispatch(zoomEvent);
     }
 

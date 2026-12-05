@@ -1487,18 +1487,7 @@ class CameraEditorState extends UIState implements ConsoleClass
     if (mainView != null && (FlxG.mouse.deltaWheel.x != 0 || FlxG.mouse.deltaWheel.y != 0) && !isCursorOverHaxeUI) mainView.handleTrackpadScroll();
 
     #if mobile
-    if (funkin.util.TouchGestureUtil.update())
-    {
-      final panX:Float = funkin.util.TouchGestureUtil.panX;
-      final panY:Float = funkin.util.TouchGestureUtil.panY;
-      final zoomRatio:Float = funkin.util.TouchGestureUtil.zoomRatio;
-      final centerX:Float = funkin.util.TouchGestureUtil.centerX;
-      final centerY:Float = funkin.util.TouchGestureUtil.centerY;
-      final handledByTimeline:Bool = timeline != null
-        && timeline.viewport != null
-        && timeline.viewport.handleTouchGesture(panX, panY, zoomRatio, centerX, centerY);
-      if (!handledByTimeline && mainView != null) mainView.handleTouchGesture(panX, panY, zoomRatio, centerX, centerY);
-    }
+    updateTouchControls(elapsed);
     #end
 
     super.update(elapsed);
@@ -3209,12 +3198,75 @@ class CameraEditorState extends UIState implements ConsoleClass
     performAutoSortLayersByType();
   }
 
+  #if mobile
+  static inline final TOUCH_PAN_FRICTION:Float = 6.0;
+
+  var touchPanVelocityX:Float = 0;
+  var touchPanVelocityY:Float = 0;
+  var touchDragOnViewport:Bool = false;
+
+  function updateTouchControls(elapsed:Float):Void
+  {
+    if (funkin.util.TouchGestureUtil.update())
+    {
+      touchPanVelocityX = touchPanVelocityY = 0;
+      touchDragOnViewport = false;
+      if (funkin.util.HaxeUIUtil.isModalDialogOpen()) return;
+      final handledByTimeline:Bool = timeline != null
+        && timeline.viewport != null
+        && timeline.viewport.handleTouchGesture(funkin.util.TouchGestureUtil.panX, funkin.util.TouchGestureUtil.panY, funkin.util.TouchGestureUtil.zoomRatio, funkin.util.TouchGestureUtil.centerX, funkin.util.TouchGestureUtil.centerY);
+      if (!handledByTimeline && mainView != null) mainView.handleTouchGesture(funkin.util.TouchGestureUtil.panX, funkin.util.TouchGestureUtil.panY, funkin.util.TouchGestureUtil.zoomRatio, funkin.util.TouchGestureUtil.centerX, funkin.util.TouchGestureUtil.centerY);
+      return;
+    }
+
+    final blocked:Bool = funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.blocksPan() || funkin.util.HaxeUIUtil.isModalDialogOpen();
+
+    if (funkin.util.TouchGestureUtil.dragging && !blocked && mainView != null)
+    {
+      touchPanVelocityX = touchPanVelocityY = 0;
+      touchDragOnViewport = mainView.handleTouchDrag(funkin.util.TouchGestureUtil.dragStartX, funkin.util.TouchGestureUtil.dragStartY, funkin.util.TouchGestureUtil.dragX, funkin.util.TouchGestureUtil.dragY);
+      return;
+    }
+
+    if (funkin.util.TouchGestureUtil.dragEnded && touchDragOnViewport && !blocked)
+    {
+      touchPanVelocityX = funkin.util.TouchGestureUtil.velocityX;
+      touchPanVelocityY = funkin.util.TouchGestureUtil.velocityY;
+    }
+    if (funkin.util.TouchGestureUtil.dragEnded) touchDragOnViewport = false;
+
+    if (touchPanVelocityX == 0 && touchPanVelocityY == 0) return;
+    if (blocked || FlxG.touches.list.length > 0)
+    {
+      touchPanVelocityX = touchPanVelocityY = 0;
+      return;
+    }
+    final zoom:Float = FlxG.camera.zoom <= 0 ? 1 : FlxG.camera.zoom;
+    goToPoint.x -= touchPanVelocityX * elapsed / zoom;
+    goToPoint.y -= touchPanVelocityY * elapsed / zoom;
+    final decay:Float = Math.max(0, 1 - TOUCH_PAN_FRICTION * elapsed);
+    touchPanVelocityX *= decay;
+    touchPanVelocityY *= decay;
+    if (Math.abs(touchPanVelocityX) < 8 && Math.abs(touchPanVelocityY) < 8) touchPanVelocityX = touchPanVelocityY = 0;
+  }
+  #end
+
   function onViewportZoom(e:CameraViewportEvent):Void
   {
     if (funkin.ui.debug.cameraeditor.handlers.CameraEditor3DHandler.onZoom(this, e)) return;
     var scaledDelta:Float = e.zoomDelta * 10.0;
     var rawScale:Float = Math.exp(scaledDelta / 100.0);
     rawScale = Math.min(1.25, Math.max(0.75, rawScale));
+
+    if (!isCameraRelative && !Math.isNaN(e.zoomCenterX) && !Math.isNaN(e.zoomCenterY))
+    {
+      final oldZoom:Float = FlxG.camera.zoom <= 0 ? 1 : FlxG.camera.zoom;
+      final newZoom:Float = Math.min(10.0, Math.max(0.1, oldZoom * rawScale));
+      goToPoint.x += (e.zoomCenterX - FlxG.width / 2) * (1 / oldZoom - 1 / newZoom);
+      goToPoint.y += (e.zoomCenterY - FlxG.height / 2) * (1 / oldZoom - 1 / newZoom);
+      FlxG.camera.zoom = newZoom;
+      return;
+    }
 
     pivotZoomOnViewport(() ->
     {
