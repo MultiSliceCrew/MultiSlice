@@ -98,7 +98,7 @@
     {
       "name": "flixel-addons",
       "type": "git",
-      "ref": "5019b71ddf0b85e7e787affa4c9bdd567ae7fab8",
+      "ref": "ba71c38db06c6abd0fa61e017963ce8003639361",
       "url": "https://github.com/MultiSliceCrew/flixel-addons"
     },
     {
@@ -110,7 +110,7 @@
     {
       "name": "foxlite",
       "type": "git",
-      "ref": "7bf1573ff077f257178daf9886e31ca8c3c00bda",
+      "ref": "1aafbc1e7f809209537b41bb7c4f1533ca52c70d",
       "url": "https://github.com/MultiSliceCrew/foxlite"
     },
     {
