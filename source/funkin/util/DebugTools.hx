@@ -9,6 +9,12 @@ class DebugTools
 {
   public static inline final DEFAULT_PORT:Int = 7171;
 
+  static inline final GC_COLLECTIONS:Int = 10;
+  static inline final GC_LAST_PAUSE_MS:Int = 12;
+  static inline final GC_TOTAL_PAUSE_MS:Int = 13;
+  static inline final GC_MAX_PAUSE_MS:Int = 14;
+  static inline final GC_RESET_PAUSES:Int = 17;
+
   static var started:Bool = false;
 
   public static function init():Void
@@ -30,6 +36,18 @@ class DebugTools
     Watch.add('gpu memory MB', () -> Math.round(openfl.display.RenderStats.gpuMemory / 10485.76) / 100, 'memory');
     Watch.add('memory pressure', () -> lime.system.MemoryMonitor.pressure.toString(), 'memory');
     Watch.add('draw calls', () -> openfl.display.RenderStats.drawCalls, 'render');
+    #if cpp
+    Watch.add('gc collections', () -> Std.int(cpp.vm.Gc.memInfo64(GC_COLLECTIONS)), 'memory');
+    Watch.add('gc last pause ms', () -> Math.round(cpp.vm.Gc.memInfo64(GC_LAST_PAUSE_MS) * 100) / 100, 'memory');
+    Watch.add('gc max pause ms', () -> Math.round(cpp.vm.Gc.memInfo64(GC_MAX_PAUSE_MS) * 100) / 100, 'memory');
+    Debug.command('gcpauses', args ->
+    {
+      if (args.length > 0 && args[0] == 'reset') cpp.vm.Gc.memInfo64(GC_RESET_PAUSES);
+      final collections:Float = cpp.vm.Gc.memInfo64(GC_COLLECTIONS);
+      final total:Float = cpp.vm.Gc.memInfo64(GC_TOTAL_PAUSE_MS);
+      return 'collections ${Std.int(collections)}, last ${Math.round(cpp.vm.Gc.memInfo64(GC_LAST_PAUSE_MS) * 100) / 100}ms, max ${Math.round(cpp.vm.Gc.memInfo64(GC_MAX_PAUSE_MS) * 100) / 100}ms, average ${collections > 0 ? Math.round(total / collections * 100) / 100 : 0}ms';
+    }, 'GC pause times, gcpauses reset clears the max and total');
+    #end
 
     FlxG.signals.preStateSwitch.add(() -> DebugLog.info('Leaving ${Type.getClassName(Type.getClass(FlxG.state))}', 'state'));
     FlxG.signals.postStateSwitch.add(() -> DebugLog.info('Entered ${Type.getClassName(Type.getClass(FlxG.state))}', 'state'));
