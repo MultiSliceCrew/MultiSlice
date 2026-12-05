@@ -392,6 +392,13 @@ class Project extends HXProject
 
   static final FEATURE_DCONSOLE:FeatureFlag = "FEATURE_DCONSOLE";
 
+  /**
+   * `-DFEATURE_GOOGLE_DRIVE`
+   * If this flag is enabled, the save data and the mods folder can be backed up to Google Drive.
+   * Set GOOGLE_DRIVE_CLIENT_ID (and GOOGLE_DRIVE_CLIENT_SECRET for desktop clients) in .env to ship a client ID.
+   */
+  static final FEATURE_GOOGLE_DRIVE:FeatureFlag = "FEATURE_GOOGLE_DRIVE";
+
   static final FEATURE_SPOTIFY:FeatureFlag = "FEATURE_SPOTIFY";
 
   /**
@@ -721,6 +728,8 @@ class Project extends HXProject
     {
       configureAdMobKeys();
     }
+
+    configureGoogleDriveKeys();
 
     if (isAndroid())
     {
@@ -1093,6 +1102,7 @@ class Project extends HXProject
     FEATURE_PYTHON.apply(this, FEATURE_LUA.isEnabled(this));
     FEATURE_MULTISCRIPT.apply(this, true);
     FEATURE_DCONSOLE.apply(this, isCPP());
+    FEATURE_GOOGLE_DRIVE.apply(this, isCPP());
     FEATURE_SPOTIFY.apply(this, isCPP());
     FEATURE_LOG_TRACE.apply(this, true);
     FEATURE_DEBUG_FILE_LOGGING.apply(this, FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
@@ -1754,6 +1764,8 @@ class Project extends HXProject
     addHaxelib('lime-debug'); // Log, watches, profiler and a debug server in debug builds
     if (FEATURE_DEBUG_FUNCTIONS.isEnabled(this)) setHaxedef('lime_debug_force');
 
+    if (FEATURE_GOOGLE_DRIVE.isEnabled(this)) addHaxelib('google-drive'); // Google Drive backups of saves and mods
+
     addHaxelib('flixel'); // Game engine
 
     addHaxelib('flixel-addons'); // Additional utilities for Flixel
@@ -2131,6 +2143,17 @@ class Project extends HXProject
   /**
    * Configure the platforms' Ad Mob application keys.
    */
+  function configureGoogleDriveKeys()
+  {
+    if (envConfig == null || !FEATURE_GOOGLE_DRIVE.isEnabled(this)) return;
+
+    for (key in ['GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_CLIENT_SECRET'])
+    {
+      var value:Null<String> = Std.string(envConfig.get(key));
+      if (value != null && value != "null" && value.length > 0) setHaxedef(key, value);
+    }
+  }
+
   function configureAdMobKeys()
   {
     if (envConfig == null) return;

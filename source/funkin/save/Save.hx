@@ -1368,6 +1368,19 @@ class Save implements ConsoleClass implements ISerializable
     }, onCancel);
   }
 
+  public static function exportSaveString():Null<String>
+  {
+    return _instance == null ? null : _instance.exportMultiSliceSave();
+  }
+
+  public static function importSaveString(content:Null<String>):Bool
+  {
+    final data:Null<Dynamic> = parseMultiSliceSave(content);
+    if (data == null) return false;
+    applyLoadedData(data);
+    return true;
+  }
+
   static function applyLoadedData(data:Dynamic):Void
   {
     FlxG.save.bind(Constants.SAVE_NAME + Constants.BASE_SAVE_SLOT, Constants.SAVE_PATH);

@@ -114,6 +114,12 @@
       "url": "https://github.com/MultiSliceCrew/foxlite"
     },
     {
+      "name": "google-drive",
+      "type": "git",
+      "ref": "d7450c5ef81aeef5f371adf82edea44b6429a4d7",
+      "url": "https://github.com/MultiSliceCrew/google-drive"
+    },
+    {
       "name": "haxe-gifsupport",
       "type": "git",
       "ref": "7976d3cabd20c87c832f374921355e3117b0acc7",

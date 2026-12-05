@@ -93,6 +93,10 @@ class DevConsole
     }, 'debugserver', 'dbs', 'Starts the debug server to see the log, watches and profiler from a browser, debugserver off stops it');
     DC.registerCommand(args -> DC.logInfo(lime.debug.Debug.run(args.length > 0 ? args.shift() : 'help', args)), 'dbg', 'db',
       'Runs a lime-debug command: help, dump, trace, profile, watches, system, log, level, mute, gc');
+    #if FEATURE_GOOGLE_DRIVE
+    DC.registerCommand(args -> driveCommand(args), 'drive', 'gd',
+      'Google Drive: status, client <id> [secret], signin, signout, backup, restore, mods [list|backup|restore]');
+    #end
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
     DC.registerCommand(args ->
     {
@@ -330,5 +334,75 @@ class DevConsole
       if (entry.count == 1) DC.logError(polymod.hscript.ScriptErrors.describe(entry));
     };
   }
+
+  #if FEATURE_GOOGLE_DRIVE
+  static function driveCommand(args:Array<String>):Void
+  {
+    final report:Null<String>->Void = error -> error == null ? DC.logConfirmation('Google Drive: done') : DC.logError(error);
+    final progress:(Int, Int, String) -> Void = (index, total, name) -> DC.logInfo('[${index + 1}/$total] $name');
+    final action:String = args.length > 0 ? args[0].toLowerCase() : 'status';
+    switch (action)
+    {
+      case 'client':
+        if (args.length < 2 || args[1] == 'clear')
+        {
+          funkin.api.drive.DriveSync.setClient('');
+          DC.logConfirmation('Google Drive client ID cleared, using the build one');
+        }
+        else
+        {
+          funkin.api.drive.DriveSync.setClient(args[1], args.length > 2 ? args[2] : null);
+          DC.logConfirmation('Google Drive client ID saved');
+        }
+      case 'signin' | 'login':
+        funkin.api.drive.DriveSync.signIn(code -> DC.logInfo('Open ${code.verificationUrl} and enter ${code.userCode}'), error ->
+        {
+          if (error == null) DC.logConfirmation('Signed in to Google Drive');
+          else
+            DC.logError(error);
+        });
+      case 'cancel':
+        funkin.api.drive.DriveSync.cancelSignIn();
+      case 'signout' | 'logout':
+        funkin.api.drive.DriveSync.signOut(() -> DC.logConfirmation('Signed out of Google Drive'));
+      case 'backup':
+        funkin.api.drive.DriveSync.backupSave(report);
+      case 'restore':
+        funkin.api.drive.DriveSync.restoreSave(report);
+      case 'mods':
+        final sub:String = args.length > 1 ? args[1].toLowerCase() : 'list';
+        switch (sub)
+        {
+          case 'backup':
+            funkin.api.drive.DriveSync.backupMods(progress, report);
+          case 'restore':
+            funkin.api.drive.DriveSync.restoreMods(progress, report);
+          default:
+            funkin.api.drive.DriveSync.remoteMods((files, error) ->
+            {
+              if (error != null)
+              {
+                DC.logError(error);
+                return;
+              }
+              DC.logInfo('Local: ${funkin.api.drive.DriveSync.localMods().join(', ')}');
+              DC.logInfo('Drive: ${[for (file in files) '${file.name} (${funkin.api.drive.DriveSync.formatBytes(Std.parseFloat(file.size ?? '0'))})'].join(', ')}');
+            });
+        }
+      default:
+        if (!funkin.api.drive.DriveSync.configured)
+        {
+          DC.logInfo('Google Drive has no client ID. Set GOOGLE_DRIVE_CLIENT_ID in .env or use: drive client <id> [secret]');
+          return;
+        }
+        if (!funkin.api.drive.DriveSync.signedIn)
+        {
+          DC.logInfo('Not signed in. Use: drive signin');
+          return;
+        }
+        funkin.api.drive.DriveSync.account((info, error) -> error == null ? DC.logInfo(info) : DC.logError(error));
+    }
+  }
+  #end
 }
 #end
