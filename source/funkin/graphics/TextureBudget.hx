@@ -1,5 +1,7 @@
 package funkin.graphics;
 
+import lime.system.MemoryMonitor;
+import lime.system.MemoryPressure;
 import openfl.display.RenderStats;
 import openfl.utils.TextureFit;
 
@@ -30,6 +32,8 @@ class TextureBudget
 
     TextureFit.usage = used;
     RenderStats.onUploadFailed.add(onUploadFailed);
+    MemoryMonitor.onPressureChange.add(onPressure);
+    MemoryMonitor.start();
   }
 
   public static function used():Float
@@ -39,6 +43,7 @@ class TextureBudget
 
   public static function hasRoom(share:Float = PRELOAD_SHARE):Bool
   {
+    if (MemoryMonitor.running && MemoryMonitor.pressure >= MemoryPressure.HIGH) return false;
     final budget:Float = TextureFit.memoryBudget;
     return budget <= 0 || used() < budget * share;
   }
@@ -69,9 +74,24 @@ class TextureBudget
     FlxG.log.warn('Out of texture memory, big images now load at up to ${TextureFit.limit()}px');
   }
 
+  static function onPressure(pressure:MemoryPressure):Void
+  {
+    if (pressure < MemoryPressure.HIGH) return;
+    FlxG.log.warn('Memory pressure is ${pressure.toString()}: ${MemoryMonitor.report()}');
+    final current:Int = TextureFit.limit();
+    if (current > MIN_SIZE) setLimit(current > 0 ? Std.int(current / 2) : 4096);
+    if (pressure == MemoryPressure.CRITICAL)
+    {
+      #if cpp
+      cpp.vm.Gc.run(true);
+      cpp.vm.Gc.compact();
+      #end
+    }
+  }
+
   public static function report():String
   {
-    return [TextureFit.report(), 'failed uploads: ${RenderStats.failedUploads}' + (RenderStats.lastUploadError.length > 0 ? ' (last: ${RenderStats.lastUploadError})' : ''),
+    return [MemoryMonitor.report(), TextureFit.report(), 'failed uploads: ${RenderStats.failedUploads}' + (RenderStats.lastUploadError.length > 0 ? ' (last: ${RenderStats.lastUploadError})' : ''),
       FlxG.bitmap.memoryReport(8)].join('\n');
   }
 }
