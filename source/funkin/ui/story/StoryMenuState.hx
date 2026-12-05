@@ -433,15 +433,26 @@ class StoryMenuState extends MusicBeatState
     {
       difficultySprite = new FunkinSprite();
 
-      if (Assets.exists(Paths.xml('ui/story-mode/difficulties/${diff}').toString()))
+      final storyPath = Paths.image('ui/story-mode/difficulties/${diff}', false);
+      final found = storyPath.exists() ? storyPath : funkin.ui.freeplay.components.DifficultySprite.findAsset(diff);
+      if (found != null && found.withAssetType(XML).exists())
       {
-        difficultySprite.frames = Assets.getSparrowAtlas(Paths.image('ui/story-mode/difficulties/${diff}'));
+        difficultySprite.frames = Assets.getSparrowAtlas(found);
         difficultySprite.animation.addByPrefix('idle', 'idle0', 24, true);
-        if (Preferences.flashingLights) difficultySprite.animation.play('idle');
+        if (Preferences.flashingLights && difficultySprite.animation.getByName('idle') != null) difficultySprite.animation.play('idle');
+      }
+      else if (found != null)
+      {
+        difficultySprite.loadGraphic(found.toFlxGraphicAsset());
       }
       else
       {
-        difficultySprite.loadGraphic(Paths.image('ui/story-mode/difficulties/${diff}').toFlxGraphicAsset());
+        final label:flixel.text.FlxText = new flixel.text.FlxText(0, 0, 0, diff.toUpperCase(), 64);
+        label.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 64, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+        label.borderSize = 4;
+        label.drawFrame(true);
+        difficultySprite.loadGraphic(label.pixels.clone());
+        label.destroy();
       }
 
       final fit:Float = Math.min(1, Math.min(190 / Math.max(1, difficultySprite.frameWidth), 76 / Math.max(1, difficultySprite.frameHeight)));
