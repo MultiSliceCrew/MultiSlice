@@ -32,6 +32,9 @@ class TextureBudget
     if (memory > 0) TextureFit.memoryBudget = memory * 1024 * 1024 * BUDGET_SHARE;
 
     TextureFit.usage = used;
+    #if sys
+    TextureFit.sourceSizeOf = polymod.mods.ModTextures.sourceSize;
+    #end
     RenderStats.onUploadFailed.add(onUploadFailed);
     MemoryMonitor.onPressureChange.add(onPressure);
     MemoryMonitor.start();
@@ -48,6 +51,45 @@ class TextureBudget
     final budget:Float = TextureFit.memoryBudget;
     return budget <= 0 || used() < budget * share;
   }
+
+  public static function diskLimit():Int
+  {
+    #if mobile
+    return switch (funkin.util.mobile.DeviceTierUtil.tier)
+    {
+      case LOW: 2048;
+      default: 4096;
+    };
+    #else
+    return 0;
+    #end
+  }
+
+  #if sys
+  public static var shrinkModTextures:Bool = true;
+
+  public static function prepareModDir(dir:String):Null<polymod.mods.ModTextures.ModTextureReport>
+  {
+    if (!sys.FileSystem.exists(dir) || !sys.FileSystem.isDirectory(dir)) return null;
+    var report:Null<polymod.mods.ModTextures.ModTextureReport> = null;
+    final limit:Int = diskLimit();
+    try
+    {
+      if (shrinkModTextures && limit > 0 && !polymod.mods.ModTextures.isUpToDate(dir, limit))
+      {
+        report = polymod.mods.ModTextures.optimize(dir, limit);
+        if (report.shrunk.length > 0)
+          lime.utils.Log.info('Shrunk ${report.shrunk.length} big images in $dir to ${limit}px, saved ${RenderStats.formatBytes(report.savedBytes)}');
+      }
+    }
+    catch (e:Dynamic)
+    {
+      lime.utils.Log.warn('Could not shrink the images in $dir: $e');
+    }
+    polymod.mods.ModTextures.register(dir);
+    return report;
+  }
+  #end
 
   public static function setLimit(size:Int):Void
   {

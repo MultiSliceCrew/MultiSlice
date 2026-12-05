@@ -57,8 +57,102 @@ class JsonUtil
     }
     catch (e:Dynamic)
     {
+      return parseLenient(data);
+    }
+  }
+
+  public static function parseLenient(data:Null<String>):Dynamic
+  {
+    if (data == null) return null;
+    final cleaned:String = clean(data);
+    try
+    {
+      return Json.parse(cleaned);
+    }
+    catch (_:Dynamic) {}
+    try
+    {
+      return Json.parse(clean(addMissingCommas(cleaned)));
+    }
+    catch (_:Dynamic)
+    {
       return null;
     }
+  }
+
+  public static function addMissingCommas(data:String):String
+  {
+    final out:StringBuf = new StringBuf();
+    final stack:Array<Int> = [];
+    var afterValue:Bool = false;
+    var i:Int = 0;
+    final length:Int = data.length;
+    while (i < length)
+    {
+      final c:Int = data.fastCodeAt(i);
+      if (isWhitespace(c))
+      {
+        out.addChar(c);
+        i++;
+        continue;
+      }
+      final startsValue:Bool = c == '"'.code || c == '{'.code || c == '['.code || c == '-'.code || (c >= '0'.code && c <= '9'.code)
+        || c == 't'.code || c == 'f'.code || c == 'n'.code;
+      if (afterValue && startsValue && stack.length > 0) out.addChar(','.code);
+      if (c == '"'.code)
+      {
+        final start:Int = i;
+        i++;
+        while (i < length)
+        {
+          final d:Int = data.fastCodeAt(i);
+          if (d == '\\'.code) i += 2;
+          else if (d == '"'.code) break;
+          else
+            i++;
+        }
+        i = Std.int(Math.min(i + 1, length));
+        out.add(data.substring(start, i));
+        var j:Int = i;
+        while (j < length && isWhitespace(data.fastCodeAt(j))) j++;
+        afterValue = !(j < length && data.fastCodeAt(j) == ':'.code && stack.length > 0 && stack[stack.length - 1] == '{'.code);
+        continue;
+      }
+      if (c == '{'.code || c == '['.code)
+      {
+        stack.push(c);
+        out.addChar(c);
+        afterValue = false;
+        i++;
+        continue;
+      }
+      if (c == '}'.code || c == ']'.code)
+      {
+        stack.pop();
+        out.addChar(c);
+        afterValue = true;
+        i++;
+        continue;
+      }
+      if (c == ','.code || c == ':'.code)
+      {
+        out.addChar(c);
+        afterValue = false;
+        i++;
+        continue;
+      }
+      final start:Int = i;
+      while (i < length)
+      {
+        final d:Int = data.fastCodeAt(i);
+        if (isWhitespace(d) || d == ','.code || d == '}'.code || d == ']'.code || d == ':'.code || d == '"'.code || d == '{'.code || d == '['.code) break;
+        i++;
+      }
+      if (i == start) i++;
+      out.add(data.substring(start, i));
+      afterValue = true;
+    }
+    return out.toString();
   }
 
   public static function stringify(value:Dynamic, pretty:Bool = true):String

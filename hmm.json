@@ -309,13 +309,13 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "04fa3ef1ef4ea6b9e7c549564ee69fa4b5554dd3",
+      "ref": "bd46bd77f4dbe13ec57c1f69d6a7a00675993b2d",
       "url": "https://github.com/MultiSliceCrew/openfl"
     },
     {
       "name": "polymod",
       "type": "git",
-      "ref": "61f62609c868b51340db245ab102deafe01e277f",
+      "ref": "ff157265574ee85f38fb16cb8d2c5b2ab19cf912",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {

@@ -291,11 +291,17 @@ class PolymodHandler
 
     loadedModIds = [];
     loadedModDirs = [];
+    #if sys
+    polymod.mods.ModTextures.clear();
+    #end
     for (mod in loadedModList)
     {
       trace(' * ${mod.title} v${mod.modVersion} [${mod.id}]');
       loadedModDirs.push(mod.dirName);
       loadedModIds.push(mod.id);
+      #if sys
+      funkin.graphics.TextureBudget.prepareModDir(haxe.io.Path.join([MOD_FOLDER, mod.dirName]));
+      #end
     }
 
     #if sys

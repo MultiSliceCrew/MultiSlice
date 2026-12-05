@@ -139,6 +139,36 @@ class DevConsole
         lines.push('${image.path.substr(path.length + 1)}: ${image.width}x${image.height} ${polymod.mods.ModAssets.formatBytes(image.bytes)}');
       DC.logInfo(lines.join('\n'));
     }, 'modassets', 'ma', 'Shows the images, audio and texture memory of a mod folder');
+    DC.registerCommand(args ->
+    {
+      final action:String = args.length > 0 ? args.shift().toLowerCase() : '';
+      if (args.length == 0 || (action != 'shrink' && action != 'restore' && action != 'list'))
+      {
+        DC.logInfo('Usage: modtextures <shrink|restore|list> <mod folder>. Big images are shrunk to ${funkin.graphics.TextureBudget.diskLimit()}px on this device');
+        return;
+      }
+      final path:String = haxe.io.Path.join([funkin.modding.PolymodHandler.MOD_FOLDER, args.join(' ')]);
+      if (!sys.FileSystem.exists(path))
+      {
+        DC.logError('No mod folder at $path');
+        return;
+      }
+      switch (action)
+      {
+        case 'restore':
+          final restored:Int = polymod.mods.ModTextures.restore(path);
+          DC.logConfirmation('Restored $restored images, reload the mods to apply');
+        case 'shrink':
+          final limit:Int = funkin.graphics.TextureBudget.diskLimit();
+          final report = polymod.mods.ModTextures.optimize(path, limit > 0 ? limit : 4096);
+          DC.logConfirmation('Shrunk ${report.shrunk.length} images, saved ${polymod.mods.ModAssets.formatBytes(report.savedBytes)}'
+            + (report.failed.length > 0 ? ', failed: ${report.failed.join(', ')}' : ''));
+        default:
+          final manifest = polymod.mods.ModTextures.readManifest(path);
+          final lines:Array<String> = [for (relative => entry in manifest) '$relative: ${entry.width}x${entry.height} -> ${entry.storedWidth}x${entry.storedHeight}'];
+          DC.logInfo(lines.length > 0 ? lines.join('\n') : 'No shrunk images in this mod');
+      }
+    }, 'modtextures', 'mt', 'Shrinks the big images of a mod on disk, restores the originals or lists them');
     #end
     #if FEATURE_FOXLITE
     DC.registerCommand(args ->

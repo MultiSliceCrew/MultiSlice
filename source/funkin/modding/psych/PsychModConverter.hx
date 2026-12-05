@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 12;
+  static final MARKER_VERSION:Int = 13;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -101,7 +101,7 @@ class PsychModConverter
     try
     {
       final content:Null<String> = storage.getContent(path);
-      return content == null ? null : Json.parse(JsonUtil.clean(content));
+      return content == null ? null : JsonUtil.parseLenient(content);
     }
     catch (e:Dynamic)
     {
