@@ -69,6 +69,21 @@ class DevConsole
   {
     DC.registerCommand(args -> DC.logInfo(funkin.memory.MemoryManager.summary()), 'memory', 'mem', 'Shows memory usage');
     DC.registerCommand(args -> DC.logInfo(openfl.display.RenderStats.report()), 'render', 'gpu', 'Shows draw calls, render time and GPU memory');
+    #if FEATURE_FOXLITE
+    DC.registerCommand(args ->
+    {
+      var stage:Null<funkin.play.stage.Stage> = null;
+      final states:Array<flixel.FlxState> = [FlxG.state];
+      if (FlxG.state.subState != null) states.push(FlxG.state.subState);
+      for (state in states)
+        for (member in state.members)
+          if (stage == null && member != null && Std.isOfType(member, funkin.play.stage.Stage)) stage = cast member;
+      final stage3D:Null<funkin.play.stage.Stage3D> = stage?.stage3D;
+      if (stage3D == null) DC.logError(stage == null ? 'No stage is loaded' : 'This stage has no 3D content');
+      else
+        DC.logInfo(stage3D.describe());
+    }, 'stage3d', 's3d', 'Shows what the 3D stage renders, to find out why it is empty');
+    #end
     DC.registerCommand(args -> DC.logInfo('${funkin.audio.CalibratedAudio.getDeviceInfo()} | estimated output latency: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms'), 'latency', 'audio', 'Shows the audio device, output route and latency');
     DC.registerCommand(args ->
     {
