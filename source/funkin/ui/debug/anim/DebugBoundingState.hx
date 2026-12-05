@@ -269,11 +269,13 @@ class DebugBoundingState extends FlxState
 
   function mouseOffsetMovement()
   {
+    if (usingTouch()) return;
     if (swagChar != null)
     {
       if (FlxG.mouse.justPressed && !haxeUIFocused)
       {
         movingCharacter = true;
+        pushOffsetUndo();
         mouseOffset.set(FlxG.mouse.x - -swagChar.animOffsets[0], FlxG.mouse.y - -swagChar.animOffsets[1]);
       }
 
@@ -367,15 +369,11 @@ class DebugBoundingState extends FlxState
     if (FlxG.mouse.justPressed || FlxG.mouse.justPressedMiddle) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
     if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedMiddle) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
 
-    MouseUtil.mouseCamDrag();
+    if (!usingTouch()) MouseUtil.mouseCamDrag();
     if (!haxeUIFocused) handleTrackpadScroll();
+    if ((FlxG.keys.pressed.CONTROL || FlxG.keys.pressed.WINDOWS) && FlxG.keys.justPressed.Z) undoOffset();
     #if FLX_TOUCH
-    if (funkin.util.TouchGestureUtil.update())
-    {
-      FlxG.camera.scroll.x -= funkin.util.TouchGestureUtil.panX / FlxG.camera.zoom;
-      FlxG.camera.scroll.y -= funkin.util.TouchGestureUtil.panY / FlxG.camera.zoom;
-      FlxG.camera.zoom = Math.min(10.0, Math.max(0.1, FlxG.camera.zoom * funkin.util.TouchGestureUtil.zoomRatio));
-    }
+    handleTouch(elapsed);
     #end
     #if android
     if (FlxG.android.justReleased.BACK) exitToDebugMenu();
@@ -444,12 +442,13 @@ class DebugBoundingState extends FlxState
     offsetBox.visible = text.length > 0;
   }
 
-  function nudgeOffset(x:Float, y:Float):Void
+  function nudgeOffset(x:Float, y:Float, recordUndo:Bool = true):Void
   {
     if (swagChar == null) return;
     final animName:String = currentAnimationName;
     final current:Null<Array<Float>> = swagChar.animationOffsets.get(animName);
     if (current == null) return;
+    if (recordUndo) pushOffsetUndo();
     final values:Array<Float> = current.copy();
     values[0] -= x;
     values[1] -= y;
@@ -511,7 +510,7 @@ class DebugBoundingState extends FlxState
       final button:haxe.ui.components.Button = new haxe.ui.components.Button();
       button.text = entry.text;
       button.width = 40;
-      button.onClick = _ -> nudgeOffset(entry.x * getNudgeStep(), entry.y * getNudgeStep());
+      haxe.ui.util.RepeatPress.attach(button, count -> nudgeOffset(entry.x * getNudgeStep(), entry.y * getNudgeStep(), count == 0));
       offsetRow.addComponent(button);
     }
 
@@ -526,6 +525,259 @@ class DebugBoundingState extends FlxState
     content.addComponentAt(offsetRow, 5);
     offsetEditorDialog.height += 140;
   }
+
+  static inline final MAX_OFFSET_UNDO:Int = 100;
+
+  final offsetUndo:Array<{anim:String, values:Array<Float>}> = [];
+
+  function pushOffsetUndo():Void
+  {
+    if (swagChar == null) return;
+    final anim:String = currentAnimationName;
+    final current:Null<Array<Float>> = swagChar.animationOffsets.get(anim);
+    if (current == null) return;
+    final last = offsetUndo.length > 0 ? offsetUndo[offsetUndo.length - 1] : null;
+    if (last != null && last.anim == anim && last.values[0] == current[0] && last.values[1] == current[1]) return;
+    offsetUndo.push({anim: anim, values: current.copy()});
+    if (offsetUndo.length > MAX_OFFSET_UNDO) offsetUndo.shift();
+  }
+
+  function undoOffset():Void
+  {
+    if (swagChar == null || offsetUndo.length == 0) return;
+    final entry = offsetUndo.pop();
+    if (!swagChar.animationOffsets.exists(entry.anim)) return;
+    swagChar.animationOffsets.set(entry.anim, entry.values.copy());
+    if (entry.anim != currentAnimationName)
+    {
+      offsetAnimationDropdown.value = {
+        id: entry.anim,
+        text: entry.anim
+      };
+    }
+    swagChar.playAnimation(entry.anim, true);
+    setOffsetText('Undo: ' + entry.values);
+  }
+
+  var lastTouchTime:Float = -1;
+
+  function usingTouch():Bool
+  {
+    #if FLX_TOUCH
+    return FlxG.touches.list.length > 0 || (lastTouchTime >= 0 && haxe.Timer.stamp() - lastTouchTime < 0.5);
+    #else
+    return false;
+    #end
+  }
+
+  #if FLX_TOUCH
+  static inline final TOUCH_SLOP:Float = 12;
+  static inline final DOUBLE_TAP_TIME:Float = 0.3;
+  static inline final DOUBLE_TAP_DISTANCE:Float = 48;
+  static inline final TWO_FINGER_TAP_TIME:Float = 0.3;
+  static inline final PAN_FRICTION:Float = 6;
+  static inline final MIN_ZOOM:Float = 0.1;
+  static inline final MAX_ZOOM:Float = 10;
+
+  var touchId:Int = -1;
+  var touchMode:TouchDragMode = NONE;
+  var touchOnCharacter:Bool = false;
+  var touchStartX:Float = 0;
+  var touchStartY:Float = 0;
+  var touchLastX:Float = 0;
+  var touchLastY:Float = 0;
+  var touchStartOffsets:Null<Array<Float>> = null;
+  var panVelocityX:Float = 0;
+  var panVelocityY:Float = 0;
+  var lastTapTime:Float = -1;
+  var lastTapX:Float = 0;
+  var lastTapY:Float = 0;
+  var twoFingerStart:Float = -1;
+  var twoFingerTravel:Float = 0;
+
+  function handleTouch(elapsed:Float):Void
+  {
+    final now:Float = haxe.Timer.stamp();
+    final touches = [for (touch in FlxG.touches.list) if (touch.pressed) touch];
+    if (FlxG.touches.list.length > 0) lastTouchTime = now;
+    final pinching:Bool = funkin.util.TouchGestureUtil.update();
+
+    if (touches.length >= 2)
+    {
+      endTouchDrag();
+      touchMode = IGNORED;
+      panVelocityX = panVelocityY = 0;
+      if (twoFingerStart < 0)
+      {
+        twoFingerStart = now;
+        twoFingerTravel = 0;
+      }
+      if (pinching)
+      {
+        final panX:Float = funkin.util.TouchGestureUtil.panX;
+        final panY:Float = funkin.util.TouchGestureUtil.panY;
+        final ratio:Float = funkin.util.TouchGestureUtil.zoomRatio;
+        twoFingerTravel += Math.abs(panX) + Math.abs(panY) + Math.abs(ratio - 1) * 400;
+        zoomCameraAt(funkin.util.TouchGestureUtil.centerX, funkin.util.TouchGestureUtil.centerY, ratio);
+        FlxG.camera.scroll.x -= panX / FlxG.camera.zoom;
+        FlxG.camera.scroll.y -= panY / FlxG.camera.zoom;
+      }
+      return;
+    }
+
+    if (twoFingerStart >= 0 && touches.length == 0)
+    {
+      if (twoFingerTravel < TOUCH_SLOP && now - twoFingerStart <= TWO_FINGER_TAP_TIME * 2) undoOffset();
+      twoFingerStart = -1;
+    }
+
+    if (touches.length == 1)
+    {
+      final touch = touches[0];
+      if (touch.justPressed || touch.touchPointID != touchId)
+      {
+        endTouchDrag();
+        touchId = touch.touchPointID;
+        touchStartX = touchLastX = touch.gameX;
+        touchStartY = touchLastY = touch.gameY;
+        panVelocityX = panVelocityY = 0;
+        if (twoFingerStart >= 0 || touchOnUI(touch)) touchMode = IGNORED;
+        else
+        {
+          touchMode = PENDING;
+          touchOnCharacter = curView == ANIMATIONS && touchOverCharacter(touch);
+        }
+        return;
+      }
+
+      final dx:Float = touch.gameX - touchLastX;
+      final dy:Float = touch.gameY - touchLastY;
+      touchLastX = touch.gameX;
+      touchLastY = touch.gameY;
+
+      if (touchMode == PENDING)
+      {
+        final ox:Float = touch.gameX - touchStartX;
+        final oy:Float = touch.gameY - touchStartY;
+        if (ox * ox + oy * oy > TOUCH_SLOP * TOUCH_SLOP)
+        {
+          if (touchOnCharacter && swagChar != null && swagChar.animationOffsets.exists(currentAnimationName))
+          {
+            pushOffsetUndo();
+            touchStartOffsets = swagChar.animationOffsets.get(currentAnimationName).copy();
+            touchMode = OFFSET;
+          }
+          else
+          {
+            touchMode = PAN;
+          }
+        }
+      }
+
+      switch (touchMode)
+      {
+        case OFFSET:
+          final zoom:Float = FlxG.camera.zoom <= 0 ? 1 : FlxG.camera.zoom;
+          final values:Array<Float> = [
+            touchStartOffsets[0] - (touch.gameX - touchStartX) / zoom,
+            touchStartOffsets[1] - (touch.gameY - touchStartY) / zoom
+          ];
+          values[0] = Math.round(values[0]);
+          values[1] = Math.round(values[1]);
+          swagChar.animationOffsets.set(currentAnimationName, values);
+          swagChar.animOffsets = values;
+          setOffsetText('Offset: ' + values);
+        case PAN:
+          final zoom:Float = FlxG.camera.zoom <= 0 ? 1 : FlxG.camera.zoom;
+          FlxG.camera.scroll.x -= dx / zoom;
+          FlxG.camera.scroll.y -= dy / zoom;
+          final step:Float = Math.max(0.0001, elapsed);
+          panVelocityX = panVelocityX * 0.5 + dx / step * 0.5;
+          panVelocityY = panVelocityY * 0.5 + dy / step * 0.5;
+        default:
+      }
+      return;
+    }
+
+    if (touchId != -1)
+    {
+      if (touchMode == PENDING) handleTap(touchLastX, touchLastY, now);
+      if (touchMode != PAN) panVelocityX = panVelocityY = 0;
+      endTouchDrag();
+    }
+
+    if (panVelocityX != 0 || panVelocityY != 0)
+    {
+      final zoom:Float = FlxG.camera.zoom <= 0 ? 1 : FlxG.camera.zoom;
+      FlxG.camera.scroll.x -= panVelocityX * elapsed / zoom;
+      FlxG.camera.scroll.y -= panVelocityY * elapsed / zoom;
+      final decay:Float = Math.max(0, 1 - PAN_FRICTION * elapsed);
+      panVelocityX *= decay;
+      panVelocityY *= decay;
+      if (Math.abs(panVelocityX) < 5 && Math.abs(panVelocityY) < 5) panVelocityX = panVelocityY = 0;
+    }
+  }
+
+  function endTouchDrag():Void
+  {
+    touchId = -1;
+    touchMode = NONE;
+    touchStartOffsets = null;
+    touchOnCharacter = false;
+  }
+
+  function handleTap(x:Float, y:Float, now:Float):Void
+  {
+    final dx:Float = x - lastTapX;
+    final dy:Float = y - lastTapY;
+    if (lastTapTime >= 0 && now - lastTapTime <= DOUBLE_TAP_TIME && dx * dx + dy * dy <= DOUBLE_TAP_DISTANCE * DOUBLE_TAP_DISTANCE)
+    {
+      lastTapTime = -1;
+      if (touchOnCharacter && swagChar != null) playCharacterAnimation(currentAnimationName, false);
+      else if (curView == ANIMATIONS) focusCharacter();
+      else
+      {
+        FlxG.camera.zoom = 1;
+        FlxG.camera.scroll.set();
+      }
+      return;
+    }
+    lastTapTime = now;
+    lastTapX = x;
+    lastTapY = y;
+  }
+
+  function touchOnUI(touch:flixel.input.touch.FlxTouch):Bool
+  {
+    if (hudCam == null || !hudCam.visible) return false;
+    final point:FlxPoint = touch.getViewPosition(hudCam);
+    final result:Bool = Screen.instance.hasSolidComponentUnderPoint(point.x, point.y);
+    point.put();
+    return result;
+  }
+
+  function touchOverCharacter(touch:flixel.input.touch.FlxTouch):Bool
+  {
+    if (swagChar == null || !swagChar.visible) return false;
+    final point:FlxPoint = touch.getWorldPosition(FlxG.camera);
+    final result:Bool = swagChar.overlapsPoint(point);
+    point.put();
+    return result;
+  }
+
+  function zoomCameraAt(screenX:Float, screenY:Float, ratio:Float):Void
+  {
+    final camera:FlxCamera = FlxG.camera;
+    final oldZoom:Float = camera.zoom <= 0 ? 1 : camera.zoom;
+    final newZoom:Float = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldZoom * ratio));
+    if (newZoom == oldZoom) return;
+    final worldX:Float = camera.scroll.x + camera.width * (1 - 1 / oldZoom) / 2 + screenX / oldZoom;
+    final worldY:Float = camera.scroll.y + camera.height * (1 - 1 / oldZoom) / 2 + screenY / oldZoom;
+    camera.zoom = newZoom;
+    camera.scroll.x = worldX - screenX / newZoom - camera.width * (1 - 1 / newZoom) / 2;
+    camera.scroll.y = worldY - screenY / newZoom - camera.height * (1 - 1 / newZoom) / 2;
+  }
+  #end
 
   function getNudgeStep():Float
   {
@@ -862,6 +1114,7 @@ class DebugBoundingState extends FlxState
     if (FlxG.keys.justPressed.RIGHT || FlxG.keys.justPressed.LEFT || FlxG.keys.justPressed.UP || FlxG.keys.justPressed.DOWN)
     {
       var animName = currentAnimationName;
+      pushOffsetUndo();
       var coolValues:Array<Float> = swagChar.animationOffsets.get(animName).copy();
 
       var multiplier:Int = 5;
@@ -1109,4 +1362,14 @@ enum abstract ANIMDEBUGVIEW(String)
   var SPRITESHEET;
   var ANIMATIONS;
 }
+#if FLX_TOUCH
+enum TouchDragMode
+{
+  NONE;
+  PENDING;
+  OFFSET;
+  PAN;
+  IGNORED;
+}
+#end
 #end
