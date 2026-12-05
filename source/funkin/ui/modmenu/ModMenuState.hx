@@ -115,6 +115,13 @@ class ModMenuState extends MusicBeatState
    */
   public var camOther:FunkinCamera;
 
+  /**
+   * The camera of the action sheet, above every other camera of the menu.
+   */
+  public var camSheet:FunkinCamera;
+
+  var actionSheet:Null<ModMenuActionSheet> = null;
+
   var leftRectangle:FunkinSprite = new FunkinSprite();
   var rightRectangle:FunkinSprite = new FunkinSprite();
   var buttonBackToMenu:ModMenuButton = new ModMenuButton();
@@ -222,6 +229,7 @@ class ModMenuState extends MusicBeatState
     camCharacters = new FunkinCamera('modMenuCharacters');
     camHUD = new FunkinCamera('modMenuHUD');
     camOther = new FunkinCamera('modMenuOther');
+    camSheet = new FunkinCamera('modMenuSheet');
     lists = new ModListManager(disabledModItems, enabledModItems, (newSelection) ->
     {
       selection = newSelection;
@@ -248,10 +256,12 @@ class ModMenuState extends MusicBeatState
     camCharacters.bgColor.alpha = 0;
     camHUD.bgColor.alpha = 0;
     camOther.bgColor.alpha = 0;
+    camSheet.bgColor.alpha = 0;
 
     FlxG.cameras.reset(camOther);
     FlxG.cameras.add(camCharacters, false);
     FlxG.cameras.add(camHUD, false);
+    FlxG.cameras.add(camSheet, false);
 
     transIn = FlxTransitionableState.defaultTransIn;
     transOut = FlxTransitionableState.defaultTransOut;
@@ -306,7 +316,7 @@ class ModMenuState extends MusicBeatState
     var dragTextWidth:Float = leftRectangle.width + rightRectangle.width + distanceBetweenRectangles;
     var dragText:FlxText = new FlxText(leftRectangle.x, FlxG.height * 0.13, dragTextWidth, 'Drag packs onto this window to add new stuff');
     #if FEATURE_TOUCH_CONTROLS
-    dragText.text = 'Tap a mod to move it, hold and drag to reorder';
+    dragText.text = 'Tap to move, hold for options, drag to reorder';
     #end
     dragText.setFormat(funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 32, FlxColor.WHITE, FlxTextAlign.CENTER);
     dragText.scale.set(1, 0.8);
@@ -407,13 +417,32 @@ class ModMenuState extends MusicBeatState
     gameBanana.updateHitbox();
     final rowLeft:Float = buttonOpenFolder.x + buttonOpenFolder.width;
     final rowRight:Float = buttonDone.x;
-    gameBanana.x = rowRight - rowLeft > gameBanana.width + 20 ? rowLeft + (rowRight - rowLeft - gameBanana.width) / 2 : rightRectangle.x + rightRectangle.width - gameBanana.width;
-    gameBanana.y = rowRight - rowLeft > gameBanana.width + 20 ? buttonOpenFolder.y + (buttonOpenFolder.height - gameBanana.height) / 2 : FlxG.height * 0.1;
+    if (rowRight - rowLeft > gameBanana.width + 20)
+    {
+      gameBanana.x = rowLeft + (rowRight - rowLeft - gameBanana.width) / 2;
+      gameBanana.y = buttonOpenFolder.y + (buttonOpenFolder.height - gameBanana.height) / 2;
+    }
+    else
+    {
+      final space:Float = FlxG.width - FullScreenScaleMode.gameCutoutSize.x / 2.5 - (topText.x + topText.width);
+      if (space < gameBanana.width + 40)
+      {
+        final fit:Float = Math.max(0.45, 0.75 * (space - 40) / gameBanana.width);
+        gameBanana.scale.set(fit, fit);
+        gameBanana.updateHitbox();
+      }
+      gameBanana.x = topText.x + topText.width + (space - gameBanana.width) / 2;
+      gameBanana.y = topText.y + (topText.height - gameBanana.height) / 2;
+    }
     gameBanana.camera = camHUD;
     gameBanana.zIndex = 1000;
     add(gameBanana);
     buttonGameBanana = gameBanana;
     #end
+
+    actionSheet = new ModMenuActionSheet(camSheet);
+    actionSheet.zIndex = 5000;
+    add(actionSheet);
 
     installer = new ModMenuInstaller(highlightNewMod, (enabled) ->
     {
@@ -678,16 +707,13 @@ class ModMenuState extends MusicBeatState
     final androidBack:Bool = false;
     #end
 
-    #if FEATURE_HAXEUI
-    if (haxe.ui.containers.dialogs.ActionSheet.current != null || modDialog != null)
+    if (actionSheet != null && actionSheet.isOpen)
     {
-      if (androidBack)
-      {
-        if (!haxe.ui.containers.dialogs.ActionSheet.dismiss() && modDialog != null) modDialog.hideDialog(haxe.ui.containers.dialogs.Dialog.DialogButton.CANCEL);
-      }
+      if (androidBack) actionSheet.cancel();
+      else
+        actionSheet.handleInput(controls);
       return;
     }
-    #end
 
     if (androidBack && uiState.canInteract() && #if (FEATURE_ONE_CLICK_INSTALL || android) !installer.popup.isBlocking() #else true #end)
     {
@@ -1882,31 +1908,16 @@ class ModMenuState extends MusicBeatState
     #end
   }
 
-  /**
-   * Open the folder where the user's mods are stored.
-   */
-  #if FEATURE_HAXEUI
-  var modDialog:Null<haxe.ui.containers.dialogs.Dialog> = null;
-
-  function trackDialog(dialog:haxe.ui.containers.dialogs.Dialog):Void
-  {
-    modDialog = dialog;
-    dialog.registerEvent(haxe.ui.containers.dialogs.Dialog.DialogEvent.DIALOG_CLOSED, _ -> if (modDialog == dialog) modDialog = null);
-  }
-  #end
-
   function openModActions(item:Null<ModMenuItem>, fromEnabled:Bool):Void
   {
-    if (item == null) return;
+    if (item == null || actionSheet == null) return;
     funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.LONG_PRESS);
-    #if FEATURE_HAXEUI
-    final actions:Array<haxe.ui.containers.dialogs.ActionSheet.ActionSheetItem> = [];
+    final actions:Array<ModMenuActionSheet.ModMenuSheetOption> = [];
     actions.push({
       label: fromEnabled ? 'Disable' : 'Enable',
       disabled: item.locked,
       action: () ->
       {
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
         if (fromEnabled) lists.disable(item, false);
         else
           lists.enable(item, false);
@@ -1916,7 +1927,12 @@ class ModMenuState extends MusicBeatState
     if (isTrustBlocked(item))
     {
       final trusted:Bool = funkin.modding.ModSecurity.isUserTrusted(item.getModId());
-      actions.push({label: trusted ? 'Block scripts again' : 'Allow scripts', destructive: !trusted, action: () -> toggleTrust(item)});
+      actions.push({
+        label: trusted ? 'Block scripts again' : 'Allow scripts',
+        detail: trusted ? null : 'Only for mods you trust',
+        destructive: !trusted,
+        action: () -> toggleTrust(item)
+      });
     }
     actions.push({label: 'Details', action: () -> showModDetails(item)});
     #if sys
@@ -1932,16 +1948,17 @@ class ModMenuState extends MusicBeatState
           refreshModList();
         }
       });
-      actions.push({label: 'Delete', destructive: true, disabled: item.locked, action: () -> confirmDeleteMod(item, path)});
+      actions.push({
+        label: 'Delete',
+        destructive: true,
+        disabled: item.locked,
+        action: () -> confirmDeleteMod(item, path)
+      });
     }
     #end
-    haxe.ui.containers.dialogs.ActionSheet.open(item.getModTitle() ?? item.getModId(), actions);
-    #else
-    toggleTrust(item);
-    #end
+    actionSheet.open(item.getModTitle() ?? item.getModId(), actions);
   }
 
-  #if FEATURE_HAXEUI
   function showModDetails(item:ModMenuItem):Void
   {
     final lines:Array<String> = ['ID: ${item.getModId()}'];
@@ -1966,7 +1983,7 @@ class ModMenuState extends MusicBeatState
     #end
     final description:Null<String> = item.getModDescription();
     if (description != null && description.length > 0) lines.push('\n$description');
-    trackDialog(haxe.ui.containers.dialogs.Dialogs.messageBox(lines.join('\n'), item.getModTitle() ?? item.getModId()));
+    actionSheet?.open(item.getModTitle() ?? item.getModId(), [], lines.join('\n'), 'Close');
   }
 
   static function formatSize(bytes:Float):String
@@ -1981,36 +1998,40 @@ class ModMenuState extends MusicBeatState
   function confirmDeleteMod(item:ModMenuItem, path:String):Void
   {
     final title:String = item.getModTitle() ?? item.getModId();
-    trackDialog(haxe.ui.containers.dialogs.Dialogs.confirm('Delete "$title"? Its files will be removed from the device.', 'Delete Mod', () ->
-    {
-      try
+    actionSheet?.open('Delete Mod', [
       {
-        polymod.mods.ModLayout.removeTree(path);
-        funkin.util.mobile.DeviceSupport.toast('$title deleted');
-        funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
+        label: 'Delete "$title"',
+        destructive: true,
+        action: () ->
+        {
+          try
+          {
+            polymod.mods.ModLayout.removeTree(path);
+            funkin.util.mobile.DeviceSupport.toast('$title deleted');
+            funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
+          }
+          catch (e:Dynamic)
+          {
+            funkin.util.logging.AntiCrash.notify('Could not delete $title: $e');
+          }
+          refreshModList();
+        }
       }
-      catch (e:Dynamic)
-      {
-        funkin.util.logging.AntiCrash.notify('Could not delete $title: $e');
-      }
-      refreshModList();
-    }));
+    ], 'Its files will be removed from the device. This can not be undone.');
   }
   #end
-  #end
 
+  /**
+   * Open the folder where the user's mods are stored.
+   */
   function openModsFolder():Void
   {
     #if android
-    #if FEATURE_HAXEUI
-    haxe.ui.containers.dialogs.ActionSheet.open('Mods', [
-      {label: 'Import mod (.zip)', action: () -> installer.importZip()},
+    actionSheet?.open('Mods', [
+      {label: 'Import mod (.zip)', detail: 'Pick a zip from your files', action: () -> installer.importZip()},
       {label: 'Open mods folder', action: DataFolderUtil.openDataFolder},
-      {label: 'Refresh list', action: () -> refreshModList()}
+      {label: 'Refresh list', detail: 'Look for new or removed mods', action: () -> refreshModList()}
     ]);
-    #else
-    installer.importZip();
-    #end
     #elseif ios
     System.openURL('shareddocuments://');
     #elseif js
