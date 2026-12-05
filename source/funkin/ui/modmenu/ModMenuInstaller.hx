@@ -424,9 +424,18 @@ class ModMenuInstaller
    * Installs the folder dropped into the mod folder
    * @param path The path to the folder to install.
    */
+  function looksLikeMod(path:String):Bool
+  {
+    for (folder in PolymodConfig.metadataContentFolders)
+      if (FileUtil.directoryExists(Path.join([path, folder]))) return true;
+    for (marker in ['pack.json', 'pack.png', '_multislice_psych.json', '_multislice_codename.json'])
+      if (FileUtil.pathExists(Path.join([path, marker]))) return true;
+    return false;
+  }
+
   function installFolder(path:String):Void
   {
-    if (!FileUtil.pathExists(Path.join([path, PolymodConfig.modMetadataFile])))
+    if (!FileUtil.pathExists(Path.join([path, PolymodConfig.modMetadataFile])) && !looksLikeMod(path))
     {
       openFailedPrompt(true);
       return;

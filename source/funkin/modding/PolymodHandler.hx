@@ -48,7 +48,7 @@ class PolymodHandler
 
   static function get_API_VERSION():String
   {
-    return Constants.VERSION;
+    return polymod.util.VersionUtil.coerce(lime.app.Application.current?.meta?.get('version'), '0.0.0');
   }
 
   /**
@@ -110,6 +110,8 @@ class PolymodHandler
     #end
     PolymodConfig.imageAliases = ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi'];
     PolymodConfig.imageDecoder = (bytes, path) -> flixel.graphics.FlxImageDecoder.decodeImage(bytes, path);
+    PolymodConfig.lenientVersions = true;
+    PolymodConfig.metadataOptional = true;
   }
 
   public static function readModFile(path:String):Null<String>
