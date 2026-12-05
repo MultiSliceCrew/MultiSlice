@@ -1160,7 +1160,7 @@ class PsychLuaFunctions
     });
     script.addCallback('precacheImage', function(args:Array<Dynamic>):Dynamic
     {
-      funkin.assets.Assets.cacheFlxGraphic(funkin.assets.Paths.image(Std.string(args[0]), false));
+      if (funkin.graphics.TextureBudget.hasRoom()) funkin.assets.Assets.cacheFlxGraphic(funkin.assets.Paths.image(Std.string(args[0]), false));
       return null;
     });
     script.addCallback('precacheSound', function(args:Array<Dynamic>):Dynamic

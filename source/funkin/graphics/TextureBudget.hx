@@ -7,6 +7,7 @@ class TextureBudget
 {
   public static inline final MIN_SIZE:Int = 2048;
   public static inline final BUDGET_SHARE:Float = 0.3;
+  public static inline final PRELOAD_SHARE:Float = 0.6;
 
   static var started:Bool = false;
 
@@ -27,7 +28,19 @@ class TextureBudget
     final memory:Float = deviceMemoryMB();
     if (memory > 0) TextureFit.memoryBudget = memory * 1024 * 1024 * BUDGET_SHARE;
 
+    TextureFit.usage = used;
     RenderStats.onUploadFailed.add(onUploadFailed);
+  }
+
+  public static function used():Float
+  {
+    return Math.max(FlxG.bitmap.textureMemory(), RenderStats.gpuMemory);
+  }
+
+  public static function hasRoom(share:Float = PRELOAD_SHARE):Bool
+  {
+    final budget:Float = TextureFit.memoryBudget;
+    return budget <= 0 || used() < budget * share;
   }
 
   public static function setLimit(size:Int):Void
