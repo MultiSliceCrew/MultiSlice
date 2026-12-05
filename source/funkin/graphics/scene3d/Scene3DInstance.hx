@@ -210,6 +210,8 @@ class Scene3DInstance
       parts.push(Scene3DData.vector(entry, 'size', 1).join(','));
       parts.push(Std.string(Scene3DData.bool(entry, 'unshaded', false)));
       parts.push(Std.string(Scene3DData.bool(entry, 'billboard', false)));
+      parts.push(Std.string(Scene3DData.float(entry, 'segments', 24)));
+      parts.push(Std.string(Scene3DData.float(entry, 'tiling', 1)));
     }
     else
     {
@@ -299,6 +301,22 @@ class Scene3DInstance
         final material:FoxMaterial = createMaterial(entry);
         final model:FoxModel = new FoxModel(0, 0, 0);
         model.addMesh(new FoxQuadMesh(size[0], size[1], material, FoxQuadFace.Z));
+        target.materials.push(material);
+        content = model;
+      case 'sphere' | 'cylinder' | 'cone' | 'torus' | 'floor':
+        final texture:Null<FoxTexture> = loadTexture(Scene3DData.string(entry, 'asset', ''));
+        if (texture != null && type == 'floor' && Scene3DData.float(entry, 'tiling', 1) != 1) texture.wrapMode = foxlite.texture.FoxWrapMode.REPEAT;
+        final material:FoxMaterial = createMaterial(entry, texture);
+        final segments:Int = Std.int(Math.max(3, Math.min(128, Scene3DData.float(entry, 'segments', 24))));
+        final model:FoxModel = new FoxModel(0, 0, 0);
+        model.addMesh(switch (type)
+        {
+          case 'sphere': new foxlite.mesh.FoxSphereMesh(size[0] / 2, segments, Std.int(Math.max(2, segments * 2 / 3)), material);
+          case 'cylinder': new foxlite.mesh.FoxCylinderMesh(size[0] / 2, size[0] / 2, size[1], segments, true, material);
+          case 'cone': new foxlite.mesh.FoxCylinderMesh(0, size[0] / 2, size[1], segments, true, material);
+          case 'torus': new foxlite.mesh.FoxTorusMesh(size[0] / 2, size[1] / 2, Std.int(Math.max(3, segments / 2)), segments, material);
+          default: new foxlite.mesh.FoxPlaneMesh(size[0], size[2], segments, segments, true, Scene3DData.float(entry, 'tiling', 1), material);
+        });
         target.materials.push(material);
         content = model;
       case 'sprite':

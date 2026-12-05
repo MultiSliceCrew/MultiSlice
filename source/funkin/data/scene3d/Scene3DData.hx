@@ -17,6 +17,11 @@ class Scene3DData
     'empty',
     'cube',
     'plane',
+    'sphere',
+    'cylinder',
+    'cone',
+    'torus',
+    'floor',
     'model',
     'sprite',
     'pointLight',
@@ -117,6 +122,26 @@ class Scene3DData
         result.position = [0.0, 0.5, 0.0];
       case 'plane':
         result.size = [2.0, 2.0, 1.0];
+        result.color = '#FFFFFF';
+      case 'sphere':
+        result.size = [1.0, 1.0, 1.0];
+        result.segments = 24;
+        result.color = '#FFFFFF';
+        result.position = [0.0, 0.5, 0.0];
+      case 'cylinder' | 'cone':
+        result.size = [1.0, 1.0, 1.0];
+        result.segments = 24;
+        result.color = '#FFFFFF';
+        result.position = [0.0, 0.5, 0.0];
+      case 'torus':
+        result.size = [1.0, 0.3, 1.0];
+        result.segments = 32;
+        result.color = '#FFFFFF';
+        result.position = [0.0, 0.5, 0.0];
+      case 'floor':
+        result.size = [10.0, 1.0, 10.0];
+        result.segments = 8;
+        result.tiling = 1.0;
         result.color = '#FFFFFF';
       case 'sprite':
         result.asset = '';

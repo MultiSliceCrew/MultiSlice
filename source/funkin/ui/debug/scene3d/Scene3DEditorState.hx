@@ -324,6 +324,13 @@ class Scene3DEditorState extends UIState
     addRow2.addComponent(EditorUI.button('Spot', () -> addObject('spotLight', 'Spot Light')));
     addRow2.addComponent(EditorUI.button('Sun', () -> addObject('directionalLight', 'Sun')));
     panel.addComponent(addRow2);
+    final addRow3:HBox = EditorUI.row();
+    addRow3.addComponent(EditorUI.button('Sphere', () -> addObject('sphere', 'Sphere')));
+    addRow3.addComponent(EditorUI.button('Cylinder', () -> addObject('cylinder', 'Cylinder')));
+    addRow3.addComponent(EditorUI.button('Cone', () -> addObject('cone', 'Cone')));
+    addRow3.addComponent(EditorUI.button('Torus', () -> addObject('torus', 'Torus')));
+    addRow3.addComponent(EditorUI.button('Floor', () -> addObject('floor', 'Floor')));
+    panel.addComponent(addRow3);
 
     panel.addComponent(EditorUI.title('Objects'));
     objectDropDown = EditorUI.dropDown([], true);
@@ -531,6 +538,12 @@ class Scene3DEditorState extends UIState
         materialFields(entry);
       case 'plane':
         vectorRow(entry, 'size', 'Size', 0.1, 2, 0.01, 1000, 2);
+        materialFields(entry);
+      case 'sphere' | 'cylinder' | 'cone' | 'torus' | 'floor':
+        vectorRow(entry, 'size', type == 'torus' ? 'Ring / Tube' : 'Size', 0.1, 2, 0.01, 1000, type == 'sphere' ? 1 : (type == 'floor' ? 3 : 2));
+        numberRow(entry, 'segments', 'Segments', 24, 3, 128, 1, 0);
+        if (type == 'floor') numberRow(entry, 'tiling', 'Texture Tiling', 1, 0.01, 100, 0.5, 2);
+        textRow(entry, 'asset', 'Texture', 'images/path (optional)');
         materialFields(entry);
       case 'sprite':
         textRow(entry, 'asset', 'Image', 'images/path or mod image key');
@@ -902,6 +915,18 @@ class Scene3DEditorState extends UIState
 
   function pick(x:Float, y:Float):Void
   {
+    final ray:foxlite.math.FoxRay = camera3D.screenRay(x - PANEL_WIDTH, y, viewWidth, viewHeight);
+    final hit:Null<foxlite.math.FoxRay.FoxRayHit> = foxScene.raycast(ray);
+    if (hit != null)
+    {
+      final owner:Null<String> = ownerOf(hit.object);
+      if (owner != null)
+      {
+        select(owner);
+        return;
+      }
+    }
+
     var best:String = '';
     var bestScore:Float = PICK_RADIUS;
     for (name in instance.names())
@@ -918,6 +943,26 @@ class Scene3DEditorState extends UIState
       }
     }
     if (best.length > 0) select(best);
+  }
+
+  function ownerOf(object:Dynamic):Null<String>
+  {
+    for (name in instance.names())
+    {
+      final content:Null<foxlite.FoxObject> = instance.getContent(name);
+      if (content == null) continue;
+      if (content == object || containsObject(content, object)) return name;
+    }
+    return null;
+  }
+
+  function containsObject(parent:Dynamic, object:Dynamic):Bool
+  {
+    final children:Dynamic = Reflect.field(parent, 'members');
+    if (children == null || !Std.isOfType(children, Array)) return false;
+    for (child in (children : Array<Dynamic>))
+      if (child == object || containsObject(child, object)) return true;
+    return false;
   }
 
   function axisVector():Array<Float>
