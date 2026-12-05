@@ -49,7 +49,7 @@ class Paths implements ConsoleClass
     return parts[0];
   }
 
-  public static final IMAGE_EXTENSIONS:Array<String> = ['png', 'astc', 'jpg', 'jpeg'];
+  public static final IMAGE_EXTENSIONS:Array<String> = ['png', 'astc', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi'];
   public static final SOUND_EXTENSIONS:Array<String> = ['ogg', 'wav', 'mp3'];
   public static final VIDEO_EXTENSIONS:Array<String> = ['mp4', 'webm', 'mov'];
   public static final FONT_EXTENSIONS:Array<String> = ['ttf', 'otf'];

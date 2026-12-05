@@ -769,7 +769,7 @@ class PsychModConverter
     if (xml == null || bytes == null) return false;
     try
     {
-      final image:Null<lime.graphics.Image> = lime.graphics.Image.fromBytes(bytes);
+      final image:Null<lime.graphics.Image> = flixel.graphics.FlxImageDecoder.decodeImage(bytes, '$base.png');
       if (image == null) return false;
       final averages:Array<Array<Float>> = [];
       for (prefix in prefixes)

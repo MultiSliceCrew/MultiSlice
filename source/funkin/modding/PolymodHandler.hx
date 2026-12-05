@@ -108,6 +108,8 @@ class PolymodHandler
     #if sys
     PolymodConfig.archiveModExt = funkin.modding.archive.ArchiveMods.EXTENSIONS.copy();
     #end
+    PolymodConfig.imageAliases = ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi'];
+    PolymodConfig.imageDecoder = (bytes, path) -> flixel.graphics.FlxImageDecoder.decodeImage(bytes, path);
   }
 
   public static function readModFile(path:String):Null<String>

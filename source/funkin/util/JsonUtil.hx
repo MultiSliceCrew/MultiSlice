@@ -11,7 +11,7 @@ class JsonUtil
     if (data == null) return '';
     if (data.length > 0 && data.fastCodeAt(0) == 0xFEFF) data = data.substr(1);
     if (!needsCleaning(data)) return data;
-    return removeTrailingCommas(removeComments(data));
+    return flixel.util.FlxJson.clean(data);
   }
 
   static function needsCleaning(data:String):Bool
@@ -49,89 +49,6 @@ class JsonUtil
     return c == ' '.code || c == '\t'.code || c == '\n'.code || c == '\r'.code;
   }
 
-  static function removeComments(data:String):String
-  {
-    final buf:StringBuf = new StringBuf();
-    var inString:Bool = false;
-    var i:Int = 0;
-    var start:Int = 0;
-    final length:Int = data.length;
-    while (i < length)
-    {
-      final c:Int = data.fastCodeAt(i);
-      if (inString)
-      {
-        if (c == '\\'.code) i++;
-        else if (c == '"'.code) inString = false;
-        i++;
-        continue;
-      }
-      if (c == '"'.code)
-      {
-        inString = true;
-        i++;
-        continue;
-      }
-      if (c == '/'.code && i + 1 < length)
-      {
-        final next:Int = data.fastCodeAt(i + 1);
-        if (next == '/'.code)
-        {
-          buf.addSub(data, start, i - start);
-          i += 2;
-          while (i < length && data.fastCodeAt(i) != '\n'.code) i++;
-          start = i;
-          continue;
-        }
-        if (next == '*'.code)
-        {
-          buf.addSub(data, start, i - start);
-          i += 2;
-          while (i + 1 < length && !(data.fastCodeAt(i) == '*'.code && data.fastCodeAt(i + 1) == '/'.code)) i++;
-          i = Std.int(Math.min(i + 2, length));
-          buf.addChar(' '.code);
-          start = i;
-          continue;
-        }
-      }
-      i++;
-    }
-    if (start < length) buf.addSub(data, start, length - start);
-    return buf.toString();
-  }
-
-  static function removeTrailingCommas(data:String):String
-  {
-    final buf:StringBuf = new StringBuf();
-    var inString:Bool = false;
-    var i:Int = 0;
-    var start:Int = 0;
-    final length:Int = data.length;
-    while (i < length)
-    {
-      final c:Int = data.fastCodeAt(i);
-      if (inString)
-      {
-        if (c == '\\'.code) i++;
-        else if (c == '"'.code) inString = false;
-      }
-      else if (c == '"'.code) inString = true;
-      else if (c == ','.code)
-      {
-        var j:Int = i + 1;
-        while (j < length && isWhitespace(data.fastCodeAt(j))) j++;
-        if (j < length && (data.fastCodeAt(j) == '}'.code || data.fastCodeAt(j) == ']'.code))
-        {
-          buf.addSub(data, start, i - start);
-          start = i + 1;
-        }
-      }
-      i++;
-    }
-    if (start < length) buf.addSub(data, start, length - start);
-    return buf.toString();
-  }
-
   public static function parse(data:String):Dynamic
   {
     try
@@ -146,7 +63,7 @@ class JsonUtil
 
   public static function stringify(value:Dynamic, pretty:Bool = true):String
   {
-    return Json.stringify(value, null, pretty ? '\t' : null);
+    return flixel.util.FlxJson.stringify(value, pretty ? '\t' : null);
   }
 
   public static function load(key:String, ?fallback:Dynamic):Dynamic
@@ -216,13 +133,7 @@ class JsonUtil
 
   public static function getPath(target:Dynamic, path:String, ?fallback:Dynamic):Dynamic
   {
-    var current:Dynamic = target;
-    for (part in splitPath(path))
-    {
-      current = getChild(current, part);
-      if (current == null) return fallback;
-    }
-    return current;
+    return flixel.util.FlxJson.get(target, path, fallback);
   }
 
   public static function hasPath(target:Dynamic, path:String):Bool
@@ -290,6 +201,7 @@ class JsonUtil
 
   public static function merge(base:Dynamic, patch:Dynamic, deep:Bool = true):Dynamic
   {
+    if (deep && isPlainObject(patch)) return flixel.util.FlxJson.merge(base ?? {}, patch);
     final result:Dynamic = clone(base) ?? {};
     mergeInto(result, patch, deep);
     return result;
