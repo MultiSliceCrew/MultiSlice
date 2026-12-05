@@ -469,6 +469,8 @@ class PolymodHandler
     Polymod.addDefaultImport(gifsupport.Gif);
     Polymod.addDefaultImport(gifsupport.flixel.FlxGifSprite);
     Polymod.addDefaultImport(gifsupport.flixel.FlxGifAtlas);
+    Polymod.addDefaultImport(gifsupport.GifStream);
+    Polymod.addDefaultImport(gifsupport.flixel.FlxGifStreamSprite);
     #end
 
     #if FEATURE_FOXLITE
