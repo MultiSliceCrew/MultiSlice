@@ -391,7 +391,14 @@ class LuaScript
     #if FEATURE_PYTHON
     if (python != null)
     {
-      if (closed || !python.exists(functionName)) return FUNCTION_CONTINUE;
+      if (closed) return FUNCTION_CONTINUE;
+      if (functionName == 'onUpdate' && args != null && args.length > 0)
+      {
+        final elapsed:Float = Std.parseFloat(Std.string(args[0]));
+        if (!Math.isNaN(elapsed)) python.update(elapsed);
+        if (closed) return FUNCTION_CONTINUE;
+      }
+      if (!python.exists(functionName)) return FUNCTION_CONTINUE;
       final value:Dynamic = python.call(functionName, args ?? []);
       return value == null ? FUNCTION_CONTINUE : value;
     }

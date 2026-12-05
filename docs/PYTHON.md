@@ -30,3 +30,20 @@ def onUpdate(elapsed):
 - Values cross as JSON: numbers, strings, booleans, `None`, lists and dicts.
 - Scripts cannot use `os` or open files, and code that runs for more than 3 seconds without returning is stopped.
 - `addLuaScript("name.py")` and `removeLuaScript` work for Python scripts too.
+
+## Coroutines
+
+`coroutine(fn, *args)` runs a generator step by step, so a cutscene or a timed effect can be written top to bottom. It runs until the first `yield` right away, then continues every frame: a bare `yield` waits one frame and `yield 0.5` waits half a second.
+
+```python
+def countdown():
+    for text in ["3", "2", "1", "GO!"]:
+        setProperty("scoreTxt.text", text)
+        yield 0.5
+    setProperty("scoreTxt.text", "")
+
+def onSongStart():
+    coroutine(countdown)
+```
+
+`coroutine` returns an id for `stop_coroutine(id)`. `stop_coroutines()` stops all of them and `coroutine_count()` tells how many are running. An error inside a coroutine stops only that coroutine and shows up like any other script error.
