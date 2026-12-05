@@ -502,9 +502,22 @@ class LuaScript
     state = null;
     cachedPointer = null;
     if (current == null) return;
-    if (LuaNative.callDepth > 0) LuaNative.pendingClose.push(current);
+    if (LuaNative.callDepth > 0)
+    {
+      deferredState = current;
+      LuaNative.pendingClose.push(this);
+    }
     else
       Lua.close(current);
+  }
+
+  var deferredState:Null<cpp.RawPointer<Lua_State>> = null;
+
+  function closeDeferred():Void
+  {
+    final current = deferredState;
+    deferredState = null;
+    if (current != null) Lua.close(current);
   }
 
   public static function checkSyntax(path:String, source:String):Null<String>
@@ -583,7 +596,7 @@ private class LuaNative
 
   public static var callDepth:Int = 0;
 
-  public static final pendingClose:Array<cpp.RawPointer<Lua_State>> = [];
+  public static final pendingClose:Array<LuaScript> = [];
 
   public static function protectedCall(ptr:cpp.Pointer<Lua_State>, argCount:Int, resultCount:Int):Int
   {
@@ -599,7 +612,7 @@ private class LuaNative
     {
       final closing = pendingClose.copy();
       pendingClose.resize(0);
-      for (state in closing) Lua.close(state);
+      for (script in closing) script.closeDeferred();
     }
     return status;
   }
