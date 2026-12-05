@@ -39,7 +39,7 @@
     {
       "name": "extension-python",
       "type": "git",
-      "ref": "08b3870ef7c11794be5b3acfc24196d0ce364fc3",
+      "ref": "582eba4ef1fd16d4b2a1cf8fef83357665ef049c",
       "url": "https://github.com/MultiSliceCrew/extension-python"
     },
     {
@@ -104,7 +104,7 @@
     {
       "name": "flixel-animate",
       "type": "git",
-      "ref": "68e6fef9d46ad07fe1a03c3d917833596e1833f6",
+      "ref": "46b34e71d039d285e770536b0be622f7922518fe",
       "url": "https://github.com/MultiSliceCrew/flixel-animate"
     },
     {
