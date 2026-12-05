@@ -213,6 +213,55 @@ class LuaFunctions
         sprite.setSymbolColor(Std.string(args[1]), parseColor(args[2], FlxColor.WHITE), args[3] == null ? null : toFloat(args[3], 1));
       return true;
     });
+    script.addCallback('setAtlasSymbolFrame', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return false;
+      if (args[2] == null) sprite.clearSymbolFrame(Std.string(args[1]));
+      else
+        sprite.setSymbolFrame(Std.string(args[1]), Std.int(toFloat(args[2], 0)));
+      return true;
+    });
+    script.addCallback('setAtlasSymbolLabel', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return false;
+      if (args[2] == null)
+      {
+        sprite.clearSymbolFrame(Std.string(args[1]));
+        return true;
+      }
+      return sprite.setSymbolLabel(Std.string(args[1]), Std.string(args[2]));
+    });
+    script.addCallback('getAtlasSymbolLabels', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      return sprite == null ? [] : sprite.getSymbolLabels(Std.string(args[1]));
+    });
+    script.addCallback('getAtlasSymbolPosition', function(args:Array<Dynamic>):Dynamic
+    {
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
+      if (sprite == null) return null;
+      final symbol:String = Std.string(args[1]);
+      final point:Null<flixel.math.FlxPoint> = sprite.getSymbolPosition(symbol);
+      if (point == null) return null;
+      final result:Dynamic = {x: point.x, y: point.y, angle: sprite.getSymbolAngle(symbol)};
+      point.put();
+      return result;
+    });
+    script.addCallback('attachToAtlasSymbol', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<flixel.FlxObject> = Std.downcast(getPath(manager, Std.string(args[0])), flixel.FlxObject);
+      final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[1])), animate.FlxAnimate);
+      if (object == null || sprite == null) return false;
+      funkin.graphics.AtlasAttachments.attach(object, sprite, Std.string(args[2]), toFloat(args[3], 0), toFloat(args[4], 0), args[5] == true);
+      return true;
+    });
+    script.addCallback('detachFromAtlasSymbol', function(args:Array<Dynamic>):Dynamic
+    {
+      final object:Null<flixel.FlxObject> = Std.downcast(getPath(manager, Std.string(args[0])), flixel.FlxObject);
+      return object != null && funkin.graphics.AtlasAttachments.detach(object);
+    });
     script.addCallback('clearAtlasSymbolChanges', function(args:Array<Dynamic>):Dynamic
     {
       final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);

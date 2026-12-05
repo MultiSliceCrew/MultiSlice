@@ -158,6 +158,11 @@ These work on sprites loaded from an Adobe Animate texture atlas.
 | `getAtlasCurrentLabel(object)` | The frame label at the current frame |
 | `setAtlasLayerVisible(object, layer, visible)` | Shows or hides a layer by name or index |
 | `swapAtlasSymbol(object, symbol, replacement)` | Draws another symbol wherever `symbol` is used, leave `replacement` out to undo |
+| `setAtlasSymbolFrame(object, symbol, frame)` | Keeps a nested symbol on one of its own frames, like a mouth or a face. Leave `frame` out to undo |
+| `setAtlasSymbolLabel(object, symbol, label)` | Same, using one of the symbol's frame labels |
+| `getAtlasSymbolLabels(object, symbol)` | The frame labels inside a symbol |
+| `getAtlasSymbolPosition(object, symbol)` | `{x, y, angle}` of the symbol's pivot in the world, or `nil` until it is drawn. The first call starts tracking it |
+| `attachToAtlasSymbol(tag, object, symbol, ?offsetX, ?offsetY, ?followAngle)` / `detachFromAtlasSymbol(tag)` | Keeps a sprite on a symbol of an atlas every frame, for example a flash on a gun |
 | `setAtlasSymbolVisible(object, symbol, visible)` | Shows or hides every use of a symbol |
 | `setAtlasSymbolColor(object, symbol, color, alpha)` | Tints every use of a symbol, leave `color` out to clear |
 | `clearAtlasSymbolChanges(object)` | Removes all symbol swaps, hides and tints |
