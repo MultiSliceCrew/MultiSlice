@@ -57,7 +57,7 @@
     {
       "name": "extension-iostools",
       "type": "git",
-      "ref": "b45df505b8ba38493bfbbf113e334229314e0376",
+      "ref": "f43363aec59d80563bae9f489a2347807fc57973",
       "url": "https://github.com/MultiSliceCrew/extension-iostools"
     },
     {
@@ -303,7 +303,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "ccb5dd12ec686378eebe0fe2ac38d319a496d84e",
+      "ref": "61f62609c868b51340db245ab102deafe01e277f",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {

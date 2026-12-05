@@ -261,6 +261,11 @@ class ModMenuInstaller
    * Installs the dropped zip/folder, rejects it if it is neither.
    * @param file The file to install
    */
+  public function installFile(path:String):Void
+  {
+    installZip(path);
+  }
+
   public function installDropped(file:lime.utils.DroppedFile):Void
   {
     #if sys

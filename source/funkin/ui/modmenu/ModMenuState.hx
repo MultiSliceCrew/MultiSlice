@@ -449,6 +449,9 @@ class ModMenuState extends MusicBeatState
       uiState.transition((enabled) ? Idle : Disabled);
     });
     installer.build(camHUD);
+    #if ios
+    importInbox();
+    #end
 
     enabledModItems.repositionItems();
     disabledModItems.repositionItems();
@@ -1977,7 +1980,13 @@ class ModMenuState extends MusicBeatState
     final path:Null<String> = item.mod?.modPath;
     if (path != null && sys.FileSystem.exists(path))
     {
-      lines.push('Size: ${formatSize(polymod.mods.ModLayout.size(path))}');
+      final assets = polymod.mods.ModAssets.scan(path, openfl.utils.TextureFit.limit());
+      lines.push('Size: ${formatSize(assets.diskBytes)}');
+      lines.push('Images: ${assets.images}, texture memory: ${formatSize(assets.textureBytes)}');
+      if (assets.largest != null) lines.push('Largest image: ${assets.largest.width}x${assets.largest.height}');
+      if (assets.oversized.length > 0) lines.push('${assets.oversized.length} image(s) will be scaled down to fit this device');
+      final budget:Float = openfl.utils.TextureFit.memoryBudget;
+      if (budget > 0 && assets.textureBytes > budget) lines.push('Heavy mod: its images need more memory than this device gives to textures');
       final issues:Array<String> = [
         for (issue in polymod.mods.ModLayout.check(path, false))
           if (!issue.match(polymod.mods.ModLayout.ModLayoutIssue.MissingIcon(_))) polymod.mods.ModLayout.describe(issue)
@@ -2025,6 +2034,34 @@ class ModMenuState extends MusicBeatState
   }
   #end
 
+  #if ios
+  function importFromFiles():Void
+  {
+    ios.app.Documents.pick(['zip', 'rar', '7z'], true, null, result ->
+    {
+      if (result.error.length > 0) funkin.util.mobile.DeviceSupport.toast(result.error, true);
+      for (file in result.files) installer.installFile(file.path);
+    });
+  }
+
+  function importInbox():Void
+  {
+    for (path in ios.app.Documents.inbox())
+    {
+      final extension:String = haxe.io.Path.extension(path).toLowerCase();
+      if (extension != 'zip' && extension != 'rar' && extension != '7z') continue;
+      final target:String = haxe.io.Path.join([ios.app.Paths.temporary, haxe.io.Path.withoutDirectory(path)]);
+      try
+      {
+        if (sys.FileSystem.exists(target)) sys.FileSystem.deleteFile(target);
+        sys.FileSystem.rename(path, target);
+        installer.installFile(target);
+      }
+      catch (e:Dynamic) {}
+    }
+  }
+  #end
+
   /**
    * Open the folder where the user's mods are stored.
    */
@@ -2037,7 +2074,11 @@ class ModMenuState extends MusicBeatState
       {label: 'Refresh list', detail: 'Look for new or removed mods', action: () -> refreshModList()}
     ]);
     #elseif ios
-    System.openURL('shareddocuments://');
+    actionSheet?.open('Mods', [
+      {label: 'Import mod (.zip)', detail: 'Pick a zip from the Files app', action: importFromFiles},
+      {label: 'Open mods folder', action: () -> System.openURL('shareddocuments://')},
+      {label: 'Refresh list', detail: 'Look for new or removed mods', action: () -> refreshModList()}
+    ]);
     #elseif js
     PolymodHandler.loadModFromFileDialog(() -> highlightNewMod());
     #elseif sys

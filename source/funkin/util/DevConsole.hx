@@ -84,6 +84,27 @@ class DevConsole
       }
       DC.logInfo(funkin.graphics.TextureBudget.report());
     }, 'textures', 'tex', 'Shows texture memory and the biggest images, textures [size|auto] sets the size limit');
+    #if sys
+    DC.registerCommand(args ->
+    {
+      if (args.length == 0)
+      {
+        DC.logError('Use modassets <mod folder name>');
+        return;
+      }
+      final path:String = haxe.io.Path.join([funkin.modding.PolymodHandler.MOD_FOLDER, args.join(' ')]);
+      if (!sys.FileSystem.exists(path))
+      {
+        DC.logError('No mod folder at $path');
+        return;
+      }
+      final summary = polymod.mods.ModAssets.scan(path, openfl.utils.TextureFit.limit());
+      final lines:Array<String> = [polymod.mods.ModAssets.describe(summary)];
+      for (image in polymod.mods.ModAssets.heaviest(path, 5))
+        lines.push('${image.path.substr(path.length + 1)}: ${image.width}x${image.height} ${polymod.mods.ModAssets.formatBytes(image.bytes)}');
+      DC.logInfo(lines.join('\n'));
+    }, 'modassets', 'ma', 'Shows the images, audio and texture memory of a mod folder');
+    #end
     #if FEATURE_FOXLITE
     DC.registerCommand(args ->
     {
