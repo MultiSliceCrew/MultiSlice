@@ -41,6 +41,45 @@ class DebugTools
     Watch.add('draw calls', () -> openfl.display.RenderStats.drawCalls, 'render');
     Watch.add('texture uploads', () -> openfl.display.RenderStats.textureUploads, 'render');
     Watch.add('upload frames', () -> openfl.display.RenderStats.uploadFrames, 'render');
+    Debug.command('bakeatlas', args ->
+    {
+      final off:Bool = args.length > 0 && args[0] == 'off';
+      final scale:Float = args.length > 0 && !off ? Std.parseFloat(args[0]) : 1;
+      var sprites:Int = 0;
+      var frames:Int = 0;
+      var memory:Float = 0;
+      function visit(basic:flixel.FlxBasic):Void
+      {
+        if (basic == null || !basic.exists) return;
+        if (basic is animate.FlxAnimate)
+        {
+          final sprite:animate.FlxAnimate = cast basic;
+          if (sprite.isAnimate)
+          {
+            if (off) sprite.unbake();
+            else
+            {
+              frames += sprite.bake(null, Math.isNaN(scale) || scale <= 0 ? 1 : scale);
+              if (sprite.baked != null) memory += sprite.baked.memory;
+            }
+            sprites++;
+          }
+        }
+        if (basic is flixel.group.FlxGroup.FlxTypedGroup)
+        {
+          final group:flixel.group.FlxGroup.FlxTypedGroup<flixel.FlxBasic> = cast basic;
+          for (member in group.members) visit(member);
+        }
+        else if (basic is flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup)
+        {
+          final group:flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup<flixel.FlxSprite> = cast basic;
+          for (member in group.members) visit(member);
+        }
+      }
+      visit(FlxG.state);
+      if (off) return 'unbaked $sprites atlas sprites';
+      return 'baked $frames frames in $sprites atlas sprites, ${Math.round(memory / 10485.76) / 100}MB';
+    }, 'Bakes texture atlas animations into spritesheets for faster drawing, OFF to undo, or a scale like 0.5');
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];
