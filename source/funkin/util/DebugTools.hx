@@ -170,8 +170,8 @@ class DebugTools
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];
-      for (key in FlxG.bitmap.findKeys((_, graphic) -> graphic != null && graphic.bitmap != null))
-        bitmaps.push(FlxG.bitmap.get(key).bitmap);
+      for (graphic in FlxG.bitmap.graphics())
+        if (graphic != null && !graphic.isDestroyed && graphic.bitmap != null) bitmaps.push(graphic.bitmap);
       final queued:Int = openfl.display.GPUWarmup.queueAll(bitmaps);
       if (args.length > 0 && args[0] == 'now') openfl.display.GPUWarmup.flush();
       return 'queued $queued, ' + openfl.display.GPUWarmup.report();

@@ -3084,13 +3084,18 @@ class PlayState extends MusicBeatSubState
   function warmGpu():Void
   {
     #if !flash
-    final bitmaps:Array<openfl.display.BitmapData> = [];
-    for (key in FlxG.bitmap.findKeys((_, graphic) -> graphic != null && graphic.bitmap != null))
+    try
     {
-      final graphic = FlxG.bitmap.get(key);
-      if (graphic != null && graphic.bitmap != null) bitmaps.push(graphic.bitmap);
+      final bitmaps:Array<openfl.display.BitmapData> = [];
+      for (graphic in FlxG.bitmap.graphics())
+        if (graphic != null && !graphic.isDestroyed && graphic.bitmap != null) bitmaps.push(graphic.bitmap);
+      if (openfl.display.GPUWarmup.queueAll(bitmaps) > 0) openfl.display.GPUWarmup.flush();
     }
-    if (openfl.display.GPUWarmup.queueAll(bitmaps) > 0) openfl.display.GPUWarmup.flush();
+    catch (e:Dynamic)
+    {
+      openfl.display.GPUWarmup.clear();
+      FlxG.log.warn('GPU warmup skipped: $e');
+    }
     #end
   }
 
