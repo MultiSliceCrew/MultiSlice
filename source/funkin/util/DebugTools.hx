@@ -41,6 +41,11 @@ class DebugTools
     Watch.add('draw calls', () -> openfl.display.RenderStats.drawCalls, 'render');
     Watch.add('texture uploads', () -> openfl.display.RenderStats.textureUploads, 'render');
     Watch.add('upload frames', () -> openfl.display.RenderStats.uploadFrames, 'render');
+    lime.app.Lifecycle.start();
+    lime.ui.InputIdle.start();
+    Watch.add('idle seconds', () -> Math.round(lime.ui.InputIdle.seconds), 'game');
+    Watch.add('last input', () -> (lime.ui.InputIdle.lastKind : String), 'game');
+    Debug.command('lifecycle', args -> lime.app.Lifecycle.report() + ', idle ${Math.round(lime.ui.InputIdle.seconds)}s, ${lime.ui.InputIdle.inputs} inputs, last ${(lime.ui.InputIdle.lastKind : String)}', 'Time in background, idle time and the last kind of input');
     Debug.command('bakeatlas', args ->
     {
       final off:Bool = args.length > 0 && args[0] == 'off';
