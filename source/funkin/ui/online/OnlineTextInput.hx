@@ -109,6 +109,9 @@ class OnlineTextInput extends FlxSubState
 
     redraw();
 
+    final top = FlxG.cameras.list[FlxG.cameras.list.length - 1];
+    forEach(member -> member.camera = top, true);
+
     final window = FlxG.stage.window;
     window.onTextInput.add(onText);
     window.onKeyDown.add(onKey);
