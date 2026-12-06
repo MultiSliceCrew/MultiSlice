@@ -40,6 +40,15 @@ class DebugTools
     Watch.add('gc collections', () -> Std.int(cpp.vm.Gc.memInfo64(GC_COLLECTIONS)), 'memory');
     Watch.add('gc last pause ms', () -> Math.round(cpp.vm.Gc.memInfo64(GC_LAST_PAUSE_MS) * 100) / 100, 'memory');
     Watch.add('gc max pause ms', () -> Math.round(cpp.vm.Gc.memInfo64(GC_MAX_PAUSE_MS) * 100) / 100, 'memory');
+    Watch.add('gc alloc MB/s', () -> Math.round(hxcpp.GcStats.allocationRate() / 10485.76) / 100, 'memory');
+    Watch.add('gc seconds until collect', () -> Math.round(hxcpp.GcStats.secondsUntilCollect() * 10) / 10, 'memory');
+    Watch.add('gc large allocations', () -> Std.int(hxcpp.GcStats.largeAllocations), 'memory');
+    FlxG.signals.preUpdate.add(hxcpp.GcStats.beginFrame);
+    Debug.command('gcalloc', args ->
+    {
+      final frame:Float = hxcpp.GcStats.frameAllocatedBytes();
+      return 'allocated ${Math.round(hxcpp.GcStats.allocatedBytes / 10485.76) / 100}MB, large ${Math.round(hxcpp.GcStats.largeAllocatedBytes / 10485.76) / 100}MB in ${Std.int(hxcpp.GcStats.largeAllocations)}, last frame ${Math.round(frame / 10.24) / 100}KB, rate ${Math.round(hxcpp.GcStats.allocationRate() / 10485.76) / 100}MB/s, next collect in ${Math.round(hxcpp.GcStats.secondsUntilCollect() * 10) / 10}s';
+    }, 'GC allocation stats from hxcpp GcStats');
     Debug.command('gcpauses', args ->
     {
       if (args.length > 0 && args[0] == 'reset') cpp.vm.Gc.memInfo64(GC_RESET_PAUSES);
