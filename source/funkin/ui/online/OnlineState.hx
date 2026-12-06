@@ -1,46 +1,72 @@
 package funkin.ui.online;
 
-#if (FEATURE_HAXEUI && sys)
+#if sys
 import flixel.FlxSprite;
+import flixel.effects.FlxFlicker;
 import flixel.group.FlxSpriteGroup;
+import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
-import flixel.util.FlxSave;
+import flixel.system.FlxAssets.FlxGraphicAsset;
 import funkin.assets.Assets.AssetType;
 import funkin.assets.Paths;
 import funkin.assets.Paths.AssetPath;
 import funkin.audio.FunkinSound;
 import funkin.data.song.SongRegistry;
-import funkin.graphics.FunkinCamera;
-import funkin.input.Cursor;
+import funkin.play.components.HealthIcon;
 import funkin.play.song.Song;
-import funkin.ui.debug.EditorUI;
+import funkin.ui.AtlasText;
+import funkin.ui.MusicBeatState;
 import funkin.ui.online.OnlineClient.OnlinePlayer;
 import funkin.ui.online.OnlineClient.OnlineRoomSummary;
 import funkin.ui.transition.Transition;
-import flixel.system.FlxAssets.FlxGraphicAsset;
-import haxe.ui.backend.flixel.UIState;
-import haxe.ui.components.Button;
-import haxe.ui.components.CheckBox;
-import haxe.ui.components.DropDown;
-import haxe.ui.components.Label;
-import haxe.ui.components.TextArea;
-import haxe.ui.components.TextField;
-import haxe.ui.containers.ListView;
-import haxe.ui.containers.VBox;
-import haxe.ui.focus.FocusManager;
+import funkin.util.TouchUtil;
 
-class OnlineState extends UIState
+using StringTools;
+
+enum OnlinePage
 {
-  static final PANEL_WIDTH:Int = 400;
+  Server;
+  Lobby;
+  Create;
+  Room;
+}
 
-  static final CARD_HEIGHT:Int = 100;
+typedef OnlineEntry =
+{
+  id:String,
+  label:String,
+  ?value:String,
+  ?accept:Void->Void,
+  ?change:Int->Void,
+  ?flicker:Bool,
+  ?disabled:Bool,
+  ?hint:String
+}
 
-  static final CARD_GAP:Int = 12;
-
+class OnlineState extends MusicBeatState
+{
   static final ICON_PATH:String = 'multi/images/online/';
+
+  static final FONT:String = 'ui/fonts/VCR OSD Mono';
+
+  static final LIST_X:Float = 80;
+
+  static final ROW_SPACING:Float = 105;
+
+  static final PANEL_X:Float = 790;
+
+  static final PANEL_WIDTH:Int = 450;
+
+  static final EMOTES:Array<String> = ['GG', 'NICE', 'LOL', 'HYPE', 'OOF', 'GL HF', 'WOW', 'AGAIN'];
+
+  static final ICONS:Array<String> = ['bf', 'pico', 'dad', 'mom', 'spooky', 'monster', 'senpai', 'tankman'];
+
+  static final PAGE_COLORS:Map<OnlinePage, FlxColor> = [Server => 0xFF8E63E8, Lobby => 0xFF4F8CF0, Create => 0xFF3FBF8A, Room => 0xFFE8647A];
+
+  static var lastSelected:Map<OnlinePage, Int> = new Map();
 
   public static function queryAssets(type:AssetType):Array<AssetPath>
   {
@@ -49,111 +75,122 @@ class OnlineState extends UIState
 
   var client:OnlineClient;
 
-  var camBG:FunkinCamera;
+  var bg:FlxSprite;
 
-  var camUI:FunkinCamera;
+  var rows:FlxTypedSpriteGroup<OnlineRow>;
 
-  var board:FlxSpriteGroup;
+  var entries:Array<OnlineEntry> = [];
 
-  var titleText:FlxText;
+  var selected:Int = 0;
 
-  var subtitleText:FlxText;
+  var page:OnlinePage = Server;
 
-  var roomText:FlxText;
+  var panel:FlxSpriteGroup;
 
-  var songText:FlxText;
+  var cards:FlxSpriteGroup;
 
-  var footerText:FlxText;
+  var popups:FlxSpriteGroup;
 
-  var chatIcon:FlxSprite;
+  var topText:FlxText;
+
+  var topRight:FlxText;
+
+  var bottomText:FlxText;
+
+  var chatText:FlxText;
+
+  var panelTitle:FlxText;
+
+  var panelInfo:FlxText;
 
   var logo:FlxSprite;
 
-  var connectBox:VBox;
+  var hostField:String = '';
 
-  var lobbyBox:VBox;
+  var portField:Int = OnlineClient.DEFAULT_PORT;
 
-  var roomBox:VBox;
+  var nameField:String = '';
 
-  var statusLabel:Label;
+  var creating:Bool = false;
 
-  var hostField:TextField;
+  var roomName:String = '';
 
-  var portField:TextField;
+  var roomPassword:String = '';
 
-  var nameField:TextField;
+  var roomPlayers:Int = 4;
 
-  var connectButton:Button;
+  var roomPrivate:Bool = false;
 
-  var autoConnectCheck:CheckBox;
-
-  var serverList:ListView;
-
-  var joinPasswordField:TextField;
-
-  var roomPasswordField:TextField;
-
-  var maxPlayersStepper:haxe.ui.components.NumberStepper;
-
-  var privateCheck:CheckBox;
-
-  var autoStartCheck:CheckBox;
-
-  var playerDropDown:DropDown;
-
-  var roomAutoStartCheck:CheckBox;
-
-  var lockField:TextField;
-
-  var roomList:ListView;
-
-  var roomNameField:TextField;
-
-  var codeField:TextField;
-
-  var roomLabel:Label;
-
-  var songDropDown:DropDown;
-
-  var difficultyDropDown:DropDown;
-
-  var hostControls:VBox;
-
-  var readyCheck:CheckBox;
-
-  var startButton:Button;
-
-  var chatLog:TextArea;
-
-  var chatField:TextField;
+  var roomAutoStart:Bool = false;
 
   var songIds:Array<String> = [];
 
-  var updatingControls:Bool = false;
+  var songIndex:Int = 0;
+
+  var difficultyIndex:Int = 0;
+
+  var songPushTimer:Float = -1;
+
+  var emoteIndex:Int = 0;
+
+  var targetIndex:Int = 0;
+
+  var notice:String = '';
+
+  var noticeTime:Float = 0;
+
+  var inputCooldown:Float = 0;
+
+  var busy:Bool = false;
+
+  var cardSignature:String = '';
+
+  var liveRefresh:Float = 0;
 
   override public function create():Void
   {
-    client = OnlineClient.instance;
-
-    camBG = new FunkinCamera('onlineBG');
-    FlxG.cameras.reset(camBG);
-    camUI = new FunkinCamera('onlineUI');
-    camUI.bgColor = FlxColor.TRANSPARENT;
-    FlxG.cameras.add(camUI, false);
-
     super.create();
-    root.cameras = [camUI];
+    persistentUpdate = false;
 
-    buildBackground();
+    client = OnlineClient.instance;
+    hostField = client.savedHost.length > 0 ? client.savedHost : '127.0.0.1';
+    portField = client.savedPort;
+    nameField = client.savedName.length > 0 ? client.savedName : 'Player' + FlxG.random.int(1000, 9999);
+    roomName = '$nameField\'s room';
+    roomPlayers = Std.int(Math.min(4, client.maxPlayersLimit));
+    songIds = [for (id in SongRegistry.instance.listEntryIds()) id];
+    songIds.sort((a, b) -> Reflect.compare(a.toLowerCase(), b.toLowerCase()));
+
+    bg = new FlxSprite().loadGraphic(Paths.image('ui/main-menu/menu-desat').toFlxGraphicAsset());
+    bg.setGraphicSize(Std.int(FlxG.width * 1.1));
+    bg.updateHitbox();
+    bg.screenCenter();
+    bg.scrollFactor.set();
+    bg.color = PAGE_COLORS.get(Server);
+    add(bg);
+
+    rows = new FlxTypedSpriteGroup<OnlineRow>();
+    add(rows);
+
     buildPanel();
+    buildBars();
 
     #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 160, FlxColor.WHITE, leave, 0.5);
+    addBackButton(FlxG.width - 230, FlxG.height - 200, FlxColor.WHITE, goBack, 0.5);
     #end
 
-    Cursor.show();
+    if (FlxG.sound.music == null || !FlxG.sound.music.playing)
+    {
+      FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+        overrideExisting: true,
+        restartTrack: false,
+        persist: true
+      });
+    }
+
     client.onMessage.add(onMessage);
-    refreshAll();
+    refreshAll(true);
+    if (!client.connected && hostField.length > 0) client.probe(hostField, portField);
   }
 
   function icon(name:String):FlxGraphicAsset
@@ -161,284 +198,452 @@ class OnlineState extends UIState
     return Paths.file(ICON_PATH + name, 'png').toFlxGraphicAsset();
   }
 
-  function buildBackground():Void
+  function makeText(x:Float, y:Float, width:Float, size:Int, align:FlxTextAlign = LEFT):FlxText
   {
-    final bg:FlxSprite = new FlxSprite().loadGraphic(icon('bg'));
-    bg.setGraphicSize(FlxG.width, FlxG.height);
-    bg.updateHitbox();
-    bg.cameras = [camBG];
-    add(bg);
-
-    final left:Float = PANEL_WIDTH + 30;
-    final shade:FlxSprite = new FlxSprite().makeGraphic(PANEL_WIDTH, FlxG.height, 0xC0101018);
-    shade.cameras = [camBG];
-    add(shade);
-
-    logo = new FlxSprite(left, 20).loadGraphic(icon('logo'));
-    logo.setGraphicSize(96, 96);
-    logo.updateHitbox();
-    logo.cameras = [camBG];
-    add(logo);
-    FlxTween.angle(logo, -6, 6, 2.4, {type: PINGPONG, ease: FlxEase.sineInOut});
-
-    titleText = makeText(left + 112, 26, 40, 'MultiSlice Online');
-    subtitleText = makeText(left + 114, 76, 18, '');
-    subtitleText.color = 0xFFD8C8FF;
-    roomText = makeText(left, 132, 28, '');
-    songText = makeText(left, 168, 18, '');
-    songText.color = 0xFFFFE08A;
-
-    board = new FlxSpriteGroup();
-    board.cameras = [camBG];
-    add(board);
-
-    chatIcon = new FlxSprite(left, FlxG.height - 70).loadGraphic(icon('chat'));
-    chatIcon.setGraphicSize(44, 44);
-    chatIcon.updateHitbox();
-    chatIcon.cameras = [camBG];
-    add(chatIcon);
-    footerText = makeText(left + 56, FlxG.height - 60, 18, '');
-    footerText.fieldWidth = FlxG.width - left - 90;
-  }
-
-  function makeText(x:Float, y:Float, size:Int, text:String):FlxText
-  {
-    final result:FlxText = new FlxText(x, y, 0, text, size);
-    result.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), size, FlxColor.WHITE, LEFT, OUTLINE, 0xFF1A0A30);
-    result.borderSize = 2;
-    result.cameras = [camBG];
-    add(result);
-    return result;
+    final text:FlxText = new FlxText(x, y, width, '', size);
+    text.setFormat(Paths.font(FONT), size, FlxColor.WHITE, align, OUTLINE, FlxColor.BLACK);
+    text.borderSize = 2;
+    text.scrollFactor.set();
+    return text;
   }
 
   function buildPanel():Void
   {
-    final built = EditorUI.panel(PANEL_WIDTH, FlxG.height);
-    built.scroll.cameras = [camUI];
-    add(built.scroll);
-    final panel:VBox = built.content;
+    panel = new FlxSpriteGroup();
+    add(panel);
 
-    panel.addComponent(EditorUI.title('Online'));
-    statusLabel = EditorUI.wrapLabel('');
-    panel.addComponent(statusLabel);
+    final back:FlxSprite = new FlxSprite(PANEL_X - 20, 70).makeGraphic(PANEL_WIDTH + 40, FlxG.height - 140, 0x99000000);
+    panel.add(back);
 
-    connectBox = section(panel);
-    connectBox.addComponent(EditorUI.title('Server'));
-    hostField = EditorUI.textField(client.savedHost.length > 0 ? client.savedHost : '127.0.0.1', 'Address');
-    connectBox.addComponent(EditorUI.labeled('Address', hostField, 80));
-    portField = EditorUI.textField(Std.string(client.savedPort), 'Port');
-    connectBox.addComponent(EditorUI.labeled('Port', portField, 80));
-    nameField = EditorUI.textField(client.savedName.length > 0 ? client.savedName : 'Player' + FlxG.random.int(1000, 9999), 'Your name');
-    connectBox.addComponent(EditorUI.labeled('Name', nameField, 80));
-    connectButton = EditorUI.button('Connect', toggleConnection);
-    connectBox.addComponent(connectButton);
-    autoConnectCheck = EditorUI.check('Connect automatically when online', client.autoConnect, value -> client.autoConnect = value);
-    connectBox.addComponent(autoConnectCheck);
-    connectBox.addComponent(EditorUI.button('Find Servers on this Network', () ->
+    logo = new FlxSprite(PANEL_X + PANEL_WIDTH - 90, 84).loadGraphic(icon('logo'));
+    logo.setGraphicSize(80, 80);
+    logo.updateHitbox();
+    logo.antialiasing = true;
+    panel.add(logo);
+    FlxTween.angle(logo, -6, 6, 2.4, {type: PINGPONG, ease: FlxEase.sineInOut});
+
+    panelTitle = makeText(PANEL_X, 90, PANEL_WIDTH - 100, 30);
+    panel.add(panelTitle);
+    panelInfo = makeText(PANEL_X, 160, PANEL_WIDTH, 20);
+    panelInfo.color = 0xFFFFE08A;
+    panel.add(panelInfo);
+
+    cards = new FlxSpriteGroup();
+    add(cards);
+    popups = new FlxSpriteGroup();
+    add(popups);
+
+    chatText = makeText(PANEL_X, FlxG.height - 190, PANEL_WIDTH, 18);
+    chatText.color = 0xFFDDDDFF;
+    add(chatText);
+  }
+
+  function buildBars():Void
+  {
+    final top:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, 50, 0x99000000);
+    top.scrollFactor.set();
+    add(top);
+    topText = makeText(16, 12, FlxG.width * 0.6, 24);
+    add(topText);
+    topRight = makeText(FlxG.width * 0.5, 12, FlxG.width * 0.5 - 16, 24, RIGHT);
+    add(topRight);
+
+    final bottom:FlxSprite = new FlxSprite(0, FlxG.height - 46).makeGraphic(FlxG.width, 46, 0x99000000);
+    bottom.scrollFactor.set();
+    add(bottom);
+    bottomText = makeText(16, FlxG.height - 36, FlxG.width - 32, 22, CENTER);
+    add(bottomText);
+  }
+
+  function currentPage():OnlinePage
+  {
+    if (!client.connected) return Server;
+    if (client.room != null) return Room;
+    return creating ? Create : Lobby;
+  }
+
+  function buildEntries():Array<OnlineEntry>
+  {
+    return switch (page)
     {
-      client.discover();
-      setStatus('Looking for servers...');
-    }));
-    serverList = new ListView();
-    serverList.percentWidth = 100;
-    serverList.height = 90;
-    serverList.onChange = _ ->
+      case Server: serverEntries();
+      case Lobby: lobbyEntries();
+      case Create: createEntries();
+      case Room: roomEntries();
+    }
+  }
+
+  function serverEntries():Array<OnlineEntry>
+  {
+    final list:Array<OnlineEntry> = [];
+    final connectLabel:String = switch (client.status)
     {
-      final index:Int = serverList.selectedIndex;
-      if (index < 0 || index >= client.discovered.length) return;
-      final entry = client.discovered[index];
-      hostField.text = entry.host;
-      portField.text = Std.string(entry.port);
+      case Connecting: 'CANCEL';
+      case Connected: 'DISCONNECT';
+      case Disconnected: client.reconnecting ? 'STOP' : 'CONNECT';
     };
-    connectBox.addComponent(serverList);
-
-    lobbyBox = section(panel);
-    lobbyBox.addComponent(EditorUI.title('Rooms'));
-    roomList = new ListView();
-    roomList.percentWidth = 100;
-    roomList.height = 200;
-    lobbyBox.addComponent(roomList);
-    final roomButtons = EditorUI.row();
-    roomButtons.addComponent(EditorUI.button('Refresh', () -> client.listRooms()));
-    roomButtons.addComponent(EditorUI.button('Join Selected', joinSelected));
-    roomButtons.addComponent(EditorUI.button('Quick Join', () -> client.quickJoin()));
-    lobbyBox.addComponent(roomButtons);
-    joinPasswordField = EditorUI.textField('', 'Password (if locked)');
-    lobbyBox.addComponent(EditorUI.labeled('Password', joinPasswordField, 80));
-    codeField = EditorUI.textField('', 'Room code');
-    lobbyBox.addComponent(EditorUI.labeled('Code', codeField, 80));
-    lobbyBox.addComponent(EditorUI.button('Join by Code', () -> joinCode(codeField.text)));
-
-    lobbyBox.addComponent(EditorUI.title('New Room'));
-    roomNameField = EditorUI.textField('', 'Room name');
-    lobbyBox.addComponent(EditorUI.labeled('Name', roomNameField, 80));
-    roomPasswordField = EditorUI.textField('', 'Leave empty for none');
-    lobbyBox.addComponent(EditorUI.labeled('Password', roomPasswordField, 80));
-    maxPlayersStepper = EditorUI.stepper(4, 2, client.maxPlayersLimit, 1, 0);
-    lobbyBox.addComponent(EditorUI.labeled('Players', maxPlayersStepper, 80));
-    privateCheck = EditorUI.check('Hide from the room list', false);
-    lobbyBox.addComponent(privateCheck);
-    autoStartCheck = EditorUI.check('Start when everyone is ready', false);
-    lobbyBox.addComponent(autoStartCheck);
-    lobbyBox.addComponent(EditorUI.button('Create Room', () -> client.createRoom(roomNameField.text ?? '', roomPasswordField.text ?? '', privateCheck.selected,
-      Std.int(EditorUI.stepperValue(maxPlayersStepper, 4)), autoStartCheck.selected)));
-
-    roomBox = section(panel);
-    roomLabel = EditorUI.title('');
-    roomBox.addComponent(roomLabel);
-    hostControls = new VBox();
-    hostControls.percentWidth = 100;
-    songIds = EditorUI.sorted(SongRegistry.instance.listEntryIds());
-    songDropDown = EditorUI.dropDown(songIds, true);
-    songDropDown.onChange = _ -> onSongChanged();
-    hostControls.addComponent(EditorUI.labeled('Song', songDropDown, 80));
-    difficultyDropDown = EditorUI.dropDown([]);
-    difficultyDropDown.onChange = _ -> pushSongChoice();
-    hostControls.addComponent(EditorUI.labeled('Difficulty', difficultyDropDown, 80));
-    startButton = EditorUI.button('Start Match', () -> client.startMatch());
-    hostControls.addComponent(startButton);
-    playerDropDown = EditorUI.dropDown([]);
-    hostControls.addComponent(EditorUI.labeled('Player', playerDropDown, 80));
-    final playerButtons = EditorUI.row();
-    playerButtons.addComponent(EditorUI.button('Make Host', () ->
-    {
-      final target = selectedPlayer();
-      if (target != null) client.transferHost(target.id);
-    }));
-    playerButtons.addComponent(EditorUI.button('Kick', () ->
-    {
-      final target = selectedPlayer();
-      if (target != null) client.kick(target.id);
-    }));
-    hostControls.addComponent(playerButtons);
-    roomAutoStartCheck = EditorUI.check('Start when everyone is ready', false, value ->
-    {
-      if (!updatingControls) client.updateRoom({autoStart: value});
+    final connectValue:String = client.status == Connecting ? 'connecting...' : (client.reconnecting ? 'retry in ${Math.ceil(client.reconnectIn)}s' : '');
+    list.push({
+      id: 'connect',
+      label: connectLabel,
+      value: connectValue,
+      accept: toggleConnection,
+      flicker: client.status == Disconnected && !client.reconnecting,
+      hint: 'Connect to the server below'
     });
-    hostControls.addComponent(roomAutoStartCheck);
-    final lockRow = EditorUI.row();
-    lockField = new TextField();
-    lockField.width = PANEL_WIDTH - 140;
-    lockField.placeholder = 'Room password';
-    lockRow.addComponent(lockField);
-    lockRow.addComponent(EditorUI.button('Lock', () -> client.updateRoom({password: lockField.text ?? ''})));
-    hostControls.addComponent(lockRow);
-    roomBox.addComponent(hostControls);
-    readyCheck = EditorUI.check('Ready', false, ready ->
-    {
-      if (!updatingControls) client.setReady(ready);
+    final idle:Bool = client.status == Disconnected && !client.reconnecting;
+    list.push({
+      id: 'name',
+      label: 'NAME',
+      value: nameField,
+      accept: () -> askText('Your name', nameField, 24, false, ~/[^\n]/, value -> nameField = value),
+      disabled: !idle,
+      hint: 'The name other players see'
     });
-    roomBox.addComponent(readyCheck);
-    roomBox.addComponent(EditorUI.button('Leave Room', () -> client.leaveRoom()));
-
-    roomBox.addComponent(EditorUI.title('Chat'));
-    chatLog = new TextArea();
-    chatLog.percentWidth = 100;
-    chatLog.height = 180;
-    chatLog.wrap = true;
-    chatLog.autoScrollToBottom = true;
-    roomBox.addComponent(chatLog);
-    final chatRow = EditorUI.row();
-    chatField = new TextField();
-    chatField.width = PANEL_WIDTH - 110;
-    chatField.placeholder = 'Say something...';
-    chatRow.addComponent(chatField);
-    chatRow.addComponent(EditorUI.button('Send', sendChat));
-    roomBox.addComponent(chatRow);
-
-    panel.addComponent(EditorUI.button('Back to Menu', leave));
-  }
-
-  function selectedPlayer():Null<OnlinePlayer>
-  {
-    if (client.room == null) return null;
-    final label:String = EditorUI.selectedId(playerDropDown, '');
-    for (player in client.room.players)
+    list.push({
+      id: 'server',
+      label: 'SERVER',
+      value: hostField,
+      accept: () -> askText('Server address', hostField, 128, false, ~/[^ ]/, value ->
+      {
+        hostField = value;
+        client.probe(hostField, portField);
+      }),
+      disabled: !idle,
+      hint: 'IP or address of the server'
+    });
+    list.push({
+      id: 'port',
+      label: 'PORT',
+      value: Std.string(portField),
+      accept: () -> askText('Port', Std.string(portField), 5, false, ~/[0-9]/, value ->
+      {
+        final parsed:Null<Int> = Std.parseInt(value);
+        if (parsed != null && parsed > 0 && parsed <= 65535) portField = parsed;
+        else
+          setNotice('That port is not valid.');
+        client.probe(hostField, portField);
+      }),
+      disabled: !idle
+    });
+    list.push({
+      id: 'auto',
+      label: 'AUTO CONNECT',
+      value: onOff(client.autoConnect),
+      accept: () -> client.autoConnect = !client.autoConnect,
+      change: _ -> client.autoConnect = !client.autoConnect,
+      hint: 'Connect by itself when the game is online'
+    });
+    list.push({
+      id: 'check',
+      label: 'CHECK SERVER',
+      value: probeText(),
+      accept: () -> client.probe(hostField, portField),
+      hint: 'See if the server is online and its ping'
+    });
+    list.push({
+      id: 'find',
+      label: 'FIND LAN',
+      value: client.discovering ? 'searching...' : (client.discovered.length > 0 ? '${client.discovered.length} found' : ''),
+      accept: () ->
+      {
+        client.discover();
+        setNotice('Looking for servers on this network...');
+      },
+      hint: 'Find servers on the same Wi-Fi'
+    });
+    for (index in 0...client.discovered.length)
     {
-      if (player.id != client.id && player.name == label) return player;
+      final entry = client.discovered[index];
+      list.push({
+        id: 'lan:${entry.host}:${entry.port}',
+        label: 'LAN',
+        value: '${entry.name} ${entry.host}:${entry.port} (${entry.players})',
+        accept: () ->
+        {
+          hostField = entry.host;
+          portField = entry.port;
+          toggleConnection();
+        },
+        flicker: true,
+        disabled: !idle
+      });
     }
-    return null;
+    list.push({id: 'back', label: 'BACK', accept: leave});
+    return list;
   }
 
-  function section(panel:VBox):VBox
+  function lobbyEntries():Array<OnlineEntry>
   {
-    final box:VBox = new VBox();
-    box.percentWidth = 100;
-    panel.addComponent(box);
-    return box;
-  }
-
-  function toggleConnection():Void
-  {
-    if (client.status != Disconnected || client.reconnecting)
+    final list:Array<OnlineEntry> = [];
+    list.push({
+      id: 'quick',
+      label: 'QUICK JOIN',
+      accept: () -> client.quickJoin(),
+      flicker: true,
+      hint: 'Join any open room or make a new one'
+    });
+    list.push({
+      id: 'create',
+      label: 'CREATE ROOM',
+      accept: () ->
+      {
+        creating = true;
+        refreshAll(true);
+      },
+      hint: 'Make your own room'
+    });
+    list.push({
+      id: 'code',
+      label: 'JOIN CODE',
+      accept: () -> askText('Room code', '', 8, false, ~/[A-Za-z0-9]/, value -> joinRoom(value.toUpperCase(), false)),
+      hint: 'Type the code a friend gave you'
+    });
+    list.push({
+      id: 'refresh',
+      label: 'REFRESH',
+      value: client.rooms.length == 1 ? '1 room' : '${client.rooms.length} rooms',
+      accept: () -> client.listRooms()
+    });
+    for (summary in client.rooms)
     {
-      client.disconnect('You left the server.');
-      return;
+      list.push({
+        id: 'room:${summary.code}',
+        label: summary.locked ? 'LOCKED' : 'ROOM',
+        value: '${summary.name} ${summary.players}/${summary.maxPlayers}',
+        accept: () -> joinRoom(summary.code, summary.locked),
+        flicker: !summary.locked,
+        hint: describeRoom(summary)
+      });
     }
-    final host:String = StringTools.trim(hostField.text ?? '');
-    final port:Null<Int> = Std.parseInt(StringTools.trim(portField.text ?? ''));
-    final playerName:String = StringTools.trim(nameField.text ?? '');
-    if (host.length == 0 || port == null || port <= 0 || port > 65535)
-    {
-      setStatus('Type a valid address and port.');
-      return;
-    }
-    if (playerName.length == 0)
-    {
-      setStatus('Pick a name first.');
-      return;
-    }
-    client.remember(host, port, playerName);
-    client.connect(host, port, playerName);
-    refreshAll();
+    list.push({id: 'disconnect', label: 'DISCONNECT', accept: () -> client.disconnect('You left the server.')});
+    list.push({id: 'back', label: 'MAIN MENU', accept: leave});
+    return list;
   }
 
-  function joinSelected():Void
+  function createEntries():Array<OnlineEntry>
   {
-    final index:Int = roomList.selectedIndex;
-    if (index < 0 || index >= client.rooms.length)
+    final limit:Int = Std.int(Math.max(2, client.maxPlayersLimit));
+    return [
+      {
+        id: 'roomname',
+        label: 'NAME',
+        value: roomName,
+        accept: () -> askText('Room name', roomName, 40, false, null, value -> if (value.length > 0) roomName = value)
+      },
+      {
+        id: 'password',
+        label: 'PASSWORD',
+        value: roomPassword.length > 0 ? [for (_ in 0...roomPassword.length) '*'].join('') : 'none',
+        accept: () -> askText('Room password', roomPassword, 32, true, null, value -> roomPassword = value),
+        hint: 'Leave it empty for an open room'
+      },
+      {
+        id: 'players',
+        label: 'PLAYERS',
+        value: '< $roomPlayers >',
+        change: dir -> roomPlayers = Std.int(FlxMath.bound(roomPlayers + dir, 2, limit)),
+        hint: 'Left and right to change'
+      },
+      {
+        id: 'private',
+        label: 'PRIVATE',
+        value: onOff(roomPrivate),
+        accept: () -> roomPrivate = !roomPrivate,
+        change: _ -> roomPrivate = !roomPrivate,
+        hint: 'Hide the room from the list'
+      },
+      {
+        id: 'autostart',
+        label: 'AUTO START',
+        value: onOff(roomAutoStart),
+        accept: () -> roomAutoStart = !roomAutoStart,
+        change: _ -> roomAutoStart = !roomAutoStart,
+        hint: 'Start when everyone is ready'
+      },
+      {
+        id: 'make',
+        label: 'CREATE',
+        accept: () -> client.createRoom(roomName, roomPassword, roomPrivate, roomPlayers, roomAutoStart),
+        flicker: true
+      },
+      {
+        id: 'back',
+        label: 'BACK',
+        accept: () ->
+        {
+          creating = false;
+          refreshAll(true);
+        }
+      }
+    ];
+  }
+
+  function roomEntries():Array<OnlineEntry>
+  {
+    final room = client.room;
+    final list:Array<OnlineEntry> = [];
+    final inLobby:Bool = room.state == 'lobby';
+    if (client.isHost)
     {
-      setStatus('Select a room first.');
-      return;
+      final song:Null<Song> = hostSong();
+      list.push({
+        id: 'song',
+        label: 'SONG',
+        value: '< ${song != null ? song.songName : 'none'} >',
+        change: changeSong,
+        disabled: !inLobby,
+        hint: 'Left and right to pick a song'
+      });
+      list.push({
+        id: 'difficulty',
+        label: 'DIFFICULTY',
+        value: '< ${hostDifficulty().toUpperCase()} >',
+        change: changeDifficulty,
+        disabled: !inLobby
+      });
+      list.push({
+        id: 'start',
+        label: 'START',
+        accept: () -> client.startMatch(),
+        flicker: true,
+        disabled: !inLobby || room.song == null || songPushTimer >= 0,
+        hint: 'Start the match for everyone'
+      });
+      list.push({
+        id: 'autostart',
+        label: 'AUTO START',
+        value: onOff(room.autoStart),
+        accept: () -> client.updateRoom({autoStart: !room.autoStart}),
+        change: _ -> client.updateRoom({autoStart: !room.autoStart})
+      });
+      final others:Array<OnlinePlayer> = [for (player in room.players) if (player.id != client.id) player];
+      if (others.length > 0)
+      {
+        targetIndex = Std.int(FlxMath.bound(targetIndex, 0, others.length - 1));
+        final target:OnlinePlayer = others[targetIndex];
+        final cycle:Int->Void = dir -> targetIndex = FlxMath.wrap(targetIndex + dir, 0, others.length - 1);
+        list.push({
+          id: 'kick',
+          label: 'KICK',
+          value: '< ${target.name} >',
+          change: cycle,
+          accept: () -> client.kick(target.id)
+        });
+        list.push({
+          id: 'makehost',
+          label: 'MAKE HOST',
+          value: '< ${target.name} >',
+          change: cycle,
+          accept: () -> client.transferHost(target.id)
+        });
+      }
+      list.push({
+        id: 'lock',
+        label: 'LOCK',
+        value: room.locked ? 'locked' : 'open',
+        accept: () -> askText('New password', '', 32, true, null, value -> client.updateRoom({password: value})),
+        hint: 'Set a password, empty to unlock'
+      });
     }
-    client.joinRoom(client.rooms[index].code, joinPasswordField.text ?? '');
-  }
-
-  function joinCode(code:Null<String>):Void
-  {
-    final clean:String = StringTools.trim(code ?? '').toUpperCase();
-    if (clean.length == 0)
+    else
     {
-      setStatus('Type a room code.');
-      return;
+      final me:Null<OnlinePlayer> = client.findPlayer(client.id);
+      final ready:Bool = me != null && me.ready;
+      list.push({
+        id: 'ready',
+        label: 'READY',
+        value: onOff(ready),
+        accept: () -> client.setReady(!ready),
+        change: _ -> client.setReady(!ready),
+        disabled: !inLobby,
+        hint: 'Tell the host you are ready'
+      });
     }
-    client.joinRoom(clean, joinPasswordField.text ?? '');
+    list.push({
+      id: 'chat',
+      label: 'CHAT',
+      accept: () -> askText('Say something', '', 200, false, null, value -> if (value.length > 0) client.chat(value)),
+      hint: 'Send a message to the room'
+    });
+    list.push({
+      id: 'react',
+      label: 'REACT',
+      value: '< ${EMOTES[emoteIndex]} >',
+      change: dir -> emoteIndex = FlxMath.wrap(emoteIndex + dir, 0, EMOTES.length - 1),
+      accept: () -> client.react(EMOTES[emoteIndex]),
+      hint: 'Left and right to pick, accept to send'
+    });
+    list.push({id: 'leave', label: 'LEAVE ROOM', accept: () -> client.leaveRoom()});
+    return list;
   }
 
-  function onSongChanged():Void
+  function onOff(value:Bool):String
   {
-    if (updatingControls) return;
-    final song:Null<Song> = selectedSong();
-    if (song == null) return;
-    updatingControls = true;
-    EditorUI.setItems(difficultyDropDown, song.listDifficulties(null, song.variations), Constants.DEFAULT_DIFFICULTY);
-    updatingControls = false;
-    pushSongChoice();
+    return value ? 'on' : 'off';
   }
 
-  function selectedSong():Null<Song>
+  function probeText():String
   {
-    final id:String = EditorUI.selectedId(songDropDown, '');
-    if (id.length == 0) return null;
-    return SongRegistry.instance.fetchEntry(id);
+    if (client.probing) return 'checking...';
+    final probe = client.lastProbe;
+    if (probe == null) return '';
+    if (!probe.online) return 'offline';
+    return '${Std.int(probe.ping)} ms';
+  }
+
+  function describeRoom(summary:OnlineRoomSummary):String
+  {
+    final song:String = summary.song == null ? '' : ' - ${summary.song}';
+    return 'Code ${summary.code}, ${summary.state}$song' + (summary.host != null ? ', host ${summary.host}' : '');
+  }
+
+  function hostSong():Null<Song>
+  {
+    if (songIds.length == 0) return null;
+    songIndex = Std.int(FlxMath.bound(songIndex, 0, songIds.length - 1));
+    return SongRegistry.instance.fetchEntry(songIds[songIndex]);
+  }
+
+  function hostDifficulties():Array<String>
+  {
+    final song:Null<Song> = hostSong();
+    if (song == null) return [Constants.DEFAULT_DIFFICULTY];
+    final list:Array<String> = song.listDifficulties(null, song.variations);
+    return list.length > 0 ? list : [Constants.DEFAULT_DIFFICULTY];
+  }
+
+  function hostDifficulty():String
+  {
+    final list:Array<String> = hostDifficulties();
+    difficultyIndex = Std.int(FlxMath.bound(difficultyIndex, 0, list.length - 1));
+    return list[difficultyIndex];
+  }
+
+  function changeSong(dir:Int):Void
+  {
+    if (songIds.length == 0) return;
+    songIndex = FlxMath.wrap(songIndex + dir, 0, songIds.length - 1);
+    final list:Array<String> = hostDifficulties();
+    final normal:Int = list.indexOf(Constants.DEFAULT_DIFFICULTY);
+    difficultyIndex = normal >= 0 ? normal : 0;
+    songPushTimer = 0.35;
+  }
+
+  function changeDifficulty(dir:Int):Void
+  {
+    final list:Array<String> = hostDifficulties();
+    difficultyIndex = FlxMath.wrap(difficultyIndex + dir, 0, list.length - 1);
+    songPushTimer = 0.2;
   }
 
   function pushSongChoice():Void
   {
-    if (updatingControls || !client.isHost) return;
-    final song:Null<Song> = selectedSong();
+    songPushTimer = -1;
+    if (!client.isHost) return;
+    final song:Null<Song> = hostSong();
     if (song == null) return;
-    final difficulty:String = EditorUI.selectedId(difficultyDropDown, Constants.DEFAULT_DIFFICULTY);
+    final difficulty:String = hostDifficulty();
     final variation:String = song.getFirstValidVariation(difficulty, null, song.variations) ?? Constants.DEFAULT_VARIATION;
     client.selectSong({
       song: song.id,
@@ -448,12 +653,68 @@ class OnlineState extends UIState
     });
   }
 
-  function sendChat():Void
+  function syncHostSong():Void
   {
-    final text:String = StringTools.trim(chatField.text ?? '');
-    if (text.length == 0) return;
-    client.chat(text);
-    chatField.text = '';
+    final room = client.room;
+    if (room == null || room.song == null || songPushTimer >= 0) return;
+    final index:Int = songIds.indexOf(room.song.song);
+    if (index < 0) return;
+    songIndex = index;
+    final difficulty:Int = hostDifficulties().indexOf(room.song.difficulty);
+    if (difficulty >= 0) difficultyIndex = difficulty;
+  }
+
+  function askText(title:String, value:String, maxLength:Int, hidden:Bool, filter:Null<EReg>, done:String->Void):Void
+  {
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.6);
+    openSubState(new OnlineTextInput(title, value, result ->
+    {
+      inputCooldown = 0.15;
+      if (result != null) done(result);
+      refreshAll(false);
+    }, maxLength, hidden, filter));
+  }
+
+  function joinRoom(code:String, locked:Bool):Void
+  {
+    final clean:String = code.trim().toUpperCase();
+    if (clean.length == 0) return;
+    if (locked)
+    {
+      askText('Password', '', 32, true, null, password -> client.joinRoom(clean, password));
+      return;
+    }
+    client.joinRoom(clean, '');
+  }
+
+  function toggleConnection():Void
+  {
+    if (client.status != Disconnected || client.reconnecting)
+    {
+      client.disconnect('You left the server.');
+      return;
+    }
+    final host:String = hostField.trim();
+    final playerName:String = nameField.trim();
+    if (host.length == 0)
+    {
+      setNotice('Type the server address first.');
+      return;
+    }
+    if (playerName.length == 0)
+    {
+      setNotice('Pick a name first.');
+      return;
+    }
+    client.remember(host, portField, playerName);
+    client.connect(host, portField, playerName);
+    refreshAll(false);
+  }
+
+  function setNotice(text:String):Void
+  {
+    notice = text;
+    noticeTime = 4;
   }
 
   function onMessage(message:Dynamic):Void
@@ -462,28 +723,38 @@ class OnlineState extends UIState
     switch (type)
     {
       case 'connected':
-        setStatus('Connected to ${client.address}.');
+        setNotice('Connected to ${client.address}.');
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.5);
       case 'welcome' if (message.resumed == true):
-        setStatus('Reconnected!');
+        setNotice('Reconnected!');
       case 'welcome':
-        setStatus(client.motd);
-        nameField.text = client.name;
+        if (client.motd.length > 0) setNotice(client.motd);
+        nameField = client.name;
       case 'disconnected':
-        setStatus(Std.string(message.message));
+        setNotice(Std.string(message.message));
       case 'error':
-        setStatus(Std.string(message.message));
+        setNotice(Std.string(message.message));
         FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+      case 'joined':
+        creating = false;
+        syncHostSong();
       case 'chat':
         if (message.system != true) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+      case 'react':
+        showReaction(Std.int(message.id), Std.string(message.name), Std.string(message.emote));
       case 'left':
-        setStatus(message.reason == 'kicked' ? 'The host removed you from the room.' : 'You left the room.');
+        setNotice(message.reason == 'kicked' ? 'The host removed you from the room.' : 'You left the room.');
       case 'reconnecting':
-        setStatus('Connection lost, trying again in ${Std.int(message.delay)}s...');
+        setNotice('Connection lost, trying again in ${Std.int(message.delay)}s...');
       case 'discovered':
-        setStatus(client.discovered.length == 0 ? 'No servers found on this network.' : 'Found ${client.discovered.length} server(s), tap one to use it.');
+        setNotice(client.discovered.length == 0 ? 'No servers found on this network.' : 'Found ${client.discovered.length} server(s).');
+      case 'probe':
+        if (message.online != true && !client.connected) setNotice('The server did not answer.');
+      case 'room':
+        syncHostSong();
       default:
     }
-    refreshAll();
+    refreshAll(false);
     updateDiscord();
   }
 
@@ -512,181 +783,362 @@ class OnlineState extends UIState
     #end
   }
 
-  function setStatus(text:String):Void
+  function refreshAll(force:Bool):Void
   {
-    statusLabel.text = text;
-  }
-
-  function refreshAll():Void
-  {
-    final connected:Bool = client.connected;
-    final inRoom:Bool = connected && client.room != null;
-
-    connectButton.text = switch (client.status)
+    final next:OnlinePage = currentPage();
+    final changed:Bool = next != page;
+    if (changed)
     {
-      case Disconnected: client.reconnecting ? 'Stop Reconnecting' : 'Connect';
-      case Connecting: 'Cancel';
-      case Connected: 'Disconnect';
-    };
-    hostField.disabled = client.status != Disconnected;
-    portField.disabled = client.status != Disconnected;
-    nameField.disabled = client.status != Disconnected;
-    lobbyBox.hidden = !connected || inRoom;
-    roomBox.hidden = !inRoom;
-    if (client.status == Connecting) setStatus('Connecting to ${client.address}...');
-
-    final history:String = client.chatHistory.join('\n');
-    if (chatLog.text != history) chatLog.text = history;
-
-    roomList.dataSource.clear();
-    for (summary in client.rooms) roomList.dataSource.add({text: describeRoom(summary)});
-    serverList.dataSource.clear();
-    for (entry in client.discovered) serverList.dataSource.add({text: '${entry.name} - ${entry.host}:${entry.port} (${entry.players} online)'});
-    serverList.hidden = client.discovered.length == 0 || client.status != Disconnected;
-
-    updatingControls = true;
-    if (inRoom)
-    {
-      final room = client.room;
-      roomLabel.text = '${room.name} (${room.code})';
-      hostControls.hidden = !client.isHost;
-      final me:Null<OnlinePlayer> = client.findPlayer(client.id);
-      readyCheck.hidden = client.isHost;
-      readyCheck.selected = me != null && me.ready;
-      readyCheck.disabled = room.state != 'lobby';
-      startButton.disabled = room.state != 'lobby' || room.song == null;
-      roomAutoStartCheck.selected = room.autoStart;
-      final others:Array<String> = [for (player in room.players) if (player.id != client.id) player.name];
-      final previous:String = EditorUI.selectedId(playerDropDown, '');
-      EditorUI.setItems(playerDropDown, others, others.contains(previous) ? previous : null);
-      if (room.song != null)
-      {
-        EditorUI.select(songDropDown, room.song.song);
-        final song:Null<Song> = SongRegistry.instance.fetchEntry(room.song.song);
-        if (song != null) EditorUI.setItems(difficultyDropDown, song.listDifficulties(null, song.variations), room.song.difficulty);
-      }
-    }
-    updatingControls = false;
-
-    if (inRoom && client.isHost && client.room.song == null) haxe.ui.Toolkit.callLater(onSongChanged);
-
-    refreshBoard();
-  }
-
-  function describeRoom(summary:OnlineRoomSummary):String
-  {
-    final state:String = summary.state == 'playing' ? 'playing' : 'lobby';
-    final song:String = summary.song == null ? '' : ' - ${summary.song}';
-    final lock:String = summary.locked ? ' [locked]' : '';
-    return '${summary.name}$lock [${summary.code}] ${summary.players}/${summary.maxPlayers} $state$song';
-  }
-
-  function refreshBoard():Void
-  {
-    board.forEach(sprite -> sprite.destroy());
-    board.clear();
-
-    final left:Float = PANEL_WIDTH + 30;
-    final width:Float = FlxG.width - left - 30;
-    footerText.text = client.lastChat;
-    chatIcon.visible = client.lastChat.length > 0;
-
-    switch (client.status)
-    {
-      case Disconnected:
-        subtitleText.text = 'Play songs with your friends';
-        roomText.text = 'Not connected';
-        songText.text = 'Start the server with "node server/index.js" and connect.';
-        return;
-      case Connecting:
-        subtitleText.text = 'Connecting...';
-        roomText.text = client.address;
-        songText.text = '';
-        return;
-      case Connected:
-        subtitleText.text = '${client.name} @ ${client.address}' + (client.latency >= 0 ? ' (${client.latency} ms)' : '');
+      lastSelected.set(page, selected);
+      page = next;
+      selected = lastSelected.exists(page) ? lastSelected.get(page) : 0;
+      FlxTween.cancelTweensOf(bg, ['color']);
+      FlxTween.color(bg, 0.5, bg.color, PAGE_COLORS.get(page), {ease: FlxEase.quadOut});
+      if (page == Room) syncHostSong();
     }
 
+    final previousId:Null<String> = entries.length > 0 && selected < entries.length ? entries[selected].id : null;
+    entries = buildEntries();
+    final sameIds:Bool = !force && !changed && rows.length == entries.length && [for (i in 0...entries.length) rows.members[i].id == entries[i].id].indexOf(false) < 0;
+
+    if (previousId != null && !changed)
+    {
+      for (i in 0...entries.length)
+        if (entries[i].id == previousId) selected = i;
+    }
+    selected = Std.int(FlxMath.bound(selected, 0, entries.length - 1));
+
+    if (sameIds)
+    {
+      for (i in 0...entries.length) rows.members[i].apply(entries[i]);
+    }
+    else
+    {
+      rebuildRows(changed);
+    }
+    refreshPanel();
+  }
+
+  function rebuildRows(animate:Bool):Void
+  {
+    for (row in rows.members) row.destroy();
+    rows.clear();
+    for (i in 0...entries.length)
+    {
+      final row:OnlineRow = new OnlineRow(entries[i]);
+      final offset:Int = i - selected;
+      row.x = LIST_X + offset * 20 - (animate ? 300 : 0);
+      row.y = rowY(offset) + (animate ? offset * 30 : 0);
+      if (animate) row.alpha = 0;
+      rows.add(row);
+    }
+  }
+
+  inline function rowY(offset:Int):Float
+  {
+    return FlxG.height * 0.46 - 30 + offset * ROW_SPACING;
+  }
+
+  function refreshPanel():Void
+  {
     final room = client.room;
-    if (room == null)
+    final ping:String = client.latency >= 0 ? '  ${client.latency} ms' : '';
+    topText.text = switch (client.status)
     {
-      roomText.text = client.rooms.length == 1 ? '1 room open' : '${client.rooms.length} rooms open';
-      songText.text = 'Create a room or join one with its code.';
-      for (index in 0...Std.int(Math.min(client.rooms.length, 4)))
+      case Disconnected: client.reconnecting ? 'RECONNECTING...' : 'OFFLINE';
+      case Connecting: 'CONNECTING TO ${client.address}';
+      case Connected: '${client.name.toUpperCase()} @ ${client.serverName.length > 0 ? client.serverName : client.address}$ping';
+    };
+    topRight.text = switch (page)
+    {
+      case Server: 'ONLINE';
+      case Lobby: 'ROOMS';
+      case Create: 'NEW ROOM';
+      case Room: 'ROOM ${room.code}';
+    };
+
+    switch (page)
+    {
+      case Server:
+        panelTitle.text = 'MultiSlice Online';
+        final probe = client.lastProbe;
+        var info:String = 'Play songs with your friends.\n\nServer: $hostField:$portField\n';
+        if (client.probing) info += 'Checking the server...';
+        else if (probe != null && probe.online && probe.info != null)
+          info += 'Online, ${Std.int(probe.ping)} ms\n${probe.info.clients} playing, ${probe.info.rooms} rooms' + (probe.info.motd.length > 0 ? '\n\n${probe.info.motd}' : '');
+        else if (probe != null) info += 'Not answering.\nStart it with "node server/index.js".';
+        panelInfo.text = info;
+      case Lobby:
+        panelTitle.text = 'Rooms';
+        final entry:Null<OnlineEntry> = entries[selected];
+        var info:String = client.rooms.length == 0 ? 'No rooms yet.\nCreate one or quick join!' : '${client.rooms.length} open.';
+        if (entry != null && entry.id.startsWith('room:'))
+        {
+          final code:String = entry.id.substr(5);
+          for (summary in client.rooms)
+            if (summary.code == code) info = '${summary.name}\n\nCode ${summary.code}\n${summary.players}/${summary.maxPlayers} players, ${summary.state}' + (summary.song != null ? '\nSong: ${summary.song}' : '') + (summary.host != null ? '\nHost: ${summary.host}' : '') + (summary.locked ? '\nNeeds a password' : '');
+        }
+        panelInfo.text = info;
+      case Create:
+        panelTitle.text = 'New Room';
+        panelInfo.text = '$roomName\n\n$roomPlayers players' + (roomPrivate ? ', private' : '') + (roomPassword.length > 0 ? ', locked' : '') + (roomAutoStart ? '\nStarts when everyone is ready' : '');
+      case Room:
+        panelTitle.text = room.name;
+        panelInfo.text = room.song == null ? 'Waiting for the host to pick a song' : '${room.song.title} (${room.song.difficulty.toUpperCase()})';
+    }
+
+    logo.visible = page != Room;
+    refreshCards();
+
+    final lines:Array<String> = client.chatHistory.slice(-5);
+    chatText.text = page == Room ? lines.join('\n') : '';
+    chatText.y = FlxG.height - 70 - chatText.height;
+  }
+
+  function refreshCards():Void
+  {
+    final room = client.room;
+    if (page != Room || room == null)
+    {
+      if (cardSignature != '')
       {
-        final summary:OnlineRoomSummary = client.rooms[index];
-        final y:Float = 210 + index * (CARD_HEIGHT + CARD_GAP);
-        addCard(left, y, width);
-        addIcon('room', left + 14, y + 14, 72);
-        addLabel(left + 100, y + 16, 26, summary.name);
-        addLabel(left + 100, y + 54, 18, 'Code ${summary.code}  ${summary.players}/${summary.maxPlayers}  ${summary.state}');
+        cardSignature = '';
+        clearCards();
       }
       return;
     }
+    final signature:String = haxe.Json.stringify([room.state, room.maxPlayers, room.hostId, [for (p in room.players) [p.id, p.name, p.ready, p.connected, p.hasSong, p.loaded, p.ping, p.finished, Std.int(p.score)]]]);
+    if (signature == cardSignature) return;
+    cardSignature = signature;
+    clearCards();
 
-    roomText.text = '${room.name}  -  code ${room.code}';
-    songText.text = room.song == null ? 'Waiting for the host to pick a song' : '${room.song.title} (${room.song.difficulty})';
-    for (index in 0...room.maxPlayers)
+    final slots:Int = Std.int(Math.max(room.maxPlayers, room.players.length));
+    final height:Float = Math.min(86, (FlxG.height - 420) / Math.max(1, slots) + 30);
+    final top:Float = 200;
+    for (index in 0...slots)
     {
-      final y:Float = 210 + index * (CARD_HEIGHT + CARD_GAP);
-      final card:FlxSprite = addCard(left, y, width);
+      final y:Float = top + index * (height + 6);
+      final card:FlxSprite = new FlxSprite(PANEL_X, y).makeGraphic(PANEL_WIDTH, Std.int(height), 0x80000000);
+      cards.add(card);
       if (index >= room.players.length)
       {
-        card.alpha = 0.25;
-        addLabel(left + 100, y + 36, 22, 'Waiting for a player...').alpha = 0.6;
+        card.alpha = 0.35;
+        final empty:FlxText = makeText(PANEL_X + 16, y + height * 0.5 - 12, PANEL_WIDTH - 32, 20);
+        empty.text = 'Waiting for a player...';
+        empty.alpha = 0.6;
+        cards.add(empty);
         continue;
       }
       final player:OnlinePlayer = room.players[index];
-      addIcon('player', left + 14, y + 14, 72);
-      if (player.host) addIcon('host', left + 4, y - 6, 36);
-      final nameLabel:FlxText = addLabel(left + 100, y + 14, 28, player.name + (player.id == client.id ? ' (you)' : ''));
-      if (player.id == client.id) nameLabel.color = 0xFFFFE08A;
+      final healthIcon:HealthIcon = new HealthIcon(ICONS[index % ICONS.length], 0);
+      healthIcon.autoUpdate = false;
+      healthIcon.size.set(height / 150, height / 150);
+      healthIcon.x = PANEL_X + 4;
+      healthIcon.y = y + (height - healthIcon.height) * 0.5;
+      if (!player.connected) healthIcon.alpha = 0.4;
+      cards.add(healthIcon);
+
+      final nameText:FlxText = makeText(PANEL_X + height + 10, y + 6, PANEL_WIDTH - height - 80, Std.int(Math.min(26, height * 0.32)));
+      nameText.text = player.name + (player.id == client.id ? ' (you)' : '');
+      if (player.id == client.id) nameText.color = 0xFFFFE08A;
+      cards.add(nameText);
+
       var info:String;
-      if (room.state == 'playing') info = '${Std.int(player.score)} pts  ${player.accuracy}%  ${player.misses} misses' + (player.finished ? '  done' : '');
+      if (room.state == 'playing') info = '${Std.int(player.score)}  ${player.accuracy}%  ${player.misses} miss' + (player.finished ? '  done' : '');
       else if (room.state == 'loading') info = player.loaded ? 'Loaded' : 'Loading...';
       else if (player.host) info = 'Host';
-      else info = player.ready ? 'Ready' : 'Not ready';
+      else
+        info = player.ready ? 'Ready' : 'Not ready';
       if (!player.connected) info = 'Reconnecting...';
-      else if (!player.hasSong) info += '  (missing song)';
-      if (player.ping >= 0) info += '  ${player.ping} ms';
-      addLabel(left + 100, y + 56, 18, info);
-      if (room.state == 'lobby') addIcon(player.host || player.ready ? 'ready' : 'waiting', left + width - 76, y + 18, 64);
+      else if (!player.hasSong) info += '  (no song)';
+      if (player.ping > 0) info += '  ${player.ping}ms';
+      final infoText:FlxText = makeText(nameText.x, y + height * 0.55, PANEL_WIDTH - height - 20, Std.int(Math.min(18, height * 0.24)));
+      infoText.text = info;
+      infoText.color = 0xFFCCCCCC;
+      cards.add(infoText);
+
+      if (player.host) addCardIcon('host', PANEL_X + height - 26, y - 4, 30);
+      if (room.state == 'lobby') addCardIcon(player.host || player.ready ? 'ready' : 'waiting', PANEL_X + PANEL_WIDTH - height * 0.7 - 8, y + height * 0.15, Std.int(height * 0.7));
     }
   }
 
-  function addCard(x:Float, y:Float, width:Float):FlxSprite
-  {
-    final card:FlxSprite = new FlxSprite(x, y).makeGraphic(Std.int(width), CARD_HEIGHT, 0x80000000);
-    board.add(card);
-    return card;
-  }
-
-  function addIcon(name:String, x:Float, y:Float, size:Int):FlxSprite
+  function addCardIcon(name:String, x:Float, y:Float, size:Int):Void
   {
     final sprite:FlxSprite = new FlxSprite(x, y).loadGraphic(icon(name));
     sprite.setGraphicSize(size, size);
     sprite.updateHitbox();
     sprite.antialiasing = true;
-    board.add(sprite);
-    return sprite;
+    cards.add(sprite);
   }
 
-  function addLabel(x:Float, y:Float, size:Int, text:String):FlxText
+  function clearCards():Void
   {
-    final label:FlxText = new FlxText(x, y, 0, text, size);
-    label.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), size, FlxColor.WHITE, LEFT, OUTLINE, 0xFF1A0A30);
-    label.borderSize = 2;
-    board.add(label);
-    return label;
+    for (member in cards.members)
+      if (member != null) member.destroy();
+    cards.clear();
+  }
+
+  function showReaction(playerId:Int, playerName:String, emote:String):Void
+  {
+    final room = client.room;
+    var y:Float = FlxG.height * 0.5;
+    var x:Float = PANEL_X + PANEL_WIDTH * 0.5;
+    if (room != null && page == Room)
+    {
+      final slots:Int = Std.int(Math.max(room.maxPlayers, room.players.length));
+      final height:Float = Math.min(86, (FlxG.height - 420) / Math.max(1, slots) + 30);
+      for (index in 0...room.players.length)
+        if (room.players[index].id == playerId) y = 200 + index * (height + 6);
+      x = PANEL_X + PANEL_WIDTH - 200;
+    }
+    final text:FlxText = makeText(x + FlxG.random.float(-30, 30), y, 200, 34, CENTER);
+    text.text = emote;
+    text.color = FlxColor.fromHSB(FlxG.random.float(0, 360), 0.5, 1);
+    text.angle = FlxG.random.float(-12, 12);
+    text.scale.set(0.4, 0.4);
+    popups.add(text);
+    FlxTween.tween(text.scale, {x: 1, y: 1}, 0.25, {ease: FlxEase.backOut});
+    FlxTween.tween(text, {y: y - 80, alpha: 0}, 1.4, {
+      startDelay: 0.5,
+      ease: FlxEase.quadIn,
+      onComplete: _ ->
+      {
+        popups.remove(text, true);
+        text.destroy();
+      }
+    });
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.5);
+  }
+
+  function changeSelection(dir:Int):Void
+  {
+    if (entries.length == 0) return;
+    selected = FlxMath.wrap(selected + dir, 0, entries.length - 1);
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    refreshPanel();
+  }
+
+  function changeValue(dir:Int):Void
+  {
+    final entry:Null<OnlineEntry> = entries[selected];
+    if (entry == null || entry.change == null || entry.disabled == true) return;
+    entry.change(dir);
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    refreshAll(false);
+  }
+
+  function acceptSelected():Void
+  {
+    final entry:Null<OnlineEntry> = entries[selected];
+    if (entry == null) return;
+    if (entry.disabled == true)
+    {
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset(), 0.6);
+      return;
+    }
+    final action:Null<Void->Void> = entry.accept != null ? entry.accept : (entry.change != null ? () -> entry.change(1) : null);
+    if (action == null) return;
+    if (entry.flicker == true)
+    {
+      busy = true;
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+      FlxFlicker.flicker(rows.members[selected], 0.5, 0.06, true, true, _ ->
+      {
+        busy = false;
+        action();
+        refreshAll(false);
+      });
+      return;
+    }
+    if (entry.change == null || entry.accept != null) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.5);
+    action();
+    refreshAll(false);
+  }
+
+  function goBack():Void
+  {
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset());
+    switch (page)
+    {
+      case Create:
+        creating = false;
+        refreshAll(true);
+      case Room:
+        client.leaveRoom();
+      default:
+        leave();
+    }
   }
 
   override public function update(elapsed:Float):Void
   {
     super.update(elapsed);
 
-    final typing:Bool = FocusManager.instance.focus != null;
-    if (!typing && controls.BACK) leave();
-    if (typing && FlxG.keys.justPressed.ENTER && FocusManager.instance.focus == chatField) sendChat();
+    if (noticeTime > 0) noticeTime -= elapsed;
+    final entry:Null<OnlineEntry> = entries[selected];
+    bottomText.text = noticeTime > 0 ? notice : (entry != null && entry.hint != null ? entry.hint : (client.lastChat.length > 0 && page != Room ? client.lastChat : ''));
+
+    if (songPushTimer >= 0)
+    {
+      songPushTimer -= elapsed;
+      if (songPushTimer < 0) pushSongChoice();
+    }
+
+    if (client.status == Connecting || client.reconnecting || client.probing || client.discovering)
+    {
+      liveRefresh -= elapsed;
+      if (liveRefresh <= 0)
+      {
+        liveRefresh = 0.25;
+        refreshAll(false);
+      }
+    }
+
+    for (i in 0...rows.length)
+    {
+      final row:OnlineRow = rows.members[i];
+      final offset:Int = i - selected;
+      row.x = funkin.util.MathUtil.smoothLerpPrecision(row.x, LIST_X + offset * 20, elapsed, 0.08);
+      row.y = funkin.util.MathUtil.smoothLerpPrecision(row.y, rowY(offset), elapsed, 0.08);
+      if (!FlxFlicker.isFlickering(row))
+      {
+        final target:Float = Math.abs(offset) > 4 ? 0 : (offset == 0 ? 1 : 0.55);
+        row.alpha = funkin.util.MathUtil.smoothLerpPrecision(row.alpha, entries[i].disabled == true ? target * 0.45 : target, elapsed, 0.06);
+      }
+    }
+
+    if (inputCooldown > 0)
+    {
+      inputCooldown -= elapsed;
+      return;
+    }
+    if (busy || subState != null) return;
+
+    if (controls.UI_UP_P) changeSelection(-1);
+    if (controls.UI_DOWN_P) changeSelection(1);
+    if (FlxG.mouse.wheel != 0) changeSelection(FlxG.mouse.wheel > 0 ? -1 : 1);
+    if (controls.UI_LEFT_P) changeValue(-1);
+    if (controls.UI_RIGHT_P) changeValue(1);
+    if (controls.ACCEPT) acceptSelected();
+    else if (controls.BACK) goBack();
+
+    if (TouchUtil.justReleased && TouchUtil.pressAction())
+    {
+      for (i in 0...rows.length)
+      {
+        final row:OnlineRow = rows.members[i];
+        if (row.alpha < 0.1 || !TouchUtil.overlaps(row)) continue;
+        if (i == selected)
+        {
+          if (row.overlapsValue() && entries[i].change != null) changeValue(1);
+          else
+            acceptSelected();
+        }
+        else
+          changeSelection(i - selected);
+        break;
+      }
+    }
   }
 
   function leave():Void
@@ -702,8 +1154,48 @@ class OnlineState extends UIState
 
   override public function destroy():Void
   {
+    lastSelected.set(page, selected);
     client.onMessage.remove(onMessage);
     super.destroy();
+  }
+}
+
+class OnlineRow extends FlxSpriteGroup
+{
+  public var id(default, null):String;
+
+  var label:AtlasText;
+
+  var value:FlxText;
+
+  public function new(entry:OnlineEntry)
+  {
+    super();
+    id = entry.id;
+    scrollFactor.set();
+    label = new AtlasText(0, 0, entry.label, AtlasFont.BOLD);
+    add(label);
+    value = new FlxText(0, 0, 0, '', 32);
+    value.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
+    value.borderSize = 3;
+    add(value);
+    apply(entry);
+  }
+
+  public function apply(entry:OnlineEntry):Void
+  {
+    if (label.text != entry.label) label.text = entry.label;
+    var text:String = entry.value ?? '';
+    if (text.length > 26) text = text.substr(0, 23) + '...';
+    if (value.text != text) value.text = text;
+    value.x = label.x + label.width + 24;
+    value.y = label.y + (label.height - value.height) * 0.5;
+    value.color = entry.disabled == true ? 0xFF9A9A9A : 0xFFFFE08A;
+  }
+
+  public function overlapsValue():Bool
+  {
+    return value.text.length > 0 && TouchUtil.overlaps(value);
   }
 }
 #end
