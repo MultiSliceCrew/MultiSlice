@@ -123,6 +123,7 @@ class ControlsHandler
 
     for (hint in hitbox.members)
     {
+      if (hint.player != 1) continue;
       @:privateAccess
       switch (hint.noteDirection)
       {

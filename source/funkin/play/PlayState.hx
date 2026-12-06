@@ -166,7 +166,13 @@ typedef PlayStateParams =
    * Whether the note data should be mirrored horizontally.
    * @default `false`
    */
-  ?mirrored:Bool
+  ?mirrored:Bool,
+
+  /**
+   * Whether two local players play against each other, P1 on the player side and P2 on the opponent side.
+   * @default `false`
+   */
+  ?versusMode:Bool
 }
 
 /**
@@ -445,6 +451,16 @@ class PlayState extends MusicBeatSubState
    * If true, player will not gain or lose score from notes.
    */
   public var isBotPlayMode:Bool = false;
+
+  /**
+   * Whether this is a local P1 vs P2 match.
+   */
+  public var isVersusMode(default, null):Bool = false;
+
+  /**
+   * The local P1 vs P2 match, when `isVersusMode` is on.
+   */
+  public var versus(default, null):Null<funkin.play.versus.VersusMatch> = null;
 
   /**
    * Whether the results screen should show up before returning to the chart editor.
@@ -963,6 +979,12 @@ class PlayState extends MusicBeatSubState
     overrideMusic = params.overrideMusic ?? false;
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
+    isVersusMode = params.versusMode ?? false;
+    if (isVersusMode)
+    {
+      isBotPlayMode = false;
+      isMinimalMode = false;
+    }
 
     // Basic object initialization
 
@@ -999,7 +1021,7 @@ class PlayState extends MusicBeatSubState
 
     // Strumlines
     playerStrumline = new Strumline(noteStyle, !isBotPlayMode, currentChart?.scrollSpeed);
-    opponentStrumline = new Strumline(noteStyle, false, currentChart?.scrollSpeed);
+    opponentStrumline = new Strumline(noteStyle, isVersusMode, currentChart?.scrollSpeed);
 
     // Healthbar
     healthBarBG = FunkinSprite.create(0, 0, 'gameplay/general/health-bar');
@@ -1093,21 +1115,23 @@ class PlayState extends MusicBeatSubState
       initMinimalMode();
     }
 
+    if (isVersusMode && versus == null) versus = new funkin.play.versus.VersusMatch(this);
     initStrumlines();
     initModchart();
     initPopups();
     applyHudPreferences();
+    versus?.setup();
 
     #if FEATURE_TOUCH_CONTROLS
     if (!ControlsHandler.hasExternalInputDevice)
     {
       // Initialize the hitbox for mobile controls
-      addHitbox(false);
+      addHitbox(false, true, isVersusMode ? FunkinHitboxControlSchemes.VersusLanes : null);
       if (hitbox != null)
       {
         hitbox.isPixel = currentChart.noteStyle == 'pixel';
 
-        if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows)
+        if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !isVersusMode)
         {
           // Strum spacing in arrow mode isn't uniform, so measure the real gap to each neighbor.
           for (i in 0...Strumline.DIRECTIONS.length)
@@ -1331,6 +1355,7 @@ class PlayState extends MusicBeatSubState
     #if (FEATURE_HAXEUI && sys)
     funkin.ui.online.OnlineMatch.update(this, elapsed);
     #end
+    if (versus != null) versus.update(elapsed);
 
     // Handle restarting the song when needed (player death or pressing Retry)
     if (needsReset)
@@ -1412,6 +1437,7 @@ class PlayState extends MusicBeatSubState
       health = Constants.HEALTH_STARTING;
       songScore = 0.0;
       Highscore.tallies.combo = 0;
+      versus?.reset();
 
       // so the song doesn't start too early :D
       var vwooshDelay:Float = 0.5;
@@ -1567,7 +1593,7 @@ class PlayState extends MusicBeatSubState
       }
       #end
 
-      if (health <= Constants.HEALTH_MIN && !isPracticeMode && !isPlayerDying)
+      if (health <= Constants.HEALTH_MIN && !isPracticeMode && !isPlayerDying && !isVersusMode)
       {
         // Stops the countdown at the current step so that the countdown voices don't leak into the death state.
         Countdown.stopCountdown();
@@ -2670,14 +2696,14 @@ class PlayState extends MusicBeatSubState
     opponentStrumline.cameras = [camHUD];
 
     #if FEATURE_TOUCH_CONTROLS
-    if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !ControlsHandler.hasExternalInputDevice)
+    if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !ControlsHandler.hasExternalInputDevice && !isVersusMode)
     {
       initNoteHitbox();
     }
     #end
 
-    if (Preferences.middlescroll && !isArrowControlScheme()) applyMiddlescroll();
-    if (!Preferences.opponentNotes) opponentStrumline.visible = false;
+    if (Preferences.middlescroll && !isArrowControlScheme() && !isVersusMode) applyMiddlescroll();
+    if (!Preferences.opponentNotes && !isVersusMode) opponentStrumline.visible = false;
 
     playerStrumline.fadeInArrows();
     opponentStrumline.fadeInArrows();
@@ -3281,6 +3307,12 @@ class PlayState extends MusicBeatSubState
     // Set the current position for further calculation.
     event.position = Conductor.instance.songPosition;
 
+    if (versus != null && versus.claims(event))
+    {
+      versus.queuePress(event);
+      return;
+    }
+
     // Do the minimal possible work here.
     inputPressQueue.push(event);
   }
@@ -3293,6 +3325,12 @@ class PlayState extends MusicBeatSubState
     // Set the current position for further calculation.
     event.position = Conductor.instance.songPosition;
 
+    if (versus != null && versus.claims(event))
+    {
+      versus.queueRelease(event);
+      return;
+    }
+
     // Do the minimal possible work here.
     inputReleaseQueue.push(event);
   }
@@ -3304,8 +3342,10 @@ class PlayState extends MusicBeatSubState
   {
     if (playerStrumline.notes?.members == null || opponentStrumline.notes?.members == null) return;
 
+    if (versus != null) versus.processNotes(elapsed);
+
     // Process notes on the opponent's side.
-    for (note in opponentStrumline.notes.members)
+    if (versus == null) for (note in opponentStrumline.notes.members)
     {
       if (note == null || !note.alive) continue;
       var r = GRhythmUtil.processWindow(note, false);
@@ -3347,7 +3387,7 @@ class PlayState extends MusicBeatSubState
     }
 
     // Process hold notes on the opponent's side.
-    for (holdNote in opponentStrumline.holdNotes.members)
+    if (versus == null) for (holdNote in opponentStrumline.holdNotes.members)
     {
       if (holdNote == null || !holdNote.alive || holdNote.noteData == null) continue;
 
@@ -3563,6 +3603,7 @@ class PlayState extends MusicBeatSubState
    */
   function processInputQueue():Void
   {
+    if (versus != null) versus.processInput();
     if (inputPressQueue.length + inputReleaseQueue.length == 0) return;
 
     // Ignore inputs during cutscenes.
@@ -4357,6 +4398,12 @@ class PlayState extends MusicBeatSubState
     var event = ScriptEvent.get(SONG_END, true);
     dispatchEvent(event, false);
     if (event.eventCanceled) return;
+
+    if (versus != null)
+    {
+      versus.songEnded();
+      return;
+    }
 
     #if (FEATURE_HAXEUI && sys)
     funkin.ui.online.OnlineMatch.finish(this);

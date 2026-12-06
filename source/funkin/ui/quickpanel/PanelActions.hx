@@ -12,6 +12,7 @@ class PanelActions
     'exitToTitle' => exitToTitle,
     'mods' => openMods,
     'freeplay' => openFreeplay,
+    'versus' => toggleVersus,
     'options' => openOptions,
     'crash' => openCrashLog
   ];
@@ -58,6 +59,12 @@ class PanelActions
       assetQuery: funkin.ui.modmenu.ModMenuState.queryAssets,
       transition: BlackScreen(Fade(North), Fade(South))
     });
+  }
+
+  static function toggleVersus():Void
+  {
+    funkin.play.versus.VersusMatch.armed = !funkin.play.versus.VersusMatch.armed;
+    openFreeplay();
   }
 
   static function openFreeplay():Void

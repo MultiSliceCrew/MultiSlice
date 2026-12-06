@@ -139,6 +139,23 @@ class DevConsole
         lines.push('${image.path.substr(path.length + 1)}: ${image.width}x${image.height} ${polymod.mods.ModAssets.formatBytes(image.bytes)}');
       DC.logInfo(lines.join('\n'));
     }, 'modassets', 'ma', 'Shows the images, audio and texture memory of a mod folder');
+    DC.registerCommand(args ->
+    {
+      final action:String = args.length > 0 ? args[0].toLowerCase() : 'status';
+      switch (action)
+      {
+        case 'on':
+          funkin.play.versus.VersusMatch.armed = true;
+        case 'off':
+          funkin.play.versus.VersusMatch.armed = false;
+        case 'ko':
+          funkin.play.versus.VersusMatch.knockouts = args.length < 2 || args[1].toLowerCase() != 'off';
+        case 'pad':
+          funkin.play.versus.VersusMatch.p2Gamepad = args.length > 1 ? Std.parseInt(args[1]) ?? -1 : -1;
+        default:
+      }
+      DC.logInfo('Versus ${funkin.play.versus.VersusMatch.armed ? 'on' : 'off'}, K.O. ${funkin.play.versus.VersusMatch.knockouts ? 'on' : 'off'}, P2 gamepad ${funkin.play.versus.VersusMatch.p2Gamepad < 0 ? 'auto' : Std.string(funkin.play.versus.VersusMatch.p2Gamepad)}, gamepads ${[for (pad in FlxG.gamepads.getActiveGamepads()) '${pad.id}:${pad.name}'].join(', ')}');
+    }, 'versus', 'vs', 'Local P1 vs P2: versus [on|off|ko on/off|pad <id>|auto]');
     #if FEATURE_BLUETOOTH
     DC.registerCommand(args -> DC.logInfo(funkin.util.BluetoothControllers.report()), 'btstats', 'bts',
       'Shows the Bluetooth controllers with battery, time left and connection drops');

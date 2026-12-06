@@ -18,13 +18,39 @@ class EditorPanelEntries
 
   public static inline final ORDER:Int = 3;
 
+  public static inline final DEFAULT_PANEL:String = 'default';
+
   static var entries:Null<Array<PanelEntry>> = null;
+
+  static var defaultEntries:Null<Array<PanelEntry>> = null;
 
   public static function list(panel:String):Array<PanelEntry>
   {
+    if (panel == DEFAULT_PANEL)
+    {
+      if (defaultEntries == null) defaultEntries = buildDefault();
+      return defaultEntries;
+    }
     if (panel != PANEL) return [];
     if (entries == null) entries = build();
     return entries;
+  }
+
+  static function buildDefault():Array<PanelEntry>
+  {
+    final data:PanelData = {
+      version: '1.0.0',
+      text: 'Versus',
+      icon: 'freeplay',
+      description: 'Turn the local P1 vs P2 mode on or off, then pick a song in Freeplay.',
+      action: 'versus',
+      panel: DEFAULT_PANEL,
+      order: 3,
+      disabled: false,
+      visible: true,
+      transitioning: true
+    };
+    return [new PanelEntry('versus', {data: data})];
   }
 
   static function definitions():Array<EditorPanelDefinition>

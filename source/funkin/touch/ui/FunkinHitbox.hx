@@ -90,6 +90,11 @@ class FunkinHint extends FunkinButton
   public var invisible:Bool = false;
 
   /**
+   * The local player this hint belongs to, 1 or 2.
+   */
+  public var player:Int = 1;
+
+  /**
    * Creates a new `FunkinHint` object.
    *
    * @param x The x position of the button.
@@ -280,6 +285,7 @@ enum abstract FunkinHitboxControlSchemes(String) from String to String
   public var DoubleThumbSquare = 'Double Thumb Square';
   public var DoubleThumbDPad = 'Double Thumb DPad';
   public var Arrows = 'Arrows';
+  public var VersusLanes = 'Versus Lanes';
 }
 
 /**
@@ -348,6 +354,19 @@ class FunkinHitbox extends FlxTypedSpriteGroup<FunkinHint>
               hintsColors[i % hintsColors.length]
             )
           );
+        }
+      case FunkinHitboxControlSchemes.VersusLanes:
+        final half:Int = Math.floor(FlxG.width / 2);
+        final hintWidth:Int = Math.floor(half / hintsNoteDirections.length);
+        for (side in 0...2)
+        {
+          for (i in 0...hintsNoteDirections.length)
+          {
+            final hint:FunkinHint = createHintFlatLane(side * half + i * hintWidth, 0, hintsNoteDirections[i], hintWidth, FlxG.height,
+              hintsColors[i % hintsColors.length]);
+            hint.player = side == 0 ? 2 : 1;
+            add(hint);
+          }
         }
       case FunkinHitboxControlSchemes.DoubleThumbTriangle:
         final screenHalf:Int = Math.floor(FlxG.width / 2);

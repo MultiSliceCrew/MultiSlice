@@ -1057,7 +1057,20 @@ class FreeplayState extends MusicBeatSubState
       }
     }
 
+    if (funkin.play.versus.VersusMatch.armed) addVersusBanner();
+
     menuScripts?.hook('onCreatePost');
+  }
+
+  function addVersusBanner():Void
+  {
+    final banner:FlxText = new FlxText(0, 8, FlxG.width, Translations.get('versus.banner', null, 'VERSUS  P1 vs P2'), 32);
+    banner.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32, 0xFFFFD23F, CENTER, OUTLINE, FlxColor.BLACK);
+    banner.borderSize = 3;
+    banner.scrollFactor.set();
+    banner.cameras = [funnyCam];
+    add(banner);
+    FlxTween.tween(banner, {alpha: 0.55}, 0.8, {type: PINGPONG, ease: FlxEase.sineInOut});
   }
 
   function initMenuScripts():Void
@@ -3400,10 +3413,11 @@ class FreeplayState extends MusicBeatSubState
           minimalMode: false,
 
           #if FEATURE_DEBUG_FUNCTIONS
-          botPlayMode: FlxG.keys.pressed.SHIFT, mirrored: FlxG.keys.pressed.CONTROL,
+          botPlayMode: FlxG.keys.pressed.SHIFT && !funkin.play.versus.VersusMatch.armed, mirrored: FlxG.keys.pressed.CONTROL,
           #else
           botPlayMode: false,
           #end
+          versusMode: funkin.play.versus.VersusMatch.armed,
           // TODO: Make these an option! It's currently only accessible via chart editor.
           // startTimestamp: 0.0,
           // playbackRate: 0.5,

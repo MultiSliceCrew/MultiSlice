@@ -447,6 +447,11 @@ class MainMenuState extends MusicBeatState
           startExitState(() -> new StoryMenuState(), StoryMenuState.queryAssets);
         };
       case 'freeplay': openFreeplay;
+      case 'versus': () ->
+        {
+          funkin.play.versus.VersusMatch.armed = true;
+          openFreeplay();
+        };
       case 'online': selectOnline;
       case 'credits': () -> startExitState(() -> new funkin.ui.credits.CreditsState(), funkin.ui.credits.CreditsState.queryAssets);
       case 'mods': () -> startExitState(() -> new funkin.ui.modmenu.ModMenuState(), funkin.ui.modmenu.ModMenuState.queryAssets);
