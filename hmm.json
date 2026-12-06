@@ -284,7 +284,7 @@
     {
       "name": "miniaudio",
       "type": "git",
-      "ref": "63e5686e0920f37fcbcc079935f5ceeaa45c9368",
+      "ref": "26f1154b595a35857ac8eb0083184f1633fd045d",
       "url": "https://github.com/MultiSliceCrew/miniaudio"
     },
     {
@@ -309,7 +309,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "9356f3b03c627469bed3b42d93391154682ade1e",
+      "ref": "9ab37e3e4c494a0f21cac2ac66b45f2cad9e8443",
       "url": "https://github.com/MultiSliceCrew/openfl"
     },
     {

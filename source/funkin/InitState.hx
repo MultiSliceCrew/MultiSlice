@@ -174,6 +174,11 @@ class InitState extends FlxState
 
       funkin.graphics.TextureBudget.init();
 
+      #if (sys && !html5)
+      final storage:Null<String> = lime.system.System.applicationStorageDirectory;
+      if (storage != null && storage.length > 0) openfl.display.ShaderCache.setDirectory(haxe.io.Path.join([storage, 'shader-cache']));
+      #end
+
       // This ain't a pixel art game! (most of the time)
       FlxSprite.defaultAntialiasing = true;
 

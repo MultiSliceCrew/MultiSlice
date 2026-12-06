@@ -85,6 +85,30 @@ class DebugTools
       if (off) return 'unbaked $sprites atlas sprites';
       return 'baked $frames frames in $sprites atlas sprites, ${Math.round(memory / 10485.76) / 100}MB';
     }, 'Bakes texture atlas animations into spritesheets for faster drawing, OFF to undo, or a scale like 0.5');
+    #if (cpp && miniaudio)
+    Debug.command('loudness', args ->
+    {
+      final music = FlxG.sound.music;
+      if (music == null) return 'no music playing';
+      @:privateAccess
+      final sound:Null<openfl.media.Sound> = music._sound;
+      @:privateAccess
+      final buffer:Null<lime.media.AudioBuffer> = sound != null ? sound.__buffer : null;
+      if (buffer == null || buffer.data == null) return 'the music is streamed, nothing to analyze';
+      final bytes:haxe.io.Bytes = buffer.data.buffer;
+      final analysis = miniaudio.MiniAudioAnalysis.pcm(bytes, buffer.bitsPerSample, buffer.channels, buffer.sampleRate, 0, buffer.data.byteOffset, buffer.data.byteLength);
+      if (analysis == null) return 'could not analyze the music';
+      final target:Float = args.length > 0 ? Std.parseFloat(args[0]) : -14;
+      final gain:Float = analysis.gainTo(Math.isNaN(target) ? -14 : target);
+      return analysis.toString() + ', gain to ${Math.isNaN(target) ? -14 : target}dB: ${Math.round(gain * 100) / 100}x' + (analysis.clipping ? ', clipping' : '');
+    }, 'Measures the loudness of the music playing and the gain to a target level, -14 dB by default');
+    #end
+    Debug.command('shadercache', args ->
+    {
+      if (args.length > 0 && args[0] == 'clear') return 'removed ${openfl.display.ShaderCache.clear()} cached shaders';
+      if (args.length > 0 && (args[0] == 'on' || args[0] == 'off')) openfl.display.ShaderCache.enabled = args[0] == 'on';
+      return openfl.display.ShaderCache.report();
+    }, 'Shows the compiled shader cache, ON or OFF to toggle it, CLEAR to empty it');
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];
