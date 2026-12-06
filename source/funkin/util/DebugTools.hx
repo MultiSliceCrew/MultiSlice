@@ -109,6 +109,50 @@ class DebugTools
       if (args.length > 0 && (args[0] == 'on' || args[0] == 'off')) openfl.display.ShaderCache.enabled = args[0] == 'on';
       return openfl.display.ShaderCache.report();
     }, 'Shows the compiled shader cache, ON or OFF to toggle it, CLEAR to empty it');
+    #if (cpp && FEATURE_MINIAUDIO)
+    Debug.command('latencytest', args ->
+    {
+      funkin.audio.CalibratedAudio.init();
+      final probe = new miniaudio.MiniAudioLatencyProbe();
+      if (args.length > 0)
+      {
+        final rounds:Null<Int> = Std.parseInt(args[0]);
+        if (rounds != null && rounds > 1) probe.rounds = rounds;
+      }
+      final pump:Void->Void = probe.update;
+      probe.onRound = (round, value) -> funkin.ui.debug.FunkinDebugDisplay.lastProbe = 'click ${round + 1}: ${Math.round(value)} ms';
+      probe.onComplete = result ->
+      {
+        FlxG.signals.postUpdate.remove(pump);
+        funkin.ui.debug.FunkinDebugDisplay.lastProbe = switch (result.state)
+        {
+          case DONE: '${Math.round(result.roundTrip)} ms trip, ~${Math.round(result.outputLatency)} ms out';
+          default: result.toString();
+        };
+        DebugLog.log(INFO, 'latency test ' + result.toString(), 'audio');
+      };
+      final begin:Void->Bool = () ->
+      {
+        if (!probe.start()) return false;
+        FlxG.signals.postUpdate.add(pump);
+        return true;
+      };
+      #if android
+      final permission:String = 'android.permission.RECORD_AUDIO';
+      if (!androidmanager.tools.PermissionUtils.hasPermission(permission))
+      {
+        androidmanager.tools.PermissionUtils.requestPermission(permission, _ ->
+        {
+          if (!androidmanager.tools.PermissionUtils.hasPermission(permission)) funkin.ui.debug.FunkinDebugDisplay.lastProbe = 'no microphone permission';
+          else if (!begin()) funkin.ui.debug.FunkinDebugDisplay.lastProbe = probe.toString();
+        });
+        return 'asking for the microphone, run latencytest again if nothing happens';
+      }
+      #end
+      if (!begin()) return 'latency test ' + probe.toString();
+      return 'listening for ${probe.rounds} clicks, keep the phone quiet and the speaker on';
+    }, 'Measures the audio round trip by playing clicks and hearing them with the microphone, then shows it in the Audio debug display');
+    #end
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];

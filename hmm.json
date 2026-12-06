@@ -284,7 +284,7 @@
     {
       "name": "miniaudio",
       "type": "git",
-      "ref": "26f1154b595a35857ac8eb0083184f1633fd045d",
+      "ref": "a0a7e0196b10d37d47bbbc0ce2176cb274221961",
       "url": "https://github.com/MultiSliceCrew/miniaudio"
     },
     {
