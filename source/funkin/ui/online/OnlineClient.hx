@@ -7,6 +7,8 @@ import flixel.util.FlxSignal.FlxTypedSignal;
 import funkin.util.mobile.DeviceSupport;
 import network.Client;
 import network.Discovery;
+import network.Probe;
+import network.Probe.ProbeResult;
 import network.Types.DiscoveredServer;
 import network.Types.NetworkError;
 
@@ -220,6 +222,10 @@ class OnlineClient
   public var discovered(default, null):Array<OnlineServerEntry> = [];
 
   public var discovering(default, null):Bool = false;
+
+  public var probing(default, null):Bool = false;
+
+  public var lastProbe(default, null):Null<ProbeResult> = null;
 
   public var connected(get, never):Bool;
 
@@ -567,6 +573,22 @@ class OnlineClient
     send({type: 'start'});
   }
 
+  public function react(emote:String):Void
+  {
+    network.react(emote);
+  }
+
+  public function probe(host:String, port:Int):Void
+  {
+    probing = true;
+    Probe.server(buildUrl(host, port), result ->
+    {
+      probing = false;
+      lastProbe = result;
+      onMessage.dispatch({type: 'probe', online: result.online, ping: result.ping, error: result.error});
+    });
+  }
+
   public function findPlayer(playerId:Int):Null<OnlinePlayer>
   {
     if (room == null) return null;
@@ -626,6 +648,7 @@ class OnlineClient
   function poll():Void
   {
     network.update();
+    if (probing) Probe.update();
     if (discovery != null) discovery.update();
   }
 
@@ -696,6 +719,8 @@ class OnlineClient
         final system:Bool = message.system == true;
         pushChat(system ? '* ${message.text}' : '${message.name}: ${message.text}');
         dispatch({type: 'chat', from: message.name, id: message.from, text: message.text, system: system, time: message.time});
+      case 'react':
+        dispatch({type: 'react', id: message.from, name: message.name, emote: message.emote});
       case 'pings':
         updatePings(message.pings);
         dispatch({type: 'pings'});
