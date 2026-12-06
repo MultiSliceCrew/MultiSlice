@@ -320,7 +320,8 @@ class FunkinDebugDisplay extends Sprite
     #else
     lines.push('AUDIO: default output');
     #end
-    final route:String = funkin.audio.CalibratedAudio.getOutputRoute();
+    var route:String = funkin.audio.CalibratedAudio.getOutputRoute();
+    route = ~/\s*~?\d+(\.\d+)?\s*ms\s*$/.replace(route, '');
     lines.push('OUTPUT: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms' + (route.length > 0 ? ' ($route)' : ''));
     final conductor = Conductor.instance;
     lines.push('OFFSET: ${conductor.globalOffset} ms | AV: ${conductor.audioVisualOffset} ms | COMP: ${Math.round(conductor.outputLatency)} ms');
