@@ -39,6 +39,17 @@ class DebugTools
     Watch.add('1% low fps', () -> Math.round(lime.system.FrameStats.low1), 'game');
     Watch.add('frame hitches', () -> lime.system.FrameStats.hitches, 'game');
     Watch.add('draw calls', () -> openfl.display.RenderStats.drawCalls, 'render');
+    Watch.add('texture uploads', () -> openfl.display.RenderStats.textureUploads, 'render');
+    Watch.add('upload frames', () -> openfl.display.RenderStats.uploadFrames, 'render');
+    Debug.command('gpuwarm', args ->
+    {
+      final bitmaps:Array<openfl.display.BitmapData> = [];
+      for (key in FlxG.bitmap.findKeys((_, graphic) -> graphic != null && graphic.bitmap != null))
+        bitmaps.push(FlxG.bitmap.get(key).bitmap);
+      final queued:Int = openfl.display.GPUWarmup.queueAll(bitmaps);
+      if (args.length > 0 && args[0] == 'now') openfl.display.GPUWarmup.flush();
+      return 'queued $queued, ' + openfl.display.GPUWarmup.report();
+    }, 'Uploads cached textures to the GPU ahead of time, NOW to do it at once');
     #if cpp
     Watch.add('gc collections', () -> Std.int(cpp.vm.Gc.memInfo64(GC_COLLECTIONS)), 'memory');
     Watch.add('gc last pause ms', () -> Math.round(cpp.vm.Gc.memInfo64(GC_LAST_PAUSE_MS) * 100) / 100, 'memory');

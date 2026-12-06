@@ -1219,6 +1219,8 @@ class PlayState extends MusicBeatSubState
       codenameScripts?.callAll('postCreate');
     }
 
+    warmGpu();
+
     if (!playCustomCutscene('start', startCountdown)) startCountdown();
 
     // Create the pause button.
@@ -3077,6 +3079,19 @@ class PlayState extends MusicBeatSubState
    * Ends any running cutscenes, creates the strumlines, and starts the countdown.
    * This is public so that scripts can call it.
    */
+  function warmGpu():Void
+  {
+    #if !flash
+    final bitmaps:Array<openfl.display.BitmapData> = [];
+    for (key in FlxG.bitmap.findKeys((_, graphic) -> graphic != null && graphic.bitmap != null))
+    {
+      final graphic = FlxG.bitmap.get(key);
+      if (graphic != null && graphic.bitmap != null) bitmaps.push(graphic.bitmap);
+    }
+    if (openfl.display.GPUWarmup.queueAll(bitmaps) > 0) openfl.display.GPUWarmup.flush();
+    #end
+  }
+
   public function startCountdown():Void
   {
     #if (FEATURE_HAXEUI && sys)
