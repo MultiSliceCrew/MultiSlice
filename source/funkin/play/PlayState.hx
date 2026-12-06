@@ -1355,6 +1355,8 @@ class PlayState extends MusicBeatSubState
 
     super.update(elapsed);
 
+    funkin.play.notes.NoteColors.update(elapsed);
+
     if (modchart != null) modchart.update(Conductor.instance.currentBeatTime);
     if (middlescrollActive) opponentStrumline.capAlpha(MIDDLESCROLL_OPPONENT_ALPHA);
 

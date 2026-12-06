@@ -1808,6 +1808,10 @@ typedef SaveDataOptions =
 
   var ?noteColors:Array<Int>;
 
+  var ?noteColorsSecond:Array<Int>;
+
+  var ?noteColorStyles:Array<Int>;
+
   /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.
    * @default `Off`
