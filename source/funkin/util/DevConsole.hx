@@ -141,6 +141,41 @@ class DevConsole
     }, 'modassets', 'ma', 'Shows the images, audio and texture memory of a mod folder');
     DC.registerCommand(args ->
     {
+      if (args.length == 0)
+      {
+        DC.logError('Use moddoctor <mod folder name>');
+        return;
+      }
+      final path:String = haxe.io.Path.join([funkin.modding.PolymodHandler.MOD_FOLDER, args.join(' ')]);
+      if (!sys.FileSystem.exists(path))
+      {
+        DC.logError('No mod folder at $path');
+        return;
+      }
+      DC.logInfo(polymod.mods.ModDoctor.summary(polymod.mods.ModDoctor.check(path)));
+    }, 'moddoctor', 'md', 'Checks a mod folder for duplicates, broken atlases, empty files and names that break on Android');
+    DC.registerCommand(args ->
+    {
+      final root:String = funkin.modding.PolymodHandler.MOD_FOLDER;
+      if (args.length == 0)
+      {
+        final dirs:Array<String> = [for (dir in funkin.modding.PolymodHandler.loadedModDirs) haxe.io.Path.join([root, dir])];
+        DC.logInfo('Loaded mods: ${dirs.length}, fingerprint ${polymod.mods.ModFingerprint.combined(dirs)}');
+        return;
+      }
+      final path:String = haxe.io.Path.join([root, args.join(' ')]);
+      if (!sys.FileSystem.exists(path))
+      {
+        DC.logError('No mod folder at $path');
+        return;
+      }
+      final data = polymod.mods.ModFingerprint.of(path);
+      DC.logInfo('${data.id}: ${data.files} files, ${polymod.mods.ModAssets.formatBytes(data.size)}');
+    }, 'modfingerprint', 'mfp', 'Shows a short id of the loaded mods, or of one mod folder, to check two players have the same files');
+    DC.registerCommand(args -> modProfileCommand(args), 'modprofile', 'mp',
+      'Mod presets: modprofile list | save <name> | load <name> | delete <name> | export <name> | import <code>');
+    DC.registerCommand(args ->
+    {
       final action:String = args.length > 0 ? args[0].toLowerCase() : 'status';
       switch (action)
       {
@@ -385,6 +420,59 @@ class DevConsole
       if (entry.count == 1) DC.logError(polymod.hscript.ScriptErrors.describe(entry));
     };
   }
+
+  #if sys
+  static function modProfileCommand(args:Array<String>):Void
+  {
+    var dir:String = lime.system.System.applicationStorageDirectory;
+    if (dir == null || dir.length == 0) dir = Sys.getCwd();
+    polymod.mods.ModProfiles.file = haxe.io.Path.join([dir, 'mod-profiles.json']);
+    final action:String = args.length > 0 ? args[0].toLowerCase() : 'list';
+    final name:String = args.slice(1).join(' ');
+    switch (action)
+    {
+      case 'save':
+        if (name.length == 0) return DC.logError('Use modprofile save <name>');
+        final profile = polymod.mods.ModProfiles.store(name, funkin.modding.PolymodHandler.enabledModIds);
+        DC.logConfirmation('Saved "${profile.name}" with ${profile.mods.length} mods');
+      case 'load':
+        final profile = polymod.mods.ModProfiles.get(name);
+        if (profile == null) return DC.logError('No profile named "$name"');
+        final status = polymod.mods.ModProfiles.check(profile, funkin.modding.PolymodHandler.getAllModIds());
+        funkin.modding.PolymodHandler.enabledModIds = status.available;
+        funkin.modding.PolymodHandler.forceReloadAssets();
+        DC.logConfirmation('Loaded "${profile.name}": ${status.available.length} mods'
+          + (status.missing.length > 0 ? ', missing: ${status.missing.join(', ')}' : ''));
+      case 'delete' | 'remove':
+        if (polymod.mods.ModProfiles.remove(name)) DC.logConfirmation('Deleted "$name"');
+        else
+          DC.logError('No profile named "$name"');
+      case 'export':
+        final profile = polymod.mods.ModProfiles.get(name);
+        if (profile == null) return DC.logError('No profile named "$name"');
+        final code:String = polymod.mods.ModProfiles.exportCode(profile);
+        lime.system.Clipboard.text = code;
+        DC.logConfirmation('Copied to the clipboard: $code');
+      case 'import':
+        final code:String = name.length > 0 ? name : (lime.system.Clipboard.text ?? '');
+        final profile = polymod.mods.ModProfiles.importCode(code);
+        if (profile == null) DC.logError('That is not a mod profile code');
+        else
+          DC.logConfirmation('Imported "${profile.name}" with ${profile.mods.length} mods');
+      default:
+        final profiles = polymod.mods.ModProfiles.list();
+        if (profiles.length == 0) return DC.logInfo('No mod profiles yet. Use modprofile save <name>');
+        final available:Array<String> = funkin.modding.PolymodHandler.getAllModIds();
+        DC.logInfo([
+          for (profile in profiles)
+          {
+            final status = polymod.mods.ModProfiles.check(profile, available);
+            '${profile.name}: ${profile.mods.join(', ')}' + (status.missing.length > 0 ? ' (missing ${status.missing.length})' : '');
+          }
+        ].join('\n'));
+    }
+  }
+  #end
 
   #if FEATURE_GOOGLE_DRIVE
   static function driveCommand(args:Array<String>):Void
