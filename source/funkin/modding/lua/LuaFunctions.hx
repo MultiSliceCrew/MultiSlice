@@ -156,6 +156,54 @@ class LuaFunctions
         (cast target : FlxSprite).animation.playIfExists(anim, force, args[3] == true, Std.int(toFloat(args[4], 0)));
       return null;
     });
+    script.addCallback('queueAnim', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<FlxSprite> = Std.downcast(getPath(manager, Std.string(args[0])), FlxSprite);
+      if (target == null) return false;
+      target.animation.queue(Std.string(args[1]), args[2] != false);
+      return true;
+    });
+    script.addCallback('clearAnimQueue', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<FlxSprite> = Std.downcast(getPath(manager, Std.string(args[0])), FlxSprite);
+      if (target != null) target.animation.clearQueue();
+      return null;
+    });
+    script.addCallback('addAnimFrameEvent', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<FlxSprite> = Std.downcast(getPath(manager, Std.string(args[0])), FlxSprite);
+      if (target == null) return false;
+      final tag:String = Std.string(args[0]);
+      final anim:String = Std.string(args[1]);
+      final frame:Int = Std.int(toFloat(args[2], 0));
+      final functionName:String = args[3] != null ? Std.string(args[3]) : 'onAnimFrame';
+      target.animation.addFrameEvent(anim, frame, () -> script.call(functionName, [tag, anim, frame]));
+      return true;
+    });
+    script.addCallback('removeAnimFrameEvents', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<FlxSprite> = Std.downcast(getPath(manager, Std.string(args[0])), FlxSprite);
+      if (target != null) target.animation.removeFrameEvents(args[1] != null ? Std.string(args[1]) : null, args[2] != null ? Std.int(toFloat(args[2], 0)) : null);
+      return null;
+    });
+    script.addCallback('flashSprite', function(args:Array<Dynamic>):Dynamic
+    {
+      final target:Null<FlxSprite> = Std.downcast(getPath(manager, Std.string(args[0])), FlxSprite);
+      if (target == null) return false;
+      final color:FlxColor = args[1] != null ? (Std.isOfType(args[1], String) ? (FlxColor.fromString(Std.string(args[1])) ?? FlxColor.WHITE) : FlxColor.fromInt(Std.int(toFloat(args[1], 0xFFFFFFFF)))) : FlxColor.WHITE;
+      target.flashColor(color, toFloat(args[2], 0.2), toFloat(args[3], 1));
+      return true;
+    });
+    script.addCallback('duckMusic', function(args:Array<Dynamic>):Dynamic
+    {
+      FlxG.sound.duckMusic(toFloat(args[0], 0.3), toFloat(args[1], 0.25));
+      return null;
+    });
+    script.addCallback('unduckMusic', function(args:Array<Dynamic>):Dynamic
+    {
+      FlxG.sound.unduckMusic(toFloat(args[0], 0.4));
+      return null;
+    });
     script.addCallback('getAtlasFrameLabels', function(args:Array<Dynamic>):Dynamic
     {
       final sprite:Null<animate.FlxAnimate> = Std.downcast(getPath(manager, Std.string(args[0])), animate.FlxAnimate);
