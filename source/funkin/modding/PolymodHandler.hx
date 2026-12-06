@@ -361,6 +361,7 @@ class PolymodHandler
     #if sys
     ModTreeCache.save();
     ModLiveReload.restart();
+    ModUpdates.checkIfDue();
     #end
 
     #if false

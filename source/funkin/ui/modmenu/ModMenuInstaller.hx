@@ -610,6 +610,15 @@ class ModMenuInstaller
   /**
    * Starts the download for the one click install.
    */
+  function linkGameBanana(mod:OneClickMod, paths:Array<String>):Void
+  {
+    if (mod.itemId == null || (mod.model != null && mod.model != 'Mod')) return;
+    final id:Null<Int> = Std.parseInt(mod.itemId);
+    if (id == null) return;
+    final file:Null<Int> = mod.fileId == null ? null : Std.parseInt(mod.fileId);
+    funkin.ui.gamebanana.GameBananaLibrary.linkFolders(id, file, paths);
+  }
+
   function startDownload():Void
   {
     final mod:Null<OneClickMod> = pendingInstall;
@@ -667,6 +676,7 @@ class ModMenuInstaller
       {
         if (installCancelled) return;
 
+        linkGameBanana(mod, paths);
         queueRequirements(mod);
 
         onInstalled();

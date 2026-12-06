@@ -173,7 +173,34 @@ class DebugTools
       if (args.length > 0 && (args[0] == 'on' || args[0] == 'off')) funkin.modding.ModLiveReload.enabled = args[0] == 'on';
       return funkin.modding.ModLiveReload.report();
     }, 'Watches mod folders and applies image and Lua changes while you play, ON or OFF to toggle it');
+    Debug.command('modexport', args ->
+    {
+      if (args.length == 0) return 'usage: modexport <mod id>';
+      final meta = funkin.modding.PolymodHandler.getMetadataByModId(args[0]);
+      if (meta == null || meta.modPath == null) return 'no mod with the id ${args[0]}';
+      try
+      {
+        final out:String = haxe.io.Path.join([haxe.io.Path.directory(haxe.io.Path.removeTrailingSlashes(meta.modPath)), '_exports']);
+        final result = polymod.mods.ModExporter.exportMod(meta.modPath, out, meta.modVersion == null ? null : meta.modVersion.toString());
+        return 'exported ${result.files} files (${Math.round(result.bytes / 1024)} KB) to ${result.path}' + (result.skipped.length > 0 ? ', could not read ' + result.skipped.join(', ') : '');
+      }
+      catch (e:Dynamic)
+      {
+        return 'export failed: $e';
+      }
+    }, 'Zips a mod folder without the files the engine made, ready to share, into the _exports folder next to the mods');
     #end
+    Debug.command('modupdates', args ->
+    {
+      if (args.length > 0 && args[0] == 'auto')
+      {
+        if (args.length > 1) funkin.modding.ModUpdates.autoCheck = args[1] == 'on';
+        return 'daily check ' + (funkin.modding.ModUpdates.autoCheck ? 'on' : 'off');
+      }
+      if (args.length > 0 && args[0] == 'show') return funkin.modding.ModUpdates.report();
+      funkin.modding.ModUpdates.check();
+      return 'checking ${[for (id in funkin.modding.ModUpdates.sources().keys()) id].length} GameBanana mods, use modupdates show for the list';
+    }, 'Checks GameBanana for newer files of installed mods, SHOW for the last result, AUTO ON or OFF for the daily check');
     Debug.command('modorder', args ->
     {
       if (args.length > 0 && args[0] == 'fix')

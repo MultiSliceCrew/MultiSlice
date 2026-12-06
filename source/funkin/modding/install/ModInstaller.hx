@@ -160,6 +160,8 @@ class ModInstaller
       }
 
       final mod:OneClickMod = parsed;
+      mod.itemId = itemId;
+      mod.model = model;
 
       if (!enforceCategory)
       {
@@ -1581,7 +1583,8 @@ class ModInstaller
       md5: asString(Reflect.field(match, '_sMd5Checksum')),
       iconUrl: extractPreviewUrl(json),
       avResult: asString(Reflect.field(match, '_sAvResult')),
-      analysisResult: asString(Reflect.field(match, '_sAnalysisResult'))
+      analysisResult: asString(Reflect.field(match, '_sAnalysisResult')),
+      fileId: Reflect.field(match, '_idRow') == null ? null : Std.string(Reflect.field(match, '_idRow'))
     };
   }
 
@@ -2299,4 +2302,8 @@ typedef OneClickMod =
 
   var avResult:Null<String>;
   var analysisResult:Null<String>;
+
+  @:optional var itemId:Null<String>;
+  @:optional var fileId:Null<String>;
+  @:optional var model:Null<String>;
 }

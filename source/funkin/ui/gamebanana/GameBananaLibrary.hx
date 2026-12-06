@@ -20,6 +20,8 @@ class GameBananaLibrary
 
   static var favoriteMods:Map<Int, GameBananaEntry> = [];
 
+  static var folderLinks:Map<String, {id:Int, ?fileId:Int, time:Float}> = [];
+
   static function load():FlxSave
   {
     if (save != null) return save;
@@ -28,6 +30,7 @@ class GameBananaLibrary
     save = result;
     installedMods = parse(Reflect.field(result.data, 'installed'));
     favoriteMods = parse(Reflect.field(result.data, 'favorites'));
+    folderLinks = parseLinks(Reflect.field(result.data, 'folders'));
     return result;
   }
 
@@ -47,9 +50,30 @@ class GameBananaLibrary
     return result;
   }
 
+  static function parseLinks(raw:Dynamic):Map<String, {id:Int, ?fileId:Int, time:Float}>
+  {
+    final result:Map<String, {id:Int, ?fileId:Int, time:Float}> = [];
+    if (raw == null) return result;
+    try
+    {
+      final data:Dynamic = Json.parse(Std.string(raw));
+      for (field in Reflect.fields(data))
+      {
+        final link:Dynamic = Reflect.field(data, field);
+        if (link != null && Reflect.field(link, 'id') != null) result.set(field, link);
+      }
+    }
+    catch (e:Dynamic) {}
+    return result;
+  }
+
   static function store():Void
   {
     final target:FlxSave = load();
+    final links:Dynamic = {};
+    for (folder => link in folderLinks)
+      Reflect.setField(links, folder, link);
+    Reflect.setField(target.data, 'folders', Json.stringify(links));
     Reflect.setField(target.data, 'installed', Json.stringify([for (entry in installedMods) entry]));
     Reflect.setField(target.data, 'favorites', Json.stringify([for (entry in favoriteMods) entry]));
     target.flush();
@@ -77,6 +101,65 @@ class GameBananaLibrary
     var installedFileGone:Bool = entry.fileId != null && entry.fileId > 0 && !details.files.exists(file -> file.id == entry.fileId);
     if (installedFileGone && details.latestFile <= 0) entry.latestFile = now();
     store();
+  }
+
+  public static function linkFolders(id:Int, fileId:Null<Int>, folders:Array<String>):Void
+  {
+    load();
+    final time:Float = now();
+    for (folder in folders)
+    {
+      final name:String = haxe.io.Path.withoutDirectory(haxe.io.Path.removeTrailingSlashes(haxe.io.Path.normalize(folder)));
+      if (name.length > 0) folderLinks.set(name, {id: id, fileId: fileId, time: time});
+    }
+    final entry:Null<GameBananaEntry> = installedMods.get(id);
+    if (entry != null)
+    {
+      entry.time = time;
+      if (fileId != null) entry.fileId = fileId;
+    }
+    store();
+  }
+
+  public static function linkedId(folder:String):Null<Int>
+  {
+    load();
+    final link = folderLinks.get(folder);
+    return link == null ? null : link.id;
+  }
+
+  public static function linkedFolders(id:Int):Array<String>
+  {
+    load();
+    final result:Array<String> = [for (folder => link in folderLinks) if (link.id == id) folder];
+    result.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+    return result;
+  }
+
+  public static function track(details:funkin.ui.gamebanana.GameBananaAPI.GameBananaDetails, ?folder:String):Void
+  {
+    load();
+    if (!installedMods.exists(details.mod.id))
+    {
+      final link = folder == null ? null : folderLinks.get(folder);
+      installedMods.set(details.mod.id, {
+        mod: details.mod,
+        time: link != null ? link.time : now(),
+        fileId: link != null ? link.fileId : null,
+        latestFile: details.latestFile
+      });
+      store();
+    }
+    refresh(details);
+  }
+
+  public static function trackedIds():Array<Int>
+  {
+    load();
+    final result:Array<Int> = [for (id in installedMods.keys()) id];
+    for (link in folderLinks)
+      if (!result.contains(link.id)) result.push(link.id);
+    return result;
   }
 
   public static function forget(id:Int):Void
