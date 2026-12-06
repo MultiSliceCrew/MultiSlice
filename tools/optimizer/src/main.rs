@@ -1,3 +1,4 @@
+mod atlas;
 mod image;
 mod pack;
 
@@ -22,6 +23,9 @@ commands:
                        --dry-run --report FILE --jobs N --timeout SECONDS
   scan PATHS...        print a JSON report of sizes, duplicate files and heavy textures
                        --texture-limit PIXELS
+  atlas PNG            trim, repack and encode one image and its Sparrow XML, print JSON
+                       --xml PATH --trim --repack --atlas-limit N --max-size N
+                       --area-ratio F --size-growth F --dry-run
 
 encoder options for encode and png:
   --level 0-6 --compression 1-12 --zopfli-limit BYTES --zopfli-iterations N";
@@ -59,7 +63,7 @@ fn parse_args(raw: &[String]) -> Args {
 fn takes_value(name: &str) -> bool {
     matches!(
         name,
-        "width" | "height" | "channels" | "level" | "compression" | "zopfli-limit" | "zopfli-iterations" | "report" | "jobs" | "timeout" | "texture-limit"
+        "width" | "height" | "channels" | "level" | "compression" | "zopfli-limit" | "zopfli-iterations" | "report" | "jobs" | "timeout" | "texture-limit" | "xml" | "atlas-limit" | "max-size" | "area-ratio" | "size-growth"
     )
 }
 
@@ -301,6 +305,26 @@ fn run_scan(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+fn run_atlas(args: &Args) -> Result<(), String> {
+    let Some(path) = args.paths.first() else {
+        return Err("atlas needs a PNG path".into());
+    };
+    let options = atlas::AtlasOptions {
+        xml: args.values.get("xml").cloned(),
+        trim: args.flag("trim"),
+        repack: args.flag("repack"),
+        atlas_limit: args.number("atlas-limit", 8192),
+        max_size: args.number("max-size", 0),
+        area_ratio: args.number("area-ratio", 0.85),
+        size_growth: args.number("size-growth", 1.1),
+        dry_run: args.flag("dry-run"),
+        settings: args.settings(),
+    };
+    let result = atlas::optimize(Path::new(path), &options)?;
+    println!("{}", serde_json::to_string(&result).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
 fn human(bytes: u64) -> String {
     let units = ["B", "KB", "MB", "GB"];
     let mut value = bytes as f64;
@@ -324,6 +348,7 @@ fn main() -> ExitCode {
         "encode" => run_encode(&args),
         "png" => run_png(&args),
         "scan" => run_scan(&args),
+        "atlas" => run_atlas(&args),
         "version" => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())

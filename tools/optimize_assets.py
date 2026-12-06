@@ -31,7 +31,7 @@ try:
 except ImportError:
     imagequant = None
 
-VERSION = "11"
+VERSION = "12"
 CACHE_NAME = ".asset_cache.json"
 SUBTEXTURE = re.compile(r"<SubTexture\b[^>]*>")
 NUMBER = r'(\b{}\s*=\s*")(-?\d+(?:\.\d+)?)(")'
@@ -292,6 +292,31 @@ def rust_scan(paths, texture_limit):
         return json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
+
+
+def rust_atlas(path, xml_path, options, grid, scale_locked):
+    binary = rust_binary()
+    if binary is None or options.quantize or os.environ.get("MS_OPTIMIZER_ATLAS", "1") == "0":
+        return None
+    command = [binary, "atlas", path, "--atlas-limit", str(options.atlas_limit), "--max-size", str(0 if scale_locked else options.max_size),
+               "--area-ratio", str(options.area_ratio), "--size-growth", str(options.size_growth), "--level", str(options.level),
+               "--compression", str(options.compression), "--zopfli-limit", str(options.zopfli_limit * 4), "--zopfli-iterations", str(options.zopfli_iterations)]
+    if os.path.exists(xml_path):
+        command += ["--xml", xml_path]
+        if not grid and options.trim:
+            command.append("--trim")
+        if not grid and options.repack:
+            command.append("--repack")
+    if options.dry_run:
+        command.append("--dry-run")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=True, timeout=1800)
+        data = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if data.get("status") != "ok":
+        return None
+    return path, data["before"], data["after"], data["changed"], data["xml_written"], None, data.get("notes", "")
 
 
 def pack(sizes, widths, limit, side_limit):
@@ -599,6 +624,9 @@ def is_spritemap_png(path):
 
 
 def optimize_file(path, xml_path, options, grid):
+    rust_result = rust_atlas(path, xml_path, options, grid, is_spritemap_png(path))
+    if rust_result is not None:
+        return rust_result
     file_size = os.path.getsize(path)
     new_xml = None
     notes = []
