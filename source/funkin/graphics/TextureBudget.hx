@@ -31,6 +31,13 @@ class TextureBudget
     final memory:Float = deviceMemoryMB();
     if (memory > 0) TextureFit.memoryBudget = memory * 1024 * 1024 * BUDGET_SHARE;
 
+    #if ios
+    ios.device.Memory.startMonitoring();
+    final iosLimit:Float = ios.device.Memory.limit;
+    if (iosLimit > 0) TextureFit.memoryBudget = iosLimit * BUDGET_SHARE;
+    ios.device.Memory.onWarning.add(() -> onPressure(MemoryPressure.HIGH));
+    #end
+
     TextureFit.usage = used;
     #if sys
     TextureFit.sourceSizeOf = polymod.mods.ModTextures.sourceSize;

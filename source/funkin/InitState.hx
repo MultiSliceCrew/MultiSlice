@@ -172,6 +172,10 @@ class InitState extends FlxState
       funkin.util.mobile.IncomingFilesHandler.init();
       #end
 
+      #if cpp
+      hxcpp.Cpu.setThreadName('MultiSlice');
+      #end
+
       funkin.graphics.TextureBudget.init();
 
       #if (sys && !html5)

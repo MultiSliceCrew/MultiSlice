@@ -57,7 +57,7 @@
     {
       "name": "extension-iostools",
       "type": "git",
-      "ref": "f43363aec59d80563bae9f489a2347807fc57973",
+      "ref": "2901039a6826d29f56f8a8556e635afe813e00bb",
       "url": "https://github.com/MultiSliceCrew/extension-iostools"
     },
     {
@@ -179,7 +179,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "9de4b8c1ceda95a6c81405e849ae593c3e3430eb",
+      "ref": "c77c334d24c840b240876c150919726290a63a75",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {

@@ -153,6 +153,20 @@ class DebugTools
       return 'listening for ${probe.rounds} clicks, keep the phone quiet and the speaker on';
     }, 'Measures the audio round trip by playing clicks and hearing them with the microphone, then shows it in the Audio debug display');
     #end
+    #if cpp
+    final cpuLoad = new hxcpp.Cpu.CpuLoad();
+    FlxG.signals.postDraw.add(() -> cpuLoad.sample());
+    Watch.add('main thread cpu %', () -> Math.round(cpuLoad.average * 100), 'game');
+    Debug.command('cpu', args ->
+    {
+      if (args.length > 0 && args[0] == 'pin') return hxcpp.Cpu.pinToFastCores() ? 'main thread pinned to cores ' + hxcpp.Cpu.performanceCores().join(',') : 'could not pin, the cores are alike or pinning is not supported';
+      if (args.length > 0 && args[0] == 'unpin') return hxcpp.Cpu.unpin() ? 'main thread can use every core' : 'could not unpin';
+      return hxcpp.Cpu.report() + ', main thread busy ${Math.round(cpuLoad.average * 100)}% (peak ${Math.round(cpuLoad.peak * 100)}%)';
+    }, 'CPU cores, frequencies and main thread load, PIN to move the main thread to the fast cores, UNPIN to undo');
+    #end
+    #if ios
+    Debug.command('iosmemory', args -> ios.device.Memory.report(), 'iOS memory footprint, what is left before iOS stops the game and memory warnings');
+    #end
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];
