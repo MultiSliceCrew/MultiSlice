@@ -850,14 +850,9 @@ class LuaFunctions
   {
     final source = loadShaderSource(manager, name);
     if (source == null) return null;
-    try
-    {
-      return new FlxRuntimeShader(source.fragment, source.vertex);
-    }
-    catch (e:Dynamic)
-    {
-      return null;
-    }
+    final shader:Null<FlxRuntimeShader> = FlxRuntimeShader.create(source.fragment, source.vertex);
+    if (shader == null) FlxG.log.warn('Shader $name failed to compile: ${FlxRuntimeShader.lastError}');
+    return shader;
   }
 
   static function cameraKey(name:Dynamic):String

@@ -98,7 +98,7 @@
     {
       "name": "flixel-addons",
       "type": "git",
-      "ref": "ba71c38db06c6abd0fa61e017963ce8003639361",
+      "ref": "29ca740063ccc4f4d6aca987017c9aeeeb139916",
       "url": "https://github.com/MultiSliceCrew/flixel-addons"
     },
     {
@@ -179,7 +179,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "c804002f1ad66e5e18f60965f14218bd3f9257a5",
+      "ref": "9de4b8c1ceda95a6c81405e849ae593c3e3430eb",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {

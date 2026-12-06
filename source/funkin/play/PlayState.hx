@@ -4116,15 +4116,10 @@ class PlayState extends MusicBeatSubState
       FlxG.log.warn('Shader $name is missing!');
       return new flixel.addons.display.FlxRuntimeShader();
     }
-    try
-    {
-      return new flixel.addons.display.FlxRuntimeShader(fragment, vertex);
-    }
-    catch (e:Dynamic)
-    {
-      FlxG.log.warn('Shader $name failed to load: $e');
-      return new flixel.addons.display.FlxRuntimeShader();
-    }
+    final shader = flixel.addons.display.FlxRuntimeShader.create(fragment, vertex);
+    if (shader != null) return shader;
+    FlxG.log.warn('Shader $name failed to load: ${flixel.addons.display.FlxRuntimeShader.lastError}');
+    return new flixel.addons.display.FlxRuntimeShader();
   }
 
   public function setNoteStyle(id:String, target:String = 'both'):Bool
