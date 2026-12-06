@@ -167,6 +167,13 @@ class DebugTools
     #if ios
     Debug.command('iosmemory', args -> ios.device.Memory.report(), 'iOS memory footprint, what is left before iOS stops the game and memory warnings');
     #end
+    #if sys
+    Debug.command('livereload', args ->
+    {
+      if (args.length > 0 && (args[0] == 'on' || args[0] == 'off')) funkin.modding.ModLiveReload.enabled = args[0] == 'on';
+      return funkin.modding.ModLiveReload.report();
+    }, 'Watches mod folders and applies image and Lua changes while you play, ON or OFF to toggle it');
+    #end
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];
