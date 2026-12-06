@@ -154,6 +154,8 @@ class Main extends Sprite
       case DebugDisplayMode.Off:
         nextMode = DebugDisplayMode.Simple;
       case DebugDisplayMode.Simple:
+        nextMode = DebugDisplayMode.Audio;
+      case DebugDisplayMode.Audio:
         nextMode = DebugDisplayMode.Advanced;
       case DebugDisplayMode.Advanced:
         nextMode = DebugDisplayMode.Off;

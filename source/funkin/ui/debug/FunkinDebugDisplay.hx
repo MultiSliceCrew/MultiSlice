@@ -26,6 +26,10 @@ class FunkinDebugDisplay extends Sprite
    */
   public var isAdvanced(default, set):Bool = false;
 
+  public var showAudio(default, set):Bool = false;
+
+  static final AUDIO_LINES:Int = 6;
+
   /**
    * The opacity of the debug display's background.
    */
@@ -93,6 +97,11 @@ class FunkinDebugDisplay extends Sprite
     }
 
     var extraHeight:Float = advanced ? 0 : SIMPLE_ENGINE_LINE_HEIGHT;
+    if (!advanced && showAudio)
+    {
+      extraHeight += SIMPLE_ENGINE_LINE_HEIGHT * (AUDIO_LINES + 0.5);
+      bgWidthMultiplier = 1.25;
+    }
 
     background = new Shape();
     background.graphics.beginFill(0x3D3F41, 1);
@@ -170,6 +179,7 @@ class FunkinDebugDisplay extends Sprite
     infoDisplay.defaultTextFormat = new TextFormat('Monsterrat', 12, color, JUSTIFY);
     infoDisplay.antiAliasType = NORMAL;
     infoDisplay.multiline = true;
+    infoDisplay.height = showAudio ? 260 : 100;
     addChild(infoDisplay);
   }
 
@@ -282,8 +292,48 @@ class FunkinDebugDisplay extends Sprite
 
       info.push(engineLabel());
 
+      if (showAudio)
+      {
+        info.push('');
+        for (line in audioLines()) info.push(line);
+      }
+
       infoDisplay.text = info.join('\n');
     }
+  }
+
+  public static var lastProbe:Null<String> = null;
+
+  function audioLines():Array<String>
+  {
+    final lines:Array<String> = [];
+    #if FEATURE_MINIAUDIO
+    if (funkin.audio.CalibratedAudio.ready)
+    {
+      var device:String = miniaudio.MiniAudio.device;
+      if (device.length > 28) device = device.substr(0, 25) + '...';
+      lines.push('AUDIO: $device');
+      lines.push('ENGINE: ${miniaudio.MiniAudio.backend}, ${miniaudio.MiniAudio.sampleRate()} Hz, ${Math.round(miniaudio.MiniAudio.latency)} ms');
+    }
+    else
+      lines.push('AUDIO: default output');
+    #else
+    lines.push('AUDIO: default output');
+    #end
+    final route:String = funkin.audio.CalibratedAudio.getOutputRoute();
+    lines.push('OUTPUT: ${Math.round(funkin.audio.CalibratedAudio.getOutputLatency())} ms' + (route.length > 0 ? ' ($route)' : ''));
+    final conductor = Conductor.instance;
+    lines.push('OFFSET: ${conductor.globalOffset} ms | AV: ${conductor.audioVisualOffset} ms | COMP: ${Math.round(conductor.outputLatency)} ms');
+    final music = FlxG.sound.music;
+    if (music != null && music.playing)
+    {
+      final drift:Float = (conductor.songPosition - conductor.combinedOffset) - music.time;
+      lines.push('SYNC: ${Math.round(music.time)} ms, drift ${drift >= 0 ? '+' : ''}${Math.round(drift)} ms');
+    }
+    else
+      lines.push('SYNC: no music playing');
+    lines.push('MIC TEST: ${lastProbe ?? 'not run (latencytest)'}');
+    return lines;
   }
 
   function updateFPSGraph():Void
@@ -317,6 +367,14 @@ class FunkinDebugDisplay extends Sprite
     return isAdvanced = value;
   }
 
+  function set_showAudio(value:Bool):Bool
+  {
+    if (value == showAudio) return value;
+    showAudio = value;
+    buildDebugDisplay(isAdvanced);
+    return value;
+  }
+
   function set_backgroundOpacity(value:Float):Float
   {
     if (background != null) background.alpha = value;
@@ -347,4 +405,6 @@ enum abstract DebugDisplayMode(String) from String to String
    * Full FPS and Memory info.
    */
   public var Advanced;
+
+  public var Audio;
 }

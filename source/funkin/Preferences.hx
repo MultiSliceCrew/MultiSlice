@@ -848,6 +848,7 @@ class Preferences
 
     if (mode == DebugDisplayMode.Off) return;
 
+    Main.debugDisplay.showAudio = (mode == DebugDisplayMode.Audio);
     Main.debugDisplay.isAdvanced = (mode == DebugDisplayMode.Advanced);
 
     FlxG.game.addChild(Main.debugDisplay);
