@@ -35,6 +35,22 @@ class MultiScriptManager
   {
     final shared:Map<String, Dynamic> = MultiScript.sharedGlobals;
     if (shared.exists('FlxG')) return;
+    #if sys
+    MultiScript.storageLoad = key -> {
+      final path:String = storePath(key);
+      return sys.FileSystem.exists(path) ? sys.io.File.getContent(path) : null;
+    };
+    MultiScript.storageSave = (key, json) -> {
+      try
+      {
+        final path:String = storePath(key);
+        final dir:String = haxe.io.Path.directory(path);
+        if (!sys.FileSystem.exists(dir)) sys.FileSystem.createDirectory(dir);
+        sys.io.File.saveContent(path, json);
+      }
+      catch (_:Dynamic) {}
+    };
+    #end
     shared.set('FlxG', flixel.FlxG);
     shared.set('FlxSprite', flixel.FlxSprite);
     shared.set('FlxText', flixel.text.FlxText);
@@ -58,6 +74,16 @@ class MultiScriptManager
       return Std.int(value);
     }));
   }
+
+  #if sys
+  static function storePath(key:String):String
+  {
+    var dir:String = lime.system.System.applicationStorageDirectory;
+    if (dir == null || dir.length == 0) dir = Sys.getCwd();
+    final safe:String = ~/[^A-Za-z0-9._-]+/g.replace(key, '_');
+    return haxe.io.Path.join([dir, 'multiscript-store', safe + '.json']);
+  }
+  #end
 
   public static function listScriptPaths(folders:Array<String>):Array<String>
   {
