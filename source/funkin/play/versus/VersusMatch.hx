@@ -91,6 +91,16 @@ class VersusMatch
 
   public static inline final TOUCH_P2_KEYCODE:Int = 99000;
 
+  public static function image(name:String):Null<FlxSprite>
+  {
+    final path = funkin.assets.Paths.file('multi/images/versus/' + name, 'png');
+    if (!Assets.exists(path.toString())) return null;
+    final sprite:FlxSprite = new FlxSprite();
+    sprite.loadGraphic(path.toFlxGraphicAsset());
+    sprite.antialiasing = true;
+    return sprite;
+  }
+
   static inline final GAMEPAD_KEYCODE_BASE:Int = 100000;
 
   public var state(default, null):PlayState;
@@ -148,9 +158,15 @@ class VersusMatch
     final font:String = Paths.font('ui/fonts/VCR OSD Mono');
     for (side in [{strum: state.opponentStrumline, label: 'P2', color: 0xFFFF5A6E}, {strum: state.playerStrumline, label: 'P1', color: 0xFF41B6FF}])
     {
-      final tag:FlxText = new FlxText(side.strum.x, 0, side.strum.width, side.label, 64);
-      tag.setFormat(font, 64, side.color, CENTER, OUTLINE, FlxColor.BLACK);
-      tag.borderSize = 4;
+      var tag:Null<FlxSprite> = image(side.label.toLowerCase());
+      if (tag != null) tag.x = side.strum.x + (side.strum.width - tag.width) / 2;
+      else
+      {
+        final text:FlxText = new FlxText(side.strum.x, 0, side.strum.width, side.label, 64);
+        text.setFormat(font, 64, side.color, CENTER, OUTLINE, FlxColor.BLACK);
+        text.borderSize = 4;
+        tag = text;
+      }
       tag.y = Preferences.downscroll ? side.strum.y - tag.height - 70 : side.strum.y + side.strum.height + 60;
       tag.cameras = [state.camHUD];
       tag.scrollFactor.set();
@@ -183,6 +199,7 @@ class VersusMatch
     pressQueue.resize(0);
     releaseQueue.resize(0);
     hudCache = '';
+    fightShown = false;
     closeOverlay();
   }
 
@@ -411,8 +428,28 @@ class VersusMatch
     }
   }
 
+  var fightShown:Bool = false;
+
+  function showFight():Void
+  {
+    fightShown = true;
+    final fight:Null<FlxSprite> = image('fight');
+    if (fight == null) return;
+    fight.cameras = [state.camHUD];
+    fight.scrollFactor.set();
+    fight.screenCenter();
+    fight.zIndex = 1102;
+    fight.scale.set(2.2, 2.2);
+    fight.alpha = 0;
+    state.add(fight);
+    FlxTween.tween(fight, {alpha: 1}, 0.12);
+    FlxTween.tween(fight.scale, {x: 1, y: 1}, 0.3, {ease: FlxEase.backOut});
+    FlxTween.tween(fight, {alpha: 0, y: fight.y - 40}, 0.35, {startDelay: 0.8, onComplete: _ -> fight.destroy()});
+  }
+
   public function update(elapsed:Float):Void
   {
+    if (!fightShown && !state.startingSong && !finished) showFight();
     syncP1();
     updateHud();
     if (overlay != null)
@@ -513,9 +550,19 @@ class VersusMatch
 
     if (knockout)
     {
-      final ko:FlxText = new FlxText(0, 70, FlxG.width, 'K.O.!', 120);
-      ko.setFormat(font, 120, 0xFFFFD23F, CENTER, OUTLINE, FlxColor.BLACK);
-      ko.borderSize = 6;
+      var ko:Null<FlxSprite> = image('ko');
+      if (ko == null)
+      {
+        final text:FlxText = new FlxText(0, 70, FlxG.width, 'K.O.!', 120);
+        text.setFormat(font, 120, 0xFFFFD23F, CENTER, OUTLINE, FlxColor.BLACK);
+        text.borderSize = 6;
+        ko = text;
+      }
+      else
+      {
+        ko.x = (FlxG.width - ko.width) / 2;
+        ko.y = 40;
+      }
       ko.scale.set(2.5, 2.5);
       group.add(ko);
       FlxTween.tween(ko.scale, {x: 1, y: 1}, 0.35, {ease: FlxEase.backOut});
@@ -528,14 +575,24 @@ class VersusMatch
       case 2: Translations.get('versus.p2-wins', null, 'P2 WINS!');
       default: Translations.get('versus.draw', null, 'DRAW!');
     }
-    final heading:FlxText = new FlxText(0, knockout ? 200 : 110, FlxG.width, title, 72);
-    heading.setFormat(font, 72, winner == 1 ? 0xFF41B6FF : (winner == 2 ? 0xFFFF5A6E : FlxColor.WHITE), CENTER, OUTLINE, FlxColor.BLACK);
-    heading.borderSize = 5;
+    var heading:Null<FlxSprite> = Translations.currentCode() == 'en' ? image(winner == 1 ? 'p1-wins' : (winner == 2 ? 'p2-wins' : 'draw')) : null;
+    if (heading == null)
+    {
+      final text:FlxText = new FlxText(0, knockout ? 200 : 110, FlxG.width, title, 72);
+      text.setFormat(font, 72, winner == 1 ? 0xFF41B6FF : (winner == 2 ? 0xFFFF5A6E : FlxColor.WHITE), CENTER, OUTLINE, FlxColor.BLACK);
+      text.borderSize = 5;
+      heading = text;
+    }
+    else
+    {
+      heading.x = (FlxG.width - heading.width) / 2;
+      heading.y = knockout ? 220 : 110;
+    }
     heading.alpha = 0;
     group.add(heading);
     FlxTween.tween(heading, {alpha: 1}, 0.3, {startDelay: knockout ? 0.5 : 0.1});
 
-    final top:Float = heading.y + 110;
+    final top:Float = heading.y + heading.height + 30;
     group.add(statsText(font, FlxG.width * 0.08, top, 'P2', p2, 0xFFFF5A6E));
     group.add(statsText(font, FlxG.width * 0.54, top, 'P1', p1, 0xFF41B6FF));
 

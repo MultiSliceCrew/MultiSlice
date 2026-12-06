@@ -1064,6 +1064,17 @@ class FreeplayState extends MusicBeatSubState
 
   function addVersusBanner():Void
   {
+    final art:Null<FlxSprite> = funkin.play.versus.VersusMatch.image('banner');
+    if (art != null)
+    {
+      art.setGraphicSize(FlxG.width, Std.int(art.height));
+      art.updateHitbox();
+      art.scrollFactor.set();
+      art.cameras = [funnyCam];
+      add(art);
+      FlxTween.tween(art, {alpha: 0.7}, 0.8, {type: PINGPONG, ease: FlxEase.sineInOut});
+      return;
+    }
     final banner:FlxText = new FlxText(0, 8, FlxG.width, Translations.get('versus.banner', null, 'VERSUS  P1 vs P2'), 32);
     banner.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32, 0xFFFFD23F, CENTER, OUTLINE, FlxColor.BLACK);
     banner.borderSize = 3;

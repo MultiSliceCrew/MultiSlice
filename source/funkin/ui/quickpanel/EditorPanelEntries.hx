@@ -41,7 +41,7 @@ class EditorPanelEntries
     final data:PanelData = {
       version: '1.0.0',
       text: 'Versus',
-      icon: 'freeplay',
+      icon: 'multi:versus',
       description: 'Turn the local P1 vs P2 mode on or off, then pick a song in Freeplay.',
       action: 'versus',
       panel: DEFAULT_PANEL,
