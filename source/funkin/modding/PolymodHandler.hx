@@ -156,7 +156,61 @@ class PolymodHandler
     createModRoot();
     #end
     trace('Initializing Polymod (using configured mods)...');
-    loadModsById(enabledModIds);
+    var ids:Array<String> = enabledModIds;
+    if (autoOrderMods)
+    {
+      try
+      {
+        final sorted:Array<String> = polymod.mods.ModLoadOrder.sortIds(ids, getAllMods());
+        if (sorted.join('\n') != ids.join('\n'))
+        {
+          trace('Mod load order adjusted for dependencies and load hints: ${sorted.join(', ')}');
+          enabledModIds = sorted;
+          ids = sorted;
+        }
+      }
+      catch (e:Dynamic)
+      {
+        trace('Could not sort the mod load order: ${Std.string(e)}');
+      }
+    }
+    loadModsById(ids);
+    reportLoadOrder(ids);
+  }
+
+  public static var autoOrderMods:Bool = true;
+
+  public static var lastLoadReport(default, null):Null<polymod.mods.ModLoadOrder.ModLoadReport> = null;
+
+  public static function analyzeLoadOrder(?ids:Array<String>):Null<polymod.mods.ModLoadOrder.ModLoadReport>
+  {
+    try
+    {
+      final all:Array<ModMetadata> = getAllMods();
+      final wanted:Array<String> = ids ?? enabledModIds;
+      final byId:Map<String, ModMetadata> = [for (mod in all) mod.id => mod];
+      final enabled:Array<ModMetadata> = [];
+      for (id in wanted)
+      {
+        final mod:Null<ModMetadata> = byId.get(id);
+        if (mod != null) enabled.push(mod);
+      }
+      return polymod.mods.ModLoadOrder.analyze(enabled, all);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static function reportLoadOrder(ids:Array<String>):Void
+  {
+    lastLoadReport = analyzeLoadOrder(ids);
+    if (lastLoadReport == null || !polymod.mods.ModLoadOrder.hasProblems(lastLoadReport)) return;
+    final text:String = polymod.mods.ModLoadOrder.summary(lastLoadReport);
+    trace('Mod load order problems:\n$text');
+    final lines:Array<String> = text.split('\n');
+    funkin.util.logging.AntiCrash.notify('Mod problems found:\n' + lines.slice(0, 3).join('\n') + (lines.length > 3 ? '\n(${lines.length - 3} more, run "modorder" in the console)' : ''));
   }
 
   /**

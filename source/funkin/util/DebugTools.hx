@@ -174,6 +174,19 @@ class DebugTools
       return funkin.modding.ModLiveReload.report();
     }, 'Watches mod folders and applies image and Lua changes while you play, ON or OFF to toggle it');
     #end
+    Debug.command('modorder', args ->
+    {
+      if (args.length > 0 && args[0] == 'fix')
+      {
+        final report = funkin.modding.PolymodHandler.analyzeLoadOrder();
+        if (report == null) return 'could not read the mods';
+        final ids:Array<String> = report.order.concat([for (id in report.toEnable) if (!report.order.contains(id)) id]);
+        funkin.modding.PolymodHandler.enabledModIds = polymod.mods.ModLoadOrder.sortIds(ids, funkin.modding.PolymodHandler.getAllMods());
+        return 'enabled ${report.toEnable.length} missing dependencies and sorted the mods, reload with F5: ' + funkin.modding.PolymodHandler.enabledModIds.join(' > ');
+      }
+      final report = funkin.modding.PolymodHandler.analyzeLoadOrder();
+      return report == null ? 'could not read the mods' : polymod.mods.ModLoadOrder.summary(report) + '\nOrder: ' + report.order.join(' > ');
+    }, 'Shows missing dependencies, version problems, mods that do not work together and the load order, FIX to turn on missing dependencies and sort');
     Debug.command('gpuwarm', args ->
     {
       final bitmaps:Array<openfl.display.BitmapData> = [];
