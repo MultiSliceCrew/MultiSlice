@@ -5,7 +5,9 @@ using StringTools;
 class IconPaths
 {
   static var cache:Map<String, String> = [];
-  static var missing:Map<String, Bool> = [];
+  static var missing:Map<String, Float> = [];
+
+  static final MISS_RETRY_SECONDS:Float = 1.0;
 
   public static function clearCache():Void
   {
@@ -18,19 +20,26 @@ class IconPaths
     if (id == null) return null;
     var clean:String = id.trim();
     if (clean.length == 0) return null;
-    if (cache.exists(clean)) return cache.get(clean);
-    if (missing.exists(clean)) return null;
+    if (cache.exists(clean))
+    {
+      final cached:String = cache.get(clean);
+      if (funkin.assets.Paths.image(cached, false).exists()) return cached;
+      cache.remove(clean);
+    }
+    final now:Float = haxe.Timer.stamp();
+    if (missing.exists(clean) && now - missing.get(clean) < MISS_RETRY_SECONDS) return null;
 
     for (candidate in candidates(clean))
     {
       if (funkin.assets.Paths.image(candidate, false).exists())
       {
         cache.set(clean, candidate);
+        missing.remove(clean);
         return candidate;
       }
     }
 
-    missing.set(clean, true);
+    missing.set(clean, now);
     return null;
   }
 

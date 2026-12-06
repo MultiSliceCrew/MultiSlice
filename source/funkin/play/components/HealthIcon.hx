@@ -242,6 +242,25 @@ class HealthIcon extends FunkinSprite
   {
     super.update(elapsed);
 
+    if (missingIconId != null)
+    {
+      missingIconRetry -= elapsed;
+      if (missingIconRetry <= 0)
+      {
+        final retryId:String = missingIconId;
+        if (iconExists(retryId))
+        {
+          missingIconId = null;
+          characterId = retryId;
+          loadCharacter(retryId);
+          snapToTargetSize();
+        }
+        else if (--missingIconAttempts <= 0) missingIconId = null;
+        else
+          missingIconRetry = 1.1;
+      }
+    }
+
     if (bopEvery != 0)
     {
       this.angle = MathUtil.smoothLerpPrecision(this.angle, 0, elapsed, Constants.HEALTH_ICON_ANGLE_HALF_LIFE);
@@ -441,8 +460,21 @@ class HealthIcon extends FunkinSprite
     return IconPaths.hasAtlas(charId);
   }
 
+  var missingIconId:Null<String> = null;
+
+  var missingIconRetry:Float = 0;
+
+  var missingIconAttempts:Int = 0;
+
   function loadCharacter(charId:Null<String>):Void
   {
+    missingIconId = null;
+    if (charId != null && charId != Constants.DEFAULT_HEALTH_ICON && !iconExists(charId))
+    {
+      missingIconId = charId;
+      missingIconRetry = 1.1;
+      missingIconAttempts = 5;
+    }
     if (charId == null || !iconExists(charId))
     {
       FlxG.log.warn('No icon for character: $charId : using default placeholder face instead!');

@@ -1495,6 +1495,7 @@ class PolymodHandler
         if (StringTools.endsWith(file.toLowerCase(), '.png')) flixel.FlxG.bitmap.removeByPath(file);
       }
       funkin.assets.FunkinAssetCache.instance.forceUnloadModAssets('', ids);
+      funkin.play.components.IconPaths.clearCache();
       trace('Focused mod ${modId ?? 'none'}, ${changed.length} shared files now come from it');
     }
     return modId;
