@@ -7,7 +7,7 @@ using StringTools;
 
 class PsychDataConverter
 {
-  public static function character(id:String, raw:Dynamic, hasAtlas:String->Bool, ?readText:String->Null<String>):Null<String>
+  public static function character(id:String, raw:Dynamic, hasAtlas:String->Bool, ?readText:String->Null<String>, ?scope:String->String):Null<String>
   {
     if (raw == null) return null;
     final scale:Float = Math.max(0.0001, toFloat(Reflect.field(raw, 'scale'), 1));
@@ -47,7 +47,7 @@ class PsychDataConverter
         if (renderType == 'multisparrow' && images.length > 1)
         {
           final atlas:Null<String> = findAtlasFor(images, PsychChartConverter.stringField(anim, 'name', name), readText);
-          if (atlas != null && atlas != image) Reflect.setField(entry, 'assetPath', atlas);
+          if (atlas != null && atlas != image) Reflect.setField(entry, 'assetPath', scope != null ? scope(atlas) : atlas);
         }
         if (renderType == 'animateatlas') Reflect.setField(entry, 'animType', 'framelabel');
         animations.push(entry);
@@ -62,7 +62,7 @@ class PsychDataConverter
       version: '1.0.2',
       name: id,
       renderType: renderType,
-      assetPath: image,
+      assetPath: scope != null ? scope(image) : image,
       scale: scale,
       isPixel: pixel,
       flipX: Reflect.field(raw, 'flip_x') == true,

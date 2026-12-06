@@ -1252,7 +1252,7 @@ class PsychLuaFunctions
     {
       final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
       if (sprite == null) return false;
-      final path = funkin.assets.Paths.image(LuaFunctions.imageKey(Std.string(args[1])));
+      final path = funkin.assets.Paths.image(LuaFunctions.imageKey(Std.string(args[1]), script.ownerMod));
       final width:Int = Std.int(LuaFunctions.toFloat(args[2], 0));
       final height:Int = Std.int(LuaFunctions.toFloat(args[3], 0));
       sprite.loadGraphic(funkin.assets.Assets.getFlxGraphic(path), width > 0 || height > 0, width, height);
@@ -1262,7 +1262,7 @@ class PsychLuaFunctions
     {
       final sprite:Null<FlxSprite> = LuaFunctions.getObject(manager, Std.string(args[0]));
       if (sprite == null || !Std.isOfType(sprite, FunkinSprite)) return false;
-      (cast sprite : FunkinSprite).loadSparrow(LuaFunctions.imageKey(Std.string(args[1])));
+      (cast sprite : FunkinSprite).loadSparrow(LuaFunctions.imageKey(Std.string(args[1]), script.ownerMod));
       return true;
     });
 

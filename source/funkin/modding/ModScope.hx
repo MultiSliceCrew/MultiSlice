@@ -39,6 +39,29 @@ class ModScope
     }
   }
 
+  public static var isolateAssets:Bool = true;
+
+  public static function scopeImage(key:String, owner:Null<String>):String
+  {
+    if (!isolateAssets || key == null || key.length == 0 || owner == null || owner.length == 0) return key;
+    if (key.indexOf(polymod.backends.PolymodAssetLibrary.SCOPE_MARK) >= 0) return key;
+    final base:String = funkin.assets.Paths.image(key, false).toString();
+    final scopedPath:String = polymod.backends.PolymodAssetLibrary.scoped(base, owner);
+    if (ownerOf(scopedPath) != owner) return key;
+    if (ownerOf(base) == owner) return key;
+    return polymod.backends.PolymodAssetLibrary.SCOPE_MARK + owner + '/' + key;
+  }
+
+  public static function scopeAsset(path:String, owner:Null<String>):String
+  {
+    if (!isolateAssets || path == null || owner == null || owner.length == 0) return path;
+    if (path.indexOf(polymod.backends.PolymodAssetLibrary.SCOPE_MARK) >= 0) return path;
+    final scopedPath:String = polymod.backends.PolymodAssetLibrary.scoped(path, owner);
+    if (ownerOf(scopedPath) != owner) return path;
+    if (ownerOf(path) == owner) return path;
+    return scopedPath;
+  }
+
   public static function songOwner(songId:Null<String>):Null<String>
   {
     if (songId == null || songId.length == 0) return null;

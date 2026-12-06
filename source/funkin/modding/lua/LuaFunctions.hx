@@ -78,7 +78,7 @@ class LuaFunctions
       final image:String = args[1] == null ? '' : Std.string(args[1]);
       if (image != '')
       {
-        sprite.loadTexture(imageKey(image));
+        sprite.loadTexture(imageKey(image, script.ownerMod));
         if (sprite.graphic == null || sprite.frames == null) sprite.makeGraphic(1, 1, FlxColor.TRANSPARENT);
       }
       else
@@ -90,7 +90,7 @@ class LuaFunctions
     {
       final tag:String = Std.string(args[0]);
       final sprite:FunkinSprite = new FunkinSprite(toFloat(args[2]), toFloat(args[3]));
-      final key:String = imageKey(Std.string(args[1]));
+      final key:String = imageKey(Std.string(args[1]), script.ownerMod);
       final cached:Null<flixel.graphics.frames.FlxAtlasFrames> = manager.atlasCache.get(key);
       if (cached != null && cached.parent != null && cached.parent.bitmap != null) sprite.frames = cached;
       else
@@ -1096,7 +1096,13 @@ class LuaFunctions
 
   static var splashFallbacks:haxe.ds.ObjectMap<FlxSprite, Bool> = new haxe.ds.ObjectMap();
 
-  public static function imageKey(key:String):String
+  public static function imageKey(key:String, ?owner:String):String
+  {
+    final resolved:String = caseImageKey(key);
+    return owner == null ? resolved : funkin.modding.ModScope.scopeImage(resolved, owner);
+  }
+
+  static function caseImageKey(key:String):String
   {
     if (key == null || key.length == 0) return key;
     final full:String = funkin.assets.Paths.image(key, false).toString();

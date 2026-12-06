@@ -42,6 +42,22 @@ class LuaScript
 
   public final isPython:Bool;
 
+  public var ownerMod(get, never):Null<String>;
+
+  var ownerResolved:Bool = false;
+
+  var ownerCache:Null<String> = null;
+
+  function get_ownerMod():Null<String>
+  {
+    if (!ownerResolved)
+    {
+      ownerResolved = true;
+      ownerCache = funkin.modding.ModScope.ownerOf(path);
+    }
+    return ownerCache;
+  }
+
   var source:Null<String> = null;
 
   #if FEATURE_PYTHON

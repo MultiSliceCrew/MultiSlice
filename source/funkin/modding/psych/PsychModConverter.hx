@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 13;
+  static final MARKER_VERSION:Int = 14;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -190,6 +190,12 @@ class PsychModConverter
 
     final hasAtlas = (relative:String) -> storage.exists(relative);
     final readText = (relative:String) -> storage.isFile(relative) ? storage.getContent(relative) : null;
+    final scopeImage = (path:String) ->
+    {
+      if (!funkin.modding.ModScope.isolateAssets || path == null || path.length == 0) return path;
+      final own:Bool = storage.exists('images/$path.png') || storage.exists('images/$path/Animation.json') || storage.exists('images/$path/spritemap1.png');
+      return own ? polymod.backends.PolymodAssetLibrary.SCOPE_MARK + id + '/' + path : path;
+    };
     PsychDataConverter.clearCache();
     final renames:ModIdRenames = ModIdClaims.emptyRenames();
 
@@ -198,7 +204,7 @@ class PsychModConverter
       final charId:String = Path.withoutExtension(file);
       final claimed:String = ModIdClaims.claim(CHARACTER, charId, id, previous);
       if (claimed != charId) renames.characters.set(charId, claimed);
-      write('gameplay/characters/$claimed/$claimed.json', PsychDataConverter.character(claimed, readJson(storage, join(['characters', file])), hasAtlas, readText));
+      write('gameplay/characters/$claimed/$claimed.json', PsychDataConverter.character(claimed, readJson(storage, join(['characters', file])), hasAtlas, readText, scopeImage));
     }
 
     final customStages:Array<String> = [];
