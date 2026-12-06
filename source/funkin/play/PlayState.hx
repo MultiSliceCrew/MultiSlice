@@ -843,6 +843,10 @@ class PlayState extends MusicBeatSubState
   {
     var results:Array<funkin.assets.Paths.AssetPath> = [];
 
+    #if sys
+    funkin.modding.PolymodHandler.focusSongMod(params.targetSong?.id);
+    #end
+
     var minimalMode:Bool = params.minimalMode ?? false;
 
     // Fetch song assets (including chart data and audio).
@@ -979,6 +983,9 @@ class PlayState extends MusicBeatSubState
     overrideMusic = params.overrideMusic ?? false;
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
+    #if sys
+    funkin.modding.PolymodHandler.focusSongMod(params.targetSong?.id);
+    #end
     isVersusMode = params.versusMode ?? false;
     if (isVersusMode)
     {

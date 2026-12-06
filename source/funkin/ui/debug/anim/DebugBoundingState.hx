@@ -770,12 +770,7 @@ class DebugBoundingState extends FlxState
     final camera:FlxCamera = FlxG.camera;
     final oldZoom:Float = camera.zoom <= 0 ? 1 : camera.zoom;
     final newZoom:Float = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldZoom * ratio));
-    if (newZoom == oldZoom) return;
-    final worldX:Float = camera.scroll.x + camera.width * (1 - 1 / oldZoom) / 2 + screenX / oldZoom;
-    final worldY:Float = camera.scroll.y + camera.height * (1 - 1 / oldZoom) / 2 + screenY / oldZoom;
-    camera.zoom = newZoom;
-    camera.scroll.x = worldX - screenX / newZoom - camera.width * (1 - 1 / newZoom) / 2;
-    camera.scroll.y = worldY - screenY / newZoom - camera.height * (1 - 1 / newZoom) / 2;
+    if (newZoom != oldZoom) camera.zoomAt(screenX, screenY, newZoom);
   }
   #end
 

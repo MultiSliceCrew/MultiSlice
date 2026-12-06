@@ -1469,6 +1469,37 @@ class PolymodHandler
   /**
    * List every asset path that a specific mod provides.
    */
+  /**
+   * Gives the files of the mod that owns a song priority over the other loaded mods, like Psych Engine does,
+   * so two mods with the same file names (like `images/characters/BOYFRIEND.png`) use their own copy.
+   */
+  public static function focusSongMod(songId:Null<String>):Null<String>
+  {
+    var modId:Null<String> = null;
+    if (songId != null && songId.length > 0)
+    {
+      for (path in ['gameplay/songs/$songId/$songId-metadata.json', 'data/songs/$songId/$songId-metadata.json'])
+      {
+        modId = polymod.Polymod.modOfAsset('assets/$path');
+        if (modId != null) break;
+      }
+    }
+    final changed:Array<String> = polymod.Polymod.focusMod(modId);
+    if (changed.length > 0)
+    {
+      final ids:Array<String> = [];
+      for (file in changed)
+      {
+        ids.push('assets/$file');
+        ids.push(file);
+        if (StringTools.endsWith(file.toLowerCase(), '.png')) flixel.FlxG.bitmap.removeByPath(file);
+      }
+      funkin.assets.FunkinAssetCache.instance.forceUnloadModAssets('', ids);
+      trace('Focused mod ${modId ?? 'none'}, ${changed.length} shared files now come from it');
+    }
+    return modId;
+  }
+
   static function listAllModAssetPaths(modId:String):Array<String>
   {
     final result:Array<String> = [];
