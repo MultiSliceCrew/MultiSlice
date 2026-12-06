@@ -324,7 +324,50 @@ class DevConsole
           DC.logInfo(lines.join('\n'));
       }
     }, 'storage', 'stor', 'Shows storage info, moves storage or backs up the save', 'STORAGE [SET <TYPE> | BACKUP | RESTORE]');
+    DC.registerCommand(args ->
+    {
+      final action:String = args.length > 0 ? args[0].toLowerCase() : '';
+      switch (action)
+      {
+        case 'data':
+          androidmanager.os.AppRestrictions.openDataSaverSettings() ? DC.logConfirmation('Opened data saver settings') : DC.logError('Could not open data saver settings');
+        case 'battery':
+          androidmanager.os.AppRestrictions.openBatterySettings() ? DC.logConfirmation('Opened battery settings') : DC.logError('Could not open battery settings');
+        case 'app':
+          androidmanager.os.AppRestrictions.openAppSettings() ? DC.logConfirmation('Opened app settings') : DC.logError('Could not open app settings');
+        default:
+          final info = androidmanager.os.AppRestrictions.info();
+          final lines:Array<String> = [
+            'Standby bucket: ${(info.standbyBucket : androidmanager.os.AppRestrictions.StandbyBucket).toString()}',
+            'Background restricted: ${info.backgroundRestricted}',
+            'Data saver: ${info.dataSaver == androidmanager.os.AppRestrictions.DataSaverStatus.ENABLED ? 'on' : 'off'}, metered network: ${info.metered}',
+            'Battery saver: ${info.powerSave}, battery optimized: ${info.batteryOptimized}',
+            'Low RAM device: ${info.lowRam}, memory class ${info.memoryClass}MB (large ${info.largeMemoryClass}MB), heap limit ${androidmanager.content.Storage.formatBytes(info.heapLimit)}'
+          ];
+          for (warning in androidmanager.os.AppRestrictions.warnings(info))
+            lines.push('! $warning');
+          DC.logInfo(lines.join('\n'));
+      }
+    }, 'restrictions', 'restr', 'Shows Android background, data and battery restrictions or opens their settings', 'RESTRICTIONS [DATA | BATTERY | APP]');
+    DC.registerCommand(args ->
+    {
+      final displays = androidmanager.view.Displays.list();
+      if (displays.length == 0) DC.logError('No display info');
+      else
+        DC.logInfo([for (display in displays) androidmanager.view.Displays.describe(display)].join('\n'));
+    }, 'displays', 'disp', 'Lists the connected displays with refresh rates and HDR support');
     #end
+    DC.registerCommand(args ->
+    {
+      if (args.length > 0 && args[0].toLowerCase() == 'reset')
+      {
+        lime.system.FrameStats.reset();
+        DC.logConfirmation('Frame stats reset');
+        return;
+      }
+      if (!lime.system.FrameStats.running) lime.system.FrameStats.start();
+      DC.logInfo(lime.system.FrameStats.report());
+    }, 'framestats', 'fstats', 'Frame time stats with 1% lows, p99, jitter and hitches', 'FRAMESTATS [RESET]');
     DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.cameras()), 'cameras', 'cams', 'Lists the cameras with zoom, scroll, alpha and filters');
     DC.registerCommand(args -> DC.logInfo(funkin.util.SceneReport.objects(args.length > 0 ? args[0] : null, args.length > 1 ? Std.parseInt(args[1]) ?? 15 : 15)), 'objects',
       'objs', 'Lists the largest visible sprites with camera, alpha and blend', 'OBJECTS [CAMERA] [COUNT]');

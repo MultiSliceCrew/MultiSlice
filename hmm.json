@@ -27,7 +27,7 @@
     {
       "name": "android-manager",
       "type": "git",
-      "ref": "540bd5332ff596c0aed7da0caf1a4fdff1c4b276",
+      "ref": "425e61bad112e6606ba85525ea0e29014b5603ec",
       "url": "https://github.com/MultiSliceCrew/android-manager"
     },
     {
@@ -260,7 +260,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "7c1356a4c99c03236dce088eef32d9c6b50d356e",
+      "ref": "1728dd03fa67ebfe9f5daa2b239c0bd303720167",
       "url": "https://github.com/MultiSliceCrew/lime"
     },
     {

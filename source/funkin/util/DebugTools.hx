@@ -35,6 +35,9 @@ class DebugTools
     Watch.add('texture memory MB', () -> Math.round(funkin.graphics.TextureBudget.used() / 10485.76) / 100, 'memory');
     Watch.add('gpu memory MB', () -> Math.round(openfl.display.RenderStats.gpuMemory / 10485.76) / 100, 'memory');
     Watch.add('memory pressure', () -> lime.system.MemoryMonitor.pressure.toString(), 'memory');
+    lime.system.FrameStats.start();
+    Watch.add('1% low fps', () -> Math.round(lime.system.FrameStats.low1), 'game');
+    Watch.add('frame hitches', () -> lime.system.FrameStats.hitches, 'game');
     Watch.add('draw calls', () -> openfl.display.RenderStats.drawCalls, 'render');
     #if cpp
     Watch.add('gc collections', () -> Std.int(cpp.vm.Gc.memInfo64(GC_COLLECTIONS)), 'memory');
