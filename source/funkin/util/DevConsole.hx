@@ -139,6 +139,10 @@ class DevConsole
         lines.push('${image.path.substr(path.length + 1)}: ${image.width}x${image.height} ${polymod.mods.ModAssets.formatBytes(image.bytes)}');
       DC.logInfo(lines.join('\n'));
     }, 'modassets', 'ma', 'Shows the images, audio and texture memory of a mod folder');
+    #if FEATURE_BLUETOOTH
+    DC.registerCommand(args -> DC.logInfo(funkin.util.BluetoothControllers.report()), 'btstats', 'bts',
+      'Shows the Bluetooth controllers with battery, time left and connection drops');
+    #end
     DC.registerCommand(args ->
     {
       final action:String = args.length > 0 ? args.shift().toLowerCase() : '';

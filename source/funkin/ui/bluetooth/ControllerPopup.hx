@@ -22,6 +22,7 @@ enum PopupMode
   BUSY;
   FAILED;
   BATTERY_LOW;
+  UNSTABLE;
 }
 
 class ControllerPopup extends Sprite
@@ -117,6 +118,7 @@ class ControllerPopup extends Sprite
       case BUSY: message ?? Translations.get('bluetooth.connecting', null, 'Connecting...');
       case FAILED: Translations.get('bluetooth.failed', null, 'Could not connect');
       case BATTERY_LOW: Translations.get('bluetooth.battery-low', null, 'Controller battery low');
+      case UNSTABLE: Translations.get('bluetooth.unstable', null, 'Controller keeps disconnecting');
     }
 
     label.text = mode == BATTERY_LOW && device.battery >= 0 ? '$name (${device.battery}%)' : name;
@@ -133,11 +135,11 @@ class ControllerPopup extends Sprite
       case BUSY:
         primary.visible = false;
         secondary.visible = false;
-      case BATTERY_LOW:
+      case BATTERY_LOW, UNSTABLE:
         setButton(secondary, secondaryText, Translations.get('bluetooth.close', null, 'Close'), 0x3A3D4A);
     }
 
-    if (mode == BATTERY_LOW)
+    if (mode == BATTERY_LOW || mode == UNSTABLE)
     {
       primary.visible = false;
       secondary.visible = true;

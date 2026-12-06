@@ -50,6 +50,7 @@ class BluetoothControllers
     Bluetooth.onControllerDisconnected.add(onDisconnected);
     Bluetooth.onActionResult.add(onResult);
     Bluetooth.onBatteryLow.add(onBatteryLow);
+    Bluetooth.onUnstable.add(onUnstable);
     Bluetooth.onRememberedChanged.add(saveRemembered);
     Bluetooth.setRemembered(loadRemembered());
     Bluetooth.autoReconnect = true;
@@ -75,6 +76,7 @@ class BluetoothControllers
     Bluetooth.onControllerDisconnected.remove(onDisconnected);
     Bluetooth.onActionResult.remove(onResult);
     Bluetooth.onBatteryLow.remove(onBatteryLow);
+    Bluetooth.onUnstable.remove(onUnstable);
     Bluetooth.onRememberedChanged.remove(saveRemembered);
     Bluetooth.stop();
     ControllerPopup.hide();
@@ -135,6 +137,28 @@ class BluetoothControllers
     ControllerPopup.show(device, BATTERY_LOW, null, 6);
   }
 
+  static function onUnstable(device:BluetoothDevice):Void
+  {
+    if (playing()) return;
+    ControllerPopup.show(device, UNSTABLE, null, 7);
+  }
+
+  public static function report():String
+  {
+    final lines:Array<String> = [];
+    for (device in Bluetooth.controllers())
+    {
+      final stats = Bluetooth.statsOf(device.address);
+      final minutes:Float = Bluetooth.batteryMinutesLeft(device.address);
+      lines.push('${device.displayName} [${device.address}] ${device.connected ? 'connected' : 'off'}'
+        + (device.battery >= 0 ? ' ${device.battery}%' : '')
+        + (minutes > 0 ? ' ~${Math.round(minutes)} min left' : '')
+        + ' | connects ${stats.connects}, drops ${stats.disconnects}, ${Math.round(stats.connectedSeconds)}s'
+        + (stats.unstable ? ' | UNSTABLE' : ''));
+    }
+    return lines.length > 0 ? lines.join('\n') : 'No Bluetooth controllers known';
+  }
+
   static function saveFile():flixel.util.FlxSave
   {
     final save:flixel.util.FlxSave = new flixel.util.FlxSave();
@@ -169,7 +193,7 @@ class BluetoothControllers
 
   static function onPrimary(device:BluetoothDevice):Void
   {
-    if (ControllerPopup.instance?.mode == BATTERY_LOW) return;
+    if (ControllerPopup.instance?.mode == BATTERY_LOW || ControllerPopup.instance?.mode == UNSTABLE) return;
     if (device.connected)
     {
       ControllerPopup.show(device, BUSY, Translations.get('bluetooth.disconnecting', null, 'Disconnecting...'), 15);
