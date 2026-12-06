@@ -5,6 +5,10 @@ inputs:
   platform:
     description: Name used to separate the caches of each platform.
     required: true
+  gh-token:
+    description: Token used to clone the git dependencies, so GitHub does not refuse anonymous clones.
+    required: false
+    default: ${{ github.token }}
 
 outputs:
   haxelib-cache-hit:
@@ -53,8 +57,17 @@ runs:
     - name: Install dependencies
       if: steps.cache-haxelib.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        GIT_TERMINAL_PROMPT: '0'
+        GH_TOKEN_FOR_CLONES: ${{ inputs.gh-token }}
       run: |
         git config --global advice.detachedHead false
+        git config --global http.lowSpeedLimit 1000
+        git config --global http.lowSpeedTime 60
+        if [ -n "$GH_TOKEN_FOR_CLONES" ]; then
+          git config --global "url.https://x-access-token:${GH_TOKEN_FOR_CLONES}@github.com/.insteadOf" https://github.com/
+          trap 'git config --global --unset "url.https://x-access-token:${GH_TOKEN_FOR_CLONES}@github.com/.insteadOf" || true' EXIT
+        fi
         jq -r '.dependencies[] | select(.type == "git") | [.name, .ref] | @tsv' hmm.json | tr -d '\r' | while IFS=$'\t' read -r name ref; do
           folder=$(ls .haxelib 2>/dev/null | grep -ix "${name//./,}" | head -n 1 || true)
           [ -z "$folder" ] && continue
@@ -68,7 +81,21 @@ runs:
             rm -rf ".haxelib/$folder"
           fi
         done || true
-        haxelib --global run hmm install -q
+        for attempt in 1 2 3 4; do
+          if haxelib --global run hmm install -q; then
+            break
+          fi
+          if [ "$attempt" = 4 ]; then
+            echo "Could not install the dependencies"
+            exit 1
+          fi
+          echo "Dependency install failed, trying again ($attempt)"
+          for dir in .haxelib/*/git; do
+            [ -d "$dir" ] || continue
+            git -C "$dir" rev-parse HEAD >/dev/null 2>&1 || rm -rf "$(dirname "$dir")"
+          done
+          sleep $((attempt * 15))
+        done
         tool=".haxelib/hxcpp/git"
         if [ -f "$tool/hxcpp.n" ] && [ "$(cat "$tool/.tool-ref" 2>/dev/null)" = "${{ steps.refs.outputs.hxcpp }}" ]; then
           echo "hxcpp build tool is up to date"

@@ -1150,54 +1150,105 @@ class DebugBoundingState extends FlxState
 
   function buildOutputStringNew():String
   {
-    var charData:CharacterData = Reflect.copy(swagChar._data);
+    final charData:Dynamic = deepCopy(swagChar._data);
+    if (charData == null) throw 'The character has no data';
 
-    if (charData.renderType == CharacterData.DEFAULT_RENDERTYPE) Reflect.deleteField(charData, "renderType");
-    if (charData.offsets == CharacterData.DEFAULT_OFFSETS) Reflect.deleteField(charData, "offsets");
-    if (charData.cameraOffsets == CharacterData.DEFAULT_OFFSETS) Reflect.deleteField(charData, "cameraOffsets");
+    removeIfSame(charData, 'renderType', CharacterData.DEFAULT_RENDERTYPE);
+    removeIfSame(charData, 'offsets', CharacterData.DEFAULT_OFFSETS);
+    removeIfSame(charData, 'cameraOffsets', CharacterData.DEFAULT_OFFSETS);
 
-    if (charData.healthIcon != null)
+    final healthIcon:Dynamic = Reflect.field(charData, 'healthIcon');
+    if (healthIcon != null)
     {
-      if (charData.healthIcon.id == swagChar.characterId) Reflect.deleteField(charData.healthIcon, "id");
-      if (charData.healthIcon.scale == CharacterData.DEFAULT_SCALE) Reflect.deleteField(charData.healthIcon, "scale");
-      if (charData.healthIcon.flipX == CharacterData.DEFAULT_FLIPX) Reflect.deleteField(charData.healthIcon, "flipX");
-      if (charData.healthIcon.isPixel == CharacterData.DEFAULT_ISPIXEL) Reflect.deleteField(charData.healthIcon, "isPixel");
-      if (charData.healthIcon.offsets == CharacterData.DEFAULT_OFFSETS) Reflect.deleteField(charData.healthIcon, "offsets");
+      removeIfSame(healthIcon, 'id', swagChar.characterId);
+      removeIfSame(healthIcon, 'scale', CharacterData.DEFAULT_SCALE);
+      removeIfSame(healthIcon, 'flipX', CharacterData.DEFAULT_FLIPX);
+      removeIfSame(healthIcon, 'isPixel', CharacterData.DEFAULT_ISPIXEL);
+      removeIfSame(healthIcon, 'offsets', CharacterData.DEFAULT_OFFSETS);
+      if (Reflect.fields(healthIcon).length == 0) Reflect.deleteField(charData, 'healthIcon');
+    }
 
-      if (
-        charData.healthIcon.id == null
-        && charData.healthIcon.scale == null
-        && charData.healthIcon.flipX == null
-        && charData.healthIcon.isPixel == null
-        && charData.healthIcon.offsets == null
-      )
+    removeIfSame(charData, 'startingAnimation', CharacterData.DEFAULT_STARTINGANIM);
+    removeIfSame(charData, 'scale', CharacterData.DEFAULT_SCALE);
+    removeIfSame(charData, 'isPixel', CharacterData.DEFAULT_ISPIXEL);
+    removeIfSame(charData, 'danceEvery', CharacterData.DEFAULT_DANCEEVERY);
+    removeIfSame(charData, 'singTime', CharacterData.DEFAULT_SINGTIME);
+    removeIfSame(charData, 'flipX', CharacterData.DEFAULT_FLIPX);
+    removeIfSame(charData, 'atlasSettings', CharacterData.DEFAULT_ATLASSETTINGS);
+
+    final animations:Dynamic = Reflect.field(charData, 'animations');
+    if (Std.isOfType(animations, Array))
+    {
+      for (anim in (animations : Array<Dynamic>))
       {
-        Reflect.deleteField(charData, "healthIcon");
+        if (anim == null) continue;
+        final animName:Null<String> = Reflect.field(anim, 'name');
+        final live:Null<Array<Float>> = animName == null || swagChar.animationOffsets == null ? null : swagChar.animationOffsets.get(animName);
+        final offsets:Dynamic = live != null ? live.copy() : Reflect.field(anim, 'offsets');
+        Reflect.setField(anim, 'offsets', offsets);
+        removeIfSame(anim, 'animType', CharacterData.DEFAULT_ANIMTYPE);
+        removeIfSame(anim, 'frameRate', CharacterData.DEFAULT_FRAMERATE);
+        if (!Std.isOfType(offsets, Array) || (offsets : Array<Dynamic>).length < 2 || ((offsets : Array<Dynamic>)[0] == 0 && (offsets : Array<Dynamic>)[1] == 0))
+          Reflect.deleteField(anim, 'offsets');
+        removeIfSame(anim, 'looped', CharacterData.DEFAULT_LOOP);
+        removeIfSame(anim, 'flipX', CharacterData.DEFAULT_FLIPX);
+        removeIfSame(anim, 'flipY', CharacterData.DEFAULT_FLIPY);
       }
     }
 
-    if (charData.startingAnimation == CharacterData.DEFAULT_STARTINGANIM) Reflect.deleteField(charData, "startingAnimation");
-    if (charData.scale == CharacterData.DEFAULT_SCALE) Reflect.deleteField(charData, "scale");
-    if (charData.isPixel == CharacterData.DEFAULT_ISPIXEL) Reflect.deleteField(charData, "isPixel");
-    if (charData.danceEvery == CharacterData.DEFAULT_DANCEEVERY) Reflect.deleteField(charData, "danceEvery");
-    if (charData.singTime == CharacterData.DEFAULT_SINGTIME) Reflect.deleteField(charData, "singTime");
-    if (charData.flipX == CharacterData.DEFAULT_FLIPX) Reflect.deleteField(charData, "flipX");
-    if (charData.atlasSettings == CharacterData.DEFAULT_ATLASSETTINGS) Reflect.deleteField(charData, "atlasSettings");
-
-    for (charDataAnim in charData.animations)
-    {
-      var animName:String = charDataAnim.name;
-      charDataAnim.offsets = swagChar.animationOffsets.get(animName) ?? charDataAnim.offsets ?? [0, 0];
-
-      if (charDataAnim.animType == CharacterData.DEFAULT_ANIMTYPE) Reflect.deleteField(charDataAnim, "animType");
-      if (charDataAnim.frameRate == CharacterData.DEFAULT_FRAMERATE) Reflect.deleteField(charDataAnim, "frameRate");
-      if (charDataAnim.offsets == null || charDataAnim.offsets.length < 2 || (charDataAnim.offsets[0] == 0 && charDataAnim.offsets[1] == 0)) Reflect.deleteField(charDataAnim, "offsets");
-      if (charDataAnim.looped == CharacterData.DEFAULT_LOOP) Reflect.deleteField(charDataAnim, "looped");
-      if (charDataAnim.flipX == CharacterData.DEFAULT_FLIPX) Reflect.deleteField(charDataAnim, "flipX");
-      if (charDataAnim.flipY == CharacterData.DEFAULT_FLIPY) Reflect.deleteField(charDataAnim, "flipY");
-    }
-
     return SerializerUtil.toJSON(charData, true);
+  }
+
+  static function removeIfSame(target:Dynamic, field:String, defaultValue:Dynamic):Void
+  {
+    if (target == null || !Reflect.hasField(target, field)) return;
+    final value:Dynamic = Reflect.field(target, field);
+    if (value == null || sameValue(value, defaultValue)) Reflect.deleteField(target, field);
+  }
+
+  static function sameValue(a:Dynamic, b:Dynamic):Bool
+  {
+    if (a == b) return true;
+    if (Std.isOfType(a, Array) && Std.isOfType(b, Array))
+    {
+      final left:Array<Dynamic> = a;
+      final right:Array<Dynamic> = b;
+      if (left.length != right.length) return false;
+      for (i in 0...left.length)
+        if (!sameValue(left[i], right[i])) return false;
+      return true;
+    }
+    if (a != null && b != null && Type.typeof(a) == TObject && Type.typeof(b) == TObject)
+    {
+      final fields:Array<String> = Reflect.fields(a);
+      if (fields.length != Reflect.fields(b).length) return false;
+      for (field in fields)
+        if (!sameValue(Reflect.field(a, field), Reflect.field(b, field))) return false;
+      return true;
+    }
+    return false;
+  }
+
+  static function deepCopy(value:Dynamic):Dynamic
+  {
+    if (value == null) return null;
+    if (Std.isOfType(value, String) || Std.isOfType(value, Bool) || Std.isOfType(value, Int) || Std.isOfType(value, Float)) return value;
+    if (Std.isOfType(value, Array)) return [for (item in (value : Array<Dynamic>)) deepCopy(item)];
+    if (Reflect.isFunction(value)) return null;
+    switch (Type.typeof(value))
+    {
+      case TObject:
+        final result:Dynamic = {};
+        for (field in Reflect.fields(value))
+        {
+          final item:Dynamic = Reflect.field(value, field);
+          if (item == null || Reflect.isFunction(item)) continue;
+          Reflect.setField(result, field, deepCopy(item));
+        }
+        return result;
+      default:
+        return value;
+    }
   }
 
   var swagChar:BaseCharacter;
