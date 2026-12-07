@@ -2,6 +2,8 @@ package funkin.ui.online;
 
 #if sys
 import flixel.FlxSprite;
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.display.FlxGridOverlay;
 import flixel.effects.FlxFlicker;
 import flixel.group.FlxSpriteGroup;
 import flixel.math.FlxMath;
@@ -9,6 +11,7 @@ import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
+import flixel.util.FlxSpriteUtil;
 import flixel.system.FlxAssets.FlxGraphicAsset;
 import funkin.assets.Assets.AssetType;
 import funkin.assets.Paths;
@@ -17,10 +20,11 @@ import funkin.audio.FunkinSound;
 import funkin.data.song.SongRegistry;
 import funkin.play.components.HealthIcon;
 import funkin.play.song.Song;
-import funkin.ui.AtlasText;
 import funkin.ui.MusicBeatState;
+import funkin.ui.online.OnlineClient.OnlineAccount;
 import funkin.ui.online.OnlineClient.OnlinePlayer;
 import funkin.ui.online.OnlineClient.OnlineRoomSummary;
+import funkin.ui.online.OnlineClient.OnlineUser;
 import funkin.ui.transition.Transition;
 import funkin.util.TouchUtil;
 
@@ -31,6 +35,8 @@ enum OnlinePage
   Server;
   Lobby;
   Create;
+  Players;
+  Account;
   Room;
 }
 
@@ -43,7 +49,9 @@ typedef OnlineEntry =
   ?change:Int->Void,
   ?flicker:Bool,
   ?disabled:Bool,
-  ?hint:String
+  ?hint:String,
+  ?accent:FlxColor,
+  ?badge:String
 }
 
 class OnlineState extends MusicBeatState
@@ -52,21 +60,50 @@ class OnlineState extends MusicBeatState
 
   static final FONT:String = 'ui/fonts/VCR OSD Mono';
 
-  static final LIST_X:Float = 80;
+  static final MARGIN:Float = 36;
 
-  static final ROW_SPACING:Float = 105;
+  static final TOP_HEIGHT:Float = 72;
 
-  static final PANEL_X:Float = 790;
+  static final TAB_Y:Float = 88;
 
-  static final PANEL_WIDTH:Int = 450;
+  static final LIST_TOP:Float = 146;
+
+  static final BOTTOM_HEIGHT:Float = 48;
+
+  static final ROW_HEIGHT:Int = 58;
+
+  static final ROW_SPACING:Float = 68;
+
+  static final CARD_COLOR:FlxColor = 0xD8141420;
+
+  static final LINE_COLOR:FlxColor = 0x33FFFFFF;
+
+  static final TEXT_DIM:FlxColor = 0xFFB4B4C8;
+
+  static final GOOD:FlxColor = 0xFF5BE08A;
+
+  static final WARN:FlxColor = 0xFFFFC857;
+
+  static final BAD:FlxColor = 0xFFFF5C7A;
 
   static final EMOTES:Array<String> = ['GG', 'NICE', 'LOL', 'HYPE', 'OOF', 'GL HF', 'WOW', 'AGAIN'];
 
   static final ICONS:Array<String> = ['bf', 'pico', 'dad', 'mom', 'spooky', 'monster', 'senpai', 'tankman'];
 
-  static final PAGE_COLORS:Map<OnlinePage, FlxColor> = [Server => 0xFF8E63E8, Lobby => 0xFF4F8CF0, Create => 0xFF3FBF8A, Room => 0xFFE8647A];
+  static final PAGE_COLORS:Map<OnlinePage, FlxColor> = [
+    Server => 0xFF8E63E8,
+    Lobby => 0xFF4F8CF0,
+    Create => 0xFF3FBF8A,
+    Players => 0xFFF0A24F,
+    Account => 0xFFE85FB4,
+    Room => 0xFFE8647A
+  ];
+
+  static final TABS:Array<OnlinePage> = [Lobby, Players, Account];
 
   static var lastSelected:Map<OnlinePage, Int> = new Map();
+
+  static var lastTab:OnlinePage = Lobby;
 
   public static function queryAssets(type:AssetType):Array<AssetPath>
   {
@@ -77,7 +114,11 @@ class OnlineState extends MusicBeatState
 
   var bg:FlxSprite;
 
+  var grid:FlxBackdrop;
+
   var rows:FlxTypedSpriteGroup<OnlineRow>;
+
+  var tabs:FlxTypedSpriteGroup<OnlineTab>;
 
   var entries:Array<OnlineEntry> = [];
 
@@ -85,15 +126,27 @@ class OnlineState extends MusicBeatState
 
   var page:OnlinePage = Server;
 
+  var tab:OnlinePage = Lobby;
+
   var panel:FlxSpriteGroup;
+
+  var panelBack:FlxSprite;
+
+  var accent:FlxSprite;
 
   var cards:FlxSpriteGroup;
 
   var popups:FlxSpriteGroup;
 
-  var topText:FlxText;
+  var titleText:FlxText;
 
-  var topRight:FlxText;
+  var statusDot:FlxSprite;
+
+  var statusText:FlxText;
+
+  var accountChip:FlxSprite;
+
+  var accountText:FlxText;
 
   var bottomText:FlxText;
 
@@ -101,15 +154,29 @@ class OnlineState extends MusicBeatState
 
   var panelTitle:FlxText;
 
+  var panelSub:FlxText;
+
   var panelInfo:FlxText;
 
   var logo:FlxSprite;
+
+  var listWidth:Float;
+
+  var panelX:Float;
+
+  var panelWidth:Float;
 
   var hostField:String = '';
 
   var portField:Int = OnlineClient.DEFAULT_PORT;
 
   var nameField:String = '';
+
+  var accountNameField:String = '';
+
+  var accountPassword:String = '';
+
+  var accountConfirm:String = '';
 
   var creating:Bool = false;
 
@@ -147,6 +214,14 @@ class OnlineState extends MusicBeatState
 
   var liveRefresh:Float = 0;
 
+  var usersRefresh:Float = 0;
+
+  var profileName:String = '';
+
+  var profile:Null<OnlineAccount> = null;
+
+  var pulse:Float = 0;
+
   override public function create():Void
   {
     super.create();
@@ -154,22 +229,22 @@ class OnlineState extends MusicBeatState
 
     client = OnlineClient.instance;
     hostField = client.savedHost;
-    client.loadServers();
-    pickBestServer();
     portField = client.savedPort;
     nameField = client.savedName.length > 0 ? client.savedName : 'Player' + FlxG.random.int(1000, 9999);
+    accountNameField = client.savedAccountName.length > 0 ? client.savedAccountName : (client.savedName.length > 0 ? client.savedName : '');
     roomName = '$nameField\'s room';
     roomPlayers = Std.int(Math.min(4, client.maxPlayersLimit));
+    tab = lastTab;
     songIds = [for (id in SongRegistry.instance.listEntryIds()) id];
     songIds.sort((a, b) -> Reflect.compare(a.toLowerCase(), b.toLowerCase()));
+    client.loadServers();
+    pickBestServer();
 
-    bg = new FlxSprite().loadGraphic(Paths.image('ui/main-menu/menu-desat').toFlxGraphicAsset());
-    bg.setGraphicSize(Std.int(FlxG.width * 1.1));
-    bg.updateHitbox();
-    bg.screenCenter();
-    bg.scrollFactor.set();
-    bg.color = PAGE_COLORS.get(Server);
-    add(bg);
+    listWidth = Math.min(660, FlxG.width * 0.52);
+    panelX = MARGIN + listWidth + 28;
+    panelWidth = FlxG.width - panelX - MARGIN;
+
+    buildBackground();
 
     rows = new FlxTypedSpriteGroup<OnlineRow>();
     add(rows);
@@ -192,6 +267,7 @@ class OnlineState extends MusicBeatState
 
     client.onMessage.add(onMessage);
     refreshAll(true);
+    if (client.connected) client.listPlayers();
     if (!client.connected && hostField.length > 0) client.probe(hostField, portField);
   }
 
@@ -200,13 +276,46 @@ class OnlineState extends MusicBeatState
     return Paths.file(ICON_PATH + name, 'png').toFlxGraphicAsset();
   }
 
-  function makeText(x:Float, y:Float, width:Float, size:Int, align:FlxTextAlign = LEFT):FlxText
+  function makeText(x:Float, y:Float, width:Float, size:Int, align:FlxTextAlign = LEFT, outline:Bool = false):FlxText
   {
     final text:FlxText = new FlxText(x, y, width, '', size);
-    text.setFormat(Paths.font(FONT), size, FlxColor.WHITE, align, OUTLINE, FlxColor.BLACK);
-    text.borderSize = 2;
+    text.setFormat(Paths.font(FONT), size, FlxColor.WHITE, align, outline ? OUTLINE : NONE, FlxColor.BLACK);
+    if (outline) text.borderSize = 2;
     text.scrollFactor.set();
     return text;
+  }
+
+  public static function roundRect(width:Float, height:Float, radius:Float, color:FlxColor, x:Float = 0, y:Float = 0):FlxSprite
+  {
+    final sprite:FlxSprite = new FlxSprite(x, y);
+    sprite.makeGraphic(Std.int(Math.max(2, width)), Std.int(Math.max(2, height)), FlxColor.TRANSPARENT, true);
+    FlxSpriteUtil.drawRoundRect(sprite, 0, 0, sprite.width, sprite.height, radius * 2, radius * 2, color);
+    sprite.scrollFactor.set();
+    sprite.antialiasing = true;
+    return sprite;
+  }
+
+  function buildBackground():Void
+  {
+    bg = new FlxSprite().loadGraphic(Paths.image('ui/main-menu/menu-desat').toFlxGraphicAsset());
+    bg.setGraphicSize(Std.int(Math.max(FlxG.width, FlxG.height * bg.frameWidth / bg.frameHeight) * 1.1));
+    bg.updateHitbox();
+    bg.screenCenter();
+    bg.scrollFactor.set();
+    bg.color = PAGE_COLORS.get(Server);
+    add(bg);
+
+    final shade:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0xA0080812);
+    shade.scale.set(FlxG.width, FlxG.height);
+    shade.updateHitbox();
+    shade.scrollFactor.set();
+    add(shade);
+
+    grid = new FlxBackdrop(FlxGridOverlay.createGrid(64, 64, 128, 128, true, 0x14FFFFFF, 0x00000000));
+    grid.velocity.set(18, 12);
+    grid.scrollFactor.set();
+    grid.alpha = 0.8;
+    add(grid);
   }
 
   function buildPanel():Void
@@ -214,20 +323,35 @@ class OnlineState extends MusicBeatState
     panel = new FlxSpriteGroup();
     add(panel);
 
-    final back:FlxSprite = new FlxSprite(PANEL_X - 20, 70).makeGraphic(PANEL_WIDTH + 40, FlxG.height - 140, 0x99000000);
-    panel.add(back);
+    final height:Float = FlxG.height - TAB_Y - BOTTOM_HEIGHT - 16;
+    panelBack = roundRect(panelWidth, height, 18, CARD_COLOR, panelX, TAB_Y);
+    panel.add(panelBack);
 
-    logo = new FlxSprite(PANEL_X + PANEL_WIDTH - 90, 84).loadGraphic(icon('logo'));
-    logo.setGraphicSize(80, 80);
+    accent = roundRect(panelWidth, 6, 3, FlxColor.WHITE, panelX, TAB_Y);
+    accent.color = PAGE_COLORS.get(Server);
+    panel.add(accent);
+
+    logo = new FlxSprite(panelX + panelWidth - 84, TAB_Y + 18).loadGraphic(icon('logo'));
+    logo.setGraphicSize(64, 64);
     logo.updateHitbox();
     logo.antialiasing = true;
     panel.add(logo);
-    FlxTween.angle(logo, -6, 6, 2.4, {type: PINGPONG, ease: FlxEase.sineInOut});
+    FlxTween.angle(logo, -5, 5, 2.4, {type: PINGPONG, ease: FlxEase.sineInOut});
 
-    panelTitle = makeText(PANEL_X, 90, PANEL_WIDTH - 100, 30);
+    panelTitle = makeText(panelX + 24, TAB_Y + 22, panelWidth - 120, 30);
     panel.add(panelTitle);
-    panelInfo = makeText(PANEL_X, 160, PANEL_WIDTH, 20);
-    panelInfo.color = 0xFFFFE08A;
+    panelSub = makeText(panelX + 24, TAB_Y + 60, panelWidth - 120, 16);
+    panelSub.color = TEXT_DIM;
+    panel.add(panelSub);
+
+    final line:FlxSprite = new FlxSprite(panelX + 24, TAB_Y + 94).makeGraphic(1, 1, LINE_COLOR);
+    line.scale.set(panelWidth - 48, 2);
+    line.updateHitbox();
+    line.scrollFactor.set();
+    panel.add(line);
+
+    panelInfo = makeText(panelX + 24, TAB_Y + 108, panelWidth - 48, 18);
+    panelInfo.color = 0xFFE6E6F0;
     panel.add(panelInfo);
 
     cards = new FlxSpriteGroup();
@@ -235,33 +359,103 @@ class OnlineState extends MusicBeatState
     popups = new FlxSpriteGroup();
     add(popups);
 
-    chatText = makeText(PANEL_X, FlxG.height - 190, PANEL_WIDTH, 18);
+    chatText = makeText(panelX + 24, FlxG.height - 190, panelWidth - 48, 16);
     chatText.color = 0xFFDDDDFF;
     add(chatText);
   }
 
   function buildBars():Void
   {
-    final top:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, 50, 0x99000000);
+    final top:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0xCC0B0B14);
+    top.scale.set(FlxG.width, TOP_HEIGHT);
+    top.updateHitbox();
     top.scrollFactor.set();
     add(top);
-    topText = makeText(16, 12, FlxG.width * 0.6, 24);
-    add(topText);
-    topRight = makeText(FlxG.width * 0.5, 12, FlxG.width * 0.5 - 16, 24, RIGHT);
-    add(topRight);
+    final topLine:FlxSprite = new FlxSprite(0, TOP_HEIGHT - 2).makeGraphic(1, 1, LINE_COLOR);
+    topLine.scale.set(FlxG.width, 2);
+    topLine.updateHitbox();
+    topLine.scrollFactor.set();
+    add(topLine);
 
-    final bottom:FlxSprite = new FlxSprite(0, FlxG.height - 46).makeGraphic(FlxG.width, 46, 0x99000000);
+    final smallLogo:FlxSprite = new FlxSprite(MARGIN - 6, 10).loadGraphic(icon('logo'));
+    smallLogo.setGraphicSize(52, 52);
+    smallLogo.updateHitbox();
+    smallLogo.antialiasing = true;
+    smallLogo.scrollFactor.set();
+    add(smallLogo);
+
+    titleText = makeText(MARGIN + 56, 14, 420, 28);
+    titleText.text = 'MULTISLICE ONLINE';
+    add(titleText);
+
+    statusDot = roundRect(12, 12, 6, FlxColor.WHITE, MARGIN + 58, 50);
+    add(statusDot);
+    statusText = makeText(MARGIN + 76, 46, 560, 16);
+    statusText.color = TEXT_DIM;
+    add(statusText);
+
+    accountChip = roundRect(300, 44, 22, 0xFF22223A, FlxG.width - MARGIN - 300, 14);
+    add(accountChip);
+    accountText = makeText(accountChip.x + 16, 26, 268, 18, CENTER);
+    add(accountText);
+
+    tabs = new FlxTypedSpriteGroup<OnlineTab>();
+    add(tabs);
+    var x:Float = MARGIN;
+    for (page in TABS)
+    {
+      final item:OnlineTab = new OnlineTab(page, tabName(page), x, TAB_Y);
+      tabs.add(item);
+      x += item.width + 10;
+    }
+
+    final bottom:FlxSprite = new FlxSprite(0, FlxG.height - BOTTOM_HEIGHT).makeGraphic(1, 1, 0xCC0B0B14);
+    bottom.scale.set(FlxG.width, BOTTOM_HEIGHT);
+    bottom.updateHitbox();
     bottom.scrollFactor.set();
     add(bottom);
-    bottomText = makeText(16, FlxG.height - 36, FlxG.width - 32, 22, CENTER);
+    bottomText = makeText(MARGIN, FlxG.height - BOTTOM_HEIGHT + 14, FlxG.width - MARGIN * 2, 18, CENTER);
+    bottomText.color = 0xFFE6E6F0;
     add(bottomText);
+  }
+
+  function tabName(page:OnlinePage):String
+  {
+    return switch (page)
+    {
+      case Lobby: 'ROOMS';
+      case Players: 'PLAYERS';
+      case Account: 'ACCOUNT';
+      default: '';
+    }
   }
 
   function currentPage():OnlinePage
   {
-    if (!client.connected) return Server;
+    if (!client.connected) return tab == Account ? Account : Server;
     if (client.room != null) return Room;
-    return creating ? Create : Lobby;
+    if (tab == Lobby && creating) return Create;
+    return tab;
+  }
+
+  function switchTab(dir:Int):Void
+  {
+    if (client.room != null) return;
+    var index:Int = TABS.indexOf(tab);
+    if (index < 0) index = 0;
+    setTab(TABS[FlxMath.wrap(index + dir, 0, TABS.length - 1)]);
+  }
+
+  function setTab(next:OnlinePage):Void
+  {
+    if (client.room != null || next == tab) return;
+    if (!client.connected && next != Account && next != Lobby) next = Lobby;
+    tab = next;
+    lastTab = next;
+    creating = false;
+    if (tab == Players) client.listPlayers();
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.5);
+    refreshAll(true);
   }
 
   function buildEntries():Array<OnlineEntry>
@@ -271,6 +465,8 @@ class OnlineState extends MusicBeatState
       case Server: serverEntries();
       case Lobby: lobbyEntries();
       case Create: createEntries();
+      case Players: playerEntries();
+      case Account: accountEntries();
       case Room: roomEntries();
     }
   }
@@ -613,6 +809,183 @@ class OnlineState extends MusicBeatState
     return list;
   }
 
+  function playerEntries():Array<OnlineEntry>
+  {
+    final list:Array<OnlineEntry> = [];
+    list.push({
+      id: 'refresh_players',
+      label: 'REFRESH',
+      value: client.loadingUsers ? 'loading...' : '${client.usersTotal} online',
+      accept: () -> client.listPlayers(),
+      hint: 'Everyone connected to this server'
+    });
+    for (user in client.users)
+    {
+      final me:Bool = user.id == client.id;
+      final joinable:Bool = !me && user.room != null && (client.room == null || client.room.code != user.room);
+      list.push({
+        id: 'user:${user.id}',
+        label: user.name + (me ? ' (YOU)' : ''),
+        value: describeUser(user),
+        badge: user.account ? 'MS' : null,
+        accent: user.away ? WARN : (user.inRoom ? 0xFF4F8CF0 : GOOD),
+        accept: () ->
+        {
+          if (joinable) joinRoom(user.room, false);
+          else
+            showProfile(user.name, user.account);
+        },
+        hint: joinable ? 'Join ${user.name} in ${user.roomName}' : (user.account ? 'See ${user.name}\'s profile' : '${user.name} plays as a guest')
+      });
+    }
+    list.push({id: 'disconnect', label: 'DISCONNECT', accept: () -> client.disconnect('You left the server.')});
+    list.push({id: 'back', label: 'MAIN MENU', accept: leave});
+    return list;
+  }
+
+  function describeUser(user:OnlineUser):String
+  {
+    final where:String = user.away ? 'away' : (user.room != null ? 'in ${user.roomName}' : (user.inRoom ? 'in a private room' : 'in the lobby'));
+    final playing:String = user.state == 'playing' ? ', playing' : '';
+    return '$where$playing  ${user.ping}ms';
+  }
+
+  function showProfile(name:String, hasAccount:Bool):Void
+  {
+    profileName = name;
+    profile = null;
+    if (!hasAccount)
+    {
+      refreshPanel();
+      return;
+    }
+    client.requestProfile(name, result ->
+    {
+      if (profileName != name) return;
+      profile = result;
+      cardSignature = '';
+      refreshPanel();
+    });
+    refreshPanel();
+  }
+
+  function accountEntries():Array<OnlineEntry>
+  {
+    final list:Array<OnlineEntry> = [];
+    final account:Null<OnlineAccount> = client.account;
+    if (!client.connected)
+    {
+      list.push({
+        id: 'need_server',
+        label: 'CONNECT FIRST',
+        value: client.hasSavedLogin ? 'logs in by itself' : '',
+        accept: () -> setTab(Lobby),
+        hint: 'Accounts live on the server, connect to one first'
+      });
+      list.push({id: 'back', label: 'MAIN MENU', accept: leave});
+      return list;
+    }
+    if (account != null)
+    {
+      list.push({
+        id: 'profile',
+        label: 'PROFILE',
+        value: account.name,
+        badge: 'MS',
+        accent: GOOD,
+        accept: () -> showProfile(account.name, true),
+        hint: 'Your MultiSlice account'
+      });
+      list.push({
+        id: 'change_password',
+        label: 'CHANGE PASSWORD',
+        accept: () -> askText('Current password', '', 64, true, null, old ->
+          askText('New password', '', 64, true, null, next -> client.changePassword(old, next))),
+        disabled: client.accountBusy
+      });
+      list.push({
+        id: 'logout',
+        label: 'LOG OUT',
+        accept: () ->
+        {
+          client.logout();
+          setNotice('Logged out. You keep playing as a guest.');
+        },
+        hint: 'Play as a guest on this device'
+      });
+      list.push({id: 'back', label: 'MAIN MENU', accept: leave});
+      return list;
+    }
+    final hidden:String->String = value -> value.length > 0 ? [for (_ in 0...value.length) '*'].join('') : 'empty';
+    list.push({
+      id: 'acc_name',
+      label: 'NAME',
+      value: accountNameField.length > 0 ? accountNameField : 'empty',
+      accept: () -> askText('Account name', accountNameField, 20, false, ~/[A-Za-z0-9_]/, value -> accountNameField = value),
+      hint: '3 to 20 letters, numbers or _'
+    });
+    list.push({
+      id: 'acc_password',
+      label: 'PASSWORD',
+      value: hidden(accountPassword),
+      accept: () -> askText('Password', '', 64, true, null, value -> accountPassword = value),
+      hint: 'At least 6 characters'
+    });
+    list.push({
+      id: 'acc_confirm',
+      label: 'CONFIRM',
+      value: hidden(accountConfirm),
+      accept: () -> askText('Type the password again', '', 64, true, null, value -> accountConfirm = value),
+      hint: 'Only needed to create an account'
+    });
+    list.push({
+      id: 'acc_create',
+      label: 'CREATE MULTISLICE ACCOUNT',
+      accept: createAccount,
+      flicker: true,
+      accent: 0xFFE85FB4,
+      disabled: client.accountBusy,
+      hint: 'Keep your name and track your wins'
+    });
+    list.push({
+      id: 'acc_login',
+      label: 'LOG IN',
+      accept: () ->
+      {
+        if (accountNameField.length == 0 || accountPassword.length == 0)
+        {
+          setNotice('Type your name and password first.');
+          return;
+        }
+        client.login(accountNameField, accountPassword);
+      },
+      disabled: client.accountBusy,
+      hint: 'Already have an account'
+    });
+    list.push({id: 'back', label: 'MAIN MENU', accept: leave});
+    return list;
+  }
+
+  function createAccount():Void
+  {
+    if (!~/^[A-Za-z0-9_]{3,20}$/.match(accountNameField))
+    {
+      setNotice('Names use 3 to 20 letters, numbers or _.');
+      return;
+    }
+    if (accountPassword.length < 6)
+    {
+      setNotice('Passwords need at least 6 characters.');
+      return;
+    }
+    if (accountPassword != accountConfirm)
+    {
+      setNotice('The passwords do not match.');
+      return;
+    }
+    client.register(accountNameField, accountPassword);
+  }
+
   function onOff(value:Bool):String
   {
     return value ? 'on' : 'off';
@@ -791,11 +1164,22 @@ class OnlineState extends MusicBeatState
       case 'connected':
         setNotice('Connected to ${client.address}.');
         FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.5);
+        client.listPlayers();
       case 'welcome' if (message.resumed == true):
         setNotice('Reconnected!');
       case 'welcome':
         if (client.motd.length > 0) setNotice(client.motd);
         nameField = client.name;
+      case 'renamed':
+        nameField = client.name;
+      case 'account' if (message.loggedIn == true):
+        accountPassword = '';
+        accountConfirm = '';
+        setNotice('Welcome, ${client.account.name}!');
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.6);
+        client.listPlayers();
+      case 'password_changed':
+        setNotice('Password changed.');
       case 'disconnected':
         setNotice(Std.string(message.message));
       case 'error':
@@ -810,6 +1194,7 @@ class OnlineState extends MusicBeatState
         showReaction(Std.int(message.id), Std.string(message.name), Std.string(message.emote));
       case 'left':
         setNotice(message.reason == 'kicked' ? 'The host removed you from the room.' : 'You left the room.');
+        client.listPlayers();
       case 'reconnecting':
         setNotice('Connection lost, trying again in ${Std.int(message.delay)}s...');
       case 'servers':
@@ -860,9 +1245,15 @@ class OnlineState extends MusicBeatState
       lastSelected.set(page, selected);
       page = next;
       selected = lastSelected.exists(page) ? lastSelected.get(page) : 0;
+      final color:FlxColor = PAGE_COLORS.get(page);
       FlxTween.cancelTweensOf(bg, ['color']);
-      FlxTween.color(bg, 0.5, bg.color, PAGE_COLORS.get(page), {ease: FlxEase.quadOut});
+      FlxTween.color(bg, 0.5, bg.color, color, {ease: FlxEase.quadOut});
+      FlxTween.cancelTweensOf(accent, ['color']);
+      FlxTween.color(accent, 0.5, accent.color, color, {ease: FlxEase.quadOut});
       if (page == Room) syncHostSong();
+      if (page == Players) client.listPlayers();
+      profileName = '';
+      profile = null;
     }
 
     final previousId:Null<String> = entries.length > 0 && selected < entries.length ? entries[selected].id : null;
@@ -884,7 +1275,20 @@ class OnlineState extends MusicBeatState
     {
       rebuildRows(changed);
     }
+    for (i in 0...rows.length) rows.members[i].setSelected(i == selected);
+    refreshTabs();
     refreshPanel();
+  }
+
+  function refreshTabs():Void
+  {
+    final visible:Bool = client.room == null;
+    for (item in tabs.members)
+    {
+      item.visible = visible;
+      item.setActive(item.page == tab && (page == tab || (page == Create && tab == Lobby) || (page == Server && tab == Lobby)),
+        PAGE_COLORS.get(item.page), client.connected || item.page != Players);
+    }
   }
 
   function rebuildRows(animate:Bool):Void
@@ -893,66 +1297,114 @@ class OnlineState extends MusicBeatState
     rows.clear();
     for (i in 0...entries.length)
     {
-      final row:OnlineRow = new OnlineRow(entries[i]);
+      final row:OnlineRow = new OnlineRow(entries[i], listWidth);
       final offset:Int = i - selected;
-      row.x = LIST_X + offset * 20 - (animate ? 300 : 0);
-      row.y = rowY(offset) + (animate ? offset * 30 : 0);
+      row.x = MARGIN - (animate ? 60 : 0);
+      row.y = rowY(offset) + (animate ? offset * 16 : 0);
       if (animate) row.alpha = 0;
       rows.add(row);
     }
   }
 
-  inline function rowY(offset:Int):Float
+  inline function listTop():Float
   {
-    return FlxG.height * 0.46 - 30 + offset * ROW_SPACING;
+    return client.room == null ? LIST_TOP : TAB_Y;
+  }
+
+  function rowY(offset:Int):Float
+  {
+    final top:Float = listTop();
+    final bottom:Float = FlxG.height - BOTTOM_HEIGHT - 16;
+    final visibleRows:Int = Std.int((bottom - top) / ROW_SPACING);
+    final first:Int = Std.int(FlxMath.bound(selected - Std.int(visibleRows / 2), 0, Math.max(0, entries.length - visibleRows)));
+    return top + (selected + offset - first) * ROW_SPACING;
+  }
+
+  function statusColor():FlxColor
+  {
+    return switch (client.status)
+    {
+      case Connected: GOOD;
+      case Connecting: WARN;
+      case Disconnected: client.reconnecting ? WARN : BAD;
+    }
   }
 
   function refreshPanel():Void
   {
     final room = client.room;
-    final ping:String = client.latency >= 0 ? '  ${client.latency} ms' : '';
-    topText.text = switch (client.status)
+    final ping:String = client.latency >= 0 ? '  •  ${client.latency} ms' : '';
+    statusDot.color = statusColor();
+    statusText.text = switch (client.status)
     {
-      case Disconnected: client.reconnecting ? 'RECONNECTING...' : 'OFFLINE';
-      case Connecting: 'CONNECTING TO ${client.address}';
-      case Connected: '${client.name.toUpperCase()} @ ${client.serverName.length > 0 ? client.serverName : client.address}$ping';
-    };
-    topRight.text = switch (page)
-    {
-      case Server: 'ONLINE';
-      case Lobby: 'ROOMS';
-      case Create: 'NEW ROOM';
-      case Room: 'ROOM ${room.code}';
+      case Disconnected: client.reconnecting ? 'Reconnecting...' : 'Offline';
+      case Connecting: 'Connecting to ${client.address}...';
+      case Connected: '${client.serverName.length > 0 ? client.serverName : client.address}  •  ${client.playersOnline} online$ping';
     };
 
+    final account:Null<OnlineAccount> = client.account;
+    accountText.text = account != null ? '${account.name}  •  ${account.wins} wins' : (client.accountBusy ? 'Logging in...' : (client.connected ? 'Guest: ${client.name}' : 'Not logged in'));
+    accountChip.color = account != null ? 0xFFE85FB4 : 0xFF3A3A5A;
+
+    final selectedEntry:Null<OnlineEntry> = entries[selected];
     switch (page)
     {
       case Server:
-        panelTitle.text = 'MultiSlice Online';
+        panelTitle.text = 'Play together';
+        panelSub.text = hostField.length > 0 ? hostField : 'No server picked yet';
         final probe = client.lastProbe;
-        var info:String = 'Play songs with your friends.\n\nServer: $hostField:$portField\n';
+        var info:String = 'Pick a public server or type an address, choose a name and connect.\n\n';
         if (client.probing) info += 'Checking the server...';
         else if (probe != null && probe.online && probe.info != null)
-          info += 'Online, ${Std.int(probe.ping)} ms\n${probe.info.clients} playing, ${probe.info.rooms} rooms' + (probe.info.motd.length > 0 ? '\n\n${probe.info.motd}' : '');
-        else if (probe != null) info += 'Not answering.\nStart it with "node server/index.js".';
+          info += 'Online  •  ${Std.int(probe.ping)} ms\n${probe.info.clients} playing  •  ${probe.info.rooms} rooms' + (probe.info.motd.length > 0 ? '\n\n${probe.info.motd}' : '');
+        else if (probe != null) info += 'This server is not answering.';
+        if (client.hasSavedLogin) info += '\n\nYour account logs in by itself after connecting.';
         panelInfo.text = info;
       case Lobby:
         panelTitle.text = 'Rooms';
-        final entry:Null<OnlineEntry> = entries[selected];
-        var info:String = client.rooms.length == 0 ? 'No rooms yet.\nCreate one or quick join!' : '${client.rooms.length} open.';
-        if (entry != null && entry.id.startsWith('room:'))
+        panelSub.text = client.rooms.length == 1 ? '1 open room' : '${client.rooms.length} open rooms';
+        var info:String = client.rooms.length == 0 ? 'No rooms yet.\nCreate one or quick join!' : 'Pick a room to see it here.';
+        if (selectedEntry != null && selectedEntry.id.startsWith('room:'))
         {
-          final code:String = entry.id.substr(5);
+          final code:String = selectedEntry.id.substr(5);
           for (summary in client.rooms)
-            if (summary.code == code) info = '${summary.name}\n\nCode ${summary.code}\n${summary.players}/${summary.maxPlayers} players, ${summary.state}' + (summary.song != null ? '\nSong: ${summary.song}' : '') + (summary.host != null ? '\nHost: ${summary.host}' : '') + (summary.locked ? '\nNeeds a password' : '');
+            if (summary.code == code) info = '${summary.name}\n\nCode  ${summary.code}\nPlayers  ${summary.players}/${summary.maxPlayers}\nState  ${summary.state}' + (summary.song != null ? '\nSong  ${summary.song}' : '') + (summary.host != null ? '\nHost  ${summary.host}' : '') + (summary.locked ? '\n\nNeeds a password' : '');
         }
         panelInfo.text = info;
       case Create:
-        panelTitle.text = 'New Room';
-        panelInfo.text = '$roomName\n\n$roomPlayers players' + (roomPrivate ? ', private' : '') + (roomPassword.length > 0 ? ', locked' : '') + (roomAutoStart ? '\nStarts when everyone is ready' : '');
+        panelTitle.text = 'New room';
+        panelSub.text = roomName;
+        panelInfo.text = '$roomPlayers players' + (roomPrivate ? '  •  private' : '') + (roomPassword.length > 0 ? '  •  locked' : '') + (roomAutoStart ? '\nStarts when everyone is ready' : '');
+      case Players:
+        panelTitle.text = 'Players online';
+        final accounts:Int = [for (user in client.users) if (user.account) user].length;
+        panelSub.text = '${client.usersTotal} connected  •  $accounts with accounts';
+        var info:String = '';
+        if (selectedEntry != null && selectedEntry.id.startsWith('user:'))
+        {
+          final id:Int = Std.parseInt(selectedEntry.id.substr(5)) ?? -1;
+          for (user in client.users)
+            if (user.id == id)
+              info = '${user.name}${user.account ? '  [MultiSlice account]' : '  [guest]'}\n\n${describeUser(user)}' + (user.account ? '\n${user.wins} wins in ${user.matches} matches' : '') + (user.roomName != null && user.id != client.id ? '\n\nAccept to join their room.' : '');
+        }
+        panelInfo.text = info.length > 0 ? info : 'Accept on a player to join their room or see their profile.';
+      case Account:
+        if (account != null)
+        {
+          panelTitle.text = account.name;
+          panelSub.text = 'MultiSlice account  •  since ${formatDate(account.created)}';
+          panelInfo.text = '';
+        }
+        else
+        {
+          panelTitle.text = 'MultiSlice Account';
+          panelSub.text = client.accountBusy ? 'Please wait...' : 'Optional, guests can play too';
+          panelInfo.text = 'With an account:\n\n•  Your name is reserved for you\n•  Wins, matches and best scores are saved\n•  It logs in by itself on this device\n•  Other players see the MS badge';
+        }
       case Room:
         panelTitle.text = room.name;
-        panelInfo.text = room.song == null ? 'Waiting for the host to pick a song' : '${room.song.title} (${room.song.difficulty.toUpperCase()})';
+        panelSub.text = 'Code ${room.code}  •  ${room.players.length}/${room.maxPlayers} players' + (room.locked ? '  •  locked' : '');
+        panelInfo.text = room.song == null ? 'Waiting for the host to pick a song' : '${room.song.title}  (${room.song.difficulty.toUpperCase()})';
     }
 
     logo.visible = page != Room;
@@ -960,73 +1412,140 @@ class OnlineState extends MusicBeatState
 
     final lines:Array<String> = client.chatHistory.slice(-5);
     chatText.text = page == Room ? lines.join('\n') : '';
-    chatText.y = FlxG.height - 70 - chatText.height;
+    chatText.y = FlxG.height - BOTTOM_HEIGHT - 20 - chatText.height;
+  }
+
+  function formatDate(time:Float):String
+  {
+    if (time <= 0) return 'today';
+    final date:Date = Date.fromTime(time);
+    final months:Array<String> = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}';
   }
 
   function refreshCards():Void
   {
-    final room = client.room;
-    if (page != Room || room == null)
+    final signature:String = switch (page)
     {
-      if (cardSignature != '')
-      {
-        cardSignature = '';
-        clearCards();
-      }
-      return;
+      case Room: haxe.Json.stringify(['room', client.room.state, client.room.maxPlayers, client.room.hostId, [for (p in client.room.players) [p.id, p.name, p.ready, p.connected, p.hasSong, p.loaded, p.ping, p.finished, Std.int(p.score), p.account]]]);
+      case Account: client.account != null ? haxe.Json.stringify(['account', client.account]) : '';
+      case Players: profile != null ? haxe.Json.stringify(['profile', profileName, profile]) : '';
+      default: '';
     }
-    final signature:String = haxe.Json.stringify([room.state, room.maxPlayers, room.hostId, [for (p in room.players) [p.id, p.name, p.ready, p.connected, p.hasSong, p.loaded, p.ping, p.finished, Std.int(p.score)]]]);
     if (signature == cardSignature) return;
     cardSignature = signature;
     clearCards();
+    switch (page)
+    {
+      case Room:
+        buildRoomCards();
+      case Account if (client.account != null):
+        buildStatCards(client.account, TAB_Y + 112);
+      case Players if (profile != null):
+        buildStatCards(profile, panelInfo.y + panelInfo.height + 16);
+      default:
+    }
+  }
 
+  function buildStatCards(account:OnlineAccount, top:Float):Void
+  {
+    final rate:Int = account.matches > 0 ? Math.round(account.wins / account.matches * 100) : 0;
+    final stats:Array<Array<String>> = [
+      ['MATCHES', Std.string(account.matches)],
+      ['WINS', Std.string(account.wins)],
+      ['WIN RATE', '$rate%'],
+      ['BEST SCORE', Std.string(Std.int(account.bestScore))],
+      ['BEST ACCURACY', '${Math.round(account.bestAccuracy * 100) / 100}%'],
+      ['TOTAL SCORE', Std.string(Std.int(account.totalScore))]
+    ];
+    final columns:Int = 2;
+    final gap:Float = 12;
+    final width:Float = (panelWidth - 48 - gap * (columns - 1)) / columns;
+    final height:Float = 74;
+    for (index in 0...stats.length)
+    {
+      final x:Float = panelX + 24 + (index % columns) * (width + gap);
+      final y:Float = top + Std.int(index / columns) * (height + gap);
+      if (y + height > FlxG.height - BOTTOM_HEIGHT - 24) break;
+      cards.add(roundRect(width, height, 12, 0xFF22223A, x, y));
+      final label:FlxText = makeText(x + 14, y + 10, width - 28, 14);
+      label.text = stats[index][0];
+      label.color = TEXT_DIM;
+      cards.add(label);
+      final value:FlxText = makeText(x + 14, y + 32, width - 28, 28);
+      value.text = stats[index][1];
+      cards.add(value);
+    }
+  }
+
+  function buildRoomCards():Void
+  {
+    final room = client.room;
     final slots:Int = Std.int(Math.max(room.maxPlayers, room.players.length));
-    final height:Float = Math.min(86, (FlxG.height - 420) / Math.max(1, slots) + 30);
-    final top:Float = 200;
+    final top:Float = TAB_Y + 150;
+    final available:Float = FlxG.height - BOTTOM_HEIGHT - 150 - top;
+    final height:Float = Math.min(78, available / Math.max(1, slots) - 8);
     for (index in 0...slots)
     {
-      final y:Float = top + index * (height + 6);
-      final card:FlxSprite = new FlxSprite(PANEL_X, y).makeGraphic(PANEL_WIDTH, Std.int(height), 0x80000000);
+      final y:Float = top + index * (height + 8);
+      final card:FlxSprite = roundRect(panelWidth - 48, height, 14, 0xFF22223A, panelX + 24, y);
       cards.add(card);
       if (index >= room.players.length)
       {
-        card.alpha = 0.35;
-        final empty:FlxText = makeText(PANEL_X + 16, y + height * 0.5 - 12, PANEL_WIDTH - 32, 20);
+        card.alpha = 0.4;
+        final empty:FlxText = makeText(panelX + 44, y + height * 0.5 - 10, panelWidth - 88, 18);
         empty.text = 'Waiting for a player...';
-        empty.alpha = 0.6;
+        empty.color = TEXT_DIM;
         cards.add(empty);
         continue;
       }
       final player:OnlinePlayer = room.players[index];
       final healthIcon:HealthIcon = new HealthIcon(ICONS[index % ICONS.length], 0);
       healthIcon.autoUpdate = false;
-      healthIcon.size.set(height / 150, height / 150);
-      healthIcon.x = PANEL_X + 4;
+      healthIcon.size.set(height / 160, height / 160);
+      healthIcon.x = panelX + 30;
       healthIcon.y = y + (height - healthIcon.height) * 0.5;
       if (!player.connected) healthIcon.alpha = 0.4;
       cards.add(healthIcon);
 
-      final nameText:FlxText = makeText(PANEL_X + height + 10, y + 6, PANEL_WIDTH - height - 80, Std.int(Math.min(26, height * 0.32)));
+      final nameText:FlxText = makeText(panelX + 30 + height + 6, y + height * 0.14, panelWidth - height - 150, Std.int(Math.min(24, height * 0.32)));
       nameText.text = player.name + (player.id == client.id ? ' (you)' : '');
       if (player.id == client.id) nameText.color = 0xFFFFE08A;
       cards.add(nameText);
+      if (player.account == true)
+      {
+        final badge:OnlineBadge = new OnlineBadge('MS', nameText.x + Math.min(nameText.textField.textWidth, nameText.fieldWidth) + 10, nameText.y + 2);
+        cards.add(badge);
+      }
 
       var info:String;
-      if (room.state == 'playing') info = '${Std.int(player.score)}  ${player.accuracy}%  ${player.misses} miss' + (player.finished ? '  done' : '');
+      var color:FlxColor = TEXT_DIM;
+      if (room.state == 'playing') info = '${Std.int(player.score)}  •  ${player.accuracy}%  •  ${player.misses} miss' + (player.finished ? '  •  done' : '');
       else if (room.state == 'loading') info = player.loaded ? 'Loaded' : 'Loading...';
-      else if (player.host) info = 'Host';
+      else if (player.host)
+      {
+        info = 'Host';
+        color = WARN;
+      }
       else
+      {
         info = player.ready ? 'Ready' : 'Not ready';
-      if (!player.connected) info = 'Reconnecting...';
-      else if (!player.hasSong) info += '  (no song)';
-      if (player.ping > 0) info += '  ${player.ping}ms';
-      final infoText:FlxText = makeText(nameText.x, y + height * 0.55, PANEL_WIDTH - height - 20, Std.int(Math.min(18, height * 0.24)));
+        color = player.ready ? GOOD : TEXT_DIM;
+      }
+      if (!player.connected)
+      {
+        info = 'Reconnecting...';
+        color = BAD;
+      }
+      else if (!player.hasSong) info += '  •  no song';
+      if (player.ping > 0) info += '  •  ${player.ping}ms';
+      final infoText:FlxText = makeText(nameText.x, y + height * 0.56, panelWidth - height - 100, Std.int(Math.min(16, height * 0.24)));
       infoText.text = info;
-      infoText.color = 0xFFCCCCCC;
+      infoText.color = color;
       cards.add(infoText);
 
-      if (player.host) addCardIcon('host', PANEL_X + height - 26, y - 4, 30);
-      if (room.state == 'lobby') addCardIcon(player.host || player.ready ? 'ready' : 'waiting', PANEL_X + PANEL_WIDTH - height * 0.7 - 8, y + height * 0.15, Std.int(height * 0.7));
+      if (player.host) addCardIcon('host', panelX + 24 + height - 18, y - 6, 28);
+      if (room.state == 'lobby') addCardIcon(player.host || player.ready ? 'ready' : 'waiting', panelX + panelWidth - 24 - height * 0.62 - 12, y + height * 0.19, Std.int(height * 0.62));
     }
   }
 
@@ -1036,6 +1555,7 @@ class OnlineState extends MusicBeatState
     sprite.setGraphicSize(size, size);
     sprite.updateHitbox();
     sprite.antialiasing = true;
+    sprite.scrollFactor.set();
     cards.add(sprite);
   }
 
@@ -1050,16 +1570,17 @@ class OnlineState extends MusicBeatState
   {
     final room = client.room;
     var y:Float = FlxG.height * 0.5;
-    var x:Float = PANEL_X + PANEL_WIDTH * 0.5;
+    var x:Float = panelX + panelWidth * 0.5;
     if (room != null && page == Room)
     {
       final slots:Int = Std.int(Math.max(room.maxPlayers, room.players.length));
-      final height:Float = Math.min(86, (FlxG.height - 420) / Math.max(1, slots) + 30);
+      final top:Float = TAB_Y + 150;
+      final height:Float = Math.min(78, (FlxG.height - BOTTOM_HEIGHT - 150 - top) / Math.max(1, slots) - 8);
       for (index in 0...room.players.length)
-        if (room.players[index].id == playerId) y = 200 + index * (height + 6);
-      x = PANEL_X + PANEL_WIDTH - 200;
+        if (room.players[index].id == playerId) y = top + index * (height + 8);
+      x = panelX + panelWidth - 220;
     }
-    final text:FlxText = makeText(x + FlxG.random.float(-30, 30), y, 200, 34, CENTER);
+    final text:FlxText = makeText(x + FlxG.random.float(-30, 30), y, 200, 34, CENTER, true);
     text.text = emote;
     text.color = FlxColor.fromHSB(FlxG.random.float(0, 360), 0.5, 1);
     text.angle = FlxG.random.float(-12, 12);
@@ -1082,6 +1603,7 @@ class OnlineState extends MusicBeatState
   {
     if (entries.length == 0) return;
     selected = FlxMath.wrap(selected + dir, 0, entries.length - 1);
+    for (i in 0...rows.length) rows.members[i].setSelected(i == selected);
     FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
     refreshPanel();
   }
@@ -1110,7 +1632,7 @@ class OnlineState extends MusicBeatState
     {
       busy = true;
       FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
-      FlxFlicker.flicker(rows.members[selected], 0.5, 0.06, true, true, _ ->
+      FlxFlicker.flicker(rows.members[selected], 0.4, 0.06, true, true, _ ->
       {
         busy = false;
         action();
@@ -1144,7 +1666,10 @@ class OnlineState extends MusicBeatState
 
     if (noticeTime > 0) noticeTime -= elapsed;
     final entry:Null<OnlineEntry> = entries[selected];
-    bottomText.text = noticeTime > 0 ? notice : (entry != null && entry.hint != null ? entry.hint : (client.lastChat.length > 0 && page != Room ? client.lastChat : ''));
+    bottomText.text = noticeTime > 0 ? notice : (entry != null && entry.hint != null ? entry.hint : (client.lastChat.length > 0 && page != Room ? client.lastChat : 'Q / E to switch tabs'));
+
+    pulse += elapsed;
+    statusDot.alpha = client.status == Connected ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(pulse * 4));
 
     if (songPushTimer >= 0)
     {
@@ -1152,7 +1677,7 @@ class OnlineState extends MusicBeatState
       if (songPushTimer < 0) pushSongChoice();
     }
 
-    if (client.status == Connecting || client.reconnecting || client.probing || client.discovering || client.servers.checking)
+    if (client.status == Connecting || client.reconnecting || client.probing || client.discovering || client.servers.checking || client.accountBusy)
     {
       liveRefresh -= elapsed;
       if (liveRefresh <= 0)
@@ -1162,15 +1687,27 @@ class OnlineState extends MusicBeatState
       }
     }
 
+    if (client.connected)
+    {
+      usersRefresh -= elapsed;
+      if (usersRefresh <= 0)
+      {
+        usersRefresh = page == Players ? 4 : 15;
+        client.listPlayers();
+      }
+    }
+
     for (i in 0...rows.length)
     {
       final row:OnlineRow = rows.members[i];
       final offset:Int = i - selected;
-      row.x = funkin.util.MathUtil.smoothLerpPrecision(row.x, LIST_X + offset * 20, elapsed, 0.08);
+      row.x = funkin.util.MathUtil.smoothLerpPrecision(row.x, MARGIN + (offset == 0 ? 12 : 0), elapsed, 0.08);
       row.y = funkin.util.MathUtil.smoothLerpPrecision(row.y, rowY(offset), elapsed, 0.08);
       if (!FlxFlicker.isFlickering(row))
       {
-        final target:Float = Math.abs(offset) > 4 ? 0 : (offset == 0 ? 1 : 0.55);
+        final y:Float = rowY(offset);
+        final inside:Bool = y >= listTop() - 4 && y + ROW_HEIGHT <= FlxG.height - BOTTOM_HEIGHT - 8;
+        final target:Float = !inside ? 0 : (offset == 0 ? 1 : 0.78);
         row.alpha = funkin.util.MathUtil.smoothLerpPrecision(row.alpha, entries[i].disabled == true ? target * 0.45 : target, elapsed, 0.06);
       }
     }
@@ -1187,11 +1724,28 @@ class OnlineState extends MusicBeatState
     if (FlxG.mouse.wheel != 0) changeSelection(FlxG.mouse.wheel > 0 ? -1 : 1);
     if (controls.UI_LEFT_P) changeValue(-1);
     if (controls.UI_RIGHT_P) changeValue(1);
+    #if FLX_KEYBOARD
+    if (FlxG.keys.justPressed.Q) switchTab(-1);
+    if (FlxG.keys.justPressed.E) switchTab(1);
+    #end
+    if (FlxG.gamepads.anyJustPressed(LEFT_SHOULDER)) switchTab(-1);
+    if (FlxG.gamepads.anyJustPressed(RIGHT_SHOULDER)) switchTab(1);
     if (controls.ACCEPT) acceptSelected();
     else if (controls.BACK) goBack();
 
     if (TouchUtil.justReleased && TouchUtil.pressAction())
     {
+      if (client.room == null)
+      {
+        for (item in tabs.members)
+        {
+          if (item.visible && TouchUtil.overlaps(item))
+          {
+            setTab(item.page);
+            return;
+          }
+        }
+      }
       for (i in 0...rows.length)
       {
         final row:OnlineRow = rows.members[i];
@@ -1232,38 +1786,124 @@ class OnlineRow extends FlxSpriteGroup
 {
   public var id(default, null):String;
 
-  var label:AtlasText;
+  var back:FlxSprite;
+
+  var bar:FlxSprite;
+
+  var label:FlxText;
 
   var value:FlxText;
 
-  public function new(entry:OnlineEntry)
+  var badge:Null<OnlineBadge>;
+
+  var rowWidth:Float;
+
+  var accentColor:FlxColor = FlxColor.WHITE;
+
+  public function new(entry:OnlineEntry, width:Float)
   {
     super();
     id = entry.id;
+    rowWidth = width;
     scrollFactor.set();
-    label = new AtlasText(0, 0, entry.label, AtlasFont.BOLD);
+    back = OnlineState.roundRect(width, 58, 14, FlxColor.WHITE);
+    back.color = 0xFF1A1A2A;
+    back.alpha = 0.92;
+    add(back);
+    bar = OnlineState.roundRect(6, 34, 3, FlxColor.WHITE, 12, 12);
+    add(bar);
+    label = new FlxText(30, 0, width * 0.6, '', 24);
+    label.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, LEFT);
     add(label);
-    value = new FlxText(0, 0, 0, '', 32);
-    value.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 32, FlxColor.WHITE, LEFT, OUTLINE, FlxColor.BLACK);
-    value.borderSize = 3;
+    value = new FlxText(width * 0.4, 0, width * 0.6 - 22, '', 18);
+    value.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, 0xFFFFE08A, RIGHT);
     add(value);
     apply(entry);
   }
 
   public function apply(entry:OnlineEntry):Void
   {
-    if (label.text != entry.label) label.text = entry.label;
+    accentColor = entry.accent ?? 0xFF8E8EB4;
+    bar.color = accentColor;
+    var title:String = entry.label;
+    if (title.length > 28) title = title.substr(0, 26) + '..';
+    if (label.text != title) label.text = title;
+    label.y = y + (58 - label.height) * 0.5;
     var text:String = entry.value ?? '';
-    if (text.length > 26) text = text.substr(0, 23) + '...';
+    if (text.length > 34) text = text.substr(0, 31) + '...';
     if (value.text != text) value.text = text;
-    value.x = label.x + label.width + 24;
-    value.y = label.y + (label.height - value.height) * 0.5;
-    value.color = entry.disabled == true ? 0xFF9A9A9A : 0xFFFFE08A;
+    value.y = y + (58 - value.height) * 0.5;
+    value.color = entry.disabled == true ? 0xFF8A8A9A : 0xFFFFE08A;
+    if (entry.badge != null && badge == null)
+    {
+      badge = new OnlineBadge(entry.badge, 0, 0);
+      add(badge);
+    }
+    if (badge != null)
+    {
+      badge.visible = entry.badge != null;
+      badge.x = label.x + Math.min(label.textField.textWidth, label.fieldWidth) + 12;
+      badge.y = y + (58 - badge.height) * 0.5;
+    }
+  }
+
+  public function setSelected(value:Bool):Void
+  {
+    back.color = value ? 0xFF34345A : 0xFF1A1A2A;
+    bar.scale.y = value ? 1 : 0.5;
+    label.color = value ? FlxColor.WHITE : 0xFFD6D6E6;
   }
 
   public function overlapsValue():Bool
   {
     return value.text.length > 0 && TouchUtil.overlaps(value);
+  }
+}
+
+class OnlineTab extends FlxSpriteGroup
+{
+  public var page(default, null):OnlinePage;
+
+  var back:FlxSprite;
+
+  var text:FlxText;
+
+  public function new(page:OnlinePage, name:String, x:Float, y:Float)
+  {
+    super(x, y);
+    this.page = page;
+    scrollFactor.set();
+    text = new FlxText(0, 0, 0, name, 18);
+    text.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, FlxColor.WHITE, CENTER);
+    final width:Float = text.width + 40;
+    back = OnlineState.roundRect(width, 42, 21, FlxColor.WHITE);
+    add(back);
+    text.x = this.x + (width - text.width) * 0.5;
+    text.y = this.y + (42 - text.height) * 0.5;
+    add(text);
+  }
+
+  public function setActive(active:Bool, color:FlxColor, enabled:Bool):Void
+  {
+    back.color = active ? color : 0xFF22223A;
+    text.color = active ? FlxColor.WHITE : (enabled ? 0xFFC8C8DC : 0xFF6A6A80);
+    alpha = enabled ? 1 : 0.6;
+  }
+}
+
+class OnlineBadge extends FlxSpriteGroup
+{
+  public function new(label:String, x:Float, y:Float)
+  {
+    super(x, y);
+    scrollFactor.set();
+    final text:FlxText = new FlxText(0, 0, 0, label, 14);
+    text.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 14, FlxColor.WHITE, CENTER);
+    final back:FlxSprite = OnlineState.roundRect(text.width + 14, 22, 11, 0xFFE85FB4);
+    add(back);
+    text.x = this.x + 7;
+    text.y = this.y + (22 - text.height) * 0.5;
+    add(text);
   }
 }
 #end
