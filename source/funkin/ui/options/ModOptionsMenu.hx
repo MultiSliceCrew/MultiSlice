@@ -31,6 +31,9 @@ class ModOptionsMenu extends PreferencesMenu
     final current:Dynamic = ModOptions.getCurrent(definition);
     switch (definition.type)
     {
+      case 'text' | 'color' | 'key':
+        return;
+
       case 'bool' | 'checkbox':
         createPrefItemCheckbox(definition.name, description, value -> ModOptions.set(definition.modId, definition.id, value), current == true);
 

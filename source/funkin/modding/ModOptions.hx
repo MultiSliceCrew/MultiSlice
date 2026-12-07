@@ -23,25 +23,109 @@ class ModOptions
 {
   public static final FILE_NAME:String = 'mod-options.json';
 
+  public static final EXTRA_FILES:Array<String> = ['_polymod_settings.json', 'data/settings.json'];
+
+  static var cache:Null<Array<ModOptionDefinition>> = null;
+
+  static var cacheKey:String = '';
+
+  public static function clearCache():Void
+  {
+    cache = null;
+    cacheKey = '';
+  }
+
   public static function listDefinitions():Array<ModOptionDefinition>
   {
+    final mods = PolymodHandler.getEnabledMods();
+    final key:String = [for (mod in mods) if (mod != null) mod.id].join('|');
+    final cached:Null<Array<ModOptionDefinition>> = cache;
+    if (cached != null && key == cacheKey) return cached;
     final result:Array<ModOptionDefinition> = [];
-    for (mod in PolymodHandler.getEnabledMods())
+    for (mod in mods)
     {
       if (mod == null || mod.id == null) continue;
+      final seen:Map<String, Bool> = [];
       final text:Null<String> = readDefinitionFile(mod.id, mod.dirName, mod.modPath);
-      if (text == null) continue;
-      final raw:Dynamic = JsonUtil.parse(text);
-      if (raw == null) continue;
-      final options:Dynamic = Std.isOfType(raw, Array) ? raw : JsonUtil.getPath(raw, 'options');
-      if (!Std.isOfType(options, Array)) continue;
-      for (item in (cast options : Array<Dynamic>))
+      if (text != null)
       {
-        final definition:Null<ModOptionDefinition> = parseDefinition(mod.id, mod.title ?? mod.id, item);
-        if (definition != null) result.push(definition);
+        final raw:Dynamic = JsonUtil.parse(text);
+        final options:Dynamic = raw == null ? null : (Std.isOfType(raw, Array) ? raw : JsonUtil.getPath(raw, 'options'));
+        if (Std.isOfType(options, Array))
+        {
+          for (item in (cast options : Array<Dynamic>))
+          {
+            final definition:Null<ModOptionDefinition> = parseDefinition(mod.id, mod.title ?? mod.id, item);
+            if (definition == null || seen.exists(definition.id)) continue;
+            seen.set(definition.id, true);
+            result.push(definition);
+          }
+        }
+      }
+      for (file in EXTRA_FILES)
+      {
+        final extra:Null<String> = readExtraFile(mod.dirName, mod.modPath, file);
+        if (extra == null) continue;
+        for (setting in polymod.mods.ModSettings.parse(JsonUtil.clean(extra)))
+        {
+          if (seen.exists(setting.id)) continue;
+          seen.set(setting.id, true);
+          result.push(fromSetting(mod.id, mod.title ?? mod.id, setting));
+        }
       }
     }
+    cache = result;
+    cacheKey = key;
     return result;
+  }
+
+  static function fromSetting(modId:String, modTitle:String, setting:polymod.mods.ModSettings.ModSetting):ModOptionDefinition
+  {
+    final step:Float = setting.step ?? (setting.type == INT ? 1 : 0.1);
+    var precision:Int = 0;
+    if (setting.type != INT)
+    {
+      final text:String = Std.string(step);
+      final dot:Int = text.indexOf('.');
+      precision = dot < 0 ? 0 : text.length - dot - 1;
+    }
+    return {
+      modId: modId,
+      modTitle: modTitle,
+      id: setting.id,
+      name: setting.label,
+      description: setting.description,
+      type: switch (setting.type)
+      {
+        case BOOL: 'bool';
+        case CHOICE: 'list';
+        case NUMBER | INT: 'number';
+        case COLOR: 'color';
+        case KEY: 'key';
+        default: 'text';
+      },
+      defaultValue: setting.defaultValue,
+      min: setting.min ?? 0,
+      max: setting.max ?? 100,
+      step: step,
+      precision: precision,
+      choices: setting.options ?? []
+    };
+  }
+
+  static function readExtraFile(dirName:Null<String>, modPath:Null<String>, file:String):Null<String>
+  {
+    #if sys
+    final candidates:Array<String> = [];
+    if (modPath != null && modPath != '') candidates.push(haxe.io.Path.join([modPath, file]));
+    if (dirName != null && dirName != '') candidates.push(haxe.io.Path.join([PolymodHandler.MOD_FOLDER, dirName, file]));
+    for (path in candidates)
+    {
+      final content:Null<String> = PolymodHandler.readModFile(path);
+      if (content != null) return content;
+    }
+    #end
+    return null;
   }
 
   static function readDefinitionFile(modId:String, dirName:Null<String>, modPath:Null<String>):Null<String>

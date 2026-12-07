@@ -1317,7 +1317,7 @@ class PsychLuaFunctions
       return null;
     });
     script.addCallback('callOnScripts', args -> manager.callAll(Std.string(args[0]), Std.isOfType(args[1], Array) ? args[1] : []));
-    script.addCallback('getModSetting', args -> MultiSlice.getModOption(args[1] == null ? '' : Std.string(args[1]), Std.string(args[0]), null));
+    script.addCallback('getModSetting', args -> MultiSlice.getModOption(args[1] == null || Std.string(args[1]) == '' ? (script.ownerMod ?? '') : Std.string(args[1]), Std.string(args[0]), null));
     script.addCallback('setHealthBarColors', function(args:Array<Dynamic>):Dynamic
     {
       game.setHealthBarColors(args[0] == null ? null : LuaFunctions.parseColor(args[0], FlxColor.RED),
