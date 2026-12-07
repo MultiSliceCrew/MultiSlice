@@ -92,7 +92,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "c6356eb6586381d9b4654d1849f516d10fdb1341",
+      "ref": "015ed4349b882f1182f9e1fd712fea99fa853690",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
@@ -315,7 +315,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "2e8cc113d21903608f768cdb7a86320e592b5b5b",
+      "ref": "0e59798db9db4451a634be6dcd262732c9117f23",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
