@@ -713,6 +713,10 @@ class TimelineViewport extends Box
 
   public function handleTouchGesture(panX:Float, panY:Float, zoomRatio:Float, centerX:Float, centerY:Float):Bool
   {
+    centerX = funkin.util.TouchUtil.toUIX(centerX);
+    centerY = funkin.util.TouchUtil.toUIY(centerY);
+    panX = funkin.util.TouchUtil.toUIX(panX);
+    panY = funkin.util.TouchUtil.toUIY(panY);
     if (centerX < screenLeft || centerX > screenLeft + width || centerY < screenTop || centerY > screenTop + height) return false;
 
     if (zoomRatio != 1) zoomBy(zoomRatio, centerX - screenLeft);

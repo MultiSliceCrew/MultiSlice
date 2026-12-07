@@ -47,9 +47,19 @@ class CameraViewport extends Box
     return x >= screenLeft && x <= screenLeft + width && y >= screenTop && y <= screenTop + height;
   }
 
+  public function containsGamePoint(gameX:Float, gameY:Float):Bool
+  {
+    return containsPoint(funkin.util.TouchUtil.toUIX(gameX), funkin.util.TouchUtil.toUIY(gameY));
+  }
+
+  public function isFreeGamePoint(gameX:Float, gameY:Float):Bool
+  {
+    return containsGamePoint(gameX, gameY) && !funkin.util.TouchUtil.isOverUI(gameX, gameY);
+  }
+
   public function handleTouchDrag(startX:Float, startY:Float, deltaX:Float, deltaY:Float):Bool
   {
-    if (!containsPoint(startX, startY) || Screen.instance.hasSolidComponentUnderPoint(startX, startY)) return false;
+    if (!isFreeGamePoint(startX, startY)) return false;
     if (deltaX == 0 && deltaY == 0) return true;
     var panEvent:CameraViewportEvent = new CameraViewportEvent(CameraViewportEvent.GESTURE_PAN);
     panEvent.panDeltaX = deltaX;
@@ -60,7 +70,7 @@ class CameraViewport extends Box
 
   public function handleTouchGesture(panX:Float, panY:Float, zoomRatio:Float, centerX:Float, centerY:Float):Bool
   {
-    if (!containsPoint(centerX, centerY)) return false;
+    if (!containsGamePoint(centerX, centerY)) return false;
 
     if (zoomRatio != 1)
     {
