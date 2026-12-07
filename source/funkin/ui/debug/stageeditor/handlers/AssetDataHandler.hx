@@ -84,7 +84,7 @@ class AssetDataHandler
    * @param object Object to modify. Set to null to create a new one.
    * @param data The Data used for the Object.
    */
-  public static function fromData(object:StageEditorObject, data:StageEditorObjectData)
+  public static function fromData(object:StageEditorObject, data:StageEditorObjectData):StageEditorObject
   {
     if (data.animations != null && data.animations.length > 0)
     {
@@ -94,32 +94,48 @@ class AssetDataHandler
           var spritesheet:Null<StageEditorState.StageEditorAssetFile> = data.neededFiles.find(f -> f.name.endsWith('.png'));
           var frameData:Null<StageEditorState.StageEditorAssetFile> = data.neededFiles.find(f -> f.name.endsWith('.xml'));
 
-          if (spritesheet != null && frameData != null)
+          final sparrowBitmap:Null<BitmapData> = decode(spritesheet);
+          if (sparrowBitmap != null && frameData != null)
           {
-            object.frames = FlxAtlasFrames.fromSparrow(BitmapData.fromBytes(spritesheet.data, true), frameData.data.toString());
+            object.frames = FlxAtlasFrames.fromSparrow(sparrowBitmap, frameData.data.toString());
           }
+          else
+            loadFromGame(object, data);
 
         case 'packer':
           var spritesheet:Null<StageEditorState.StageEditorAssetFile> = data.neededFiles.find(f -> f.name.endsWith('.png'));
           var frameData:Null<StageEditorState.StageEditorAssetFile> = data.neededFiles.find(f -> f.name.endsWith('.txt'));
 
-          if (spritesheet != null && frameData != null)
+          final packerBitmap:Null<BitmapData> = decode(spritesheet);
+          if (packerBitmap != null && frameData != null)
           {
-            object.frames = FlxAtlasFrames.fromSpriteSheetPacker(BitmapData.fromBytes(spritesheet.data, true), frameData.data.toString());
+            object.frames = FlxAtlasFrames.fromSpriteSheetPacker(packerBitmap, frameData.data.toString());
           }
+          else
+            loadFromGame(object, data);
 
         case 'animateatlas':
           var animateJson:String = data.neededFiles.find(f -> f.name.endsWith('/Animation.json'))?.data?.toString() ?? '';
           var spritemaps:Array<SpritemapInput> = [];
 
           var totalSpritemaps:Int = Std.int((data.neededFiles.length - 1) / 2);
+          var missingSpritemap:Bool = animateJson.length == 0;
           for (i in 0...totalSpritemaps)
           {
             var name:String = '/spritemap${i + 1}';
+            final source:Null<BitmapData> = decode(data.neededFiles.find(f -> f.name.endsWith('$name.png')));
+            if (source == null) missingSpritemap = true;
             spritemaps.push({
-              source: BitmapData.fromBytes(data.neededFiles.find(f -> f.name.endsWith('$name.png'))?.data, true),
+              source: source,
               json: data.neededFiles.find(f -> f.name.endsWith('$name.json'))?.data?.toString() ?? ''
             });
+          }
+
+          if (missingSpritemap || spritemaps.length == 0)
+          {
+            loadFromGame(object, data);
+            object.usedFiles = data.neededFiles;
+            return finishData(object, data);
           }
 
           object.applyStageMatrix = data.atlasSettings?.applyStageMatrix ?? false;
@@ -145,9 +161,55 @@ class AssetDataHandler
       object.color = FlxColor.fromString(data.assetPath);
     }
     else
-      object.loadGraphic(BitmapData.fromBytes(data.neededFiles[0].data, true));
+    {
+      final single:Null<BitmapData> = decode(data.neededFiles.length > 0 ? data.neededFiles[0] : null);
+      if (single != null) object.loadGraphic(single);
+      else
+        loadFromGame(object, data);
+    }
 
     object.usedFiles = data.neededFiles;
+    return finishData(object, data);
+  }
+
+  static function decode(file:Null<StageEditorState.StageEditorAssetFile>):Null<BitmapData>
+  {
+    if (file == null || file.data == null || !file.name.toLowerCase().endsWith('.png')) return null;
+    try
+    {
+      return BitmapData.fromBytes(file.data, true);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static function loadFromGame(object:StageEditorObject, data:StageEditorObjectData):Void
+  {
+    if (data.assetPath == null || data.assetPath.length == 0 || data.assetPath.startsWith('#'))
+    {
+      object.loadGraphic(getDefaultGraphic());
+      return;
+    }
+    try
+    {
+      switch (data.animType)
+      {
+        case 'sparrow': object.loadSparrow(data.assetPath);
+        case 'packer': object.loadPacker(data.assetPath);
+        case 'animateatlas': object.loadTextureAtlas(data.assetPath);
+        default: object.loadTexture(data.assetPath);
+      }
+    }
+    catch (e:Dynamic)
+    {
+      object.loadGraphic(getDefaultGraphic());
+    }
+  }
+
+  static function finishData(object:StageEditorObject, data:StageEditorObjectData):StageEditorObject
+  {
 
     object.name = data.name;
     object.setPosition(data.position[0], data.position[1]);

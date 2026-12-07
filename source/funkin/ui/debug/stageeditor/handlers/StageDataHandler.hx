@@ -256,6 +256,32 @@ class StageDataHandler
     }
   }
 
+  static function readBytes(id:String):Null<Bytes>
+  {
+    try
+    {
+      if (!Assets.exists(id)) return null;
+      return Assets.getBytes(id);
+    }
+    catch (e:Dynamic)
+    {
+      return null;
+    }
+  }
+
+  static function readImageFile(state:StageEditorState, assetPath:String):Null<StageEditorAssetFile>
+  {
+    final pngId:String = Std.string(Paths.image(assetPath));
+    final png:Null<Bytes> = readBytes(pngId);
+    if (png != null) return state.createFile('$assetPath.png', png);
+    for (extension in ['astc', 'jpg', 'jpeg', 'webp'])
+    {
+      final other:Null<Bytes> = readBytes(haxe.io.Path.withExtension(pngId, extension));
+      if (other != null) return state.createFile('$assetPath.$extension', other);
+    }
+    return null;
+  }
+
   public static function loadFromDataRaw(state:StageEditorState, data:StageData)
   {
     state.clearAssets();
@@ -287,15 +313,18 @@ class StageDataHandler
             if (!file.startsWith(checkFor)) continue;
 
             var validName:String = objData.assetPath + file.substring(checkFor.length);
-            neededFiles.push(state.createFile(validName, Assets.getBytes(file)));
+            final bytes:Null<Bytes> = readBytes(file);
+            if (bytes != null) neededFiles.push(state.createFile(validName, bytes));
           }
         }
         else
         {
-          neededFiles.push(state.createFile('${objData.assetPath}.png', Assets.getBytes(Paths.image(objData.assetPath))));
+          final imageFile:Null<StageEditorAssetFile> = readImageFile(state, objData.assetPath);
+          if (imageFile != null) neededFiles.push(imageFile);
 
           var animFile:String = (objData.animType == 'packer' ? Paths.txt(objData.assetPath) : Paths.xml(objData.assetPath));
-          if (Assets.exists(animFile)) neededFiles.push(state.createFile(animFile, Assets.getBytes(animFile)));
+          final animBytes:Null<Bytes> = readBytes(animFile);
+          if (animBytes != null) neededFiles.push(state.createFile(animFile, animBytes));
         }
       }
 
