@@ -188,7 +188,7 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     wheelCursor.antialiasing = true;
     add(wheelCursor);
 
-    barBitmap = new BitmapData(BAR_WIDTH, WHEEL_RADIUS * 2, true, 0);
+    barBitmap = buildBar();
     bar = new FlxSprite(BAR_X, WHEEL_Y - WHEEL_RADIUS).loadGraphic(barBitmap, false, 0, 0, true, 'noteColorsBar');
     add(bar);
 
@@ -294,6 +294,7 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
         try
         {
           note = new NoteSprite(style, i);
+          note.direction = i;
           note.scale.set(style.getNoteScale(), style.getNoteScale());
           note.updateHitbox();
           note.x = centerX - note.width / 2;
@@ -369,18 +370,25 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     return bitmap;
   }
 
-  function redrawBar():Void
+  function buildBar():BitmapData
   {
     final height:Int = WHEEL_RADIUS * 2;
-    barBitmap.lock();
+    final bitmap:BitmapData = new BitmapData(BAR_WIDTH, height, true, 0);
+    bitmap.lock();
     for (py in 0...height)
     {
-      final color:FlxColor = FlxColor.fromHSB(hue, saturation, 1 - py / (height - 1));
+      final level:Int = Math.round(255 * (1 - py / (height - 1)));
+      final color:FlxColor = FlxColor.fromRGB(level, level, level);
       for (px in 0...BAR_WIDTH)
-        barBitmap.setPixel32(px, py, color);
+        bitmap.setPixel32(px, py, color);
     }
-    barBitmap.unlock();
-    bar.dirty = true;
+    bitmap.unlock();
+    return bitmap;
+  }
+
+  function redrawBar():Void
+  {
+    bar.color = FlxColor.fromHSB(hue, saturation, 1);
   }
 
   function editedColor():FlxColor

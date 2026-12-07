@@ -98,7 +98,11 @@ class NoteSprite extends FunkinSprite
 
   function set_direction(value:Int):Int
   {
-    if (frames == null) return value;
+    if (frames == null)
+    {
+      this.direction = value;
+      return value;
+    }
 
     playNoteAnimation(value);
 
@@ -220,6 +224,7 @@ class NoteSprite extends FunkinSprite
   public function setupNoteGraphic(noteStyle:NoteStyle):Void
   {
     noteStyle.buildNoteSprite(this);
+    playNoteAnimation(direction);
 
     // `false` disables the update() function for performance.
     this.active = noteStyle.isNoteAnimated();
