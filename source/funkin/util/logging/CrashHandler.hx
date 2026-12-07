@@ -31,6 +31,29 @@ class CrashHandler
     #if FEATURE_NATIVE_CRASH_HANDLER
     funkin.external.crash.NativeCrash.install(LOG_FOLDER, 'MultiSlice');
     #end
+    #if ios
+    ios.app.CrashReporter.install();
+    #end
+  }
+
+  public static var previousNativeCrash(default, null):Null<String> = null;
+
+  public static function collectPreviousNativeCrash():Null<String>
+  {
+    #if ios
+    final report = ios.app.CrashReporter.collect();
+    if (report == null) return null;
+    previousNativeCrash = report.text;
+    try
+    {
+      FileUtil.createDirIfNotExists(LOG_FOLDER);
+      sys.io.File.saveContent('$LOG_FOLDER/native-crash-${DateUtil.generateTimestamp()}.log', report.text);
+    }
+    catch (e:Dynamic) {}
+    return report.text;
+    #else
+    return null;
+    #end
   }
 
   /**
@@ -46,6 +69,9 @@ class CrashHandler
     AntiCrash.init();
     // In case it was not installed earlier in startup.
     installNativeHandler();
+    #if ios
+    if (collectPreviousNativeCrash() != null) AntiCrash.notifyLater('The game crashed last time. The report was saved in the logs and crashes folders.');
+    #end
 
     trace('[LOG] Enabling standard uncaught error handler...');
     Lib.current.loaderInfo.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, onUncaughtError);

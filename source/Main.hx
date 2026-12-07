@@ -31,6 +31,11 @@ class Main extends Sprite
     funkin.util.CLIUtil.resetWorkingDir();
     #end
 
+    #if ios
+    ios.app.CrashReporter.install();
+    ios.app.CrashReporter.setContext('starting');
+    #end
+
     #if (cpp && mobile)
     lime.addons.GcTuner.balancedFreePercent = 50;
     #end

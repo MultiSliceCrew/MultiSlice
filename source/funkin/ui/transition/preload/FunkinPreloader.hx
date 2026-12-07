@@ -88,6 +88,10 @@ class FunkinPreloader extends FlxBasePreloader
   // Ratio between window size and BASE_WIDTH
   var ratio:Float = 0;
   var currentState:FunkinPreloaderState = FunkinPreloaderState.NotStarted;
+
+  #if ios
+  var lastReportedState:Null<FunkinPreloaderState> = null;
+  #end
   var downloadingAssetsPercent:Float = -1;
   // var downloadingAssetsStartTime:Float = -1;
   var downloadingAssetsComplete:Bool = false;
@@ -325,6 +329,13 @@ class FunkinPreloader extends FlxBasePreloader
 
     downloadingAssetsPercent = percent;
     var loadPercent:Float = updateState(percent, elapsed);
+    #if ios
+    if (currentState != lastReportedState)
+    {
+      lastReportedState = currentState;
+      ios.app.CrashReporter.setContext('preloader: ' + Std.string(currentState));
+    }
+    #end
     updateGraphics(loadPercent, elapsed);
 
     lastElapsed = elapsed;
