@@ -2,6 +2,7 @@ package funkin.ui.gamebanana;
 
 #if (FEATURE_ONE_CLICK_INSTALL && sys)
 import flixel.FlxSprite;
+import flixel.effects.FlxBurst;
 import flixel.group.FlxSpriteGroup;
 import flixel.math.FlxMath;
 import flixel.math.FlxRect;
@@ -258,6 +259,26 @@ class GameBananaState extends MusicBeatState
 
   var busy:Bool = false;
 
+  var downloadIcon:FlxSprite;
+
+  var downloadIconY:Float = 0;
+
+  var downloadBarBack:FlxSprite;
+
+  var downloadBar:FlxSprite;
+
+  var burst:FlxBurst;
+
+  var effects:FlxSpriteGroup;
+
+  var shownProgress:Map<ModInstallTask, Float> = [];
+
+  var lastStages:Map<ModInstallTask, ModInstallStage> = [];
+
+  var queueBars:Array<{task:ModInstallTask, bar:FlxSprite}> = [];
+
+  var animTime:Float = 0;
+
   override public function create():Void
   {
     super.create();
@@ -290,6 +311,18 @@ class GameBananaState extends MusicBeatState
     buildHeader();
     buildDetails();
 
+    effects = new FlxSpriteGroup();
+    effects.scrollFactor.set();
+    add(effects);
+    burst = new FlxBurst(120);
+    add(burst);
+
+    for (task in ModInstallQueue.tasks)
+    {
+      lastStages.set(task, task.stage);
+      shownProgress.set(task, task.progress);
+    }
+
     if (FlxG.sound.music == null || !FlxG.sound.music.playing)
     {
       FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
@@ -307,6 +340,7 @@ class GameBananaState extends MusicBeatState
 
     GameBananaAPI.categories(tags ->
     {
+      if (destroyed) return;
       if (tabText == null) return;
       for (tag in tags)
       {
@@ -370,8 +404,25 @@ class GameBananaState extends MusicBeatState
     tabRight = makeSelector(true);
     add(tabRight);
 
-    queueInfo = makeText(FlxG.width - 300, 22, 280, 18, FlxColor.WHITE, RIGHT);
+    queueInfo = makeText(FlxG.width - 352, 22, 280, 18, FlxColor.WHITE, RIGHT);
     add(queueInfo);
+
+    downloadIcon = new FlxSprite(0, 0).loadGraphic(icon('download'));
+    downloadIcon.setGraphicSize(44, 44);
+    downloadIcon.updateHitbox();
+    downloadIcon.antialiasing = true;
+    downloadIcon.scrollFactor.set();
+    downloadIcon.setPosition(FlxG.width - 64, 16);
+    downloadIconY = downloadIcon.y;
+    add(downloadIcon);
+
+    downloadBarBack = new FlxSprite(FlxG.width - 66, 66).makeGraphic(48, 6, 0xFF000000);
+    downloadBarBack.scrollFactor.set();
+    add(downloadBarBack);
+    downloadBar = new FlxSprite(downloadBarBack.x, downloadBarBack.y).makeGraphic(48, 6, 0xFF5CC8FF);
+    downloadBar.origin.set(0, 0);
+    downloadBar.scrollFactor.set();
+    add(downloadBar);
 
     statusText = makeText(FlxG.width - 420, 70, 400, 16, 0xFFFFE08A, RIGHT);
     add(statusText);
@@ -420,7 +471,8 @@ class GameBananaState extends MusicBeatState
 
   function buildChips():Void
   {
-    chipGroup.forEach(sprite -> sprite.destroy());
+    for (sprite in chipGroup.members.copy())
+      if (sprite != null) sprite.destroy();
     chipGroup.clear();
     chips = [];
     final ids:Array<String> = if (detailOpen) [] else if (tab == TAB_QUEUE) ['clear', 'retry', 'cancel'] else if (tab == TAB_BROWSE) ['search', 'sort', 'tag', 'mature', 'page'] else ['mature', 'page'];
@@ -536,6 +588,7 @@ class GameBananaState extends MusicBeatState
     clearCards();
     final onPage = (result:GameBananaPage) ->
     {
+      if (destroyed) return;
       if (current != requestId) return;
       loading = false;
       loadedMods = result.mods;
@@ -551,6 +604,7 @@ class GameBananaState extends MusicBeatState
     };
     final onError = (reason:String) ->
     {
+      if (destroyed) return;
       if (current != requestId) return;
       loading = false;
       setStatus(DeviceSupport.online ? reason : 'No internet connection.');
@@ -572,6 +626,7 @@ class GameBananaState extends MusicBeatState
     {
       GameBananaAPI.details(mod.id, result ->
       {
+        if (destroyed) return;
         GameBananaLibrary.refresh(result);
         remaining--;
         if (remaining == 0 && (tab == TAB_INSTALLED || tab == TAB_UPDATES) && !detailOpen) load();
@@ -586,7 +641,8 @@ class GameBananaState extends MusicBeatState
 
   function clearCards():Void
   {
-    gridGroup.forEach(sprite -> sprite.destroy());
+    for (sprite in gridGroup.members.copy())
+      if (sprite != null) sprite.destroy();
     gridGroup.clear();
     cards = [];
   }
@@ -689,6 +745,7 @@ class GameBananaState extends MusicBeatState
       {
         GameBananaAPI.image(mod.thumbnail, bytes ->
         {
+          if (destroyed) return;
           if (current != requestId || !cards.contains(card)) return;
           try
           {
@@ -912,8 +969,10 @@ class GameBananaState extends MusicBeatState
 
   function buildQueue():Void
   {
-    queueGroup.forEach(sprite -> sprite.destroy());
+    for (sprite in queueGroup.members.copy())
+      if (sprite != null) sprite.destroy();
     queueGroup.clear();
+    queueBars = [];
     final tasks:Array<ModInstallTask> = ModInstallQueue.tasks;
     if (tasks.length == 0)
     {
@@ -963,9 +1022,10 @@ class GameBananaState extends MusicBeatState
         queueGroup.add(barBack);
         final bar:FlxSprite = new FlxSprite(barBack.x, barBack.y).makeGraphic(Std.int(barBack.width), 10, stageColor(task.stage));
         bar.origin.set(0, 0);
-        bar.scale.x = Math.max(0.001, task.progress);
+        bar.scale.x = Math.max(0.001, shownProgress.get(task) ?? task.progress);
         bar.scrollFactor.set();
         queueGroup.add(bar);
+        queueBars.push({task: task, bar: bar});
       }
     }
     updateQueueInfo();
@@ -998,14 +1058,169 @@ class GameBananaState extends MusicBeatState
   function onQueueChange(task:Null<ModInstallTask>):Void
   {
     queueDirty = true;
+    if (task == null || destroyed) return;
+    final previous:Null<ModInstallStage> = lastStages.get(task);
+    lastStages.set(task, task.stage);
+    if (previous == task.stage) return;
+    switch (task.stage)
+    {
+      case Failed:
+        downloadFailed(task);
+      case Downloading if (previous == LookingUp):
+        FlxTween.punch(downloadIcon, 0.2, 0.3);
+      case Waiting if (previous == null):
+        shownProgress.set(task, 0);
+      default:
+    }
   }
 
   function onQueueInstalled(task:ModInstallTask):Void
   {
+    if (destroyed) return;
     queueDirty = true;
     FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.5);
     setStatus('${task.message} ${task.name}');
     if (detailOpen) refreshActions();
+    downloadFinished(task);
+  }
+
+  function iconCenterX():Float
+  {
+    return downloadIcon.x + downloadIcon.width / 2;
+  }
+
+  function iconCenterY():Float
+  {
+    return downloadIconY + downloadIcon.height / 2;
+  }
+
+  function popText(text:String, color:FlxColor):Void
+  {
+    final label:FlxText = makeText(FlxG.width - 330, downloadIconY + 50, 310, 22, color, RIGHT);
+    label.text = text;
+    effects.add(label);
+    FlxTween.punch(label, 0.35, 0.4);
+    FlxTween.tween(label, {y: label.y + 24, alpha: 0}, 0.6, {
+      startDelay: 1.1,
+      ease: FlxEase.quadIn,
+      owner: label,
+      onComplete: _ ->
+      {
+        effects.remove(label, true);
+        label.destroy();
+      }
+    });
+  }
+
+  function downloadFinished(task:ModInstallTask):Void
+  {
+    shownProgress.set(task, 1);
+    FlxTween.cancelTweensOf(downloadIcon, ['color']);
+    FlxTween.color(downloadIcon, 0.8, 0xFF7CFF9A, FlxColor.WHITE, {owner: downloadIcon});
+    FlxTween.punch(downloadIcon, 0.45, 0.5);
+    burst.burst(iconCenterX(), iconCenterY(), 26, [YELLOW, 0xFF7CFF9A, FlxColor.WHITE, 0xFF5CC8FF], 330, 0.9, 9);
+    DeviceSupport.haptic(CONFIRM);
+    popText(task.replace.length > 0 ? 'UPDATED!' : 'INSTALLED!', 0xFF7CFF9A);
+    for (card in cards)
+    {
+      if (card.mod.id != task.gameBananaId) continue;
+      card.frame.color = 0xFF7CFF9A;
+      card.frame.visible = true;
+      FlxTween.punch(card.badge, 0.5, 0.45);
+      burst.burst(card.x + card.width / 2, card.y + card.height / 2, 16, [YELLOW, 0xFF7CFF9A, FlxColor.WHITE], 240, 0.7, 7);
+      final frame:FlxSprite = card.frame;
+      new flixel.util.FlxTimer().start(0.6, _ ->
+      {
+        if (frame.destroyed) return;
+        frame.color = FlxColor.WHITE;
+        frame.visible = cards.indexOf(card) == selectedIndex;
+      }).setOwner(frame);
+    }
+  }
+
+  function downloadFailed(task:ModInstallTask):Void
+  {
+    FlxTween.cancelTweensOf(downloadIcon, ['color']);
+    FlxTween.color(downloadIcon, 0.9, 0xFFFF6B6B, FlxColor.WHITE, {owner: downloadIcon});
+    FlxTween.shake(downloadIcon, 0.12, 0.35, flixel.util.FlxAxes.X, {owner: downloadIcon});
+    DeviceSupport.haptic(TICK);
+    popText('FAILED', 0xFFFF6B6B);
+  }
+
+  function flyToDownloads():Void
+  {
+    if (preview == null || preview.graphic == null) return;
+    final ghost:FlxSprite = new FlxSprite(preview.x, preview.y).loadGraphic(preview.graphic);
+    ghost.scale.set(preview.scale.x, preview.scale.y);
+    ghost.updateHitbox();
+    ghost.setPosition(preview.x, preview.y);
+    ghost.antialiasing = true;
+    ghost.scrollFactor.set();
+    effects.add(ghost);
+    final endScale:Float = Math.max(0.05, 40 / Math.max(1, ghost.width));
+    final targetX:Float = iconCenterX() - ghost.width / 2;
+    final targetY:Float = iconCenterY() - ghost.height / 2;
+    FlxTween.flyTo(ghost, targetX, targetY, 0.65, endScale, 160, 0.6, {
+      onComplete: _ ->
+      {
+        effects.remove(ghost, true);
+        ghost.destroy();
+        if (destroyed) return;
+        FlxTween.punch(downloadIcon, 0.4, 0.4);
+        burst.burst(iconCenterX(), iconCenterY(), 10, [YELLOW, FlxColor.WHITE], 200, 0.5, 6);
+      }
+    });
+  }
+
+  function animateDownloads(elapsed:Float):Void
+  {
+    animTime += elapsed;
+    var running:Null<ModInstallTask> = null;
+    var pending:Int = 0;
+    for (task in ModInstallQueue.tasks)
+    {
+      final target:Float = task.stage == Done ? 1 : task.progress;
+      final current:Float = shownProgress.get(task) ?? target;
+      shownProgress.set(task, target < current ? target : current + (target - current) * Math.min(1, elapsed * 8));
+      if (task.running) running = task;
+      if (!task.finished) pending++;
+    }
+
+    final active:Bool = pending > 0;
+    final iconAlpha:Float = active ? 1 : 0.45;
+    downloadIcon.alpha += (iconAlpha - downloadIcon.alpha) * Math.min(1, elapsed * 6);
+    if (running != null && running.stage == Downloading) downloadIcon.y = downloadIconY + Math.sin(animTime * 7) * 4;
+    else
+      downloadIcon.y += (downloadIconY - downloadIcon.y) * Math.min(1, elapsed * 10);
+    if (running != null && (running.stage == LookingUp || running.stage == Installing)) downloadIcon.angle = Math.sin(animTime * 10) * 12;
+    else
+      downloadIcon.angle *= Math.max(0, 1 - elapsed * 10);
+
+    downloadBarBack.visible = running != null;
+    downloadBar.visible = running != null;
+    if (running != null)
+    {
+      downloadBar.scale.x = Math.max(0.001, shownProgress.get(running) ?? running.progress);
+      downloadBar.color = stageColor(running.stage);
+      downloadBar.alpha = 0.75 + Math.sin(animTime * 6) * 0.25;
+    }
+
+    for (card in cards)
+    {
+      if (!card.bar.visible) continue;
+      final task:Null<ModInstallTask> = ModInstallQueue.forGameBanana(card.mod.id);
+      if (task == null) continue;
+      card.bar.scale.x = Math.max(0.001, shownProgress.get(task) ?? task.progress);
+      card.bar.alpha = 0.75 + Math.sin(animTime * 6 + card.x * 0.01) * 0.25;
+      card.badge.alpha = task.running ? 0.7 + Math.sin(animTime * 5) * 0.3 : 1;
+    }
+
+    for (entry in queueBars)
+    {
+      if (entry.bar.destroyed) continue;
+      entry.bar.scale.x = Math.max(0.001, shownProgress.get(entry.task) ?? entry.task.progress);
+      if (entry.task.running) entry.bar.alpha = 0.75 + Math.sin(animTime * 6) * 0.25;
+    }
   }
 
   function flushQueue(elapsed:Float):Void
@@ -1092,6 +1307,7 @@ class GameBananaState extends MusicBeatState
 
     GameBananaAPI.details(mod.id, result ->
     {
+      if (destroyed) return;
       if (!detailOpen || selected == null || selected.id != mod.id) return;
       details = result;
       GameBananaLibrary.refresh(result);
@@ -1343,6 +1559,7 @@ class GameBananaState extends MusicBeatState
     FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
     final label:Null<AtlasText> = actions[actionIndex]?.label;
     if (label != null) flixel.effects.FlxFlicker.flicker(label, 0.6, 0.06, true);
+    flyToDownloads();
     setStatus('${mod.name} added to downloads');
     refreshActions();
   }
@@ -1379,6 +1596,7 @@ class GameBananaState extends MusicBeatState
     final mod:Null<GameBananaMod> = selected;
     GameBananaAPI.image(previewImages[index], bytes ->
     {
+      if (destroyed) return;
       if (!detailOpen || selected != mod || previewIndex != index) return;
       try
       {
@@ -1423,6 +1641,7 @@ class GameBananaState extends MusicBeatState
     setStatus('Looking for videos...');
     YouTubeAPI.videosForMod(mod.name, embedded, videos ->
     {
+      if (destroyed) return;
       if (selected == null || selected.id != mod.id) return;
       if (videos.length == 0)
       {
@@ -1482,6 +1701,7 @@ class GameBananaState extends MusicBeatState
     text.y = FlxG.height - text.height - 12;
     GameBananaAPI.image(item.image, bytes ->
     {
+      if (destroyed) return;
       if (gallery == null || galleryIndex != index) return;
       try
       {
@@ -1615,6 +1835,12 @@ class GameBananaState extends MusicBeatState
     }
     if (y < 112)
     {
+      if (x > downloadIcon.x - 12 && y < 80)
+      {
+        if (detailOpen) closeDetails();
+        switchTab(TAB_QUEUE);
+        return;
+      }
       if (inside(tabLeft, x, y) || x < tabText.x && x > tabLeft.x - 40) switchTab(tab - 1);
       else if (inside(tabRight, x, y) || x > tabText.x + tabText.width && x < tabRight.x + tabRight.width + 40) switchTab(tab + 1);
       return;
@@ -1696,6 +1922,7 @@ class GameBananaState extends MusicBeatState
   {
     super.update(elapsed);
     flushQueue(elapsed);
+    animateDownloads(elapsed);
     if (busy || subState != null) return;
 
     handlePointer(elapsed);
