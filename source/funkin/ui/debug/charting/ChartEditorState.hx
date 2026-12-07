@@ -3536,7 +3536,24 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   override public function onResize(width:Int, height:Int):Void
   {
     super.onResize(width, height);
+    relayoutToGameSize();
+  }
+
+  /**
+   * The game size everything was last placed for.
+   */
+  var layoutWidth:Int = -1;
+
+  var layoutHeight:Int = -1;
+
+  /**
+   * Places everything for the current game size. Also runs when the size changed without a resize event, like when the fullscreen mode switches.
+   */
+  function relayoutToGameSize():Void
+  {
     if (gridTiledSprite == null) return;
+    layoutWidth = FlxG.width;
+    layoutHeight = FlxG.height;
 
     for (camera in FlxG.cameras.list) camera.setSize(FlxG.width, FlxG.height);
 
@@ -3600,12 +3617,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     commentDisplayDirty = true;
     waveformsDirty = true;
 
-    // bottom
-    if (isViewDownscroll)
-    {
-      refreshGridPosition();
-      playheadPositionInPixels = playheadPositionInPixels;
-    }
+    refreshGridPosition();
+    playheadPositionInPixels = playheadPositionInPixels;
   }
 
   /**
@@ -3660,6 +3673,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       uiScaleDirty = false;
       ChartEditorScaleMode.apply(uiScale);
     }
+
+    if (gridTiledSprite != null && (FlxG.width != layoutWidth || FlxG.height != layoutHeight || gridTiledSprite.x != GRID_X_POS)) relayoutToGameSize();
 
     Preferences.debugDisplay == DebugDisplayMode.Off ? menubar.paddingLeft = null : menubar.paddingLeft = 256;
 
