@@ -169,6 +169,18 @@ class CrashHandler
   }
   #end
 
+  public static function logContained(message:String, stack:String):Void
+  {
+    #if sys
+    try
+    {
+      FileUtil.createDirIfNotExists(LOG_FOLDER);
+      sys.io.File.saveContent('$LOG_FOLDER/contained-${DateUtil.generateTimestamp()}.log', buildCrashReport('$message\n$stack'));
+    }
+    catch (e:Dynamic) {}
+    #end
+  }
+
   static function buildCrashReport(message:String):String
   {
     var fullContents:String = '=====================\n';

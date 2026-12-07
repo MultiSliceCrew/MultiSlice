@@ -37,6 +37,28 @@ class AntiCrash
     if (initialized) return;
     initialized = true;
     FlxG.signals.postStateSwitch.add(onStateSwitched);
+    flixel.tweens.FlxTween.catchErrors = true;
+    flixel.util.FlxTimer.catchErrors = true;
+    flixel.tweens.FlxTween.onError.add((tween, error) -> contained('tween', error));
+    flixel.util.FlxTimer.onError.add((timer, error) -> contained('timer', error));
+  }
+
+  public static var containedErrors(default, null):Int = 0;
+
+  static var lastContained:Float = -10;
+
+  static function contained(kind:String, error:Dynamic):Void
+  {
+    containedErrors++;
+    final message:String = Std.string(error);
+    final stack:String = haxe.CallStack.toString(haxe.CallStack.exceptionStack());
+    funkin.util.logging.CrashHandler.logContained('A $kind callback threw and was stopped: $message', stack);
+    final now:Float = haxe.Timer.stamp();
+    if (now - lastContained > 5)
+    {
+      lastContained = now;
+      notify('A $kind failed and was stopped: $message');
+    }
   }
 
   static function onStateSwitched():Void
