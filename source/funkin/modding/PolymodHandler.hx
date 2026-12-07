@@ -111,6 +111,7 @@ class PolymodHandler
     PolymodConfig.imageAliases = ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi'];
     PolymodConfig.imageDecoder = (bytes, path) -> flixel.graphics.FlxImageDecoder.decodeImage(bytes, path);
     PolymodConfig.lenientVersions = true;
+    PolymodConfig.variants = platformVariants();
     PolymodConfig.metadataOptional = true;
   }
 
@@ -181,6 +182,30 @@ class PolymodHandler
   public static var autoOrderMods:Bool = true;
 
   public static var lastLoadReport(default, null):Null<polymod.mods.ModLoadOrder.ModLoadReport> = null;
+
+  public static function platformVariants():Array<String>
+  {
+    final result:Array<String> = [];
+    #if mobile
+    result.push('mobile');
+    #else
+    result.push('desktop');
+    #end
+    #if android
+    result.push('android');
+    #elseif ios
+    result.push('ios');
+    #elseif windows
+    result.push('windows');
+    #elseif mac
+    result.push('mac');
+    #elseif linux
+    result.push('linux');
+    #elseif html5
+    result.push('web');
+    #end
+    return result;
+  }
 
   public static function analyzeLoadOrder(?ids:Array<String>):Null<polymod.mods.ModLoadOrder.ModLoadReport>
   {
@@ -360,6 +385,7 @@ class PolymodHandler
 
     #if sys
     ModTreeCache.save();
+    ModOptions.clearCache();
     ModLiveReload.restart();
     ModUpdates.checkIfDue();
     #end
