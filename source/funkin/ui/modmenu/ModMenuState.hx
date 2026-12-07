@@ -411,7 +411,7 @@ class ModMenuState extends MusicBeatState
     openFolderAnimator = buttonOpenFolder.createPressAnimator(0.65, 0.72);
     doneButtonAnimator = buttonDone.createPressAnimator(0.65, 0.72);
 
-    #if (FEATURE_HAXEUI && FEATURE_ONE_CLICK_INSTALL && sys)
+    #if (FEATURE_ONE_CLICK_INSTALL && sys)
     final gameBanana:FlxSprite = new FlxSprite().loadGraphic(funkin.assets.Paths.file('multi/images/gamebanana/button', 'png').toFlxGraphicAsset());
     gameBanana.scale.set(0.75, 0.75);
     gameBanana.updateHitbox();
@@ -449,6 +449,9 @@ class ModMenuState extends MusicBeatState
       uiState.transition((enabled) ? Idle : Disabled);
     });
     installer.build(camHUD);
+    #if (FEATURE_ONE_CLICK_INSTALL && sys)
+    funkin.modding.install.ModInstallQueue.onInstalled.add(onQueueInstalled);
+    #end
     #if ios
     importInbox();
     #end
@@ -552,6 +555,9 @@ class ModMenuState extends MusicBeatState
 
     // Stops in-flight downloads, and drops the queue.
     installer?.destroy();
+    #if (FEATURE_ONE_CLICK_INSTALL && sys)
+    funkin.modding.install.ModInstallQueue.onInstalled.remove(onQueueInstalled);
+    #end
 
     FlxG.autoPause = Preferences.autoPause;
     #if ((sys && !mobile) || (js && html5))
@@ -583,6 +589,13 @@ class ModMenuState extends MusicBeatState
    * Rebuilds the list after something landed in the mods folder, then flashes whatever showed up.
    * Shared by drag and drop and by one-click installs.
    */
+  #if (FEATURE_ONE_CLICK_INSTALL && sys)
+  function onQueueInstalled(_):Void
+  {
+    highlightNewMod();
+  }
+  #end
+
   function highlightNewMod():Void
   {
     var newItems = refreshModList();
@@ -1905,7 +1918,7 @@ class ModMenuState extends MusicBeatState
 
   function openGameBanana():Void
   {
-    #if (FEATURE_HAXEUI && FEATURE_ONE_CLICK_INSTALL && sys)
+    #if (FEATURE_ONE_CLICK_INSTALL && sys)
     if (!uiState.canInteract() || installer.isInstalling()) return;
     FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'), 0.6);
     Transition.switchState(() -> new funkin.ui.gamebanana.GameBananaState(), {

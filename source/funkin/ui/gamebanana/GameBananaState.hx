@@ -1,32 +1,27 @@
 package funkin.ui.gamebanana;
 
-#if (FEATURE_HAXEUI && FEATURE_ONE_CLICK_INSTALL && sys)
+#if (FEATURE_ONE_CLICK_INSTALL && sys)
 import flixel.FlxSprite;
 import flixel.group.FlxSpriteGroup;
+import flixel.math.FlxMath;
+import flixel.math.FlxRect;
 import flixel.system.FlxAssets.FlxGraphicAsset;
 import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
-import funkin.graphics.FunkinCamera;
 import funkin.input.Cursor;
+import funkin.modding.install.ModInstallQueue;
 import funkin.modding.install.ModInstaller.OneClickRequest;
-import funkin.modding.install.OneClickInstallHandler;
-import funkin.ui.debug.EditorUI;
+import funkin.ui.AtlasText;
+import funkin.ui.MusicBeatState;
 import funkin.ui.gamebanana.GameBananaAPI;
+import funkin.ui.online.OnlineTextInput;
 import funkin.ui.transition.Transition;
 import funkin.util.TouchUtil;
 import funkin.util.mobile.DeviceSupport;
-import haxe.ui.backend.flixel.UIState;
-import haxe.ui.components.Button;
-import haxe.ui.components.CheckBox;
-import haxe.ui.components.DropDown;
-import haxe.ui.components.Label;
-import haxe.ui.components.TextArea;
-import haxe.ui.components.TextField;
-import haxe.ui.containers.VBox;
-import haxe.ui.focus.FocusManager;
 import openfl.display.BitmapData;
 
 using StringTools;
@@ -34,30 +29,93 @@ using StringTools;
 typedef GameBananaCard =
 {
   mod:GameBananaMod,
-  background:FlxSprite,
-  outline:FlxSprite,
-  thumbnail:FlxSprite
+  group:FlxSpriteGroup,
+  frame:FlxSprite,
+  thumbnail:FlxSprite,
+  badge:FlxText,
+  barBack:FlxSprite,
+  bar:FlxSprite,
+  x:Float,
+  y:Float,
+  width:Int,
+  height:Int
 }
 
-class GameBananaState extends UIState
+typedef GameBananaChip =
 {
-  static final PANEL_WIDTH:Int = 400;
+  id:String,
+  back:FlxSprite,
+  text:FlxText
+}
+
+typedef GameBananaAction =
+{
+  id:String,
+  label:AtlasText
+}
+
+typedef GalleryItem =
+{
+  image:String,
+  caption:String,
+  url:Null<String>
+}
+
+class GameBananaState extends MusicBeatState
+{
+  static final ICONS:String = 'multi/images/gamebanana/';
+
+  static final FONT:String = 'ui/fonts/VCR OSD Mono';
+
+  static final YELLOW:FlxColor = 0xFFFFD232;
 
   static final COLUMNS:Int = 5;
 
   static final ROWS:Int = 3;
 
-  static final GAP:Int = 10;
+  static final GAP:Int = 14;
 
-  static final ICONS:String = 'multi/images/gamebanana/';
+  static final MARGIN:Int = 28;
 
-  static final FAVORITES:Int = -1;
+  static final GRID_TOP:Float = 184;
 
-  static final INSTALLED:Int = -2;
-
-  static final UPDATES:Int = -3;
+  static final GRID_BOTTOM:Float = 684;
 
   static final SWIPE_DISTANCE:Float = 120;
+
+  static final TAB_BROWSE:Int = 0;
+
+  static final TAB_FAVORITES:Int = 1;
+
+  static final TAB_INSTALLED:Int = 2;
+
+  static final TAB_UPDATES:Int = 3;
+
+  static final TAB_QUEUE:Int = 4;
+
+  static final TAB_NAMES:Array<String> = ['BROWSE', 'FAVORITES', 'INSTALLED', 'UPDATES', 'DOWNLOADS'];
+
+  static final TAB_COLORS:Array<FlxColor> = [0xFFE0B13A, 0xFFE86F9A, 0xFF4FBF7A, 0xFFF08A3C, 0xFF4F8CF0];
+
+  static final QUEUE_ROW_HEIGHT:Int = 70;
+
+  static final QUEUE_ROWS:Int = 7;
+
+  static final PREVIEW_X:Float = 40;
+
+  static final PREVIEW_Y:Float = 130;
+
+  static final PREVIEW_WIDTH:Int = 640;
+
+  static final PREVIEW_HEIGHT:Int = 360;
+
+  static final DESCRIPTION_Y:Float = 512;
+
+  static final DESCRIPTION_HEIGHT:Int = 180;
+
+  static final SIDE_X:Float = 720;
+
+  static final SIDE_WIDTH:Int = 520;
 
   static var lastQuery:String = '';
 
@@ -67,72 +125,72 @@ class GameBananaState extends UIState
 
   static var lastPage:Int = 1;
 
+  static var lastTab:Int = TAB_BROWSE;
+
+  static var lastMature:Bool = false;
+
   public static function queryAssets(type:funkin.assets.Assets.AssetType):Array<funkin.assets.Paths.AssetPath>
   {
     return [];
   }
 
-  var camBG:FunkinCamera;
+  var bg:FlxSprite;
 
-  var camUI:FunkinCamera;
+  var tabText:AtlasText;
 
-  var camOverlay:FunkinCamera;
+  var tabLeft:FlxSprite;
+
+  var tabRight:FlxSprite;
+
+  var queueInfo:FlxText;
+
+  var statusText:FlxText;
+
+  var hintText:FlxText;
+
+  var chips:Array<GameBananaChip> = [];
+
+  var chipGroup:FlxSpriteGroup;
+
+  var gridGroup:FlxSpriteGroup;
 
   var cards:Array<GameBananaCard> = [];
 
-  var cardGroup:FlxSpriteGroup;
+  var queueGroup:FlxSpriteGroup;
 
-  var headerText:FlxText;
+  var detailGroup:FlxSpriteGroup;
 
-  var infoText:FlxText;
+  var preview:FlxSprite;
 
-  var statusLabel:Label;
+  var previewArrowLeft:FlxSprite;
 
-  var searchField:TextField;
+  var previewArrowRight:FlxSprite;
 
-  var categoryDropDown:DropDown;
+  var previewCounter:FlxText;
 
-  var sortDropDown:DropDown;
+  var descriptionText:FlxText;
 
-  var matureCheck:CheckBox;
+  var nameText:FlxText;
 
-  var pageLabel:Label;
+  var statsText:FlxText;
 
-  var queueLabel:Label;
+  var fileText:FlxText;
 
-  var detailsBox:VBox;
+  var actions:Array<GameBananaAction> = [];
 
-  var nameLabel:Label;
+  var actionIndex:Int = 0;
 
-  var statsLabel:Label;
+  var detailOpen:Bool = false;
 
-  var tagDropDown:DropDown;
+  var previewImages:Array<String> = [];
 
-  var fileDropDown:DropDown;
+  var previewIndex:Int = 0;
 
-  var fileLabel:Label;
+  var descriptionScroll:Float = 0;
 
-  var installButton:Button;
+  var fileIndex:Int = 0;
 
-  var queueButton:Button;
-
-  var favoriteButton:Button;
-
-  var screenshotButton:Button;
-
-  var videoButton:Button;
-
-  var mirrorButton:Button;
-
-  var galleryItems:Array<GalleryItem> = [];
-
-  var refreshedInstalled:Bool = false;
-
-  var descriptionArea:TextArea;
-
-  var categoryIds:Array<Int> = [0, FAVORITES, INSTALLED, UPDATES];
-
-  var categoryNames:Array<String> = ['All of Friday Night Funkin\'', 'My favorites', 'Installed from here', 'Updates available'];
+  var tab:Int = TAB_BROWSE;
 
   var page:Int = 1;
 
@@ -144,23 +202,33 @@ class GameBananaState extends UIState
 
   var showMature:Bool = false;
 
+  var tagIds:Array<Int> = [0];
+
+  var tagNames:Array<String> = ['All'];
+
   var loadedMods:Array<GameBananaMod> = [];
+
+  var totalResults:Int = 0;
 
   var hasMore:Bool = false;
 
+  var loading:Bool = false;
+
   var requestId:Int = 0;
+
+  var selectedIndex:Int = 0;
 
   var selected:Null<GameBananaMod> = null;
 
   var details:Null<GameBananaDetails> = null;
 
-  var selectedIndex:Int = -1;
+  var queueIndex:Int = 0;
 
-  var updatingControls:Bool = false;
+  var queueDirty:Bool = true;
 
-  var queued:Int = 0;
+  var queueRefresh:Float = 0;
 
-  var gridLeft:Float = 0;
+  var refreshedInstalled:Bool = false;
 
   var touchStartX:Float = 0;
 
@@ -172,7 +240,11 @@ class GameBananaState extends UIState
 
   var touchHandled:Bool = true;
 
-  var touchCard:Int = -1;
+  var pointerX:Float = 0;
+
+  var pointerY:Float = 0;
+
+  var dragScroll:Float = 0;
 
   var gallery:Null<FlxSpriteGroup> = null;
 
@@ -180,50 +252,74 @@ class GameBananaState extends UIState
 
   var galleryText:Null<FlxText> = null;
 
+  var galleryItems:Array<GalleryItem> = [];
+
   var galleryIndex:Int = 0;
+
+  var busy:Bool = false;
 
   override public function create():Void
   {
-    camBG = new FunkinCamera('gamebananaBG');
-    FlxG.cameras.reset(camBG);
-    camUI = new FunkinCamera('gamebananaUI');
-    camUI.bgColor = FlxColor.TRANSPARENT;
-    FlxG.cameras.add(camUI, false);
-    camOverlay = new FunkinCamera('gamebananaOverlay');
-    camOverlay.bgColor = FlxColor.TRANSPARENT;
-    FlxG.cameras.add(camOverlay, false);
-
     super.create();
-    root.cameras = [camUI];
+    persistentUpdate = false;
 
     query = lastQuery;
     sortMode = lastSort;
     category = lastCategory;
     page = lastPage;
+    tab = lastTab;
+    showMature = lastMature;
 
-    buildBackground();
-    buildPanel();
+    bg = new FlxSprite().loadGraphic(Paths.image('ui/main-menu/menu-desat').toFlxGraphicAsset());
+    bg.setGraphicSize(Std.int(FlxG.width * 1.1));
+    bg.updateHitbox();
+    bg.screenCenter();
+    bg.scrollFactor.set();
+    bg.color = TAB_COLORS[tab];
+    add(bg);
+
+    final shade:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0x55000000);
+    shade.scrollFactor.set();
+    add(shade);
+
+    gridGroup = new FlxSpriteGroup();
+    add(gridGroup);
+    queueGroup = new FlxSpriteGroup();
+    add(queueGroup);
+
+    buildHeader();
+    buildDetails();
+
+    if (FlxG.sound.music == null || !FlxG.sound.music.playing)
+    {
+      FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+        overrideExisting: true,
+        restartTrack: false,
+        persist: true
+      });
+    }
 
     #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 160, FlxColor.WHITE, leave, 0.5);
+    addBackButton(FlxG.width - 230, FlxG.height - 160, FlxColor.WHITE, goBack, 0.5);
     #end
 
     Cursor.show();
 
     GameBananaAPI.categories(tags ->
     {
-      if (categoryDropDown == null) return;
+      if (tabText == null) return;
       for (tag in tags)
       {
-        categoryIds.push(tag.id);
-        categoryNames.push(tag.name);
+        tagIds.push(tag.id);
+        tagNames.push(tag.name);
       }
-      updatingControls = true;
-      EditorUI.setItems(categoryDropDown, categoryNames, categoryNames[Std.int(Math.max(0, categoryIds.indexOf(category)))]);
-      updatingControls = false;
+      buildChips();
     });
 
-    load();
+    ModInstallQueue.onChange.add(onQueueChange);
+    ModInstallQueue.onInstalled.add(onQueueInstalled);
+
+    switchTab(tab, true);
     if (!DeviceSupport.online) setStatus('No internet connection, showing saved pages.');
   }
 
@@ -232,201 +328,175 @@ class GameBananaState extends UIState
     return Paths.file(ICONS + name, 'png').toFlxGraphicAsset();
   }
 
-  function buildBackground():Void
+  function makeText(x:Float, y:Float, width:Float, size:Int, color:FlxColor = FlxColor.WHITE, align:FlxTextAlign = LEFT):FlxText
   {
-    final bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF1B1408);
-    bg.cameras = [camBG];
-    add(bg);
-    for (i in 0...12)
-    {
-      final stripe:FlxSprite = new FlxSprite(PANEL_WIDTH + i * 140 - 200, 0).makeGraphic(40, FlxG.height * 2, 0x10FFD232);
-      stripe.angle = 25;
-      stripe.cameras = [camBG];
-      add(stripe);
-    }
-    final shade:FlxSprite = new FlxSprite().makeGraphic(PANEL_WIDTH, FlxG.height, 0xD0100C06);
-    shade.cameras = [camBG];
-    add(shade);
+    final text:FlxText = new FlxText(x, y, width, '', size);
+    text.setFormat(Paths.font(FONT), size, color, align, OUTLINE, FlxColor.BLACK);
+    text.borderSize = size >= 18 ? 2 : 1;
+    text.scrollFactor.set();
+    return text;
+  }
 
-    final logo:FlxSprite = new FlxSprite(PANEL_WIDTH + 20, 14).loadGraphic(icon('button'));
-    logo.scale.set(0.6, 0.6);
+  function makeSelector(flipped:Bool):FlxSprite
+  {
+    final arrow:FlxSprite = new FlxSprite();
+    arrow.frames = Paths.getSparrowAtlas('ui/freeplay/interface/difficulty-selector');
+    arrow.animation.addByPrefix('shine', 'arrow pointer loop', 24);
+    arrow.animation.play('shine');
+    arrow.flipX = flipped;
+    arrow.scrollFactor.set();
+    return arrow;
+  }
+
+  function buildHeader():Void
+  {
+    final band:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, 112, 0xAA000000);
+    band.scrollFactor.set();
+    add(band);
+
+    final logo:FlxSprite = new FlxSprite(22, 16).loadGraphic(icon('button'));
+    logo.setGraphicSize(195);
     logo.updateHitbox();
-    logo.cameras = [camBG];
+    logo.antialiasing = true;
+    logo.scrollFactor.set();
     add(logo);
 
-    headerText = makeText(logo.x + logo.width + 14, 18, 26, '', FlxColor.WHITE);
-    infoText = makeText(logo.x + logo.width + 14, 50, 14, '', 0xFFFFE08A);
+    tabText = new AtlasText(0, 24, TAB_NAMES[tab], AtlasFont.BOLD);
+    tabText.scrollFactor.set();
+    add(tabText);
 
-    cardGroup = new FlxSpriteGroup();
-    cardGroup.cameras = [camBG];
-    add(cardGroup);
+    tabLeft = makeSelector(false);
+    add(tabLeft);
+    tabRight = makeSelector(true);
+    add(tabRight);
+
+    queueInfo = makeText(FlxG.width - 300, 22, 280, 18, FlxColor.WHITE, RIGHT);
+    add(queueInfo);
+
+    statusText = makeText(FlxG.width - 420, 70, 400, 16, 0xFFFFE08A, RIGHT);
+    add(statusText);
+
+    chipGroup = new FlxSpriteGroup();
+    add(chipGroup);
+
+    hintText = makeText(MARGIN, FlxG.height - 30, FlxG.width - MARGIN * 2, 14, 0xFFDDDDDD, CENTER);
+    add(hintText);
+
+    layoutTab();
   }
 
-  function makeText(x:Float, y:Float, size:Int, text:String, color:FlxColor):FlxText
+  function layoutTab():Void
   {
-    final result:FlxText = new FlxText(x, y, 0, text, size);
-    result.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), size, color, LEFT, OUTLINE, 0xFF1A1000);
-    result.borderSize = 2;
-    result.cameras = [camBG];
-    add(result);
-    return result;
+    tabText.text = TAB_NAMES[tab];
+    final center:Float = FlxG.width / 2 + 40;
+    tabText.x = center - tabText.width / 2;
+    tabLeft.setPosition(tabText.x - tabLeft.width - 18, 12);
+    tabRight.setPosition(tabText.x + tabText.width + 18, 12);
   }
 
-  function buildPanel():Void
+  function chipLabel(id:String):String
   {
-    final built = EditorUI.panel(PANEL_WIDTH, FlxG.height);
-    built.scroll.cameras = [camUI];
-    add(built.scroll);
-    final panel:VBox = built.content;
-
-    panel.addComponent(EditorUI.title('GameBanana'));
-    statusLabel = EditorUI.wrapLabel('');
-    panel.addComponent(statusLabel);
-
-    final searchRow = EditorUI.row();
-    searchField = new TextField();
-    searchField.width = PANEL_WIDTH - 120;
-    searchField.placeholder = 'Search mods, tags or authors...';
-    searchField.text = query;
-    funkin.ui.haxeui.HaxeUITouch.applyTouchSize(searchField);
-    searchRow.addComponent(searchField);
-    searchRow.addComponent(EditorUI.button('Search', () -> runSearch(searchField.text ?? '')));
-    panel.addComponent(searchRow);
-
-    categoryDropDown = EditorUI.dropDown(categoryNames, true);
-    EditorUI.select(categoryDropDown, categoryNames[Std.int(Math.max(0, categoryIds.indexOf(category)))]);
-    categoryDropDown.onChange = _ ->
+    return switch (id)
     {
-      if (updatingControls) return;
-      final index:Int = categoryNames.indexOf(EditorUI.selectedId(categoryDropDown, categoryNames[0]));
-      category = index < 0 ? 0 : categoryIds[index];
-      query = '';
-      searchField.text = '';
-      page = 1;
-      load();
-    };
-    panel.addComponent(EditorUI.labeled('Tag', categoryDropDown, 70));
+      case 'search': query.length > 0 ? 'SEARCH: ${query.length > 18 ? query.substr(0, 17) + '~' : query}' : 'SEARCH';
+      case 'sort': 'SORT: ${GameBananaAPI.sortName(sortMode)}';
+      case 'tag':
+        final name:String = tagNames[Std.int(Math.max(0, tagIds.indexOf(category)))] ?? 'All';
+        'TAG: ${name.length > 16 ? name.substr(0, 15) + '~' : name}';
+      case 'mature': '18+: ${showMature ? 'ON' : 'OFF'}';
+      case 'page': '< PAGE $page${totalPages() > 0 ? '/' + totalPages() : ''} >';
+      case 'clear': 'CLEAR FINISHED';
+      case 'cancel': 'CANCEL ALL';
+      case 'retry': 'RETRY FAILED';
+      default: id.toUpperCase();
+    }
+  }
 
-    final sortNames:Array<String> = [for (entry in GameBananaAPI.allSorts()) GameBananaAPI.sortName(entry)];
-    sortDropDown = EditorUI.dropDown(sortNames);
-    EditorUI.select(sortDropDown, GameBananaAPI.sortName(sortMode));
-    sortDropDown.onChange = _ ->
+  function totalPages():Int
+  {
+    if (tab == TAB_BROWSE) return totalResults > 0 ? Math.ceil(totalResults / GameBananaAPI.PER_PAGE) : 0;
+    return Std.int(Math.max(1, Math.ceil(totalResults / (COLUMNS * ROWS))));
+  }
+
+  function buildChips():Void
+  {
+    chipGroup.forEach(sprite -> sprite.destroy());
+    chipGroup.clear();
+    chips = [];
+    final ids:Array<String> = if (detailOpen) [] else if (tab == TAB_QUEUE) ['clear', 'retry', 'cancel'] else if (tab == TAB_BROWSE) ['search', 'sort', 'tag', 'mature', 'page'] else ['mature', 'page'];
+    var x:Float = MARGIN;
+    for (id in ids)
     {
-      if (updatingControls) return;
-      final index:Int = sortNames.indexOf(EditorUI.selectedId(sortDropDown, sortNames[0]));
-      sortMode = GameBananaAPI.allSorts()[Std.int(Math.max(0, index))];
-      page = 1;
-      load();
-    };
-    panel.addComponent(EditorUI.labeled('Sort', sortDropDown, 70));
+      final text:FlxText = makeText(x + 12, 132, 0, 20);
+      text.text = chipLabel(id);
+      final back:FlxSprite = new FlxSprite(x, 124).makeGraphic(Std.int(text.width + 24), 40, 0xB0000000);
+      back.scrollFactor.set();
+      chipGroup.add(back);
+      chipGroup.add(text);
+      chips.push({id: id, back: back, text: text});
+      x += back.width + 10;
+    }
+  }
 
-    matureCheck = EditorUI.check('Show 18+ mods', false, value ->
-    {
-      showMature = value;
-      buildCards();
-    });
-    panel.addComponent(matureCheck);
-
-    final pageRow = EditorUI.row();
-    pageRow.addComponent(EditorUI.button('< Prev', () -> changePage(-1)));
-    pageLabel = EditorUI.label('Page 1', 90);
-    pageRow.addComponent(pageLabel);
-    pageRow.addComponent(EditorUI.button('Next >', () -> changePage(1)));
-    panel.addComponent(pageRow);
-    queueLabel = EditorUI.wrapLabel('');
-    panel.addComponent(queueLabel);
-
-    detailsBox = new VBox();
-    detailsBox.percentWidth = 100;
-    detailsBox.hidden = true;
-    nameLabel = EditorUI.title('');
-    detailsBox.addComponent(nameLabel);
-    statsLabel = EditorUI.wrapLabel('');
-    detailsBox.addComponent(statsLabel);
-
-    final socialRow = EditorUI.row();
-    favoriteButton = EditorUI.button('Favorite', toggleFavorite);
-    socialRow.addComponent(favoriteButton);
-    socialRow.addComponent(EditorUI.button('More by author', () ->
-    {
-      if (selected != null) runSearch(selected.author);
-    }));
-    detailsBox.addComponent(socialRow);
-
-    tagDropDown = EditorUI.dropDown([]);
-    final tagRow = EditorUI.row();
-    tagRow.addComponent(tagDropDown);
-    tagRow.addComponent(EditorUI.button('Find', () ->
-    {
-      final tag:String = EditorUI.selectedId(tagDropDown, '');
-      if (tag.length > 0) runSearch(tag);
-    }));
-    detailsBox.addComponent(EditorUI.labeled('Tags', tagRow, 70));
-
-    fileDropDown = EditorUI.dropDown([]);
-    fileDropDown.onChange = _ -> updateFileInfo();
-    detailsBox.addComponent(EditorUI.labeled('File', fileDropDown, 70));
-    fileLabel = EditorUI.wrapLabel('');
-    detailsBox.addComponent(fileLabel);
-
-    final actionRow = EditorUI.row();
-    installButton = EditorUI.button('Install', () -> installSelected(true));
-    actionRow.addComponent(installButton);
-    queueButton = EditorUI.button('Add to Queue', () -> installSelected(false));
-    actionRow.addComponent(queueButton);
-    detailsBox.addComponent(actionRow);
-
-    final viewRow = EditorUI.row();
-    screenshotButton = EditorUI.button('Screenshots', openGallery);
-    viewRow.addComponent(screenshotButton);
-    videoButton = EditorUI.button('Videos', openVideos);
-    viewRow.addComponent(videoButton);
-    detailsBox.addComponent(viewRow);
-
-    final linkRow = EditorUI.row();
-    linkRow.addComponent(EditorUI.button('Open Page', () ->
-    {
-      if (selected != null) funkin.util.WindowUtil.openURL(selected.url);
-    }));
-    mirrorButton = EditorUI.button('Mirror', () ->
-    {
-      if (details != null && details.alternateSources.length > 0) funkin.util.WindowUtil.openURL(details.alternateSources[0]);
-    });
-    mirrorButton.disabled = true;
-    linkRow.addComponent(mirrorButton);
-    detailsBox.addComponent(linkRow);
-
-    descriptionArea = new TextArea();
-    descriptionArea.percentWidth = 100;
-    descriptionArea.height = 220;
-    descriptionArea.wrap = true;
-    detailsBox.addComponent(descriptionArea);
-    panel.addComponent(detailsBox);
-
-    panel.addComponent(EditorUI.button('Back to Mods', leave));
+  function refreshChips():Void
+  {
+    buildChips();
   }
 
   function setStatus(text:String):Void
   {
-    if (statusLabel != null) statusLabel.text = text;
+    statusText.text = text;
   }
 
-  function runSearch(text:String):Void
+  function updateHint():Void
   {
-    query = text.trim();
-    searchField.text = query;
-    if (category < 0) category = 0;
-    page = 1;
-    load();
+    #if mobile
+    hintText.text = detailOpen ? 'Tap an option. Tap the picture sides to see more.' : (tab == TAB_QUEUE ? 'Tap a download to cancel or retry it.' : 'Tap a mod, tap it again to open it. Swipe to change pages, hold to favorite.');
+    #else
+    hintText.text = detailOpen ? 'UP/DOWN choose  ENTER confirm  LEFT/RIGHT file  Z/X pictures  G gallery  ESC back' : (tab == TAB_QUEUE ? 'UP/DOWN choose  ENTER cancel or retry  DELETE remove  Q/E tabs  ESC back' : 'ARROWS select  ENTER open  Q/E tabs  [ ] pages  / search  TAB sort  T tag  F favorite  ESC back');
+    #end
   }
 
-  function changePage(delta:Int):Void
+  function updateQueueInfo():Void
   {
-    if (delta > 0 && !hasMore) return;
-    if (delta < 0 && page <= 1) return;
-    page += delta;
-    DeviceSupport.haptic(TICK);
-    load();
+    final pending:Int = ModInstallQueue.pending();
+    var running:Null<ModInstallTask> = null;
+    for (task in ModInstallQueue.tasks)
+      if (task.running) running = task;
+    if (running != null) queueInfo.text = '${running.name.length > 22 ? running.name.substr(0, 21) + '~' : running.name}\n${running.message}${pending > 1 ? '  +${pending - 1}' : ''}';
+    else
+      queueInfo.text = pending > 0 ? '$pending waiting' : '';
+  }
+
+  function switchTab(next:Int, initial:Bool = false):Void
+  {
+    final count:Int = TAB_NAMES.length;
+    tab = ((next % count) + count) % count;
+    lastTab = tab;
+    layoutTab();
+    FlxTween.cancelTweensOf(bg);
+    FlxTween.color(bg, initial ? 0.01 : 0.4, bg.color, TAB_COLORS[tab]);
+    if (!initial)
+    {
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.6);
+      DeviceSupport.haptic(TICK);
+      page = 1;
+    }
+    selectedIndex = 0;
+    queueIndex = 0;
+    gridGroup.visible = tab != TAB_QUEUE;
+    queueGroup.visible = tab == TAB_QUEUE;
+    if (tab == TAB_QUEUE)
+    {
+      clearCards();
+      queueDirty = true;
+      setStatus('${ModInstallQueue.tasks.length} in the list');
+      buildChips();
+      buildQueue();
+    }
+    else
+      load();
+    updateHint();
   }
 
   function load():Void
@@ -436,45 +506,53 @@ class GameBananaState extends UIState
     lastSort = sortMode;
     lastCategory = category;
     lastPage = page;
+    lastMature = showMature;
     GameBananaAPI.cancelImages();
-    pageLabel.text = 'Page $page';
-    final categoryName:String = categoryNames[categoryIds.indexOf(category)] ?? 'GameBanana';
-    headerText.text = query.length > 0 ? 'Search: $query' : (category != 0 ? categoryName : 'Friday Night Funkin\' mods');
+    buildChips();
 
-    if (category < 0)
+    if (tab != TAB_BROWSE)
     {
-      if (category != FAVORITES) refreshInstalled();
-      final all:Array<GameBananaMod> = category == FAVORITES ? GameBananaLibrary.favorites() : (category == UPDATES ? GameBananaLibrary.updatesAvailable() : GameBananaLibrary.installed());
+      if (tab != TAB_FAVORITES) refreshInstalled();
+      final all:Array<GameBananaMod> = switch (tab)
+      {
+        case 1: GameBananaLibrary.favorites();
+        case 3: GameBananaLibrary.updatesAvailable();
+        default: GameBananaLibrary.installed();
+      };
       final perPage:Int = COLUMNS * ROWS;
+      totalResults = all.length;
+      if ((page - 1) * perPage >= all.length && page > 1) page = Std.int(Math.max(1, Math.ceil(all.length / perPage)));
       loadedMods = all.slice((page - 1) * perPage, page * perPage);
       hasMore = page * perPage < all.length;
-      infoText.text = '${all.length} saved';
-      if (all.length == 0)
-        setStatus(category == FAVORITES ? 'Long press a mod to add it to your favorites.' : (category == UPDATES ? 'Everything you installed from here is up to date.' : 'Mods you install from here show up here.'));
-      else
-        setStatus('Tap a mod to see its files.');
+      loading = false;
+      setStatus(all.length == 0 ? (tab == TAB_FAVORITES ? 'Hold a mod or press F to favorite it.' : (tab == TAB_UPDATES ? 'Everything is up to date.' : 'Mods you install from here show up here.')) : '${all.length} saved');
+      buildChips();
       buildCards();
       return;
     }
 
-    infoText.text = 'Loading...';
+    loading = true;
     setStatus('Loading page $page...');
+    clearCards();
     final onPage = (result:GameBananaPage) ->
     {
       if (current != requestId) return;
+      loading = false;
       loadedMods = result.mods;
+      totalResults = result.total;
       hasMore = !result.complete || page * GameBananaAPI.PER_PAGE < result.total;
       if (result.mods.length < GameBananaAPI.PER_PAGE && result.complete) hasMore = false;
-      infoText.text = result.total > 0 ? '${GameBananaAPI.formatCount(result.total)} results - ${GameBananaAPI.sortName(sortMode)}' : GameBananaAPI.sortName(sortMode);
-      setStatus(result.mods.length == 0 ? 'Nothing found here.' : 'Tap a mod to see its files. Swipe the grid to change pages.');
+      setStatus(result.mods.length == 0 ? 'Nothing found here.' : (result.total > 0 ? '${GameBananaAPI.formatCount(result.total)} mods' : GameBananaAPI.sortName(sortMode)));
+      buildChips();
       buildCards();
       if (hasMore) GameBananaAPI.prefetchPage(page + 1, sortMode, category, query);
-      for (index in 0...Std.int(Math.min(4, result.mods.length))) GameBananaAPI.prefetchDetails(result.mods[index].id);
+      for (index in 0...Std.int(Math.min(4, result.mods.length)))
+        GameBananaAPI.prefetchDetails(result.mods[index].id);
     };
     final onError = (reason:String) ->
     {
       if (current != requestId) return;
-      infoText.text = 'Could not load';
+      loading = false;
       setStatus(DeviceSupport.online ? reason : 'No internet connection.');
       loadedMods = [];
       buildCards();
@@ -496,7 +574,7 @@ class GameBananaState extends UIState
       {
         GameBananaLibrary.refresh(result);
         remaining--;
-        if (remaining == 0 && (category == INSTALLED || category == UPDATES)) load();
+        if (remaining == 0 && (tab == TAB_INSTALLED || tab == TAB_UPDATES) && !detailOpen) load();
       }, _ -> remaining--);
     }
   }
@@ -506,86 +584,106 @@ class GameBananaState extends UIState
     return [for (mod in loadedMods) if (showMature || !mod.mature) mod];
   }
 
-  function addLabel(x:Float, y:Float, width:Float, text:String, size:Int, color:FlxColor):FlxText
+  function clearCards():Void
   {
-    final label:FlxText = new FlxText(x, y, width, text, size);
-    label.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), size, color, LEFT, OUTLINE, 0xFF000000);
-    label.borderSize = size >= 16 ? 2 : 1;
-    cardGroup.add(label);
-    return label;
+    gridGroup.forEach(sprite -> sprite.destroy());
+    gridGroup.clear();
+    cards = [];
   }
 
   function buildCards():Void
   {
-    cardGroup.forEach(sprite -> sprite.destroy());
-    cardGroup.clear();
-    cards = [];
-    selectedIndex = -1;
-
-    final left:Float = PANEL_WIDTH + 20;
-    final top:Float = 84;
-    gridLeft = left;
-    final areaWidth:Float = FlxG.width - left - 20;
-    final areaHeight:Float = FlxG.height - top - 20;
+    clearCards();
+    final mods:Array<GameBananaMod> = visibleMods();
+    final areaWidth:Float = FlxG.width - MARGIN * 2;
+    final areaHeight:Float = GRID_BOTTOM - GRID_TOP;
     final cardWidth:Int = Std.int((areaWidth - GAP * (COLUMNS - 1)) / COLUMNS);
     final cardHeight:Int = Std.int((areaHeight - GAP * (ROWS - 1)) / ROWS);
-    final thumbHeight:Int = Std.int(Math.min(cardHeight - 56, cardWidth * 9 / 16));
-    final mods:Array<GameBananaMod> = visibleMods();
     final current:Int = requestId;
 
     for (index in 0...Std.int(Math.min(mods.length, COLUMNS * ROWS)))
     {
       final mod:GameBananaMod = mods[index];
-      final x:Float = left + (index % COLUMNS) * (cardWidth + GAP);
-      final y:Float = top + Std.int(index / COLUMNS) * (cardHeight + GAP);
+      final x:Float = MARGIN + (index % COLUMNS) * (cardWidth + GAP);
+      final y:Float = GRID_TOP + Std.int(index / COLUMNS) * (cardHeight + GAP);
+      final group:FlxSpriteGroup = new FlxSpriteGroup(x, y);
+      group.scrollFactor.set();
 
-      final outline:FlxSprite = new FlxSprite(x - 3, y - 3).makeGraphic(cardWidth + 6, cardHeight + 6, 0xFFFFD232);
-      outline.visible = false;
-      cardGroup.add(outline);
+      final frame:FlxSprite = new FlxSprite(-4, -4).makeGraphic(cardWidth + 8, cardHeight + 8, YELLOW);
+      frame.visible = false;
+      group.add(frame);
 
-      final background:FlxSprite = new FlxSprite(x, y).makeGraphic(cardWidth, cardHeight, 0xE0221A0C);
-      cardGroup.add(background);
+      group.add(new FlxSprite(0, 0).makeGraphic(cardWidth, cardHeight, 0xF0161616));
 
-      final thumbnail:FlxSprite = new FlxSprite(x, y).loadGraphic(icon('no-preview'));
-      fitThumbnail(thumbnail, x, y, cardWidth, thumbHeight);
-      cardGroup.add(thumbnail);
+      final thumbnail:FlxSprite = new FlxSprite(0, 0).loadGraphic(icon('no-preview'));
+      group.add(thumbnail);
+      coverThumbnail(thumbnail, x, y, cardWidth, cardHeight - 44);
+
+      group.add(new FlxSprite(0, cardHeight - 44).makeGraphic(cardWidth, 44, 0xE0000000));
+
+      final title:FlxText = makeText(6, cardHeight - 42, cardWidth - 12, 14);
+      title.text = mod.name;
+      if (title.textField.numLines > 1)
+      {
+        var shortened:String = mod.name;
+        while (shortened.length > 4 && title.textField.numLines > 1)
+        {
+          shortened = shortened.substr(0, shortened.length - 2);
+          title.text = shortened.trim() + '...';
+        }
+      }
+      group.add(title);
+
+      final like:FlxSprite = new FlxSprite(6, cardHeight - 21).loadGraphic(icon('like'));
+      like.setGraphicSize(16, 16);
+      like.updateHitbox();
+      group.add(like);
+      final author:FlxText = makeText(26, cardHeight - 22, cardWidth - 32, 12, 0xFFFFE08A);
+      author.text = '${GameBananaAPI.formatCount(mod.likes)}  ${mod.author}';
+      group.add(author);
 
       if (mod.mature)
       {
-        final badge:FlxSprite = new FlxSprite(x + cardWidth - 30, y + 4).loadGraphic(icon('mature'));
+        final badge:FlxSprite = new FlxSprite(cardWidth - 30, 4).loadGraphic(icon('mature'));
         badge.setGraphicSize(26, 26);
         badge.updateHitbox();
-        cardGroup.add(badge);
+        group.add(badge);
       }
-
-      final status:String = GameBananaLibrary.hasUpdate(mod) ? 'UPDATE' : (GameBananaLibrary.isInstalled(mod.id) ? 'INSTALLED' : '');
-      if (status.length > 0) addLabel(x + 4, y + 4, 0, status, 11, status == 'UPDATE' ? 0xFFFFD232 : 0xFF7CFF9A);
-      if (GameBananaLibrary.isFavorite(mod.id)) addLabel(x + cardWidth - 22, y + thumbHeight - 24, 0, '*', 22, 0xFFFFD232);
-
-      final title:FlxText = addLabel(x + 6, y + thumbHeight + 4, cardWidth - 12, mod.name, 13, FlxColor.WHITE);
-      if (title.textField.numLines > 2)
+      if (GameBananaLibrary.isFavorite(mod.id))
       {
-        var shortened:String = mod.name;
-        while (shortened.length > 4 && title.textField.numLines > 2)
-        {
-          shortened = shortened.substr(0, shortened.length - 4);
-          title.text = shortened + '...';
-        }
+        final star:FlxText = makeText(cardWidth - 26, cardHeight - 72, 0, 24, YELLOW);
+        star.text = '*';
+        group.add(star);
       }
 
-      final like:FlxSprite = new FlxSprite(x + 6, y + cardHeight - 20).loadGraphic(icon('like'));
-      like.setGraphicSize(16, 16);
-      like.updateHitbox();
-      cardGroup.add(like);
-      addLabel(x + 25, y + cardHeight - 21, cardWidth - 30, '${GameBananaAPI.formatCount(mod.likes)}  ${mod.author}', 11, 0xFFFFE08A);
+      final badge:FlxText = makeText(6, 6, 0, 12);
+      group.add(badge);
+      final barBack:FlxSprite = new FlxSprite(0, cardHeight - 50).makeGraphic(cardWidth, 6, 0xFF000000);
+      group.add(barBack);
+      final bar:FlxSprite = new FlxSprite(0, cardHeight - 50).makeGraphic(cardWidth, 6, 0xFF5CC8FF);
+      bar.origin.set(0, 0);
+      group.add(bar);
 
+      gridGroup.add(group);
       final card:GameBananaCard = {
         mod: mod,
-        background: background,
-        outline: outline,
-        thumbnail: thumbnail
+        group: group,
+        frame: frame,
+        thumbnail: thumbnail,
+        badge: badge,
+        barBack: barBack,
+        bar: bar,
+        x: x,
+        y: y,
+        width: cardWidth,
+        height: cardHeight
       };
       cards.push(card);
+      updateCardStatus(card);
+
+      group.alpha = 0;
+      group.y = y + 20;
+      FlxTween.tween(group, {alpha: 1, y: y}, 0.25, {ease: FlxEase.quartOut, startDelay: index * 0.02});
 
       if (mod.thumbnail != null)
       {
@@ -597,26 +695,42 @@ class GameBananaState extends UIState
             final bitmap:Null<BitmapData> = BitmapData.fromBytes(bytes);
             if (bitmap == null) return;
             thumbnail.loadGraphic(bitmap);
-            fitThumbnail(thumbnail, x, y, cardWidth, thumbHeight);
-            thumbnail.alpha = 0;
-            FlxTween.tween(thumbnail, {alpha: 1}, 0.2);
+            coverThumbnail(thumbnail, card.x, group.y, cardWidth, cardHeight - 44);
           }
           catch (e:Dynamic) {}
         });
       }
-
-      if (selected != null && selected.id == mod.id) highlight(index);
     }
 
-    if (cards.length == 0)
+    if (cards.length == 0 && !loading)
     {
-      final empty:FlxText = addLabel(left, top + 40, areaWidth, 'No mods to show.', 22, FlxColor.WHITE);
-      empty.alignment = CENTER;
+      final empty:AtlasText = new AtlasText(0, 360, tab == TAB_BROWSE ? 'NO MODS HERE' : 'NOTHING YET', AtlasFont.BOLD);
+      empty.scrollFactor.set();
+      empty.screenCenter(X);
+      empty.alpha = 0.7;
+      gridGroup.add(empty);
     }
+
+    selectedIndex = Std.int(FlxMath.bound(selectedIndex, 0, Math.max(0, cards.length - 1)));
+    highlight(selectedIndex, false);
   }
 
-  function fitThumbnail(sprite:FlxSprite, x:Float, y:Float, width:Int, height:Int):Void
+  function coverThumbnail(sprite:FlxSprite, x:Float, y:Float, width:Int, height:Int):Void
   {
+    final scale:Float = Math.max(width / sprite.frameWidth, height / sprite.frameHeight);
+    final visibleWidth:Float = width / scale;
+    final visibleHeight:Float = height / scale;
+    sprite.clipRect = FlxRect.get((sprite.frameWidth - visibleWidth) / 2, (sprite.frameHeight - visibleHeight) / 2, visibleWidth, visibleHeight);
+    sprite.scale.set(scale, scale);
+    sprite.updateHitbox();
+    sprite.x = x + (width - sprite.width) / 2;
+    sprite.y = y + (height - sprite.height) / 2;
+    sprite.antialiasing = true;
+  }
+
+  function containThumbnail(sprite:FlxSprite, x:Float, y:Float, width:Int, height:Int):Void
+  {
+    sprite.clipRect = null;
     final scale:Float = Math.min(width / sprite.frameWidth, height / sprite.frameHeight);
     sprite.scale.set(scale, scale);
     sprite.updateHitbox();
@@ -625,131 +739,590 @@ class GameBananaState extends UIState
     sprite.antialiasing = true;
   }
 
-  function highlight(index:Int):Void
+  function updateCardStatus(card:GameBananaCard):Void
   {
-    for (i in 0...cards.length) cards[i].outline.visible = i == index;
-    selectedIndex = index;
+    final task:Null<ModInstallTask> = ModInstallQueue.forGameBanana(card.mod.id);
+    var label:String = '';
+    var color:FlxColor = FlxColor.WHITE;
+    var progress:Float = -1;
+    if (task != null && !task.finished)
+    {
+      label = task.stage == Waiting ? 'QUEUED' : (task.stage == LookingUp ? 'STARTING' : '${task.stage == Installing ? 'INSTALLING' : 'DOWNLOADING'} ${Math.round(task.progress * 100)}%');
+      color = 0xFF5CC8FF;
+      progress = task.progress;
+    }
+    else if (task != null && task.stage == Failed)
+    {
+      label = 'FAILED';
+      color = 0xFFFF6B6B;
+    }
+    else if (GameBananaLibrary.hasUpdate(card.mod))
+    {
+      label = 'UPDATE';
+      color = YELLOW;
+    }
+    else if (GameBananaLibrary.isInstalled(card.mod.id) || GameBananaLibrary.linkedFolders(card.mod.id).length > 0)
+    {
+      label = 'INSTALLED';
+      color = 0xFF7CFF9A;
+    }
+    card.badge.text = label;
+    card.badge.color = color;
+    card.badge.visible = label.length > 0;
+    card.barBack.visible = progress >= 0;
+    card.bar.visible = progress >= 0;
+    card.bar.scale.x = Math.max(0.001, progress);
   }
 
-  function selectCard(index:Int):Void
+  function highlight(index:Int, sound:Bool = true):Void
   {
-    if (index < 0 || index >= cards.length) return;
-    highlight(index);
-    final mod:GameBananaMod = cards[index].mod;
-    if (selected != null && selected.id == mod.id && details != null) return;
+    if (cards.length == 0) return;
+    index = Std.int(FlxMath.bound(index, 0, cards.length - 1));
+    final changed:Bool = index != selectedIndex;
+    selectedIndex = index;
+    for (i in 0...cards.length)
+    {
+      final card:GameBananaCard = cards[i];
+      card.frame.visible = i == index;
+      FlxTween.cancelTweensOf(card.group, ['y']);
+      FlxTween.tween(card.group, {y: card.y - (i == index ? 6 : 0)}, 0.12, {ease: FlxEase.quadOut});
+    }
+    if (sound && changed)
+    {
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+      DeviceSupport.haptic(TICK);
+    }
+    if (index + 1 < cards.length) GameBananaAPI.prefetchDetails(cards[index + 1].mod.id);
+  }
+
+  function moveSelection(dx:Int, dy:Int):Void
+  {
+    if (cards.length == 0)
+    {
+      if (dx != 0) changePage(dx);
+      return;
+    }
+    final column:Int = selectedIndex % COLUMNS;
+    if (dx > 0 && (column == COLUMNS - 1 || selectedIndex == cards.length - 1))
+    {
+      if (hasMore)
+      {
+        selectedIndex = selectedIndex - column;
+        changePage(1);
+      }
+      return;
+    }
+    if (dx < 0 && column == 0)
+    {
+      if (page > 1)
+      {
+        selectedIndex = selectedIndex + COLUMNS - 1;
+        changePage(-1);
+      }
+      return;
+    }
+    var next:Int = selectedIndex + dx + dy * COLUMNS;
+    if (next < 0 || next >= cards.length) next = dy != 0 ? selectedIndex : Std.int(FlxMath.bound(next, 0, cards.length - 1));
+    highlight(next);
+  }
+
+  function changePage(delta:Int):Void
+  {
+    if (delta > 0 && !hasMore) return;
+    if (delta < 0 && page <= 1) return;
+    page += delta;
+    DeviceSupport.haptic(TICK);
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.6);
+    load();
+  }
+
+  function runSearch(text:String):Void
+  {
+    query = text.trim();
+    tab = TAB_BROWSE;
+    page = 1;
+    selectedIndex = 0;
+    switchTab(TAB_BROWSE, true);
+  }
+
+  function openSearch():Void
+  {
+    if (busy) return;
+    busy = true;
+    openSubState(new OnlineTextInput('SEARCH', query, result ->
+    {
+      busy = false;
+      if (result != null) runSearch(result);
+    }, 60));
+  }
+
+  function cycleSort(delta:Int):Void
+  {
+    final sorts:Array<GameBananaSort> = GameBananaAPI.allSorts();
+    final index:Int = sorts.indexOf(sortMode);
+    sortMode = sorts[((index + delta) % sorts.length + sorts.length) % sorts.length];
+    query = '';
+    page = 1;
+    load();
+  }
+
+  function cycleTag(delta:Int):Void
+  {
+    final index:Int = Std.int(Math.max(0, tagIds.indexOf(category)));
+    category = tagIds[((index + delta) % tagIds.length + tagIds.length) % tagIds.length];
+    query = '';
+    page = 1;
+    load();
+  }
+
+  function toggleMature():Void
+  {
+    showMature = !showMature;
+    lastMature = showMature;
+    buildChips();
+    buildCards();
+  }
+
+  function pressChip(id:String, delta:Int = 1):Void
+  {
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.5);
+    switch (id)
+    {
+      case 'search':
+        openSearch();
+      case 'sort':
+        cycleSort(delta);
+      case 'tag':
+        cycleTag(delta);
+      case 'mature':
+        toggleMature();
+      case 'page':
+        changePage(delta);
+      case 'clear':
+        ModInstallQueue.clearFinished();
+        queueIndex = 0;
+      case 'cancel':
+        ModInstallQueue.cancelAll();
+      case 'retry':
+        for (task in ModInstallQueue.tasks)
+          if (task.stage == Failed || task.stage == Cancelled) ModInstallQueue.retry(task);
+      default:
+    }
+  }
+
+  function buildQueue():Void
+  {
+    queueGroup.forEach(sprite -> sprite.destroy());
+    queueGroup.clear();
+    final tasks:Array<ModInstallTask> = ModInstallQueue.tasks;
+    if (tasks.length == 0)
+    {
+      final empty:AtlasText = new AtlasText(0, 330, 'NO DOWNLOADS', AtlasFont.BOLD);
+      empty.scrollFactor.set();
+      empty.screenCenter(X);
+      empty.alpha = 0.7;
+      queueGroup.add(empty);
+      return;
+    }
+    queueIndex = Std.int(FlxMath.bound(queueIndex, 0, tasks.length - 1));
+    final first:Int = Std.int(FlxMath.bound(queueIndex - Std.int(QUEUE_ROWS / 2), 0, Math.max(0, tasks.length - QUEUE_ROWS)));
+    final width:Int = FlxG.width - MARGIN * 2;
+    for (row in 0...Std.int(Math.min(QUEUE_ROWS, tasks.length - first)))
+    {
+      final index:Int = first + row;
+      final task:ModInstallTask = tasks[index];
+      final y:Float = GRID_TOP + row * QUEUE_ROW_HEIGHT;
+      final active:Bool = index == queueIndex;
+      final back:FlxSprite = new FlxSprite(MARGIN, y).makeGraphic(width, QUEUE_ROW_HEIGHT - 8, active ? 0xE0302810 : 0xC0101010);
+      back.scrollFactor.set();
+      queueGroup.add(back);
+      if (active)
+      {
+        final edge:FlxSprite = new FlxSprite(MARGIN, y).makeGraphic(6, QUEUE_ROW_HEIGHT - 8, YELLOW);
+        edge.scrollFactor.set();
+        queueGroup.add(edge);
+      }
+      final name:FlxText = makeText(MARGIN + 18, y + 6, width * 0.55, 20);
+      name.text = '${task.requirement ? '[needed] ' : ''}${task.name}';
+      queueGroup.add(name);
+      final message:FlxText = makeText(MARGIN + 18, y + 34, width * 0.6, 14, stageColor(task.stage));
+      message.text = task.message;
+      queueGroup.add(message);
+      final right:FlxText = makeText(MARGIN + width * 0.6, y + 8, width * 0.4 - 18, 16, 0xFFDDDDDD, RIGHT);
+      final parts:Array<String> = [];
+      if (task.total > 0) parts.push('${GameBananaAPI.formatSize(task.loaded)} / ${GameBananaAPI.formatSize(task.total)}');
+      if (task.stage == Downloading && task.speed > 0) parts.push('${GameBananaAPI.formatSize(task.speed)}/s');
+      final eta:String = task.estimate();
+      if (eta.length > 0) parts.push(eta);
+      right.text = parts.join('  ');
+      queueGroup.add(right);
+      if (task.running || task.stage == Done)
+      {
+        final barBack:FlxSprite = new FlxSprite(MARGIN + width * 0.6, y + 38).makeGraphic(Std.int(width * 0.4 - 18), 10, 0xFF000000);
+        barBack.scrollFactor.set();
+        queueGroup.add(barBack);
+        final bar:FlxSprite = new FlxSprite(barBack.x, barBack.y).makeGraphic(Std.int(barBack.width), 10, stageColor(task.stage));
+        bar.origin.set(0, 0);
+        bar.scale.x = Math.max(0.001, task.progress);
+        bar.scrollFactor.set();
+        queueGroup.add(bar);
+      }
+    }
+    updateQueueInfo();
+  }
+
+  function stageColor(stage:ModInstallStage):FlxColor
+  {
+    return switch (stage)
+    {
+      case Done: 0xFF7CFF9A;
+      case Failed: 0xFFFF6B6B;
+      case Cancelled: 0xFFAAAAAA;
+      case Waiting: 0xFFFFE08A;
+      default: 0xFF5CC8FF;
+    }
+  }
+
+  function queueAction(remove:Bool):Void
+  {
+    final task:Null<ModInstallTask> = ModInstallQueue.tasks[queueIndex];
+    if (task == null) return;
+    if (remove) ModInstallQueue.remove(task);
+    else if (task.finished) ModInstallQueue.retry(task);
+    else
+      ModInstallQueue.cancel(task);
+    FunkinSound.playOnce(Paths.sound(remove || !task.finished ? 'ui/main-menu/cancel-menu' : 'ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.6);
+    DeviceSupport.haptic(TAP);
+  }
+
+  function onQueueChange(task:Null<ModInstallTask>):Void
+  {
+    queueDirty = true;
+  }
+
+  function onQueueInstalled(task:ModInstallTask):Void
+  {
+    queueDirty = true;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.5);
+    setStatus('${task.message} ${task.name}');
+    if (detailOpen) refreshActions();
+  }
+
+  function flushQueue(elapsed:Float):Void
+  {
+    queueRefresh -= elapsed;
+    if (!queueDirty || queueRefresh > 0) return;
+    queueDirty = false;
+    queueRefresh = 0.1;
+    updateQueueInfo();
+    for (card in cards)
+      updateCardStatus(card);
+    if (tab == TAB_QUEUE && !detailOpen) buildQueue();
+    if (detailOpen) refreshInstallLabel();
+  }
+
+  function buildDetails():Void
+  {
+    detailGroup = new FlxSpriteGroup();
+    detailGroup.scrollFactor.set();
+    detailGroup.visible = false;
+    add(detailGroup);
+
+    final previewBack:FlxSprite = new FlxSprite(PREVIEW_X - 6, PREVIEW_Y - 6).makeGraphic(PREVIEW_WIDTH + 12, PREVIEW_HEIGHT + 12, 0xE0000000);
+    detailGroup.add(previewBack);
+    preview = new FlxSprite(PREVIEW_X, PREVIEW_Y).loadGraphic(icon('no-preview'));
+    detailGroup.add(preview);
+    previewArrowLeft = makeSelector(false);
+    previewArrowLeft.scale.set(0.6, 0.6);
+    previewArrowLeft.updateHitbox();
+    previewArrowLeft.setPosition(PREVIEW_X + 8, PREVIEW_Y + PREVIEW_HEIGHT / 2 - previewArrowLeft.height / 2);
+    detailGroup.add(previewArrowLeft);
+    previewArrowRight = makeSelector(true);
+    previewArrowRight.scale.set(0.6, 0.6);
+    previewArrowRight.updateHitbox();
+    previewArrowRight.setPosition(PREVIEW_X + PREVIEW_WIDTH - previewArrowRight.width - 8, previewArrowLeft.y);
+    detailGroup.add(previewArrowRight);
+    previewCounter = makeText(PREVIEW_X, PREVIEW_Y + PREVIEW_HEIGHT + 8, PREVIEW_WIDTH, 16, 0xFFDDDDDD, CENTER);
+    detailGroup.add(previewCounter);
+
+    final descriptionBack:FlxSprite = new FlxSprite(PREVIEW_X - 6, DESCRIPTION_Y - 6).makeGraphic(PREVIEW_WIDTH + 12, DESCRIPTION_HEIGHT + 12, 0xC0000000);
+    detailGroup.add(descriptionBack);
+    descriptionText = makeText(PREVIEW_X + 8, DESCRIPTION_Y, PREVIEW_WIDTH - 16, 16);
+    detailGroup.add(descriptionText);
+
+    final sideBack:FlxSprite = new FlxSprite(SIDE_X - 16, 124).makeGraphic(SIDE_WIDTH + 32, Std.int(FlxG.height - 160), 0xC0000000);
+    detailGroup.add(sideBack);
+    nameText = makeText(SIDE_X, 134, SIDE_WIDTH, 30, YELLOW);
+    detailGroup.add(nameText);
+    statsText = makeText(SIDE_X, 214, SIDE_WIDTH, 16);
+    detailGroup.add(statsText);
+    fileText = makeText(SIDE_X, 330, SIDE_WIDTH, 16, 0xFFFFE08A);
+    detailGroup.add(fileText);
+  }
+
+  function openDetails():Void
+  {
+    if (cards.length == 0 || detailOpen) return;
+    final card:Null<GameBananaCard> = cards[selectedIndex];
+    if (card == null) return;
+    final mod:GameBananaMod = card.mod;
+    detailOpen = true;
     selected = mod;
     details = null;
+    fileIndex = 0;
+    actionIndex = 0;
+    descriptionScroll = 0;
+    previewImages = mod.thumbnail != null ? [mod.thumbnail] : [];
+    previewIndex = 0;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset(), 0.6);
     DeviceSupport.haptic(TAP);
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.5);
-    detailsBox.hidden = false;
-    nameLabel.text = mod.name;
-    statsLabel.text = 'by ${mod.author}\n${mod.category}${mod.subCategory.length > 0 ? ' / ' + mod.subCategory : ''}';
-    descriptionArea.text = 'Loading...';
-    fileLabel.text = '';
-    installButton.disabled = true;
-    queueButton.disabled = true;
-    screenshotButton.disabled = true;
-    mirrorButton.disabled = true;
-    updateFavoriteButton();
-    updatingControls = true;
-    EditorUI.setItems(tagDropDown, mod.tags);
-    EditorUI.setItems(fileDropDown, []);
-    updatingControls = false;
-    if (index + 1 < cards.length) GameBananaAPI.prefetchDetails(cards[index + 1].mod.id);
+
+    gridGroup.visible = false;
+    detailGroup.visible = true;
+    buildChips();
+    updateHint();
+
+    nameText.text = mod.name;
+    fitName();
+    statsText.text = 'by ${mod.author}\n${mod.category}${mod.subCategory.length > 0 ? ' / ' + mod.subCategory : ''}\nLoading...';
+    descriptionText.text = 'Loading...';
+    fileText.text = '';
+    showPreview();
+    refreshActions();
+
     GameBananaAPI.details(mod.id, result ->
     {
-      if (selected == null || selected.id != mod.id) return;
+      if (!detailOpen || selected == null || selected.id != mod.id) return;
       details = result;
       GameBananaLibrary.refresh(result);
-      final tags:Array<String> = mod.tags.concat([for (tag in result.mod.tags) if (!mod.tags.contains(tag)) tag]);
-      if (mod.subCategory.length > 0 && !tags.contains(mod.subCategory)) tags.push(mod.subCategory);
+      previewImages = (mod.thumbnail != null ? [mod.thumbnail] : []).concat([for (shot in result.screenshots) if (shot != mod.thumbnail) shot]);
+      fileIndex = 0;
+      for (index in 0...result.files.length)
+      {
+        if (result.files[index].installable && !result.files[index].archived)
+        {
+          fileIndex = index;
+          break;
+        }
+      }
       final lines:Array<String> = [
-        'by ${mod.author}',
-        '${mod.category}${mod.subCategory.length > 0 ? ' / ' + mod.subCategory : ''}',
+        'by ${mod.author}  -  ${mod.category}${mod.subCategory.length > 0 ? ' / ' + mod.subCategory : ''}',
         '${GameBananaAPI.formatCount(result.downloads)} downloads  ${GameBananaAPI.formatCount(mod.likes)} likes  ${GameBananaAPI.formatCount(mod.views)} views'
       ];
       final extra:Array<String> = [];
       if (result.version.length > 0) extra.push('Version ${result.version}');
       if (result.updates > 0) extra.push('${result.updates} update${result.updates == 1 ? '' : 's'}');
+      if (result.mod.mature) extra.push('18+');
       if (extra.length > 0) lines.push(extra.join('  '));
       if (GameBananaLibrary.hasUpdate(result.mod)) lines.push('An update is available!');
-      else if (GameBananaLibrary.isInstalled(mod.id)) lines.push('Installed from GameBanana');
-      if (result.mod.mature) lines.push('Has content ratings (18+)');
-      statsLabel.text = lines.join('\n');
+      else if (GameBananaLibrary.linkedFolders(mod.id).length > 0) lines.push('Installed: ${GameBananaLibrary.linkedFolders(mod.id).join(', ')}');
+      statsText.text = lines.join('\n');
       var text:String = result.description.length > 0 ? result.description : 'No description.';
-      if (result.requirements.length > 0) text = 'Requires: ${result.requirements.join(', ')}\n\n$text';
+      if (result.requirements.length > 0) text = 'Needs: ${result.requirements.join(', ')}\n\n$text';
       if (result.credits.length > 0) text += '\n\nCredits\n${result.credits.join('\n')}';
       if (result.license.length > 0) text += '\n\nLicense\n${GameBananaAPI.htmlToText(result.license)}';
-      descriptionArea.text = text;
-      screenshotButton.disabled = result.screenshots.length == 0;
-      mirrorButton.disabled = result.alternateSources.length == 0;
-      videoButton.text = result.videos.length > 0 ? 'Videos (${result.videos.length})' : 'Videos';
-      updatingControls = true;
-      EditorUI.setItems(tagDropDown, tags);
-      EditorUI.setItems(fileDropDown, [for (file in result.files) fileTitle(file)]);
-      updatingControls = false;
-      updateFileInfo();
+      descriptionText.text = text;
+      descriptionScroll = 0;
+      applyDescriptionScroll();
+      showPreview();
+      refreshActions();
     }, reason ->
     {
-      if (selected == null || selected.id != mod.id) return;
-      descriptionArea.text = reason;
+      if (!detailOpen || selected == null || selected.id != mod.id) return;
+      descriptionText.text = reason;
+      applyDescriptionScroll();
     });
+    applyDescriptionScroll();
   }
 
-  function updateFavoriteButton():Void
+  function fitName():Void
   {
-    favoriteButton.text = selected != null && GameBananaLibrary.isFavorite(selected.id) ? 'Unfavorite' : 'Favorite';
+    nameText.size = 30;
+    while (nameText.size > 16 && nameText.textField.numLines > 2)
+      nameText.size -= 2;
   }
 
-  function toggleFavorite():Void
+  function closeDetails():Void
+  {
+    if (!detailOpen) return;
+    detailOpen = false;
+    selected = null;
+    details = null;
+    detailGroup.visible = false;
+    for (action in actions)
+    {
+      detailGroup.remove(action.label, true);
+      action.label.destroy();
+    }
+    actions = [];
+    gridGroup.visible = tab != TAB_QUEUE;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset(), 0.6);
+    buildChips();
+    updateHint();
+    for (card in cards)
+      updateCardStatus(card);
+  }
+
+  function installState():String
   {
     final mod:Null<GameBananaMod> = selected;
-    if (mod == null) return;
-    final added:Bool = GameBananaLibrary.toggleFavorite(mod);
-    DeviceSupport.haptic(added ? CONFIRM : TICK);
-    setStatus(added ? '${mod.name} added to your favorites.' : '${mod.name} removed from your favorites.');
-    updateFavoriteButton();
-    if (category == FAVORITES) load();
-    else
-      buildCards();
+    if (mod == null) return 'install';
+    final task:Null<ModInstallTask> = ModInstallQueue.forGameBanana(mod.id);
+    if (task != null && !task.finished) return 'cancel';
+    if (GameBananaLibrary.hasUpdate(mod)) return 'update';
+    if (GameBananaLibrary.linkedFolders(mod.id).length > 0) return 'reinstall';
+    return 'install';
   }
 
-  function fileTitle(file:GameBananaFile):String
+  function refreshActions():Void
   {
-    return '${file.archived ? '[old] ' : ''}${file.name} (${GameBananaAPI.formatSize(file.size)})';
+    final ids:Array<String> = [installState(), 'favorite', 'videos', 'author', 'website'];
+    if (details != null && details.alternateSources.length > 0) ids.push('mirror');
+    final keep:Null<String> = actions[actionIndex]?.id;
+    for (action in actions)
+    {
+      detailGroup.remove(action.label, true);
+      action.label.destroy();
+    }
+    actions = [];
+    for (index in 0...ids.length)
+    {
+      final label:AtlasText = new AtlasText(SIDE_X, 390 + index * 50, actionLabel(ids[index]), AtlasFont.DEFAULT);
+      label.scrollFactor.set();
+      detailGroup.add(label);
+      actions.push({id: ids[index], label: label});
+    }
+    if (keep != null)
+    {
+      for (index in 0...actions.length)
+        if (actions[index].id == keep || (index == 0 && ['install', 'update', 'reinstall', 'cancel'].contains(keep))) actionIndex = index;
+    }
+    actionIndex = Std.int(FlxMath.bound(actionIndex, 0, actions.length - 1));
+    selectAction(actionIndex, false);
+    refreshInstallLabel();
+  }
+
+  function actionLabel(id:String):String
+  {
+    return switch (id)
+    {
+      case 'install': 'INSTALL';
+      case 'update': 'UPDATE';
+      case 'reinstall': 'REINSTALL';
+      case 'cancel': 'CANCEL DOWNLOAD';
+      case 'favorite': selected != null && GameBananaLibrary.isFavorite(selected.id) ? 'UNFAVORITE' : 'FAVORITE';
+      case 'videos': 'VIDEOS';
+      case 'author': 'MORE BY AUTHOR';
+      case 'website': 'OPEN PAGE';
+      case 'mirror': 'MIRROR';
+      default: id.toUpperCase();
+    }
+  }
+
+  function refreshInstallLabel():Void
+  {
+    if (actions.length == 0) return;
+    final state:String = installState();
+    if (actions[0].id != state)
+    {
+      actions[0].id = state;
+      actions[0].label.text = actionLabel(state);
+    }
+    final lines:Array<String> = [];
+    final mod:Null<GameBananaMod> = selected;
+    final task:Null<ModInstallTask> = mod == null ? null : ModInstallQueue.forGameBanana(mod.id);
+    final file:Null<GameBananaFile> = selectedFile();
+    if (details == null) lines.push('Loading files...');
+    else if (file == null) lines.push('This mod has no files to download.');
+    else
+    {
+      lines.push('${details.files.length > 1 ? '< ' : ''}File ${fileIndex + 1}/${details.files.length}: ${file.name} (${GameBananaAPI.formatSize(file.size)})${details.files.length > 1 ? ' >' : ''}');
+      if (file.archived) lines.push('Older file, marked as archived.');
+      if (file.problem != null) lines.push(file.problem);
+      else if (DeviceSupport.metered && file.size > 50 * 1024 * 1024) lines.push('Big file and you are on mobile data.');
+    }
+    if (task != null) lines.push(task.message);
+    fileText.text = lines.join('\n');
+  }
+
+  function selectAction(index:Int, sound:Bool = true):Void
+  {
+    if (actions.length == 0) return;
+    final count:Int = actions.length;
+    index = ((index % count) + count) % count;
+    if (sound && index != actionIndex)
+    {
+      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+      DeviceSupport.haptic(TICK);
+    }
+    actionIndex = index;
+    for (i in 0...actions.length)
+    {
+      final label:AtlasText = actions[i].label;
+      final disabled:Bool = isDisabled(actions[i].id);
+      label.alpha = i == index ? (disabled ? 0.5 : 1) : (disabled ? 0.2 : 0.55);
+      FlxTween.cancelTweensOf(label, ['x']);
+      FlxTween.tween(label, {x: SIDE_X + (i == index ? 24 : 0)}, 0.12, {ease: FlxEase.quadOut});
+    }
+  }
+
+  function isDisabled(id:String):Bool
+  {
+    if (['install', 'update', 'reinstall'].contains(id))
+    {
+      final file:Null<GameBananaFile> = selectedFile();
+      return file == null || !file.installable;
+    }
+    return false;
   }
 
   function selectedFile():Null<GameBananaFile>
   {
-    if (details == null) return null;
-    final title:String = EditorUI.selectedId(fileDropDown, '');
-    for (file in details.files) if (fileTitle(file) == title) return file;
-    return details.files.length > 0 ? details.files[0] : null;
+    if (details == null || details.files.length == 0) return null;
+    return details.files[Std.int(FlxMath.bound(fileIndex, 0, details.files.length - 1))];
   }
 
-  function updateFileInfo():Void
+  function changeFile(delta:Int):Void
   {
-    final file:Null<GameBananaFile> = selectedFile();
-    if (file == null)
-    {
-      fileLabel.text = details == null ? '' : 'This mod has no files to download.';
-      installButton.disabled = true;
-      queueButton.disabled = true;
-      return;
-    }
-    final lines:Array<String> = ['${GameBananaAPI.formatCount(file.downloads)} downloads'];
-    if (file.dateAdded > 0) lines[0] += '  added ${DateTools.format(Date.fromTime(file.dateAdded * 1000), '%Y-%m-%d')}';
-    if (file.archived) lines.push('This is an older file, the author marked it as archived.');
-    if (file.description.length > 0) lines.push(file.description);
-    if (file.problem != null) lines.push(file.problem);
-    if (DeviceSupport.metered && file.size > 50 * 1024 * 1024) lines.push('This is a big file and you are on mobile data.');
-    fileLabel.text = lines.join('\n');
-    installButton.disabled = !file.installable;
-    queueButton.disabled = !file.installable;
-    installButton.text = selected != null && GameBananaLibrary.hasUpdate(selected) ? 'Update' : 'Install';
+    if (details == null || details.files.length < 2) return;
+    fileIndex = ((fileIndex + delta) % details.files.length + details.files.length) % details.files.length;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    refreshInstallLabel();
+    selectAction(actionIndex, false);
   }
 
-  function installSelected(goNow:Bool):Void
+  function runAction():Void
+  {
+    final action:Null<GameBananaAction> = actions[actionIndex];
+    final mod:Null<GameBananaMod> = selected;
+    if (action == null || mod == null || isDisabled(action.id)) return;
+    switch (action.id)
+    {
+      case 'install' | 'update' | 'reinstall':
+        installSelected();
+      case 'cancel':
+        final task:Null<ModInstallTask> = ModInstallQueue.forGameBanana(mod.id);
+        if (task != null) ModInstallQueue.cancel(task);
+        FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toFlxSoundAsset(), 0.6);
+        refreshActions();
+      case 'favorite':
+        toggleFavorite(mod);
+        action.label.text = actionLabel('favorite');
+      case 'videos':
+        openVideos();
+      case 'author':
+        final author:String = mod.author;
+        closeDetails();
+        runSearch(author);
+      case 'website':
+        funkin.util.WindowUtil.openURL(mod.url);
+      case 'mirror':
+        if (details != null && details.alternateSources.length > 0) funkin.util.WindowUtil.openURL(details.alternateSources[0]);
+      default:
+    }
+  }
+
+  function installSelected():Void
   {
     final mod:Null<GameBananaMod> = selected;
     final file:Null<GameBananaFile> = selectedFile();
@@ -761,25 +1334,80 @@ class GameBananaState extends UIState
       fileId: Std.string(file.id),
       enforceCategory: false
     };
-    OneClickInstallHandler.enqueue(request);
-    GameBananaLibrary.markInstalled(details != null ? details.mod : mod, file.id, details != null ? details.latestFile : 0);
+    final known:GameBananaMod = details != null ? details.mod : mod;
+    final latest:Float = details != null ? details.latestFile : 0;
+    final fileId:Int = file.id;
+    final task:ModInstallTask = ModInstallQueue.add(request, mod.name);
+    task.onDone = done -> GameBananaLibrary.markInstalled(known, fileId, latest);
     DeviceSupport.haptic(CONFIRM);
     FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
-    queued++;
-    if (goNow)
-    {
-      leave();
-      return;
-    }
-    queueLabel.text = '$queued mod(s) waiting to install. They start when you go back to the Mod Menu.';
-    setStatus('${mod.name} added to the install queue.');
-    buildCards();
+    final label:Null<AtlasText> = actions[actionIndex]?.label;
+    if (label != null) flixel.effects.FlxFlicker.flicker(label, 0.6, 0.06, true);
+    setStatus('${mod.name} added to downloads');
+    refreshActions();
   }
 
-  function openGallery():Void
+  function toggleFavorite(mod:GameBananaMod):Void
   {
-    if (details == null || details.screenshots.length == 0 || gallery != null) return;
-    showGallery([for (shot in details.screenshots) {image: shot, caption: '', url: null}]);
+    final added:Bool = GameBananaLibrary.toggleFavorite(mod);
+    DeviceSupport.haptic(added ? CONFIRM : TICK);
+    FunkinSound.playOnce(Paths.sound(added ? 'ui/main-menu/confirm-menu' : 'ui/main-menu/cancel-menu').toFlxSoundAsset(), 0.5);
+    setStatus(added ? '${mod.name} added to favorites' : '${mod.name} removed from favorites');
+    if (!detailOpen)
+    {
+      if (tab == TAB_FAVORITES) load();
+      else
+        buildCards();
+    }
+  }
+
+  function showPreview():Void
+  {
+    final count:Int = previewImages.length;
+    previewArrowLeft.visible = count > 1;
+    previewArrowRight.visible = count > 1;
+    if (count == 0)
+    {
+      preview.loadGraphic(icon('no-preview'));
+      containThumbnail(preview, PREVIEW_X, PREVIEW_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+      previewCounter.text = '';
+      return;
+    }
+    previewIndex = ((previewIndex % count) + count) % count;
+    final index:Int = previewIndex;
+    previewCounter.text = count > 1 ? '${index + 1} / $count' : '';
+    final mod:Null<GameBananaMod> = selected;
+    GameBananaAPI.image(previewImages[index], bytes ->
+    {
+      if (!detailOpen || selected != mod || previewIndex != index) return;
+      try
+      {
+        final bitmap:Null<BitmapData> = BitmapData.fromBytes(bytes);
+        if (bitmap == null) return;
+        preview.loadGraphic(bitmap);
+        containThumbnail(preview, PREVIEW_X, PREVIEW_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        preview.alpha = 0.3;
+        FlxTween.cancelTweensOf(preview);
+        FlxTween.tween(preview, {alpha: 1}, 0.15);
+      }
+      catch (e:Dynamic) {}
+    });
+  }
+
+  function changePreview(delta:Int):Void
+  {
+    if (previewImages.length < 2) return;
+    previewIndex += delta;
+    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset(), 0.4);
+    showPreview();
+  }
+
+  function applyDescriptionScroll():Void
+  {
+    final maxScroll:Float = Math.max(0, descriptionText.height - DESCRIPTION_HEIGHT);
+    descriptionScroll = FlxMath.bound(descriptionScroll, 0, maxScroll);
+    descriptionText.y = DESCRIPTION_Y - descriptionScroll;
+    descriptionText.clipRect = FlxRect.get(0, descriptionScroll, descriptionText.width, DESCRIPTION_HEIGHT);
   }
 
   function openVideos():Void
@@ -792,11 +1420,9 @@ class GameBananaState extends UIState
       funkin.util.WindowUtil.openURL(YouTubeAPI.searchPageUrl(YouTubeAPI.modQuery(mod.name)));
       return;
     }
-    videoButton.disabled = true;
-    setStatus('Looking for videos of ${mod.name}...');
+    setStatus('Looking for videos...');
     YouTubeAPI.videosForMod(mod.name, embedded, videos ->
     {
-      videoButton.disabled = false;
       if (selected == null || selected.id != mod.id) return;
       if (videos.length == 0)
       {
@@ -804,7 +1430,7 @@ class GameBananaState extends UIState
         funkin.util.WindowUtil.openURL(YouTubeAPI.searchPageUrl(YouTubeAPI.modQuery(mod.name)));
         return;
       }
-      setStatus('${videos.length} video${videos.length == 1 ? '' : 's'} found.');
+      setStatus('${videos.length} video${videos.length == 1 ? '' : 's'} found');
       showGallery([
         for (video in videos)
           {
@@ -816,36 +1442,44 @@ class GameBananaState extends UIState
     });
   }
 
+  function openScreenshots():Void
+  {
+    if (previewImages.length == 0) return;
+    showGallery([for (shot in previewImages) {image: shot, caption: '', url: null}]);
+    galleryIndex = previewIndex;
+    showGalleryItem();
+  }
+
   function showGallery(items:Array<GalleryItem>):Void
   {
     if (items.length == 0 || gallery != null) return;
     galleryItems = items;
     final group:FlxSpriteGroup = new FlxSpriteGroup();
-    group.cameras = [camOverlay];
-    group.add(new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xE0000000));
+    group.scrollFactor.set();
+    group.add(new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xE8000000));
     final image:FlxSprite = new FlxSprite().makeGraphic(4, 4, FlxColor.TRANSPARENT);
     group.add(image);
-    final text:FlxText = new FlxText(0, FlxG.height - 92, FlxG.width, '', 18);
-    text.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, FlxColor.WHITE, CENTER, OUTLINE, 0xFF000000);
+    final text:FlxText = makeText(0, FlxG.height - 92, FlxG.width, 18, FlxColor.WHITE, CENTER);
     group.add(text);
     add(group);
     gallery = group;
     galleryImage = image;
     galleryText = text;
     galleryIndex = 0;
-    showScreenshot();
+    showGalleryItem();
   }
 
-  function showScreenshot():Void
+  function showGalleryItem():Void
   {
     final image:Null<FlxSprite> = galleryImage;
-    if (image == null || galleryText == null || galleryItems.length == 0) return;
-    galleryIndex = (galleryIndex + galleryItems.length) % galleryItems.length;
+    final text:Null<FlxText> = galleryText;
+    if (image == null || text == null || galleryItems.length == 0) return;
+    galleryIndex = (galleryIndex % galleryItems.length + galleryItems.length) % galleryItems.length;
     final index:Int = galleryIndex;
     final item:GalleryItem = galleryItems[index];
     final hint:String = item.url != null ? 'tap the video to watch it, tap outside to close' : 'swipe or use the arrows, tap to close';
-    galleryText.text = '${item.caption.length > 0 ? item.caption + '\n' : ''}${index + 1} / ${galleryItems.length}   $hint';
-    galleryText.y = FlxG.height - galleryText.height - 12;
+    text.text = '${item.caption.length > 0 ? item.caption + '\n' : ''}${index + 1} / ${galleryItems.length}   $hint';
+    text.y = FlxG.height - text.height - 12;
     GameBananaAPI.image(item.image, bytes ->
     {
       if (gallery == null || galleryIndex != index) return;
@@ -854,22 +1488,17 @@ class GameBananaState extends UIState
         final bitmap:Null<BitmapData> = BitmapData.fromBytes(bytes);
         if (bitmap == null) return;
         image.loadGraphic(bitmap);
-        final scale:Float = Math.min((FlxG.width - 80) / image.frameWidth, (FlxG.height - 160) / image.frameHeight);
-        image.scale.set(scale, scale);
-        image.updateHitbox();
-        image.screenCenter();
-        image.y -= 30;
-        image.antialiasing = true;
+        containThumbnail(image, 40, 30, FlxG.width - 80, FlxG.height - 160);
       }
       catch (e:Dynamic) {}
     });
   }
 
-  function activateGalleryItem(x:Float, y:Float):Void
+  function tapGallery(x:Float, y:Float):Void
   {
     final item:Null<GalleryItem> = galleryItems[galleryIndex];
     final image:Null<FlxSprite> = galleryImage;
-    if (item != null && item.url != null && image != null && x >= image.x && x <= image.x + image.width && y >= image.y && y <= image.y + image.height)
+    if (item != null && item.url != null && image != null && inside(image, x, y))
     {
       funkin.util.WindowUtil.openURL(item.url);
       return;
@@ -881,45 +1510,41 @@ class GameBananaState extends UIState
   {
     final group:Null<FlxSpriteGroup> = gallery;
     if (group == null) return;
-    remove(group);
+    remove(group, true);
     group.destroy();
     gallery = null;
     galleryImage = null;
     galleryText = null;
   }
 
+  function inside(sprite:FlxSprite, x:Float, y:Float):Bool
+  {
+    return sprite.visible && x >= sprite.x && x <= sprite.x + sprite.width && y >= sprite.y && y <= sprite.y + sprite.height;
+  }
+
+  function insideRect(left:Float, top:Float, width:Float, height:Float, x:Float, y:Float):Bool
+  {
+    return x >= left && x <= left + width && y >= top && y <= top + height;
+  }
+
   function cardAt(x:Float, y:Float):Int
   {
     for (i in 0...cards.length)
     {
-      final background:FlxSprite = cards[i].background;
-      if (x >= background.x && x <= background.x + background.width && y >= background.y && y <= background.y + background.height) return i;
+      final card:GameBananaCard = cards[i];
+      if (insideRect(card.x, card.y, card.width, card.height, x, y)) return i;
     }
     return -1;
   }
-
-  var lastPointerX:Float = 0;
-
-  var lastPointerY:Float = 0;
 
   function trackPointer():Void
   {
     final current = TouchUtil.touch;
     if (current == null) return;
-    final point = current.getScreenPosition(camBG);
-    lastPointerX = point.x;
-    lastPointerY = point.y;
+    final point = current.getScreenPosition(FlxG.camera);
+    pointerX = point.x;
+    pointerY = point.y;
     point.put();
-  }
-
-  function pointerX():Float
-  {
-    return lastPointerX;
-  }
-
-  function pointerY():Float
-  {
-    return lastPointerY;
   }
 
   function handlePointer(elapsed:Float):Void
@@ -927,26 +1552,35 @@ class GameBananaState extends UIState
     trackPointer();
     if (TouchUtil.justPressed)
     {
-      touchStartX = pointerX();
-      touchStartY = pointerY();
+      touchStartX = pointerX;
+      touchStartY = pointerY;
       touchTime = 0;
       touchMoved = false;
-      touchHandled = gallery == null && touchStartX < gridLeft;
-      touchCard = touchHandled ? -1 : cardAt(touchStartX, touchStartY);
+      touchHandled = false;
+      dragScroll = descriptionScroll;
     }
     if (touchHandled) return;
-    final dx:Float = pointerX() - touchStartX;
-    final dy:Float = pointerY() - touchStartY;
+    final dx:Float = pointerX - touchStartX;
+    final dy:Float = pointerY - touchStartY;
     if (TouchUtil.pressed)
     {
       touchTime += elapsed;
       if (Math.abs(dx) > 18 || Math.abs(dy) > 18) touchMoved = true;
-      if (!touchMoved && touchCard >= 0 && touchTime >= 0.5 && gallery == null)
+      if (detailOpen && gallery == null && insideRect(PREVIEW_X, DESCRIPTION_Y, PREVIEW_WIDTH, DESCRIPTION_HEIGHT, touchStartX, touchStartY))
+      {
+        descriptionScroll = dragScroll - dy;
+        applyDescriptionScroll();
+      }
+      if (!touchMoved && touchTime >= 0.5 && gallery == null && !detailOpen && tab != TAB_QUEUE)
       {
         touchHandled = true;
-        selectCard(touchCard);
-        DeviceSupport.haptic(LONG_PRESS);
-        toggleFavorite();
+        final index:Int = cardAt(touchStartX, touchStartY);
+        if (index >= 0)
+        {
+          highlight(index);
+          DeviceSupport.haptic(LONG_PRESS);
+          toggleFavorite(cards[index].mod);
+        }
       }
       return;
     }
@@ -954,67 +1588,204 @@ class GameBananaState extends UIState
     touchHandled = true;
     if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5)
     {
-      if (gallery != null)
-      {
-        galleryIndex += dx < 0 ? 1 : -1;
-        showScreenshot();
-      }
-      else
-        changePage(dx < 0 ? 1 : -1);
+      swipe(dx < 0 ? 1 : -1);
       return;
     }
     if (touchMoved) return;
+    tap(pointerX, pointerY);
+  }
+
+  function swipe(direction:Int):Void
+  {
     if (gallery != null)
     {
-      activateGalleryItem(pointerX(), pointerY());
+      galleryIndex += direction;
+      showGalleryItem();
+    }
+    else if (detailOpen) changePreview(direction);
+    else if (tab != TAB_QUEUE) changePage(direction);
+  }
+
+  function tap(x:Float, y:Float):Void
+  {
+    if (gallery != null)
+    {
+      tapGallery(x, y);
       return;
     }
-    if (touchCard >= 0) selectCard(touchCard);
+    if (y < 112)
+    {
+      if (inside(tabLeft, x, y) || x < tabText.x && x > tabLeft.x - 40) switchTab(tab - 1);
+      else if (inside(tabRight, x, y) || x > tabText.x + tabText.width && x < tabRight.x + tabRight.width + 40) switchTab(tab + 1);
+      return;
+    }
+    for (chip in chips)
+    {
+      if (inside(chip.back, x, y))
+      {
+        final delta:Int = chip.id == 'page' && x < chip.back.x + chip.back.width / 2 ? -1 : 1;
+        pressChip(chip.id, delta);
+        return;
+      }
+    }
+    if (detailOpen)
+    {
+      if (insideRect(PREVIEW_X, PREVIEW_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT, x, y))
+      {
+        if (x < PREVIEW_X + PREVIEW_WIDTH * 0.25) changePreview(-1);
+        else if (x > PREVIEW_X + PREVIEW_WIDTH * 0.75) changePreview(1);
+        else
+          openScreenshots();
+        return;
+      }
+      if (insideRect(SIDE_X, 330, SIDE_WIDTH, 50, x, y))
+      {
+        changeFile(x < SIDE_X + SIDE_WIDTH / 2 ? -1 : 1);
+        return;
+      }
+      for (index in 0...actions.length)
+      {
+        final label:AtlasText = actions[index].label;
+        if (insideRect(SIDE_X, label.y - 4, SIDE_WIDTH, 50, x, y))
+        {
+          if (index == actionIndex) runAction();
+          else
+          {
+            selectAction(index);
+            runAction();
+          }
+          return;
+        }
+      }
+      return;
+    }
+    if (tab == TAB_QUEUE)
+    {
+      final first:Int = Std.int(FlxMath.bound(queueIndex - Std.int(QUEUE_ROWS / 2), 0, Math.max(0, ModInstallQueue.tasks.length - QUEUE_ROWS)));
+      if (y >= GRID_TOP && y < GRID_TOP + QUEUE_ROWS * QUEUE_ROW_HEIGHT)
+      {
+        final index:Int = first + Std.int((y - GRID_TOP) / QUEUE_ROW_HEIGHT);
+        if (index < ModInstallQueue.tasks.length)
+        {
+          if (index == queueIndex) queueAction(false);
+          else
+          {
+            queueIndex = index;
+            queueDirty = true;
+          }
+        }
+      }
+      return;
+    }
+    final index:Int = cardAt(x, y);
+    if (index < 0) return;
+    if (index == selectedIndex) openDetails();
+    else
+      highlight(index);
+  }
+
+  function goBack():Void
+  {
+    if (gallery != null) closeGallery();
+    else if (detailOpen) closeDetails();
+    else
+      leave();
   }
 
   override public function update(elapsed:Float):Void
   {
     super.update(elapsed);
-
-    final typing:Bool = FocusManager.instance.focus != null;
-    if (typing)
-    {
-      if (FlxG.keys.justPressed.ENTER && FocusManager.instance.focus == searchField) runSearch(searchField.text ?? '');
-      return;
-    }
+    flushQueue(elapsed);
+    if (busy || subState != null) return;
 
     handlePointer(elapsed);
 
+    #if FLX_MOUSE
+    if (detailOpen && FlxG.mouse.wheel != 0 && gallery == null)
+    {
+      descriptionScroll -= FlxG.mouse.wheel * 40;
+      applyDescriptionScroll();
+    }
+    #end
+
     if (gallery != null)
     {
-      if (controls.UI_RIGHT_P)
-      {
-        galleryIndex++;
-        showScreenshot();
-      }
-      if (controls.UI_LEFT_P)
-      {
-        galleryIndex--;
-        showScreenshot();
-      }
+      if (controls.UI_RIGHT_P) swipe(1);
+      if (controls.UI_LEFT_P) swipe(-1);
       if (controls.ACCEPT_P && galleryItems[galleryIndex]?.url != null) funkin.util.WindowUtil.openURL(galleryItems[galleryIndex].url);
       else if (controls.BACK_P || controls.ACCEPT_P) closeGallery();
       return;
     }
 
-    if (cards.length > 0)
+    if (controls.BACK_P)
     {
-      if (controls.UI_RIGHT_P) selectCard(selectedIndex < 0 ? 0 : (selectedIndex + 1) % cards.length);
-      if (controls.UI_LEFT_P) selectCard(selectedIndex <= 0 ? cards.length - 1 : selectedIndex - 1);
-      if (controls.UI_DOWN_P) selectCard(selectedIndex < 0 ? 0 : Std.int(Math.min(cards.length - 1, selectedIndex + COLUMNS)));
-      if (controls.UI_UP_P) selectCard(selectedIndex < 0 ? 0 : Std.int(Math.max(0, selectedIndex - COLUMNS)));
-      if (controls.ACCEPT_P && details != null) installSelected(true);
+      goBack();
+      return;
     }
-    if (FlxG.keys.justPressed.Q) changePage(-1);
-    if (FlxG.keys.justPressed.E) changePage(1);
-    if (FlxG.keys.justPressed.F) toggleFavorite();
-    if (FlxG.keys.justPressed.V && selected != null) openVideos();
-    if (controls.BACK_P) leave();
+
+    if (detailOpen)
+    {
+      if (controls.UI_UP_P) selectAction(actionIndex - 1);
+      if (controls.UI_DOWN_P) selectAction(actionIndex + 1);
+      if (controls.UI_LEFT_P) changeFile(-1);
+      if (controls.UI_RIGHT_P) changeFile(1);
+      if (FlxG.keys.justPressed.Z) changePreview(-1);
+      if (FlxG.keys.justPressed.X) changePreview(1);
+      if (FlxG.keys.justPressed.G) openScreenshots();
+      if (FlxG.keys.justPressed.PAGEDOWN)
+      {
+        descriptionScroll += DESCRIPTION_HEIGHT * 0.8;
+        applyDescriptionScroll();
+      }
+      if (FlxG.keys.justPressed.PAGEUP)
+      {
+        descriptionScroll -= DESCRIPTION_HEIGHT * 0.8;
+        applyDescriptionScroll();
+      }
+      if (controls.ACCEPT_P) runAction();
+      return;
+    }
+
+    if (FlxG.keys.justPressed.Q) switchTab(tab - 1);
+    if (FlxG.keys.justPressed.E) switchTab(tab + 1);
+
+    if (tab == TAB_QUEUE)
+    {
+      final count:Int = ModInstallQueue.tasks.length;
+      if (count > 0)
+      {
+        if (controls.UI_UP_P)
+        {
+          queueIndex = (queueIndex - 1 + count) % count;
+          queueDirty = true;
+        }
+        if (controls.UI_DOWN_P)
+        {
+          queueIndex = (queueIndex + 1) % count;
+          queueDirty = true;
+        }
+        if (controls.ACCEPT_P) queueAction(false);
+        if (FlxG.keys.justPressed.DELETE || FlxG.keys.justPressed.BACKSPACE) queueAction(true);
+      }
+      if (FlxG.keys.justPressed.C) pressChip('clear');
+      return;
+    }
+
+    if (controls.UI_RIGHT_P) moveSelection(1, 0);
+    if (controls.UI_LEFT_P) moveSelection(-1, 0);
+    if (controls.UI_DOWN_P) moveSelection(0, 1);
+    if (controls.UI_UP_P) moveSelection(0, -1);
+    if (controls.ACCEPT_P) openDetails();
+    if (FlxG.keys.justPressed.LBRACKET) changePage(-1);
+    if (FlxG.keys.justPressed.RBRACKET) changePage(1);
+    if (FlxG.keys.justPressed.F && cards[selectedIndex] != null) toggleFavorite(cards[selectedIndex].mod);
+    if (FlxG.keys.justPressed.M) toggleMature();
+    if (tab == TAB_BROWSE)
+    {
+      if (FlxG.keys.justPressed.SLASH || (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.F)) openSearch();
+      if (FlxG.keys.justPressed.TAB) cycleSort(FlxG.keys.pressed.SHIFT ? -1 : 1);
+      if (FlxG.keys.justPressed.T) cycleTag(FlxG.keys.pressed.SHIFT ? -1 : 1);
+    }
   }
 
   function leave():Void
@@ -1027,12 +1798,12 @@ class GameBananaState extends UIState
       transition: None
     });
   }
-}
 
-typedef GalleryItem =
-{
-  image:String,
-  caption:String,
-  url:Null<String>
+  override public function destroy():Void
+  {
+    ModInstallQueue.onChange.remove(onQueueChange);
+    ModInstallQueue.onInstalled.remove(onQueueInstalled);
+    super.destroy();
+  }
 }
 #end
