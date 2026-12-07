@@ -1,3 +1,11 @@
 {
-  "servers": []
+  "servers": [
+    {
+      "name": "MultiSlice Official",
+      "url": "wss://multislice-online.onrender.com/",
+      "region": "US",
+      "description": "Official MultiSlice server. It can take up to a minute to wake up.",
+      "official": true
+    }
+  ]
 }
