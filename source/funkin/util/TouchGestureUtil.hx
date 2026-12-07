@@ -5,7 +5,17 @@ import flixel.FlxG;
 class TouchGestureUtil
 {
   public static inline final DRAG_SLOP:Float = 12;
-  public static inline final MAX_RATIO_STEP:Float = 1.5;
+  public static inline final MAX_RATIO_STEP:Float = 1.25;
+
+  public static inline final PINCH_DEAD_ZONE:Float = 0.04;
+
+  public static inline final PAN_DEAD_ZONE:Float = 6;
+
+  public static var startedOverUI(default, null):Bool = false;
+
+  public static var zooming(default, null):Bool = false;
+
+  public static var panning(default, null):Bool = false;
 
   public static var active(default, null):Bool = false;
 
@@ -38,6 +48,11 @@ class TouchGestureUtil
   public static var usedTwoFingers(default, null):Bool = false;
 
   static var lastDistance:Float = -1;
+  static var startDistance:Float = -1;
+  static var startCenterX:Float = 0;
+  static var startCenterY:Float = 0;
+  static var firstId:Int = -1;
+  static var secondId:Int = -1;
   static var lastCenterX:Float = 0;
   static var lastCenterY:Float = 0;
   static var dragId:Int = -1;
@@ -62,7 +77,8 @@ class TouchGestureUtil
   #if FLX_TOUCH
   static function compute():Bool
   {
-    final touches = [for (touch in FlxG.touches.list) if (touch.pressed) touch];
+    final touches = [for (touch in FlxG.touches.list) if (touch.pressed && !TouchUtil.isBlocked(touch)) touch];
+    touches.sort((a, b) -> a.touchPointID - b.touchPointID);
     dragEnded = false;
     dragX = 0;
     dragY = 0;
@@ -71,18 +87,51 @@ class TouchGestureUtil
     {
       endDrag(false);
       usedTwoFingers = true;
-      final first = touches[0];
-      final second = touches[1];
+      var first = null;
+      var second = null;
+      for (touch in touches)
+      {
+        if (touch.touchPointID == firstId) first = touch;
+        else if (touch.touchPointID == secondId) second = touch;
+      }
+      var fresh:Bool = lastDistance <= 0;
+      if (first == null || second == null)
+      {
+        first = touches[0];
+        second = touches[1];
+        fresh = true;
+      }
+      if (first.justPressed || second.justPressed) fresh = true;
+      firstId = first.touchPointID;
+      secondId = second.touchPointID;
+
       final distanceX:Float = first.gameX - second.gameX;
       final distanceY:Float = first.gameY - second.gameY;
       final distance:Float = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
       centerX = (first.gameX + second.gameX) / 2;
       centerY = (first.gameY + second.gameY) / 2;
 
-      final fresh:Bool = first.justPressed || second.justPressed || lastDistance <= 0;
-      panX = fresh ? 0 : centerX - lastCenterX;
-      panY = fresh ? 0 : centerY - lastCenterY;
-      zoomRatio = (fresh || distance <= 0) ? 1 : Math.min(MAX_RATIO_STEP, Math.max(1 / MAX_RATIO_STEP, distance / lastDistance));
+      if (fresh)
+      {
+        startDistance = distance;
+        startCenterX = centerX;
+        startCenterY = centerY;
+        zooming = false;
+        panning = false;
+        if (!startedOverUI) startedOverUI = TouchUtil.isOverUI(centerX, centerY);
+      }
+
+      if (!zooming && startDistance > 0 && Math.abs(distance / startDistance - 1) > PINCH_DEAD_ZONE) zooming = true;
+      if (!panning)
+      {
+        final moveX:Float = centerX - startCenterX;
+        final moveY:Float = centerY - startCenterY;
+        if (Math.sqrt(moveX * moveX + moveY * moveY) > PAN_DEAD_ZONE) panning = true;
+      }
+
+      panX = fresh || !panning ? 0 : centerX - lastCenterX;
+      panY = fresh || !panning ? 0 : centerY - lastCenterY;
+      zoomRatio = (fresh || !zooming || distance <= 0 || lastDistance <= 0) ? 1 : Math.min(MAX_RATIO_STEP, Math.max(1 / MAX_RATIO_STEP, distance / lastDistance));
 
       lastDistance = distance;
       lastCenterX = centerX;
@@ -98,6 +147,7 @@ class TouchGestureUtil
       final touch = touches[0];
       if (touch.touchPointID != dragId || touch.justPressed)
       {
+        if (touch.justPressed) startedOverUI = TouchUtil.isOverUI(touch.gameX, touch.gameY);
         dragId = touch.touchPointID;
         dragStartX = lastX = touch.gameX;
         dragStartY = lastY = touch.gameY;
@@ -113,7 +163,7 @@ class TouchGestureUtil
       lastX = touch.gameX;
       lastY = touch.gameY;
 
-      if (!dragging && pendingDrag && !usedTwoFingers)
+      if (!dragging && pendingDrag && !usedTwoFingers && !startedOverUI)
       {
         final ox:Float = touch.gameX - dragStartX;
         final oy:Float = touch.gameY - dragStartY;
@@ -138,7 +188,11 @@ class TouchGestureUtil
     }
 
     endDrag(true);
-    if (touches.length == 0) usedTwoFingers = false;
+    if (touches.length == 0)
+    {
+      usedTwoFingers = false;
+      startedOverUI = false;
+    }
     return false;
   }
   #end
@@ -158,6 +212,10 @@ class TouchGestureUtil
   static function resetPinch():Void
   {
     active = false;
+    zooming = false;
+    panning = false;
+    firstId = secondId = -1;
+    startDistance = -1;
     panX = 0;
     panY = 0;
     zoomRatio = 1;
@@ -170,6 +228,7 @@ class TouchGestureUtil
     endDrag(false);
     dragEnded = false;
     usedTwoFingers = false;
+    startedOverUI = false;
     velocityX = velocityY = 0;
   }
 }

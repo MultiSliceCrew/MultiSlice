@@ -204,7 +204,7 @@ class TouchUtil
     #end
   }
 
-  #if mobile
+  #if FLX_TOUCH
   public static function isBlocked(current:Null<FlxTouch>):Bool
   {
     return current != null && blockedTouches.contains(current.touchPointID);
@@ -234,6 +234,7 @@ class TouchUtil
     #else
     if (mouseBlocked && !FlxG.mouse.pressed) mouseBlocked = false;
     #end
+    if (owner != null && !pressed) owner = null;
   }
 
   public static function multiTouchSincePress():Bool
@@ -378,6 +379,120 @@ class TouchUtil
 
   static var pinchLastDistance:Float = 0;
 
+  static var pinchFirstID:Int = -1;
+
+  static var pinchSecondID:Int = -1;
+
+  static var pinchLastAngle:Float = 0;
+
+  public static var pinchAngle(default, null):Float = 0;
+
+  public static var pinchRotation(default, null):Float = 0;
+
+  public static var pinchTotalRotation(default, null):Float = 0;
+
+  public static var startedOverUI(default, null):Bool = false;
+
+  public static var owner(default, null):Null<String> = null;
+
+  public static var startGameX(default, null):Float = 0;
+
+  public static var startGameY(default, null):Float = 0;
+
+  public static function claim(name:String):Bool
+  {
+    if (owner != null && owner != name) return false;
+    if (!pressed) return false;
+    owner = name;
+    return true;
+  }
+
+  public static function ownedBy(name:String):Bool
+  {
+    return owner == name;
+  }
+
+  public static function freeFor(name:String):Bool
+  {
+    return owner == null || owner == name;
+  }
+
+  public static function release(name:String):Void
+  {
+    if (owner == name) owner = null;
+  }
+
+  public static function uiScaleX():Float
+  {
+    #if FEATURE_HAXEUI
+    final scale:Float = haxe.ui.Toolkit.scaleX;
+    return scale > 0 ? scale : 1;
+    #else
+    return 1;
+    #end
+  }
+
+  public static function uiScaleY():Float
+  {
+    #if FEATURE_HAXEUI
+    final scale:Float = haxe.ui.Toolkit.scaleY;
+    return scale > 0 ? scale : 1;
+    #else
+    return 1;
+    #end
+  }
+
+  public static inline function toUIX(gameX:Float):Float
+  {
+    return gameX / uiScaleX();
+  }
+
+  public static inline function toUIY(gameY:Float):Float
+  {
+    return gameY / uiScaleY();
+  }
+
+  public static function isOverUI(gameX:Float, gameY:Float):Bool
+  {
+    #if FEATURE_HAXEUI
+    try
+    {
+      final screen = haxe.ui.core.Screen.instance;
+      return screen != null && screen.hasSolidComponentUnderPoint(toUIX(gameX), toUIY(gameY));
+    }
+    catch (e:Dynamic)
+    {
+      return false;
+    }
+    #else
+    return false;
+    #end
+  }
+
+  public static var gameX(get, never):Float;
+
+  public static var gameY(get, never):Float;
+
+  static function get_gameX():Float
+  {
+    #if mobile
+    final current:Null<FlxTouch> = touch;
+    return current == null ? 0 : current.gameX;
+    #else
+    return FlxG.mouse.gameX;
+    #end
+  }
+
+  static function get_gameY():Float
+  {
+    #if mobile
+    final current:Null<FlxTouch> = touch;
+    return current == null ? 0 : current.gameY;
+    #else
+    return FlxG.mouse.gameY;
+    #end
+  }
+
   static var cachedSlop:Float = -1;
 
   static final TAP_SLOP_DP:Float = 16;
@@ -475,6 +590,12 @@ class TouchUtil
     gestureAxis = NONE;
     hadMultiTouch = touchCount > 1;
     longPressFired = false;
+    if (touchCount <= 1)
+    {
+      startGameX = gameX;
+      startGameY = gameY;
+      startedOverUI = isOverUI(startGameX, startGameY);
+    }
   }
 
   static function updateTrack(x:Float, y:Float):Void
@@ -561,20 +682,32 @@ class TouchUtil
     trackedID = -1;
   }
 
+  static function pinchTouch(id:Int):Null<FlxTouch>
+  {
+    #if mobile
+    if (id < 0) return null;
+    final current:Null<FlxTouch> = FlxG.touches.getByID(id);
+    return current != null && current.pressed && !isBlocked(current) ? current : null;
+    #else
+    return null;
+    #end
+  }
+
   static function updatePinch():Void
   {
     #if mobile
-    var first:Null<FlxTouch> = null;
-    var second:Null<FlxTouch> = null;
-    for (current in FlxG.touches.list)
+    var first:Null<FlxTouch> = pinchTouch(pinchFirstID);
+    var second:Null<FlxTouch> = pinchTouch(pinchSecondID);
+    if (first == null || second == null)
     {
-      if (current == null || !current.pressed || isBlocked(current)) continue;
-      if (first == null) first = current;
-      else
-      {
-        second = current;
-        break;
-      }
+      final active:Array<FlxTouch> = [
+        for (current in FlxG.touches.list)
+          if (current != null && current.pressed && !isBlocked(current)) current
+      ];
+      active.sort((a, b) -> a.touchPointID - b.touchPointID);
+      first = active.length > 0 ? active[0] : null;
+      second = active.length > 1 ? active[1] : null;
+      if (first != null && second != null && (first.touchPointID != pinchFirstID || second.touchPointID != pinchSecondID)) pinching = false;
     }
 
     if (first == null || second == null)
@@ -582,23 +715,37 @@ class TouchUtil
       pinching = false;
       pinchScale = 1;
       pinchDelta = 0;
+      pinchRotation = 0;
+      pinchFirstID = pinchSecondID = -1;
       return;
     }
 
     final dx:Float = first.viewX - second.viewX;
     final dy:Float = first.viewY - second.viewY;
     final distance:Float = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+    final angle:Float = Math.atan2(second.viewY - first.viewY, second.viewX - first.viewX) * 180 / Math.PI;
     pinchCenter.set((first.viewX + second.viewX) * 0.5, (first.viewY + second.viewY) * 0.5);
 
     if (!pinching)
     {
       pinching = true;
+      pinchFirstID = first.touchPointID;
+      pinchSecondID = second.touchPointID;
       pinchStartDistance = pinchLastDistance = distance;
+      pinchLastAngle = angle;
+      pinchTotalRotation = 0;
     }
 
     pinchDelta = distance - pinchLastDistance;
     pinchLastDistance = distance;
     pinchScale = distance / pinchStartDistance;
+    var turn:Float = angle - pinchLastAngle;
+    if (turn > 180) turn -= 360;
+    if (turn < -180) turn += 360;
+    pinchRotation = turn;
+    pinchTotalRotation += turn;
+    pinchLastAngle = angle;
+    pinchAngle = angle;
     #end
   }
 
