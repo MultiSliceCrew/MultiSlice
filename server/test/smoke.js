@@ -39,7 +39,7 @@ async function hello(port, name, extra = {}) {
 }
 
 async function main() {
-  const server = createOnlineServer({ ...baseConfig, port: 0, host: '127.0.0.1', discoveryPort: 0, graceMs: 400, loadTimeoutMs: 600, goDelayMs: 10 }, () => {});
+  const server = createOnlineServer({ ...baseConfig, port: 0, host: '127.0.0.1', discoveryPort: 0, accountsFile: '', graceMs: 400, loadTimeoutMs: 600, goDelayMs: 10 }, () => {});
   const { port } = await server.listen(0, '127.0.0.1');
 
   const old = await connect(port);

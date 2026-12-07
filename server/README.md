@@ -14,6 +14,8 @@ Features:
 - Reconnect: a player who loses connection keeps their place for `GRACE_MS` and comes back with their session
 - Everyone's ping is shared with the room
 - LAN discovery over UDP, so the game can find servers on the same network
+- MultiSlice accounts: optional sign up and log in that reserve the name and keep matches, wins and best scores, kept in Upstash Redis
+- List of everyone online with their room and ping
 - JSON status at `GET /health` and `GET /rooms` on the same port
 
 ## Running
@@ -47,6 +49,9 @@ In the game, open **Online** in the main menu. Type the address or press **Find 
 | `GO_DELAY_MS` | `1500` | Delay between "go" and the countdown |
 | `MOTD` | `Welcome to MultiSlice Online!` | Message shown after connecting |
 | `ORIGINS` | any | Comma separated list of allowed web origins |
+| `UPSTASH_REDIS_REST_URL` | | Upstash Redis REST URL, where accounts are kept |
+| `UPSTASH_REDIS_REST_TOKEN` | | Upstash Redis REST token |
+| `ACCOUNTS_FILE` | `data/accounts.json` | Accounts file when Upstash is not set (off on cloud hosts) |
 
 Run `npm test` for a quick end-to-end check.
 
@@ -75,6 +80,10 @@ The address is `wss://<app>.fly.dev/`. Machines stop when nobody is connected an
 ### Docker, Railway, Koyeb and others
 
 `Dockerfile` builds a small image that listens on `PORT` (7777 by default). Hosts that use a `Procfile` run `node index.js`. Set `SERVER_NAME` and `MOTD` to change what players see.
+
+### Accounts
+
+Accounts need a database that survives restarts, since free hosts wipe their files. Create a free Redis database on [Upstash](https://upstash.com), open its **REST API** section and copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` into the service's environment variables (on Render: **Environment**). Without them the server keeps accounts in memory and loses them on restart. Passwords are stored as scrypt hashes and log ins use tokens that last 60 days.
 
 ### Listing the server in the game
 
@@ -105,6 +114,12 @@ WebSocket, one JSON object per text frame, with the type in `t`. The base messag
 | `ms_start` | (host) |
 | `ms_loaded` | `matchId` |
 | `ms_score` / `ms_finish` | `score`, `accuracy`, `misses`, `combo` |
+| `ms_register` | `name`, `password` |
+| `ms_login` | `name` and `password`, or `token` |
+| `ms_logout` | |
+| `ms_password` | `old`, `password` |
+| `ms_profile` | `name` (yours when empty) |
+| `players` | `limit` (network message, everyone online with `account`, `wins`, `matches` and `state`) |
 
 ### Server to client
 
@@ -115,5 +130,9 @@ WebSocket, one JSON object per text frame, with the type in `t`. The base messag
 | `ms_go` | `matchId`, `delay`, `at` (server time) |
 | `ms_score` | `id`, `score`, `accuracy`, `misses`, `combo`, `finished` |
 | `ms_results` | `matchId`, `song`, `ranking[]` |
+| `ms_account` | `account` (`name`, `created`, `matches`, `wins`, `bestScore`, `totalScore`, `bestAccuracy`), `token` |
+| `ms_stats` | `account` after a match |
+| `ms_logged_out` / `ms_password_ok` | |
+| `ms_profile` | `name`, `profile` |
 
 LAN discovery: send the text `MULTISLICE_DISCOVER` over UDP to `DISCOVERY_PORT` (broadcast works) and the server answers with its info and port as JSON.

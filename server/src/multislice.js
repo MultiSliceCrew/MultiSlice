@@ -2,6 +2,7 @@
 
 const { cleanId, cleanNumber, cleanText } = require('./util');
 const { hashPassword } = require('./network');
+const { AccountError, publicAccount } = require('./accounts');
 
 const LOBBY = 'lobby';
 const LOADING = 'loading';
@@ -26,8 +27,9 @@ function connected(client) {
 }
 
 class MultiSlice {
-  constructor(config, log) {
+  constructor(config, log, accounts = null) {
     this.config = config;
+    this.accounts = accounts;
     this.log = log;
     this.server = null;
     this.matchesPlayed = 0;
@@ -45,6 +47,7 @@ class MultiSlice {
       ms_score: (client, room, message) => this.updateScore(client, room, message, false),
       ms_finish: (client, room, message) => this.updateScore(client, room, message, true)
     };
+    if (this.accounts) this.attachAccounts(server);
     for (const type of Object.keys(handlers)) {
       const handler = handlers[type];
       server.on(type, (client, message) => {
@@ -52,6 +55,87 @@ class MultiSlice {
         if (!room) return client.error('no_room', 'You are not in a room.', message.r);
         handler(client, room, message);
       });
+    }
+  }
+
+  attachAccounts(server) {
+    const accounts = this.accounts;
+    const run = (client, message, work) => {
+      if (!accounts.allow(client)) return client.error('account_slow', 'Too many tries, wait a minute.', message.r);
+      work().catch((error) => {
+        if (error instanceof AccountError) client.error(error.code, error.message, message.r);
+        else {
+          this.log(`[a] ${error.message}`);
+          client.error('account_unavailable', 'Accounts are not available right now.', message.r);
+        }
+      });
+    };
+    const signIn = (client, message, result) => {
+      if (client.socket === null) return;
+      client.ext.account = result.account.name.toLowerCase();
+      client.ext.accountToken = result.token;
+      client.ext.accountStats = publicAccount(result.account);
+      server.setName(client, result.account.name, true);
+      client.send({ t: 'ms_account', r: message.r, account: client.ext.accountStats, token: result.token });
+      if (client.room) this.sync(client.room);
+    };
+    server.on('ms_register', (client, message) => run(client, message, async () => signIn(client, message, await accounts.register(message.name, message.password))));
+    server.on('ms_login', (client, message) => run(client, message, async () => {
+      const result = typeof message.token === 'string' ? await accounts.resume(message.token) : await accounts.login(message.name, message.password);
+      signIn(client, message, result);
+    }));
+    server.on('ms_logout', (client, message) => {
+      const token = client.ext.accountToken;
+      const name = client.ext.accountStats ? client.ext.accountStats.name : client.name;
+      client.ext.account = null;
+      client.ext.accountToken = null;
+      client.ext.accountStats = null;
+      accounts.logout(token).catch(() => {});
+      server.setName(client, name, false);
+      client.send({ t: 'ms_logged_out', r: message.r });
+      if (client.room) this.sync(client.room);
+    });
+    server.on('ms_password', (client, message) => run(client, message, async () => {
+      if (!client.ext.account) throw new AccountError('account_none', 'Log in first.');
+      await accounts.changePassword(client.ext.account, message.old, message.password);
+      client.send({ t: 'ms_password_ok', r: message.r });
+    }));
+    server.on('ms_profile', (client, message) => {
+      const name = cleanText(message.name, 24, client.ext.account || '');
+      accounts.profile(name).then((profile) => {
+        client.send({ t: 'ms_profile', r: message.r, name, profile });
+      }).catch(() => client.error('account_unavailable', 'Accounts are not available right now.', message.r));
+    });
+  }
+
+  nameAllowed(name, client) {
+    if (!this.accounts || !this.accounts.reserved(name)) return undefined;
+    return client.ext.account === String(name).toLowerCase();
+  }
+
+  playerInfo(client) {
+    const room = client.room;
+    const stats = client.ext.accountStats;
+    return {
+      account: Boolean(client.ext.account),
+      wins: stats ? stats.wins : 0,
+      matches: stats ? stats.matches : 0,
+      state: room ? this.ms(room).state : 'menu'
+    };
+  }
+
+  recordResults(players, ranking) {
+    if (!this.accounts) return;
+    const versus = ranking.length > 1;
+    for (const client of players) {
+      if (!client.ext.account) continue;
+      const entry = ranking.find((item) => item.id === client.id);
+      if (!entry) continue;
+      this.accounts.recordMatch(client.ext.account, { won: versus && entry.place === 1, score: entry.score, accuracy: entry.accuracy }).then((stats) => {
+        if (!stats) return;
+        client.ext.accountStats = stats;
+        client.send({ t: 'ms_stats', account: stats });
+      }).catch((error) => this.log(`[a] ${error.message}`));
     }
   }
 
@@ -397,6 +481,7 @@ class MultiSlice {
       info(client).loaded = false;
     }
     room.broadcast({ t: 'ms_results', matchId: data.matchId, song: data.song, ranking });
+    this.recordResults(players, ranking);
     if (ranking.length > 0) room.system(`${ranking[0].name} won with ${ranking[0].score} points!`);
     this.publish(room);
     this.sync(room);
@@ -414,6 +499,7 @@ class MultiSlice {
       return {
         id: client.id,
         name: client.name,
+        account: Boolean(client.ext.account),
         ready: player.ready,
         host: client.id === room.host,
         connected: connected(client),

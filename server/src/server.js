@@ -2,6 +2,8 @@
 
 const { createServer } = require('./network');
 const { MultiSlice } = require('./multislice');
+const { Accounts } = require('./accounts');
+const { createStore } = require('./store');
 
 function createOnlineServer(config, log = console.log) {
   const server = createServer({
@@ -27,7 +29,9 @@ function createOnlineServer(config, log = console.log) {
     discoveryTag: 'multislice',
     log: false
   });
-  server.use(new MultiSlice(config, log));
+  const accounts = config.accounts === false ? null : new Accounts(createStore(config), log);
+  server.use(new MultiSlice(config, log, accounts));
+  server.accounts = accounts;
   return server;
 }
 

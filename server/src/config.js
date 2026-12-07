@@ -28,6 +28,9 @@ module.exports = {
   goDelayMs: readInt('GO_DELAY_MS', 1500),
   motd: process.env.MOTD || 'Welcome to MultiSlice Online!',
   origins: (process.env.ORIGINS || '').split(',').map((origin) => origin.trim()).filter((origin) => origin.length > 0),
+  upstashUrl: process.env.UPSTASH_REDIS_REST_URL || '',
+  upstashToken: process.env.UPSTASH_REDIS_REST_TOKEN || '',
+  accountsFile: process.env.ACCOUNTS_FILE || (cloud ? '' : 'data/accounts.json'),
   protocolVersion: 3,
   version: '3.0.0'
 };
