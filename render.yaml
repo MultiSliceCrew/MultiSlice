@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: multislice-online
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install --omit=dev --no-audit --no-fund
+    startCommand: node index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SERVER_NAME
+        value: MultiSlice Official
+      - key: DISCOVERY_PORT
+        value: "0"
+      - key: NODE_VERSION
+        value: "22"

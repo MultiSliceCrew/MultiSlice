@@ -7,11 +7,14 @@ function readInt(name, fallback, allowZero = false) {
   return value;
 }
 
+const cloud = Boolean(process.env.RENDER || process.env.FLY_APP_NAME || process.env.RAILWAY_ENVIRONMENT || process.env.K_SERVICE || process.env.KOYEB_APP_NAME || process.env.DYNO);
+
 module.exports = {
+  cloud,
   host: process.env.HOST || '0.0.0.0',
   port: readInt('PORT', 7777),
   path: process.env.NETWORK_PATH || '/',
-  discoveryPort: readInt('DISCOVERY_PORT', 7778, true),
+  discoveryPort: readInt('DISCOVERY_PORT', cloud ? 0 : 7778, true),
   serverName: process.env.SERVER_NAME || 'MultiSlice Server',
   maxClients: readInt('MAX_CLIENTS', 256),
   maxPlayersPerRoom: readInt('MAX_PLAYERS', 4),

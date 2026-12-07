@@ -50,6 +50,46 @@ In the game, open **Online** in the main menu. Type the address or press **Find 
 
 Run `npm test` for a quick end-to-end check.
 
+## Public server
+
+The server runs on free hosts that support WebSockets. LAN discovery turns itself off on Render, Fly.io, Railway, Koyeb, Heroku and Cloud Run.
+
+### Render
+
+1. Push the repository to GitHub.
+2. On [Render](https://render.com), choose **New > Blueprint** and pick the repository. `render.yaml` in the repository root creates the `multislice-online` web service from this folder.
+3. When it is live, the address is `wss://multislice-online.onrender.com/` (with your service name).
+
+Free Render services sleep after 15 minutes without traffic and take up to a minute to wake. The game waits up to 60 seconds when it checks a public server, so the first connection still works.
+
+### Fly.io
+
+```sh
+cd server
+fly launch --no-deploy --copy-config
+fly deploy
+```
+
+The address is `wss://<app>.fly.dev/`. Machines stop when nobody is connected and start again on the next connection.
+
+### Docker, Railway, Koyeb and others
+
+`Dockerfile` builds a small image that listens on `PORT` (7777 by default). Hosts that use a `Procfile` run `node index.js`. Set `SERVER_NAME` and `MOTD` to change what players see.
+
+### Listing the server in the game
+
+The game reads public servers from `server/servers.json` in this repository (downloaded at runtime from the `dev` branch), from `data/online/servers.json` in the game assets and mods, and from the last list it downloaded when offline. Add the address after deploying:
+
+```json
+{
+  "servers": [
+    { "name": "MultiSlice Official", "url": "wss://multislice-online.onrender.com/", "region": "US", "official": true }
+  ]
+}
+```
+
+Entries can use `url` or `host` and `port`. The game checks every server, shows its ping and players, and uses the best one when no address was typed yet.
+
 ## Protocol (version 3)
 
 WebSocket, one JSON object per text frame, with the type in `t`. The base messages (hello, rooms, chat, kick, host, spectators, sessions, pings) are the network protocol; `hello` must carry `game: "multislice"` and `protocol: 3`. The game adds these:
