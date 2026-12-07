@@ -61,8 +61,25 @@ class AntiCrash
     }
   }
 
+  static var laterNotices:Array<String> = [];
+
+  public static function notifyLater(text:String):Void
+  {
+    laterNotices.push(text);
+  }
+
   static function onStateSwitched():Void
   {
+    #if ios
+    ios.app.CrashReporter.setContext('state: ' + getStateName(FlxG.state));
+    #end
+    if (laterNotices.length > 0)
+    {
+      final notices:Array<String> = laterNotices;
+      laterNotices = [];
+      for (notice in notices)
+        notify(notice);
+    }
     stateHistory.push(getStateName(FlxG.state));
     while (stateHistory.length > HISTORY_SIZE) stateHistory.shift();
   }
@@ -298,6 +315,11 @@ class AntiCrash
 
   public static function notify(text:String):Void
   {
+    if (FlxG.game == null || FlxG.state == null)
+    {
+      notifyLater(text);
+      return;
+    }
     showNotice(text);
   }
 

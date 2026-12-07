@@ -183,6 +183,30 @@ class PolymodHandler
 
   public static var lastLoadReport(default, null):Null<polymod.mods.ModLoadOrder.ModLoadReport> = null;
 
+  static var updateCheckScheduled:Bool = false;
+
+  static function scheduleUpdateCheck():Void
+  {
+    if (updateCheckScheduled) return;
+    updateCheckScheduled = true;
+    haxe.Timer.delay(runUpdateCheck, 5000);
+  }
+
+  static function runUpdateCheck():Void
+  {
+    if (flixel.FlxG.game == null || flixel.FlxG.state == null)
+    {
+      haxe.Timer.delay(runUpdateCheck, 5000);
+      return;
+    }
+    updateCheckScheduled = false;
+    try
+    {
+      ModUpdates.checkIfDue();
+    }
+    catch (e:Dynamic) {}
+  }
+
   public static function platformVariants():Array<String>
   {
     final result:Array<String> = [];
@@ -387,7 +411,7 @@ class PolymodHandler
     ModTreeCache.save();
     ModOptions.clearCache();
     ModLiveReload.restart();
-    ModUpdates.checkIfDue();
+    scheduleUpdateCheck();
     #end
 
     #if false
