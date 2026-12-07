@@ -179,7 +179,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "c77c334d24c840b240876c150919726290a63a75",
+      "ref": "7511ca081089f968b57c06ec18f9cfcccb52400e",
       "url": "https://github.com/MultiSliceCrew/hxcpp"
     },
     {
@@ -309,7 +309,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "9ab37e3e4c494a0f21cac2ac66b45f2cad9e8443",
+      "ref": "88dba608f3142de60497f048673a3f7620c5122f",
       "url": "https://github.com/MultiSliceCrew/openfl"
     },
     {
