@@ -1039,6 +1039,93 @@ class ModInstaller
   }
   #end
 
+  public static function installedPath(folder:String):String
+  {
+    #if sys
+    return Path.join([getModFolder(), folder]);
+    #else
+    return folder;
+    #end
+  }
+
+  public static function replaceInstalled(newPaths:Array<String>, oldFolders:Array<String>):Array<String>
+  {
+    #if sys
+    final result:Array<String> = newPaths.copy();
+    final olds:Array<String> = [for (folder in oldFolders) if (FileUtil.pathExists(installedPath(folder))) folder];
+    if (olds.length == 0) return result;
+    final backupRoot:String = Path.join([getModFolder(), '.multislice-backup']);
+    final backups:Array<String> = [];
+    for (index in 0...result.length)
+    {
+      final fresh:String = result[index];
+      final freshName:String = Path.withoutDirectory(Path.removeTrailingSlashes(fresh));
+      var match:Null<String> = null;
+      for (old in olds)
+      {
+        if (freshName == old || freshName.startsWith(old + '-') || (olds.length == 1 && result.length == 1)) match = old;
+        if (match != null) break;
+      }
+      if (match == null) continue;
+      final target:String = installedPath(match);
+      if (Path.normalize(target) == Path.normalize(fresh)) continue;
+      try
+      {
+        FileUtil.createDirIfNotExists(backupRoot);
+        final backup:String = uniquePath(Path.join([backupRoot, match]));
+        sys.FileSystem.rename(target, backup);
+        try
+        {
+          sys.FileSystem.rename(fresh, target);
+          result[index] = target;
+          backups.push(backup);
+          olds.remove(match);
+        }
+        catch (e:Dynamic)
+        {
+          sys.FileSystem.rename(backup, target);
+        }
+      }
+      catch (e:Dynamic) {}
+    }
+    if (backups.length > 0)
+    {
+      sys.thread.Thread.create(function():Void
+      {
+        for (backup in backups)
+          removeTree(backup);
+        try
+        {
+          if (sys.FileSystem.readDirectory(backupRoot).length == 0) sys.FileSystem.deleteDirectory(backupRoot);
+        }
+        catch (e:Dynamic) {}
+      });
+    }
+    return result;
+    #else
+    return newPaths;
+    #end
+  }
+
+  #if sys
+  static function removeTree(path:String):Void
+  {
+    try
+    {
+      if (!sys.FileSystem.exists(path)) return;
+      if (!sys.FileSystem.isDirectory(path))
+      {
+        sys.FileSystem.deleteFile(path);
+        return;
+      }
+      for (name in sys.FileSystem.readDirectory(path))
+        removeTree(Path.join([path, name]));
+      sys.FileSystem.deleteDirectory(path);
+    }
+    catch (e:Dynamic) {}
+  }
+  #end
+
   /**
    * Whether a mod with this name is already sitting in the mods folder.
    */

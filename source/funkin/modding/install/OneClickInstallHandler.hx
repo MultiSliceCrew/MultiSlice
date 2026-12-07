@@ -174,6 +174,7 @@ class OneClickInstallHandler
   {
     // Moves a running download's progress and result off its thread and onto this one.
     ModInstaller.pump();
+    ModInstallQueue.update();
 
     #if ((windows || linux) && !mobile)
     for (link in OneClickBridge.update()) handleLink(link);
@@ -206,7 +207,7 @@ class OneClickInstallHandler
 
     awaitingMenu = false;
 
-    if (!menu.installer.isInstalling())
+    if (!menu.installer.isInstalling() && !ModInstallQueue.busy())
     {
       final request:Null<OneClickRequest> = queue.shift();
       if (request != null) menu.beginOneClickInstall(request);

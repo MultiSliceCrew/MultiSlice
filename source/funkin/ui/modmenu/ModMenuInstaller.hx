@@ -601,8 +601,10 @@ class ModMenuInstaller
    */
   function stop():Void
   {
+    final owned:Bool = pendingInstall != null || (popup != null && popup.isBlocking());
     installCancelled = true;
     pendingInstall = null;
+    if (!owned && funkin.modding.install.ModInstallQueue.busy()) return;
     ModInstaller.cancelDownload();
     ModInstaller.cancelInstall();
   }
