@@ -38,7 +38,35 @@ typedef OnlinePlayer =
   accuracy:Float,
   misses:Int,
   finished:Bool,
-  ?spectator:Bool
+  ?spectator:Bool,
+  ?account:Bool
+}
+
+typedef OnlineAccount =
+{
+  name:String,
+  created:Float,
+  matches:Int,
+  wins:Int,
+  bestScore:Float,
+  totalScore:Float,
+  bestAccuracy:Float
+}
+
+typedef OnlineUser =
+{
+  id:Int,
+  name:String,
+  account:Bool,
+  wins:Int,
+  matches:Int,
+  state:String,
+  ?room:String,
+  ?roomName:String,
+  inRoom:Bool,
+  ping:Int,
+  away:Bool,
+  spectator:Bool
 }
 
 typedef OnlineSong =
@@ -206,6 +234,36 @@ class OnlineClient
 
   public var lastResults(default, null):Array<OnlineRanking> = [];
 
+  /**
+   * The MultiSlice account you are logged in with, null for guests.
+   */
+  public var account(default, null):Null<OnlineAccount> = null;
+
+  public var accountBusy(default, null):Bool = false;
+
+  /**
+   * Everyone on the server, filled by `listPlayers`.
+   */
+  public var users(default, null):Array<OnlineUser> = [];
+
+  public var usersTotal(default, null):Int = 0;
+
+  public var loadingUsers(default, null):Bool = false;
+
+  public var hasSavedLogin(get, never):Bool;
+
+  function get_hasSavedLogin():Bool
+  {
+    return setting('accountToken', '').length > 0;
+  }
+
+  public var savedAccountName(get, never):String;
+
+  function get_savedAccountName():String
+  {
+    return setting('accountName', '');
+  }
+
   public var latency(get, never):Int;
 
   function get_latency():Int
@@ -336,6 +394,11 @@ class OnlineClient
     network.onDisconnect = onDisconnected;
     network.onReconnecting = onReconnecting;
     network.onError = onNetworkError;
+    network.onRenamed = newName ->
+    {
+      name = newName;
+      onMessage.dispatch({type: 'renamed', name: newName});
+    };
     servers.defaultPort = DEFAULT_PORT;
     servers.onChange = () -> onMessage.dispatch({type: 'servers'});
     FlxG.signals.preUpdate.add(poll);
@@ -457,10 +520,14 @@ class OnlineClient
     DeviceSupport.toast(network.resumed ? 'Reconnected to $serverName' : 'Connected to $serverName');
     onMessage.dispatch({type: 'welcome', id: id, name: name, resumed: network.resumed, server: serverName, motd: motd});
     if (!network.resumed) listRooms();
+    if (account == null && hasSavedLogin) resumeAccount();
   }
 
   function onDisconnected(code:Int, reason:String):Void
   {
+    account = null;
+    accountBusy = false;
+    users = [];
     onMessage.dispatch({type: 'disconnected', message: reason.length > 0 ? reason : 'Connection lost.'});
   }
 
@@ -504,6 +571,120 @@ class OnlineClient
       return;
     }
     network.raw(packet);
+  }
+
+  public function register(accountName:String, password:String):Void
+  {
+    accountRequest({t: 'ms_register', name: accountName.trim(), password: password});
+  }
+
+  public function login(accountName:String, password:String):Void
+  {
+    accountRequest({t: 'ms_login', name: accountName.trim(), password: password});
+  }
+
+  function resumeAccount():Void
+  {
+    accountRequest({t: 'ms_login', token: setting('accountToken', '')});
+  }
+
+  public function logout():Void
+  {
+    store('accountToken', '');
+    account = null;
+    network.request({t: 'ms_logout'}, report);
+    onMessage.dispatch({type: 'account'});
+  }
+
+  public function changePassword(oldPassword:String, newPassword:String):Void
+  {
+    accountBusy = true;
+    network.request({t: 'ms_password', old: oldPassword, password: newPassword}, (reply, error) ->
+    {
+      accountBusy = false;
+      if (error != null) onNetworkError(error);
+      else
+        onMessage.dispatch({type: 'password_changed'});
+    });
+  }
+
+  public function requestProfile(playerName:String, done:Null<OnlineAccount>->Void):Void
+  {
+    network.request({t: 'ms_profile', name: playerName}, (reply, error) -> done(error == null && reply != null ? reply.profile : null));
+  }
+
+  public function listPlayers():Void
+  {
+    if (!connected || loadingUsers) return;
+    loadingUsers = true;
+    network.listPlayers((list, total) ->
+    {
+      loadingUsers = false;
+      usersTotal = total;
+      users = [
+        for (entry in list)
+          {
+            id: entry.id,
+            name: entry.name,
+            account: entry.extra.account == true,
+            wins: Std.int(entry.extra.wins ?? 0),
+            matches: Std.int(entry.extra.matches ?? 0),
+            state: Std.string(entry.extra.state ?? 'menu'),
+            room: entry.room,
+            roomName: entry.roomName,
+            inRoom: entry.inRoom,
+            ping: entry.ping,
+            away: entry.away,
+            spectator: entry.spectator
+          }
+      ];
+      users.sort((a, b) ->
+      {
+        if (a.id == id) return -1;
+        if (b.id == id) return 1;
+        if (a.account != b.account) return a.account ? -1 : 1;
+        return Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase());
+      });
+      playersOnline = total;
+      onMessage.dispatch({type: 'users'});
+    });
+  }
+
+  function accountRequest(message:Dynamic):Void
+  {
+    if (!connected) return;
+    accountBusy = true;
+    onMessage.dispatch({type: 'account'});
+    network.request(message, (reply, error) ->
+    {
+      accountBusy = false;
+      if (error != null)
+      {
+        if (error.code == 'account_expired') store('accountToken', '');
+        onNetworkError(error);
+        onMessage.dispatch({type: 'account'});
+        return;
+      }
+      applyAccount(reply.account);
+      store('accountToken', Std.string(reply.token));
+      store('accountName', account.name);
+      store('name', account.name);
+      onMessage.dispatch({type: 'account', loggedIn: true});
+    });
+  }
+
+  function applyAccount(data:Dynamic):Void
+  {
+    if (data == null) return;
+    account = {
+      name: Std.string(data.name),
+      created: data.created ?? 0,
+      matches: Std.int(data.matches ?? 0),
+      wins: Std.int(data.wins ?? 0),
+      bestScore: data.bestScore ?? 0,
+      totalScore: data.totalScore ?? 0,
+      bestAccuracy: data.bestAccuracy ?? 0
+    };
   }
 
   public function listRooms():Void
@@ -817,6 +998,9 @@ class OnlineClient
           combo: message.combo,
           finished: message.finished
         });
+      case 'ms_stats':
+        applyAccount(message.account);
+        dispatch({type: 'account'});
       case 'ms_results':
         lastResults = cast(message.ranking ?? []);
         pushChat('* Results:');
