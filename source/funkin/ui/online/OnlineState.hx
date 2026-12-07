@@ -153,7 +153,9 @@ class OnlineState extends MusicBeatState
     persistentUpdate = false;
 
     client = OnlineClient.instance;
-    hostField = client.savedHost.length > 0 ? client.savedHost : '127.0.0.1';
+    hostField = client.savedHost;
+    client.loadServers();
+    pickBestServer();
     portField = client.savedPort;
     nameField = client.savedName.length > 0 ? client.savedName : 'Player' + FlxG.random.int(1000, 9999);
     roomName = '$nameField\'s room';
@@ -303,7 +305,7 @@ class OnlineState extends MusicBeatState
     list.push({
       id: 'server',
       label: 'SERVER',
-      value: hostField,
+      value: hostField.length > 0 ? hostField : 'pick a public server',
       accept: () -> askText('Server address', hostField, 128, false, ~/[^ ]/, value ->
       {
         hostField = value;
@@ -341,6 +343,39 @@ class OnlineState extends MusicBeatState
       accept: () -> client.probe(hostField, portField),
       hint: 'See if the server is online and its ping'
     });
+    final publicServers = client.servers.sorted();
+    list.push({
+      id: 'public',
+      label: 'PUBLIC SERVERS',
+      value: client.servers.fetching || client.servers.checking ? 'checking...' : (publicServers.length > 0 ? '${countOnline(publicServers)}/${publicServers.length} online' : 'none yet'),
+      accept: () ->
+      {
+        client.servers.refresh();
+        setNotice('Checking the public servers...');
+      },
+      hint: 'Check the public servers again'
+    });
+    for (entry in publicServers)
+    {
+      list.push({
+        id: 'public:${entry.url}',
+        label: entry.official ? 'OFFICIAL' : 'PUBLIC',
+        value: describeServer(entry),
+        accept: () ->
+        {
+          if (!entry.compatible)
+          {
+            setNotice('${entry.name} is for another version of the game.');
+            return;
+          }
+          hostField = entry.url;
+          toggleConnection();
+        },
+        flicker: entry.online && entry.compatible && idle,
+        disabled: !idle,
+        hint: entry.description.length > 0 ? entry.description : (entry.motd.length > 0 ? entry.motd : entry.url)
+      });
+    }
     list.push({
       id: 'find',
       label: 'FIND LAN',
@@ -583,6 +618,37 @@ class OnlineState extends MusicBeatState
     return value ? 'on' : 'off';
   }
 
+  function countOnline(list:Array<network.ServerList.ServerListEntry>):Int
+  {
+    var count:Int = 0;
+    for (entry in list)
+    {
+      if (entry.online && entry.compatible) count++;
+    }
+    return count;
+  }
+
+  function describeServer(entry:network.ServerList.ServerListEntry):String
+  {
+    final region:String = entry.region.length > 0 ? ' [${entry.region}]' : '';
+    if (entry.checking) return '${entry.name}$region waking up...';
+    if (!entry.compatible) return '${entry.name}$region other version';
+    if (!entry.online) return '${entry.name}$region offline';
+    return '${entry.name}$region ${Std.int(entry.ping)} ms, ${entry.players} online';
+  }
+
+  /**
+   * Fill the address with the best public server when none was typed yet.
+   */
+  function pickBestServer():Void
+  {
+    if (hostField.trim().length > 0 && hostField != '127.0.0.1') return;
+    final best = client.bestServer();
+    if (best == null) return;
+    hostField = best.url;
+    if (!client.connected) client.probe(hostField, portField);
+  }
+
   function probeText():String
   {
     if (client.probing) return 'checking...';
@@ -698,7 +764,7 @@ class OnlineState extends MusicBeatState
     final playerName:String = nameField.trim();
     if (host.length == 0)
     {
-      setNotice('Type the server address first.');
+      setNotice(client.servers.checking ? 'Waiting for the public servers, try again in a moment.' : 'Type the server address or pick a public server.');
       return;
     }
     if (playerName.length == 0)
@@ -746,6 +812,8 @@ class OnlineState extends MusicBeatState
         setNotice(message.reason == 'kicked' ? 'The host removed you from the room.' : 'You left the room.');
       case 'reconnecting':
         setNotice('Connection lost, trying again in ${Std.int(message.delay)}s...');
+      case 'servers':
+        pickBestServer();
       case 'discovered':
         setNotice(client.discovered.length == 0 ? 'No servers found on this network.' : 'Found ${client.discovered.length} server(s).');
       case 'probe':
@@ -1084,7 +1152,7 @@ class OnlineState extends MusicBeatState
       if (songPushTimer < 0) pushSongChoice();
     }
 
-    if (client.status == Connecting || client.reconnecting || client.probing || client.discovering)
+    if (client.status == Connecting || client.reconnecting || client.probing || client.discovering || client.servers.checking)
     {
       liveRefresh -= elapsed;
       if (liveRefresh <= 0)

@@ -9,6 +9,9 @@ import network.Client;
 import network.Discovery;
 import network.Probe;
 import network.Probe.ProbeResult;
+import network.Http as NetHttp;
+import network.ServerList;
+import network.ServerList.ServerListEntry;
 import network.Types.DiscoveredServer;
 import network.Types.NetworkError;
 
@@ -107,6 +110,16 @@ class OnlineClient
 
   static final MAX_CHAT_LINES:Int = 120;
 
+  /**
+   * The public server list in the repository, so new servers show up without an update.
+   */
+  public static final SERVER_LIST_URL:String = 'https://raw.githubusercontent.com/MultiSliceCrew/MultiSlice/dev/server/servers.json';
+
+  /**
+   * Seconds before the public servers are checked again.
+   */
+  static final SERVER_CHECK_AGE:Float = 45;
+
   static final GAME_TYPES:Map<String, String> = [
     'ready' => 'ms_ready',
     'song_status' => 'ms_song_status',
@@ -144,6 +157,7 @@ class OnlineClient
   {
     final client:OnlineClient = instance;
     if (client.autoConnect && client.savedHost.length > 0) client.tryAutoConnect();
+    else if (client.autoConnect) client.loadServers();
   }
 
   public static function buildUrl(host:String, port:Int):String
@@ -220,6 +234,13 @@ class OnlineClient
   }
 
   public var discovered(default, null):Array<OnlineServerEntry> = [];
+
+  /**
+   * Public servers from the repository, the game assets and mods, with their ping and players.
+   */
+  public final servers:ServerList = new ServerList(GAME, Std.string(PROTOCOL));
+
+  var serversLoaded:Bool = false;
 
   public var discovering(default, null):Bool = false;
 
@@ -315,6 +336,8 @@ class OnlineClient
     network.onDisconnect = onDisconnected;
     network.onReconnecting = onReconnecting;
     network.onError = onNetworkError;
+    servers.defaultPort = DEFAULT_PORT;
+    servers.onChange = () -> onMessage.dispatch({type: 'servers'});
     FlxG.signals.preUpdate.add(poll);
     DeviceSupport.onNetworkChange.add(online ->
     {
@@ -606,6 +629,40 @@ class OnlineClient
     return null;
   }
 
+  /**
+   * Loads the public servers once and checks them. Later calls only check servers that were not checked recently.
+   */
+  public function loadServers():Void
+  {
+    if (serversLoaded)
+    {
+      servers.refresh(SERVER_CHECK_AGE);
+      return;
+    }
+    serversLoaded = true;
+    final bundled:Null<String> = funkin.Paths.getText('data/online/servers.json');
+    if (bundled != null) servers.load(bundled, true);
+    final cached:String = setting('serverListCache', '');
+    if (cached.length > 0) servers.load(cached);
+    servers.refresh();
+    if (!DeviceSupport.online) return;
+    NetHttp.getJson(SERVER_LIST_URL, data ->
+    {
+      if (data == null) return;
+      store('serverListCache', haxe.Json.stringify(data));
+      servers.loadData(data, true);
+      servers.refresh(SERVER_CHECK_AGE);
+    });
+  }
+
+  /**
+   * The best public server to offer when no address was typed yet.
+   */
+  public function bestServer():Null<ServerListEntry>
+  {
+    return servers.best();
+  }
+
   public function discover():Void
   {
     if (discovering) return;
@@ -648,6 +705,7 @@ class OnlineClient
   function poll():Void
   {
     network.update();
+    servers.update();
     if (probing) Probe.update();
     if (discovery != null) discovery.update();
   }
