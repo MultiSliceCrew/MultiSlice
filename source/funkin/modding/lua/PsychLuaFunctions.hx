@@ -59,6 +59,9 @@ class PsychLuaFunctions
     script.set('healthLossMult', 1.0);
     script.set('instakillOnMiss', false);
     script.set('botPlay', game.isBotPlayMode);
+    script.set('boyfriendName', characterName(game, 'player'));
+    script.set('dadName', characterName(game, 'opponent'));
+    script.set('gfName', characterName(game, 'girlfriend'));
     script.set('practice', game.isPracticeMode);
     script.set('playbackRate', game.playbackRate);
     script.set('guitarHeroSustains', true);
@@ -81,6 +84,25 @@ class PsychLuaFunctions
     script.set('curDecStep', 0.0);
     updateScore(script);
     updatePositions(script, game);
+  }
+
+  public static function characterName(game:PlayState, slot:String):String
+  {
+    final character:Null<funkin.play.character.BaseCharacter> = switch (slot)
+    {
+      case 'player': game.currentStage?.getBoyfriend();
+      case 'opponent': game.currentStage?.getDad();
+      default: game.currentStage?.getGirlfriend();
+    };
+    if (character != null) return character.characterId;
+    final characters = game.currentChart?.characters;
+    final fromChart:Null<String> = characters == null ? null : switch (slot)
+    {
+      case 'player': characters.player;
+      case 'opponent': characters.opponent;
+      default: characters.girlfriend;
+    };
+    return fromChart ?? '';
   }
 
   public static function updateScore(script:LuaScript):Void
@@ -528,7 +550,8 @@ class PsychLuaFunctions
       case 'noAntialiasing': rawField('no_antialiasing') == true;
       case 'idleSuffix': '';
       case 'danceIdle': character.hasAnimation('danceLeft');
-      case 'stunned' | 'specialAnim' | 'skipDance': false;
+      case 'specialAnim': character.specialAnim;
+      case 'stunned' | 'skipDance': false;
       case 'hasMissAnimations': character.hasAnimation('singLEFTmiss');
       case 'vocalsFile': rawField('vocals_file') ?? '';
       default: NOT_FOUND;
@@ -691,6 +714,11 @@ class PsychLuaFunctions
       case 'singAnimations': ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
       case 'scoreTxt': manager.psychHud != null ? (manager.psychHud.scoreTxt : Dynamic) : (game.scoreText : Dynamic);
       case 'songScore': Std.int(game.songScore);
+      case 'comboGroup': game.comboPopUps;
+      case 'camZoomingMult': manager.camZoomingMult;
+      case 'boyfriendName': characterName(game, 'player');
+      case 'dadName': characterName(game, 'opponent');
+      case 'gfName': characterName(game, 'girlfriend');
       case 'timeBar': manager.psychHud?.timeBar;
       case 'timeBarBG': manager.psychHud?.timeBar?.bg;
       case 'vocals': game.vocals;
@@ -753,6 +781,11 @@ class PsychLuaFunctions
     {
       case 'defaultCamZoom':
         game.currentCameraZoom = LuaFunctions.toFloat(value, game.currentCameraZoom);
+      case 'camZoomingMult':
+        final mult:Float = LuaFunctions.toFloat(value, 1);
+        manager.camZoomingMult = mult;
+        game.cameraBopIntensity = 1 + (funkin.util.Constants.DEFAULT_BOP_INTENSITY - 1) * mult;
+        game.hudCameraZoomIntensity = 0.03 * mult;
       case 'cameraSpeed':
         game.cameraSpeedOverride = value == null ? null : LuaFunctions.toFloat(value, 1);
         if (game.subState == null) FlxG.camera.followLerp = game.getCameraFollowRate();

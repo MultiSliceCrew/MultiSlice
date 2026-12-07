@@ -117,8 +117,11 @@ class Bopper extends StageProp implements IPlayStateScriptedClass
    * Called when an animation finishes.
    * @param name The name of the animation that just finished.
    */
+  public var specialAnim:Bool = false;
+
   function onAnimationFinished(name:String)
   {
+    specialAnim = false;
     // TODO: Can we make a system of like, animation priority or something?
     if (!canPlayOtherAnims)
     {
@@ -178,6 +181,7 @@ class Bopper extends StageProp implements IPlayStateScriptedClass
    */
   public function dance(forceRestart:Bool = false):Void
   {
+    if (specialAnim) return;
     if (this.animation == null)
     {
       return;
@@ -247,6 +251,7 @@ class Bopper extends StageProp implements IPlayStateScriptedClass
    */
   public function playAnimation(name:String, restart:Bool = false, ignoreOther:Bool = false, reversed:Bool = false):Void
   {
+    specialAnim = false;
     if ((!canPlayOtherAnims))
     {
       var id = name;

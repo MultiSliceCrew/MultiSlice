@@ -115,6 +115,10 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public var showRating:Bool = true;
 
+  public var x:Float = 0;
+
+  public var y:Float = 0;
+
   public var showComboNum:Bool = true;
 
   public function displayRating(daRating:Null<String>)
@@ -132,8 +136,8 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
     rating.y = (FlxG.camera.height * 0.45 - 60);
     rating.y -= rating.height / 2;
 
-    rating.x += offsets[0];
-    rating.y += offsets[1];
+    rating.x += offsets[0] + x;
+    rating.y += offsets[1] + y;
     var styleOffsets = noteStyle.getJudgementSpriteOffsets(daRating);
     rating.x += styleOffsets[0];
     rating.y += styleOffsets[1];
@@ -186,8 +190,8 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
       numScore.x = (FlxG.width * 0.507) - (36 * daLoop) - 65;
       numScore.y = (FlxG.camera.height * 0.44);
 
-      numScore.x += offsets[0];
-      numScore.y += offsets[1];
+      numScore.x += offsets[0] + x;
+      numScore.y += offsets[1] + y;
       var styleOffsets = noteStyle.getComboNumSpriteOffsets(digit);
       numScore.x += styleOffsets[0];
       numScore.y += styleOffsets[1];

@@ -171,6 +171,8 @@ class LuaScriptManager
 
   public var healthBarBGOwned:Map<String, Bool> = [];
 
+  public var camZoomingMult:Float = 1;
+
   public function syncHealthBar():Void
   {
     if (psychHud == null) return;
