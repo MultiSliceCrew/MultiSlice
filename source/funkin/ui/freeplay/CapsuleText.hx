@@ -115,6 +115,7 @@ class CapsuleText extends FlxSpriteGroup
 
   override function destroy():Void
   {
+    stopMoving();
     if (glowText != null && glowText.graphic != null) glowText.graphic.persist = false;
     clearGlowCache();
     super.destroy();
@@ -191,56 +192,74 @@ class CapsuleText extends FlxSpriteGroup
 
   public function initMove():Void
   {
+    if (moveTimer == null || moveTimer.manager == null) return;
     moveTimer.start(0.6, (timer) ->
     {
       moveTextRight();
     });
   }
 
+  function stopMoving():Void
+  {
+    if (moveTween != null) moveTween.cancel();
+    moveTween = null;
+    if (moveTimer != null) moveTimer.cancel();
+  }
+
+  function canMove():Bool
+  {
+    return exists && whiteText != null && blurredText != null && whiteText.offset != null;
+  }
+
+  function syncMove():Void
+  {
+    if (!canMove())
+    {
+      stopMoving();
+      return;
+    }
+    whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
+    blurredText.offset = whiteText.offset;
+    blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
+    updateGlowClip();
+  }
+
   function moveTextRight():Void
   {
+    if (!canMove()) return;
     var distToMove:Float = whiteText.width - clipWidth;
     moveTween = FlxTween.tween(whiteText.offset, {
       x: distToMove
     }, 2, {
-      onUpdate: function(_)
-      {
-        whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
-        blurredText.offset = whiteText.offset;
-        blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
-        updateGlowClip();
-      },
+      onUpdate: _ -> syncMove(),
       onComplete: function(_)
       {
-        moveTimer.start(0.3, (timer) ->
+        if (canMove()) moveTimer.start(0.3, (timer) ->
         {
           moveTextLeft();
         });
       },
-      ease: FlxEase.sineInOut
+      ease: FlxEase.sineInOut,
+      owner: this
     });
   }
 
   function moveTextLeft():Void
   {
+    if (!canMove()) return;
     moveTween = FlxTween.tween(whiteText.offset, {
       x: 0
     }, 2, {
-      onUpdate: function(_)
-      {
-        whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
-        blurredText.offset = whiteText.offset;
-        blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
-        updateGlowClip();
-      },
+      onUpdate: _ -> syncMove(),
       onComplete: function(_)
       {
-        moveTimer.start(0.3, (timer) ->
+        if (canMove()) moveTimer.start(0.3, (timer) ->
         {
           moveTextRight();
         });
       },
-      ease: FlxEase.sineInOut
+      ease: FlxEase.sineInOut,
+      owner: this
     });
   }
 
