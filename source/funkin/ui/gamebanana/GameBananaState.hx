@@ -774,25 +774,13 @@ class GameBananaState extends MusicBeatState
 
   function coverThumbnail(sprite:FlxSprite, x:Float, y:Float, width:Int, height:Int):Void
   {
-    final scale:Float = Math.max(width / sprite.frameWidth, height / sprite.frameHeight);
-    final visibleWidth:Float = width / scale;
-    final visibleHeight:Float = height / scale;
-    sprite.clipRect = FlxRect.get((sprite.frameWidth - visibleWidth) / 2, (sprite.frameHeight - visibleHeight) / 2, visibleWidth, visibleHeight);
-    sprite.scale.set(scale, scale);
-    sprite.updateHitbox();
-    sprite.x = x + (width - sprite.width) / 2;
-    sprite.y = y + (height - sprite.height) / 2;
+    flixel.util.FlxSpriteUtil.coverIn(sprite, x, y, width, height);
     sprite.antialiasing = true;
   }
 
   function containThumbnail(sprite:FlxSprite, x:Float, y:Float, width:Int, height:Int):Void
   {
-    sprite.clipRect = null;
-    final scale:Float = Math.min(width / sprite.frameWidth, height / sprite.frameHeight);
-    sprite.scale.set(scale, scale);
-    sprite.updateHitbox();
-    sprite.x = x + (width - sprite.width) / 2;
-    sprite.y = y + (height - sprite.height) / 2;
+    flixel.util.FlxSpriteUtil.containIn(sprite, x, y, width, height);
     sprite.antialiasing = true;
   }
 
