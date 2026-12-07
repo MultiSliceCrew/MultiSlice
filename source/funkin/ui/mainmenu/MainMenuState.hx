@@ -725,8 +725,47 @@ class MainMenuState extends MusicBeatState
   #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR))
   static final EDITOR_BUTTON:String = 'assets/multi/images/mobile/editorButton.png';
 
+  static final EDITOR_ATLAS:String = 'multi/images/mobile/editorsButton';
+
+  static final EDITOR_BUTTON_WIDTH:Float = 210;
+
+  var debugButtonAnimated:Bool = false;
+
+  var debugButtonHeld:Bool = false;
+
+  function createAnimatedDebugButton():Bool
+  {
+    final frames:Null<flixel.graphics.frames.FlxAtlasFrames> = try
+    {
+      Assets.exists(NewPaths.xml(EDITOR_ATLAS, false).toString()) ? Assets.getSparrowAtlas(Paths.image(EDITOR_ATLAS)) : null;
+    }
+    catch (e:Dynamic) null;
+    if (frames == null) return false;
+
+    final button:FlxSprite = new FlxSprite();
+    button.frames = frames;
+    button.animation.addByIndices('idle', 'editorsPress', [0], '', 24, false);
+    button.animation.addByIndices('hold', 'editorsPress', [1, 2], '', 24, false);
+    button.animation.addByIndices('confirm', 'editorsPress', [3, 4, 5, 5, 5, 4], '', 24, false);
+    button.animation.play('idle');
+    button.antialiasing = true;
+    button.setGraphicSize(Std.int(EDITOR_BUTTON_WIDTH));
+    button.updateHitbox();
+    button.x = FlxG.width - button.width - 24;
+    button.y = (FlxG.height - button.height) / 2;
+    button.scrollFactor.set();
+    button.animation.onFinish.add(name -> if (name == 'confirm') button.animation.play(debugButtonHeld ? 'hold' : 'idle'));
+    if (camControls != null) button.cameras = [camControls];
+    add(button);
+    debugButton = button;
+    debugButtonAnimated = true;
+    return true;
+  }
+
   function createDebugButton():Void
   {
+    if (createAnimatedDebugButton()) return;
+
     final icon:Null<openfl.display.BitmapData> = openfl.utils.Assets.exists(EDITOR_BUTTON) ? openfl.utils.Assets.getBitmapData(EDITOR_BUTTON) : null;
     if (icon != null)
     {
@@ -777,8 +816,16 @@ class MainMenuState extends MusicBeatState
 
     final camera = camControls ?? FlxG.camera;
     final held:Bool = TouchUtil.pressed && TouchUtil.overlapsComplex(button, camera);
-    button.alpha = held ? 0.6 : 1;
-    if (debugButtonText == null)
+    if (debugButtonAnimated)
+    {
+      final playing:String = button.animation.name ?? 'idle';
+      if (held && !debugButtonHeld && playing != 'confirm') button.animation.play('hold', true);
+      else if (!held && debugButtonHeld && playing == 'hold') button.animation.play('idle', true);
+      debugButtonHeld = held;
+    }
+    else
+      button.alpha = held ? 0.6 : 1;
+    if (debugButtonText == null && !debugButtonAnimated)
     {
       final target:Float = held ? 0.92 : 1;
       final base:Float = button.frameWidth > 0 ? 190 / button.frameWidth : 1;
@@ -792,6 +839,7 @@ class MainMenuState extends MusicBeatState
       final panel:Null<QuickPanelState> = QuickPanelState.instance;
       if (panel != null && !panel.isOpen && panel.canOpen())
       {
+        if (debugButtonAnimated) button.animation.play('confirm', true);
         panel.openPanel();
         FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click').toFlxSoundAsset());
       }
