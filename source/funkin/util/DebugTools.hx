@@ -190,6 +190,20 @@ class DebugTools
       }
     }, 'Zips a mod folder without the files the engine made, ready to share, into the _exports folder next to the mods');
     #end
+    Debug.command('chartrate', args ->
+    {
+      final game = funkin.play.PlayState.instance;
+      final chart = game?.currentChart;
+      if (game == null || chart == null) return 'open a song first';
+      final opponent:Bool = args.length > 0 && args[0] == 'opponent';
+      final notes:Array<moonchart.formats.BasicFormat.BasicNote> = [
+        for (note in chart.notes)
+          if ((note.data >= 4) == opponent) {time: note.time, lane: note.data % 4, length: note.length, type: note.kind ?? ''}
+      ];
+      final rating = moonchart.backend.ChartRating.rate(game.currentDifficulty, notes);
+      final p = rating.patterns;
+      return '${game.currentSong?.songName ?? 'song'} ${game.currentDifficulty}: ${rating.rating} ${rating.label}, burst ${rating.burst} nps, stamina ${rating.stamina}, technical ${rating.technical}, jacks ${p.jacks}, trills ${p.trills}, rolls ${p.rolls}, jumps ${p.jumps}, hands ${p.hands}, quads ${p.quads}, holds ${p.holds}';
+    }, 'Rates how hard the current chart is with moonchart, OPPONENT to rate the other side');
     Debug.command('modupdates', args ->
     {
       if (args.length > 0 && args[0] == 'auto')

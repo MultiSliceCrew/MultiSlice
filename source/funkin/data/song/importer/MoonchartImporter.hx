@@ -56,7 +56,8 @@ class MoonchartImporter
       metadata: metadata,
       chartData: chartData,
       formatName: Converter.info(format).name,
-      summary: ChartStats.summary(stats) + ' | ' + moonchart.backend.ChartTools.summary(cleaned.report)
+      summary: ChartStats.summary(stats) + ' | ' + moonchart.backend.ChartRating.summary(moonchart.backend.ChartRating.rateChart(source)) + ' | '
+        + moonchart.backend.ChartTools.summary(cleaned.report)
     };
   }
 }
