@@ -47,6 +47,7 @@ class LoadingState extends MusicBeatSubState
   var previousPersistentDraw:Bool = true;
   var cancelParentUpdate:Bool = true;
   var pendingPostStatePurge:Null<Void->Void> = null;
+  var threadBoostActive:Bool = false;
 
   public static function queryAssets(type:AssetType):Array<AssetPath>
   {
@@ -125,6 +126,7 @@ class LoadingState extends MusicBeatSubState
     }
 
     FunkinAssetCache.instance.cancelPurgeCycle();
+    releaseThreadBoost();
 
     FlxG.state.persistentUpdate = previousPersistentUpdate;
     FlxG.state.persistentDraw = previousPersistentDraw;
@@ -132,8 +134,16 @@ class LoadingState extends MusicBeatSubState
     close();
   }
 
+  function releaseThreadBoost():Void
+  {
+    if (!threadBoostActive) return;
+    threadBoostActive = false;
+    funkin.util.tasks.TaskHandler.endLoadingBoost();
+  }
+
   override public function destroy():Void
   {
+    releaseThreadBoost();
     funkin.util.mobile.DeviceSupport.setLoading(false);
     funkin.util.WindowProgress.finish(false);
     if (!completionStarted && !transitionCancelled)
@@ -150,6 +160,11 @@ class LoadingState extends MusicBeatSubState
     trace('[LOADING] Starting asset loading...');
 
     lime.addons.GcTuner.enterLoading();
+    if (!threadBoostActive)
+    {
+      threadBoostActive = true;
+      funkin.util.tasks.TaskHandler.beginLoadingBoost();
+    }
 
     if (params?.shouldPurgeCache ?? true)
     {
@@ -384,6 +399,7 @@ class LoadingState extends MusicBeatSubState
       return;
     }
     completionStarted = true;
+    releaseThreadBoost();
     funkin.util.WindowProgress.finish(true);
 
     trace('[LOADING] Loading process complete, preparing state transition.');

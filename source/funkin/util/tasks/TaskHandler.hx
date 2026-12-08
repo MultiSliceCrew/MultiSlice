@@ -52,6 +52,47 @@ class TaskHandler
     #end
   }
 
+  static var boostDepth:Int = 0;
+  static var threadsBeforeBoost:Int = 1;
+
+  public static function hardwareThreads():Int
+  {
+    #if cpp
+    final count:Int = untyped __cpp__('std::thread::hardware_concurrency()');
+    return count > 0 ? count : 1;
+    #elseif js
+    return js.Browser.navigator.hardwareConcurrency;
+    #else
+    return 1;
+    #end
+  }
+
+  public static function beginLoadingBoost():Void
+  {
+    #if (cpp && FEATURE_MULTITHREADING)
+    boostDepth++;
+    if (boostDepth > 1) return;
+    threadsBeforeBoost = FutureWork.maxThreads;
+    final cores:Int = hardwareThreads();
+    #if mobile
+    final boosted:Int = Std.int(Math.max(2, cores - 2));
+    #else
+    final boosted:Int = Std.int(Math.max(2, cores - 1));
+    #end
+    if (boosted > threadsBeforeBoost) FutureWork.maxThreads = boosted;
+    #end
+  }
+
+  public static function endLoadingBoost():Void
+  {
+    #if (cpp && FEATURE_MULTITHREADING)
+    if (boostDepth <= 0) return;
+    boostDepth--;
+    if (boostDepth > 0) return;
+    FutureWork.maxThreads = threadsBeforeBoost;
+    #end
+  }
+
   /**
    * Queue a task to be performed asynchronously.
    * More complicated than `getSimpleTask()`, but can perform tasks over multiple iterations,
