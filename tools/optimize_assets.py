@@ -837,6 +837,27 @@ def audio_note(mono, resample, options):
     return ", ".join(notes)
 
 
+def remux_lossless(path, suffix, extra, dry_run, minimum_saving=1024):
+    before = os.path.getsize(path)
+    handle, temp_path = tempfile.mkstemp(suffix=suffix, dir=os.path.dirname(path))
+    os.close(handle)
+    try:
+        command = ["ffmpeg", "-v", "error", "-y", "-i", path, "-map_metadata", "-1", "-map_chapters", "-1"] + extra + [temp_path]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0 or not os.path.exists(temp_path):
+            return before, False
+        after = os.path.getsize(temp_path)
+        if after > before - minimum_saving:
+            return before, False
+        if not dry_run:
+            shutil.copymode(path, temp_path)
+            os.replace(temp_path, path)
+        return after, True
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
 def optimize_audio(path, options):
     before = os.path.getsize(path)
     info = probe_audio(path)
@@ -850,7 +871,8 @@ def optimize_audio(path, options):
     if channels == 1:
         target = int(target * 0.6)
     if not mono and not resample and info["bitrate"] and info["bitrate"] <= target * 1.15:
-        return before, False, ""
+        after, changed = remux_lossless(path, ".ogg", ["-map", "0:a:0", "-c:a", "copy"], options.dry_run)
+        return after, changed, "metadata and cover art removed" if changed else ""
 
     handle, temp_path = tempfile.mkstemp(suffix=".ogg", dir=os.path.dirname(path))
     os.close(handle)
@@ -903,7 +925,8 @@ def optimize_video(path, options):
     budget = options.video_bitrate * pixels / (1280 * 720)
     too_big = width > options.video_width or height > options.video_height
     if not too_big and bitrate and bitrate <= budget * 1.2:
-        return before, False, ""
+        after, changed = remux_lossless(path, ".mp4", ["-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart"], options.dry_run)
+        return after, changed, "remuxed without metadata" if changed else ""
 
     handle, temp_path = tempfile.mkstemp(suffix=".mp4", dir=os.path.dirname(path))
     os.close(handle)
