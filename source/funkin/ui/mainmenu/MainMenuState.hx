@@ -327,6 +327,21 @@ class MainMenuState extends MusicBeatState
     initLeftWatermarkText();
 
     menuScripts?.hook('onCreatePost');
+
+    funkin.util.updates.UpdateManager.checkIfDue(release -> new FlxTimer().start(0.8, _ -> offerUpdate(release)));
+  }
+
+  function offerUpdate(release:funkin.util.updates.UpdateManager.GameRelease):Void
+  {
+    if (FlxG.state != this || subState != null) return;
+    if (!canInteract)
+    {
+      new FlxTimer().start(0.5, _ -> offerUpdate(release));
+      return;
+    }
+    final popup = new funkin.ui.updates.UpdatePopup(release);
+    persistentDraw = true;
+    openSubState(popup);
   }
 
   function initMenuScripts():Void
