@@ -3,6 +3,10 @@ package funkin.ui.mainmenu;
 import flixel.FlxObject;
 import flixel.FlxSprite;
 import flixel.FlxSubState;
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.display.FlxGridOverlay;
+import flixel.text.FlxText;
+import flixel.util.FlxGradient;
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.effects.FlxFlicker;
 import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
@@ -78,6 +82,26 @@ class MainMenuState extends MusicBeatState
   var canInteract(get, never):Bool;
   // Temp bandaid
   var ignoreFrames:Int = 0;
+  var modernMenu:Bool = true;
+  var gridBackdrop:Null<FlxBackdrop> = null;
+  var descriptionText:Null<FlxText> = null;
+  var accentLine:Null<FlxSprite> = null;
+  final itemBaseX:Array<Float> = [];
+  final itemDescriptions:Array<String> = [];
+  var itemBaseScale:Float = 1;
+  var introDone:Bool = false;
+  var itemBump:Float = 0;
+  var cameraBump:Float = 0;
+  static final DEFAULT_DESCRIPTIONS:Map<String, String> = [
+    'storymode' => 'Play through the weeks and follow the story',
+    'freeplay' => 'Pick any song and play it your way',
+    'online' => 'Play with people from around the world',
+    'versus' => 'Battle a friend on the same device',
+    'upgrade' => 'Remove ads and support the game',
+    'options' => 'Controls, gameplay, graphics and more',
+    'credits' => 'Meet the people behind the game',
+    'mods' => 'Browse, enable and manage your mods'
+  ];
 
   // this menu sucks dude
 
@@ -165,6 +189,9 @@ class MainMenuState extends MusicBeatState
 
     if (Preferences.flashingLights && MenuData.bool(menu, 'flashing', true)) add(magenta);
 
+    modernMenu = MenuData.bool(menu, 'modern', true);
+    if (modernMenu) createModernBackground(menu);
+
     menuItems = new MenuTypedList<AtlasMenuItem>();
     add(menuItems);
 
@@ -204,6 +231,7 @@ class MainMenuState extends MusicBeatState
         default:
           createMenuItem(itemId, itemImage, menuAction(action, value));
       }
+      if (menuItems.length > itemDescriptions.length) itemDescriptions.push(MenuData.string(entry, 'description', DEFAULT_DESCRIPTIONS.get(itemId) ?? ''));
     }
 
     for (custom in customItems)
@@ -213,6 +241,7 @@ class MainMenuState extends MusicBeatState
       {
         if (menuScripts?.hook('onCustomItem', [customId]) != true) uiStateMachine.transition(Idle);
       });
+      itemDescriptions.push('');
     }
 
     // Reset position of menu items.
@@ -232,7 +261,11 @@ class MainMenuState extends MusicBeatState
       if (index == 1) camFollow.setPosition(menuItem.getGraphicMidpoint().x, menuItem.getGraphicMidpoint().y);
     }
 
+    itemBaseScale = itemScale > 0 ? itemScale : 1;
+    for (_ => menuItem in menuItems) itemBaseX.push(menuItem.x);
+
     menuItems.selectItem(rememberedSelectedIndex);
+    if (modernMenu) createDescriptionBar(menu);
 
     if (!hasUpgraded && upgradeItem != null)
     {
@@ -262,6 +295,9 @@ class MainMenuState extends MusicBeatState
     }
 
     resetCamStuff();
+    if (modernMenu) playIntro();
+    else
+      introDone = true;
 
     // reset camera when debug menu is closed
     subStateClosed.add(_ -> resetCamStuff(false));
@@ -331,6 +367,128 @@ class MainMenuState extends MusicBeatState
     funkin.util.updates.UpdateManager.checkIfDue(release -> new FlxTimer().start(0.8, _ -> offerUpdate(release)));
   }
 
+  function createModernBackground(menu:Dynamic):Void
+  {
+    final grid:FlxBackdrop = new FlxBackdrop(FlxGridOverlay.createGrid(80, 80, 160, 160, true, 0x18FFFFFF, 0x00000000));
+    grid.velocity.set(22, 16);
+    grid.scrollFactor.set(0.05, 0.05);
+    grid.alpha = MenuData.float(menu, 'gridAlpha', 1);
+    add(grid);
+    gridBackdrop = grid;
+
+    final edgeWidth:Int = Std.int(FlxG.width * 0.3);
+    final left:FlxSprite = FlxGradient.createGradientFlxSprite(edgeWidth, FlxG.height, [0x99000000, 0x00000000], 1, 0);
+    left.scrollFactor.set();
+    add(left);
+
+    final right:FlxSprite = FlxGradient.createGradientFlxSprite(edgeWidth, FlxG.height, [0x00000000, 0x99000000], 1, 0);
+    right.x = FlxG.width - edgeWidth;
+    right.scrollFactor.set();
+    add(right);
+  }
+
+  function createDescriptionBar(menu:Dynamic):Void
+  {
+    final barHeight:Int = 64;
+    final accent:FlxColor = FlxColor.fromString(MenuData.string(menu, 'accentColor', '#FD719B')) ?? FlxColor.PINK;
+
+    final bar:FlxSprite = FlxGradient.createGradientFlxSprite(FlxG.width, barHeight, [0x00000000, 0xB0000000, 0xD0000000], 1, 90);
+    bar.y = FlxG.height - barHeight;
+    bar.scrollFactor.set();
+    add(bar);
+
+    final line:FlxSprite = new FlxSprite(0, FlxG.height - barHeight + 18).makeGraphic(1, 2, accent);
+    line.scale.x = FlxG.width * 0.4;
+    line.updateHitbox();
+    line.screenCenter(X);
+    line.scrollFactor.set();
+    line.alpha = 0.8;
+    add(line);
+    accentLine = line;
+
+    final text:FlxText = new FlxText(0, FlxG.height - barHeight + 24, FlxG.width * 0.6, '', 20);
+    text.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 20, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+    text.borderSize = 1.5;
+    text.screenCenter(X);
+    text.scrollFactor.set();
+    add(text);
+    descriptionText = text;
+
+    refreshDescription(false);
+  }
+
+  function refreshDescription(animate:Bool = true):Void
+  {
+    final text:Null<FlxText> = descriptionText;
+    if (text == null || menuItems == null) return;
+    final index:Int = menuItems.selectedIndex;
+    final description:String = index >= 0 && index < itemDescriptions.length ? itemDescriptions[index] : '';
+    text.text = description;
+    final line:Null<FlxSprite> = accentLine;
+    if (line != null) line.visible = description.length > 0;
+    if (!animate) return;
+    FlxTween.cancelTweensOf(text);
+    final baseY:Float = FlxG.height - 64 + 24;
+    text.alpha = 0;
+    text.y = baseY + 8;
+    FlxTween.tween(text, {alpha: 1, y: baseY}, 0.25, {ease: FlxEase.quadOut});
+    if (line != null)
+    {
+      FlxTween.cancelTweensOf(line.scale);
+      line.scale.x = FlxG.width * 0.25;
+      FlxTween.tween(line.scale, {x: FlxG.width * 0.4}, 0.3, {ease: FlxEase.quartOut});
+    }
+  }
+
+  function playIntro():Void
+  {
+    final items:Null<MenuTypedList<AtlasMenuItem>> = menuItems;
+    if (items == null || items.length == 0)
+    {
+      introDone = true;
+      return;
+    }
+    var remaining:Int = items.length;
+    for (index => item in items)
+    {
+      final baseX:Float = itemBaseX[index];
+      final selected:Bool = index == items.selectedIndex;
+      item.x = baseX + FlxG.width * 0.35 + index * 40;
+      item.alpha = 0;
+      FlxTween.tween(item, {x: baseX, alpha: selected ? 1 : 0.55}, 0.55,
+        {
+          ease: FlxEase.backOut,
+          startDelay: 0.04 * index,
+          onComplete: _ ->
+          {
+            remaining--;
+            if (remaining <= 0) introDone = true;
+          }
+        });
+    }
+  }
+
+  function updateModernMenu(elapsed:Float):Void
+  {
+    final items:Null<MenuTypedList<AtlasMenuItem>> = menuItems;
+    if (items == null) return;
+    final blend:Float = 1 - Math.exp(-12 * elapsed);
+    itemBump += (0 - itemBump) * (1 - Math.exp(-8 * elapsed));
+    cameraBump += (0 - cameraBump) * (1 - Math.exp(-5 * elapsed));
+    if (!uiStateMachine.is(Exiting)) FlxG.camera.zoom = 1 + cameraBump;
+    if (!introDone || uiStateMachine.is(Exiting)) return;
+    for (index => item in items)
+    {
+      final selected:Bool = index == items.selectedIndex;
+      final targetScale:Float = itemBaseScale * (selected ? 1.05 + itemBump : 0.88);
+      final scale:Float = item.scale.x + (targetScale - item.scale.x) * blend;
+      item.scale.set(scale, scale);
+      final targetAlpha:Float = selected ? 1 : 0.55;
+      item.alpha += (targetAlpha - item.alpha) * blend;
+      item.x += (itemBaseX[index] - item.x) * blend;
+    }
+  }
+
   function offerUpdate(release:funkin.util.updates.UpdateManager.GameRelease):Void
   {
     if (FlxG.state != this || subState != null) return;
@@ -395,6 +553,11 @@ class MainMenuState extends MusicBeatState
   override function beatHit():Bool
   {
     final result:Bool = super.beatHit();
+    if (modernMenu && canInteract)
+    {
+      itemBump = 0.05;
+      if (Conductor.instance.currentBeat % 2 == 0) cameraBump = 0.012;
+    }
     menuScripts?.hook('onBeatHit', [Conductor.instance.currentBeat]);
     return result;
   }
@@ -590,6 +753,7 @@ class MainMenuState extends MusicBeatState
 
   function onMenuItemChange(selected:MenuListItem)
   {
+    if (modernMenu) refreshDescription();
     menuScripts?.hook('onSelectItem', [selected.ID, selected.name]);
     if (#if mobile ControlsHandler.usingExternalInputDevice #else true #end) camFollow.setPosition(
       selected.getGraphicMidpoint().x,
@@ -652,6 +816,9 @@ class MainMenuState extends MusicBeatState
         item.visible = false;
     });
 
+    if (descriptionText != null) FlxTween.tween(descriptionText, {alpha: 0}, fadeOutDuration, {ease: FlxEase.quadOut});
+    if (accentLine != null) FlxTween.tween(accentLine, {alpha: 0}, fadeOutDuration, {ease: FlxEase.quadOut});
+
     #if mobile
     if (optionsButton != null) FlxTween.tween(optionsButton, {
       alpha: 0
@@ -695,6 +862,7 @@ class MainMenuState extends MusicBeatState
     super.update(elapsed);
 
     Conductor.instance.update();
+    if (modernMenu) updateModernMenu(elapsed);
 
     #if mobile
     if (gyroPan != null && bg != null && !ControlsHandler.usingExternalInputDevice)
