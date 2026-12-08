@@ -31,7 +31,7 @@ try:
 except ImportError:
     imagequant = None
 
-VERSION = "12"
+VERSION = "13"
 CACHE_NAME = ".asset_cache.json"
 SUBTEXTURE = re.compile(r"<SubTexture\b[^>]*>")
 NUMBER = r'(\b{}\s*=\s*")(-?\d+(?:\.\d+)?)(")'
@@ -933,11 +933,15 @@ def optimize_video(path, options):
     try:
         command = [
             "ffmpeg", "-v", "error", "-y", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(options.video_crf), "-pix_fmt", "yuv420p",
-            "-maxrate", f"{int(budget * 1.5)}k", "-bufsize", f"{int(budget * 3)}k",
-            "-vf", f"scale='min({options.video_width},iw)':'min({options.video_height},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+            "-c:v", "libx264", "-preset", options.video_preset, "-crf", str(options.video_crf), "-pix_fmt", "yuv420p",
+            "-profile:v", "high", "-maxrate", f"{int(budget * 1.5)}k", "-bufsize", f"{int(budget * 3)}k",
+            "-vf", f"scale='min({options.video_width},iw)':'min({options.video_height},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int",
+            "-x264-params", "aq-mode=3:deblock=-1,-1",
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
             "-movflags", "+faststart",
         ]
+        if options.video_tune != "none":
+            command += ["-tune", options.video_tune]
         audio_rate = int(float(audio.get("bit_rate") or 0)) // 1000 if audio else 0
         if audio is not None and audio.get("codec_name") == "aac" and 0 < audio_rate <= 192:
             command += ["-c:a", "copy"]
@@ -945,11 +949,12 @@ def optimize_video(path, options):
             command += ["-c:a", "aac", "-b:a", "160k"]
         subprocess.run(command + [temp_path], check=True)
         after = os.path.getsize(temp_path)
-        if after >= before * 0.9:
+        if after >= before * 0.97 and not too_big:
             return before, False, ""
         note = f"{width}x{height} {bitrate}k"
         if options.dry_run:
             return after, True, note
+        os.chmod(temp_path, os.stat(path).st_mode & 0o777)
         os.replace(temp_path, path)
         return after, True, note
     finally:
@@ -1258,7 +1263,7 @@ def kind_settings(kind, options):
     if kind == "xml":
         return f"xml:{VERSION}"
     if kind == "video":
-        return f"video:{VERSION}:{options.video_crf}:{options.video_bitrate}:{options.video_width}x{options.video_height}"
+        return f"video:{VERSION}:{options.video_crf}:{options.video_bitrate}:{options.video_width}x{options.video_height}:{options.video_preset}:{options.video_tune}"
     if kind == "audio":
         return f"audio:{VERSION}:{options.audio_quality}:{options.audio_mono}:{options.mono_threshold}:{options.audio_rate}"
     if kind == "json":
@@ -1735,10 +1740,12 @@ def main():
     parser.add_argument("--no-audio-mono", dest="audio_mono", action="store_false", help="Keep stereo files whose channels are identical")
     parser.add_argument("--json", action="store_true", help="Minify JSON data files")
     parser.add_argument("--video", action="store_true", help="Re-encode MP4 videos that are bigger or heavier than needed")
-    parser.add_argument("--video-crf", type=int, default=23, help="H.264 quality used by --video, lower is better")
-    parser.add_argument("--video-bitrate", type=int, default=2500, help="Video bitrate in kbps that a 1280x720 video may use before it is re-encoded")
-    parser.add_argument("--video-width", type=int, default=1280, help="Biggest video width kept by --video")
-    parser.add_argument("--video-height", type=int, default=720, help="Biggest video height kept by --video")
+    parser.add_argument("--video-crf", type=int, default=19, help="H.264 quality used by --video, lower is better")
+    parser.add_argument("--video-bitrate", type=int, default=4500, help="Video bitrate in kbps that a 1280x720 video may use before it is re-encoded")
+    parser.add_argument("--video-width", type=int, default=1920, help="Biggest video width kept by --video")
+    parser.add_argument("--video-preset", default="medium", choices=["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"], help="x264 preset used by --video, slower is better quality per byte")
+    parser.add_argument("--video-tune", default="animation", choices=["none", "film", "animation", "grain", "stillimage"], help="x264 tune used by --video")
+    parser.add_argument("--video-height", type=int, default=1080, help="Biggest video height kept by --video")
     parser.add_argument("--shaders", action="store_true", help="Strip comments and blank space from GLSL shaders")
     parser.add_argument("--profile", choices=["mobile", "desktop", "small"], help="Preset: mobile keeps textures mobile friendly, desktop allows bigger atlases, small trades a little quality for the smallest size")
     parser.add_argument("--verbose", action="store_true", help="Print every optimized file")
@@ -1785,6 +1792,11 @@ def main():
             options.best = True
             options.quantize = True
             options.min_psnr = min(options.min_psnr, 44.0)
+            options.video_crf = max(options.video_crf, 23)
+            options.video_bitrate = min(options.video_bitrate, 2500)
+            options.video_width, options.video_height = min(options.video_width, 1280), min(options.video_height, 720)
+        if options.profile == "desktop":
+            options.video_preset = "slow" if options.video_preset == "medium" else options.video_preset
 
     if options.fast:
         options.level, options.compression = 1, 6
