@@ -74,12 +74,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .haxelib/lime/git/ndll/Windows64
-          key: lime-ndll-v2-windows-${{ steps.setup.outputs.lime-ref }}
+          key: lime-ndll-v3-windows-${{ steps.setup.outputs.lime-native }}
 
       - name: Rebuild Lime for Windows
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild windows -64 -release -nocffi
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild windows -64 -release -nocffi
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -167,12 +169,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .haxelib/lime/git/ndll/Linux64
-          key: lime-ndll-v2-linux-${{ steps.setup.outputs.lime-ref }}
+          key: lime-ndll-v3-linux-${{ steps.setup.outputs.lime-native }}
 
       - name: Rebuild Lime for Linux
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild linux -64 -release -nocffi
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -274,7 +278,7 @@ jobs:
             .haxelib/lime/git/ndll/Linux64
             .haxelib/lime/git/ndll/Android
             .haxelib/lime/git/ndll/Android64
-          key: lime-ndll-v2-android-${{ steps.setup.outputs.lime-ref }}-${{ env.NDK_VERSION }}
+          key: lime-ndll-v3-android-${{ steps.setup.outputs.lime-native }}-${{ env.NDK_VERSION }}
 
       - name: Install native dependencies
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
@@ -286,7 +290,9 @@ jobs:
       - name: Rebuild Lime for Linux
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild linux -64 -release -nocffi
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Configure Lime
         run: |
@@ -298,7 +304,9 @@ jobs:
       - name: Rebuild Lime for Android
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild android -release -nocffi -arm64
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild android -release -nocffi -arm64
 
       - name: Restore keystore
         id: cache-keystore
@@ -486,12 +494,14 @@ jobs:
           path: |
             .haxelib/lime/git/ndll/Mac64
             .haxelib/lime/git/ndll/MacArm64
-          key: lime-ndll-v2-macos-${{ steps.setup.outputs.lime-ref }}
+          key: lime-ndll-v3-macos-${{ steps.setup.outputs.lime-native }}
 
       - name: Rebuild Lime for macOS
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild mac -release -nocffi
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild mac -release -nocffi
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -590,17 +600,21 @@ jobs:
             .haxelib/lime/git/ndll/Mac64
             .haxelib/lime/git/ndll/MacArm64
             .haxelib/lime/git/ndll/iPhone
-          key: lime-ndll-v2-ios-${{ steps.setup.outputs.lime-ref }}
+          key: lime-ndll-v3-ios-${{ steps.setup.outputs.lime-native }}
 
       - name: Rebuild Lime for macOS tools
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild mac -release -nocffi
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild mac -release -nocffi
 
       - name: Rebuild Lime for iOS
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: haxelib run lime rebuild ios -release -nocffi
+        run: |
+          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          haxelib run lime rebuild ios -release -nocffi
 
       - name: Read assets commit
         id: assets
