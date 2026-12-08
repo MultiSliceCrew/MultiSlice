@@ -189,6 +189,31 @@ class DebugTools
         return 'export failed: $e';
       }
     }, 'Zips a mod folder without the files the engine made, ready to share, into the _exports folder next to the mods');
+    #if android
+    Debug.command('update', args ->
+    {
+      final action:String = args.length > 0 ? args[0].toLowerCase() : 'check';
+      androidmanager.app.Updater.includePrereleases = args.contains('pre');
+      androidmanager.app.Updater.check('MultiSliceCrew', 'MultiSlice', null, result ->
+      {
+        if (result.error != null)
+        {
+          DebugLog.log(ERROR, 'update check failed: ${result.error}', 'update');
+          return;
+        }
+        if (!result.available)
+        {
+          DebugLog.log(INFO, 'up to date (${result.current}, newest ${result.release.version})', 'update');
+          return;
+        }
+        DebugLog.log(INFO, 'update ${result.release.version} available (${Math.round(result.release.apkSize / 1048576)} MB, you have ${result.current})', 'update');
+        if (action == 'install')
+          androidmanager.app.Updater.install(result.release, null, ok -> DebugLog.log(INFO, ok ? 'installer opened' : 'install refused', 'update'),
+            error -> DebugLog.log(ERROR, 'update failed: $error', 'update'));
+      });
+      return 'checking GitHub releases...';
+    }, 'Checks GitHub for a newer MultiSlice APK: update [check|install] [pre]');
+    #end
     Debug.command('modpack', args ->
     {
       final action:String = args.length > 0 ? args[0].toLowerCase() : '';

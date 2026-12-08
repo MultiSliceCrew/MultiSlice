@@ -136,6 +136,9 @@ class TitleState extends MusicBeatState
 
   function startIntro():Void
   {
+    #if android
+    androidmanager.os.StartupInfo.reportFullyDrawn();
+    #end
     if (!initialized || FlxG.sound.music == null) playMenuMusic();
 
     persistentUpdate = true;
