@@ -107,6 +107,7 @@ class InitState extends FlxState
 
       // Setup window events (like callbacks for onWindowClose) and fullscreen keybind setup
       WindowUtil.initWindowEvents();
+      funkin.save.AutoSave.init();
 
       funkin.audio.CalibratedAudio.init();
 
