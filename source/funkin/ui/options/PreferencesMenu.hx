@@ -272,6 +272,14 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.renderScale = value;
     }, if (Preferences.renderScale <= Preferences.RENDER_SCALE_BALANCED) "Balanced" else if (Preferences.renderScale <= Preferences.RENDER_SCALE_HIGH) "High" else "Native");
     #end
+    createPrefItemCheckbox('Check for Updates', 'When enabled, the main menu tells you when a new MultiSlice version is out.', function(value:Bool):Void
+    {
+      funkin.util.updates.UpdateManager.autoCheck = value;
+    }, funkin.util.updates.UpdateManager.autoCheck);
+    createPrefItemCheckbox('Beta Updates', 'When enabled, test versions are offered too. They can have more bugs.', function(value:Bool):Void
+    {
+      funkin.util.updates.UpdateManager.beta = value;
+    }, funkin.util.updates.UpdateManager.beta);
     createPrefItemCheckbox('Anti-Crash', 'When enabled, most errors are caught and the game returns to the menu instead of closing.', function(value:Bool):Void
     {
       Preferences.antiCrash = value;

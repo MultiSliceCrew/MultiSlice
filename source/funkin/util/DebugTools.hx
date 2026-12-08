@@ -189,31 +189,36 @@ class DebugTools
         return 'export failed: $e';
       }
     }, 'Zips a mod folder without the files the engine made, ready to share, into the _exports folder next to the mods');
-    #if android
     Debug.command('update', args ->
     {
       final action:String = args.length > 0 ? args[0].toLowerCase() : 'check';
-      androidmanager.app.Updater.includePrereleases = args.contains('pre');
-      androidmanager.app.Updater.check('MultiSliceCrew', 'MultiSlice', null, result ->
+      switch (action)
       {
-        if (result.error != null)
+        case 'beta':
+          funkin.util.updates.UpdateManager.beta = !funkin.util.updates.UpdateManager.beta;
+          return 'beta updates ' + (funkin.util.updates.UpdateManager.beta ? 'on' : 'off');
+        case 'unskip':
+          funkin.util.updates.UpdateManager.skip('');
+          return 'no version is skipped now';
+        default:
+      }
+      funkin.util.updates.UpdateManager.check(release ->
+      {
+        if (release == null)
         {
-          DebugLog.log(ERROR, 'update check failed: ${result.error}', 'update');
+          switch (funkin.util.updates.UpdateManager.state)
+          {
+            case Failed(message): DebugLog.log(ERROR, 'update check failed: $message', 'update');
+            default: DebugLog.log(INFO, 'up to date (${funkin.util.updates.UpdateManager.currentVersion}' + (funkin.util.updates.UpdateManager.latest != null ? ', newest ${funkin.util.updates.UpdateManager.latest.version})' : ')'), 'update');
+          }
           return;
         }
-        if (!result.available)
-        {
-          DebugLog.log(INFO, 'up to date (${result.current}, newest ${result.release.version})', 'update');
-          return;
-        }
-        DebugLog.log(INFO, 'update ${result.release.version} available (${Math.round(result.release.apkSize / 1048576)} MB, you have ${result.current})', 'update');
-        if (action == 'install')
-          androidmanager.app.Updater.install(result.release, null, ok -> DebugLog.log(INFO, ok ? 'installer opened' : 'install refused', 'update'),
-            error -> DebugLog.log(ERROR, 'update failed: $error', 'update'));
+        DebugLog.log(INFO, 'update ${release.version} available, you have ${funkin.util.updates.UpdateManager.currentVersion}', 'update');
+        if (action == 'install') funkin.util.updates.UpdateManager.install(release, error -> DebugLog.log(ERROR, 'update failed: $error', 'update'));
+        else if (action == 'show' && FlxG.state != null) FlxG.state.openSubState(new funkin.ui.updates.UpdatePopup(release));
       });
       return 'checking GitHub releases...';
-    }, 'Checks GitHub for a newer MultiSlice APK: update [check|install] [pre]');
-    #end
+    }, 'Checks GitHub for a newer MultiSlice: update [check|show|install|beta|unskip]');
     Debug.command('modpack', args ->
     {
       final action:String = args.length > 0 ? args[0].toLowerCase() : '';
