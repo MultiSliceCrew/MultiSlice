@@ -1540,8 +1540,65 @@ def astc_hash_matches(output, digest):
         return False
 
 
+ASTC_LADDER = ["4x4", "5x5", "6x6", "8x8", "10x10", "12x12"]
+ASTC_PSNR_PATTERN = re.compile(r"Alpha-weighted PSNR:\s*([0-9.]+|inf)", re.IGNORECASE)
+ASTC_RGBA_PATTERN = re.compile(r"PSNR \(LDR-RGBA\):\s*([0-9.]+|inf)", re.IGNORECASE)
+
+
+def astc_measure(encoder, path, blocksize, quality, profile, premultiply, extra, threads):
+    handle, decoded = tempfile.mkstemp(suffix=".png")
+    os.close(handle)
+    try:
+        args = [encoder, "-t" + profile[1:], path, decoded, blocksize, "-" + quality, "-j", str(threads)]
+        if premultiply:
+            args.append("-pp-premultiply")
+        args += [item for item in extra if item != "-silent"]
+        result = subprocess.run(args, capture_output=True, text=True)
+        if result.returncode != 0:
+            return None
+        text = result.stdout + result.stderr
+        found = ASTC_PSNR_PATTERN.search(text) or ASTC_RGBA_PATTERN.search(text)
+        if found is None:
+            return None
+        return 999.0 if found.group(1).lower() == "inf" else float(found.group(1))
+    finally:
+        if os.path.exists(decoded):
+            os.remove(decoded)
+
+
+def astc_choose_block(encoder, task, threads, options):
+    path, output, blocksize, quality, profile, premultiply, extra, digest = task[:8]
+    if blocksize not in ASTC_LADDER:
+        return blocksize, None, "custom"
+    index = ASTC_LADDER.index(blocksize)
+    base = astc_measure(encoder, path, blocksize, quality, profile, premultiply, extra, threads)
+    if base is None:
+        return blocksize, None, "unmeasured"
+    chosen, chosen_psnr, reason = blocksize, base, "kept"
+    if base < options.astc_min_psnr:
+        for smaller in reversed(ASTC_LADDER[:index]):
+            psnr = astc_measure(encoder, path, smaller, quality, profile, premultiply, extra, threads)
+            if psnr is None:
+                break
+            chosen, chosen_psnr, reason = smaller, psnr, "sharper"
+            if psnr >= options.astc_min_psnr:
+                break
+        return chosen, chosen_psnr, reason
+    floor = max(options.astc_min_psnr, base - options.astc_max_loss)
+    for bigger in ASTC_LADDER[index + 1:]:
+        psnr = astc_measure(encoder, path, bigger, quality, profile, premultiply, extra, threads)
+        if psnr is None or psnr < floor:
+            break
+        chosen, chosen_psnr, reason = bigger, psnr, "smaller"
+    return chosen, chosen_psnr, reason
+
+
 def astc_compress(encoder, task, threads):
-    path, output, blocksize, quality, profile, premultiply, extra, digest = task
+    path, output, blocksize, quality, profile, premultiply, extra, digest = task[:8]
+    adaptive = task[8] if len(task) > 8 else None
+    if adaptive is not None:
+        blocksize, psnr, reason = astc_choose_block(encoder, task, threads, adaptive)
+        adaptive.astc_choices[path] = {"blocksize": blocksize, "psnr": psnr, "reason": reason}
     os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
     args = [encoder, "-" + profile, path, output, blocksize, "-" + quality, "-silent", "-j", str(threads)]
     if premultiply:
@@ -1599,10 +1656,12 @@ def run_astc(options):
                 premultiply = data["premultiplyAlpha"] if data.get("premultiplyAlpha") is not None else premultiply
                 extra = list(data.get("extraParams") or []) + extra if data.get("extraParams") is not None else extra
             target = haxe_join(output, os.path.splitext(path)[0] + ".astc")
-            digest = astc_hash(path, blocksize, quality, profile, premultiply, extra)
+            adapt = options.astc_adaptive and data is None
+            marker = list(extra) + ([f"adaptive:{options.astc_min_psnr}:{options.astc_max_loss}"] if adapt else [])
+            digest = astc_hash(path, blocksize, quality, profile, premultiply, marker)
             if astc_hash_matches(target, digest):
                 continue
-            tasks.append((path, target, blocksize, quality, profile, premultiply, extra, digest))
+            tasks.append((path, target, blocksize, quality, profile, premultiply, extra, digest, options if adapt else None))
 
     print(f"ASTC: {total} textures, {len(tasks)} to compress with {os.path.basename(encoder)}")
     if not tasks or options.dry_run:
@@ -1628,6 +1687,14 @@ def run_astc(options):
                 failed += 1
                 print(f"[ASTC {index}/{len(tasks)}] failed {jobs[job]}: {error}")
     print(f"ASTC done in {time.time() - started:.0f}s: {len(tasks) - failed} compressed, {failed} failed, {human(before)} of PNG -> {human(after)} of ASTC")
+    if options.astc_choices:
+        counts = {}
+        for choice in options.astc_choices.values():
+            counts[choice["reason"]] = counts.get(choice["reason"], 0) + 1
+        print("ASTC adaptive: " + ", ".join(f"{count} {reason}" for reason, count in sorted(counts.items())))
+        if options.astc_report:
+            with open(options.astc_report, "w", encoding="utf-8") as handle:
+                json.dump(options.astc_choices, handle, indent=1, sort_keys=True)
     return failed
 
 def main():
@@ -1684,7 +1751,12 @@ def main():
     parser.add_argument("--astc-config", default="astc-compression-data.json", help="ASTC settings, the same file the astc-compressor haxelib reads")
     parser.add_argument("--astc-encoder", help="Path of the astcenc executable")
     parser.add_argument("--astc-clean", action="store_true", help="Delete every ASTC texture and compress them all again")
+    parser.add_argument("--astc-adaptive", action="store_true", help="Pick the ASTC block size per texture: a bigger block when it looks the same, a smaller one when the default looks bad. Textures with a custom entry keep it")
+    parser.add_argument("--astc-min-psnr", type=float, default=32.0, help="Alpha weighted PSNR in dB a texture must reach, smaller blocks are used below it")
+    parser.add_argument("--astc-max-loss", type=float, default=0.5, help="PSNR in dB a bigger block may lose against the default before it is refused")
+    parser.add_argument("--astc-report", help="JSON file that receives the block size and PSNR picked for every texture")
     options = parser.parse_args()
+    options.astc_choices = {}
 
     if options.no_rust:
         os.environ["MS_OPTIMIZER"] = "none"
@@ -1705,6 +1777,7 @@ def main():
         options.json = options.shaders = options.remove_junk = True
         if options.profile == "mobile":
             options.astc = True
+            options.astc_adaptive = True
         if options.profile == "desktop":
             options.atlas_limit = max(options.atlas_limit, 8192)
             options.spritemap_limit = max(options.spritemap_limit, 8192)
