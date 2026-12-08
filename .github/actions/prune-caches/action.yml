@@ -1,0 +1,36 @@
+name: Prune Caches
+description: Deletes the caches whose key starts with a prefix, except the ones that should be kept. Needs the actions write permission.
+
+inputs:
+  prefix:
+    description: Key prefix of the caches to look at.
+    required: true
+  keep:
+    description: Keys to keep, separated by spaces or new lines.
+    required: false
+    default: ''
+  keep-newest:
+    description: How many of the newest caches with the prefix to keep besides the ones listed in keep.
+    required: false
+    default: '0'
+
+runs:
+  using: composite
+  steps:
+    - name: Delete older caches
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        KEEP: ${{ inputs.keep }}
+      run: |
+        kept=0
+        gh cache list --repo "${{ github.repository }}" --key "${{ inputs.prefix }}" --sort created_at --order desc --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
+          if printf '%s\n' $KEEP | grep -qxF "$key"; then
+            continue
+          fi
+          if [ "$kept" -lt "${{ inputs.keep-newest }}" ]; then
+            kept=$((kept + 1))
+            continue
+          fi
+          gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 && echo "Deleted $key" || true
+        done || true

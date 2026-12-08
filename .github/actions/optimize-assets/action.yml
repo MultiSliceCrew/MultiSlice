@@ -80,6 +80,13 @@ runs:
         path: ~/asset-store
         key: ${{ steps.cache-assets.outputs.cache-primary-key }}
 
+    - name: Delete older asset stores
+      if: steps.cache-assets.outputs.cache-hit != 'true'
+      uses: ./.github/actions/prune-caches
+      with:
+        prefix: assets-v3-${{ inputs.platform }}-
+        keep: ${{ steps.cache-assets.outputs.cache-primary-key }}
+
     - name: Upload optimize report
       if: always()
       uses: actions/upload-artifact@v4

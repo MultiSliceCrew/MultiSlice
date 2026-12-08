@@ -144,10 +144,10 @@ jobs:
           submodules: recursive
 
       - name: Install native dependencies
-        run: |
-          sudo rm -f /var/lib/man-db/auto-update
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
+        uses: ./.github/actions/apt-packages
+        with:
+          name: linux
+          packages: ${{ env.LINUX_PACKAGES }}
 
       - name: Setup MultiSlice
         id: setup
@@ -278,10 +278,10 @@ jobs:
 
       - name: Install native dependencies
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          sudo rm -f /var/lib/man-db/auto-update
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ${{ env.LINUX_PACKAGES }}
+        uses: ./.github/actions/apt-packages
+        with:
+          name: linux
+          packages: ${{ env.LINUX_PACKAGES }}
 
       - name: Rebuild Lime for Linux
         timeout-minutes: 60
@@ -347,8 +347,17 @@ jobs:
             echo "kotlin.incremental=true"
           } >> ~/.gradle/gradle.properties
 
+      - name: Compute Gradle cache key
+        id: gradle-key
+        run: |
+          sum=$(cat .haxelib/lime/git/templates/android/template/build.gradle .haxelib/lime/git/templates/android/template/app/build.gradle .haxelib/lime/git/templates/android/template/gradle/wrapper/gradle-wrapper.properties 2>/dev/null | sha1sum | cut -c1-16)
+          extra=$(find templates/android -type f \( -name "*.gradle" -o -name "*.properties" -o -name "*.kts" \) -print0 2>/dev/null | sort -z | xargs -0 cat 2>/dev/null | sha1sum | cut -c1-16)
+          deps=$(jq -r '.dependencies[] | select(.name | test("android|extension|lime|hxvlc|haptics")) | .ref' hmm.json | sha1sum | cut -c1-16)
+          echo "value=gradle-v3-android-$sum-$extra-$deps" >> "$GITHUB_OUTPUT"
+
       - name: Restore Gradle cache
-        uses: actions/cache@v4
+        id: cache-gradle
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -356,16 +365,17 @@ jobs:
             ~/.gradle/caches/transforms-4
             ~/.gradle/caches/build-cache-1
             ~/.gradle/wrapper/dists
-          key: gradle-v2-android-${{ hashFiles('hmm.json', 'project.hxp') }}
+          key: ${{ steps.gradle-key.outputs.value }}
           restore-keys: |
-            gradle-v2-android-
+            gradle-v3-android-
 
       - name: Read assets commit
         id: assets
         run: echo "ref=$(git -C assets rev-parse HEAD 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
 
       - name: Restore ASTC cache
-        uses: actions/cache@v4
+        id: cache-astc
+        uses: actions/cache/restore@v4
         with:
           path: astc-textures
           key: astc-v2-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-${{ steps.assets.outputs.ref }}
@@ -379,8 +389,41 @@ jobs:
           platform: android
           profile: mobile
 
+      - name: Save ASTC cache
+        if: steps.cache-astc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: astc-textures
+          key: ${{ steps.cache-astc.outputs.cache-primary-key }}
+
+      - name: Delete older ASTC caches
+        if: steps.cache-astc.outputs.cache-hit != 'true'
+        uses: ./.github/actions/prune-caches
+        with:
+          prefix: astc-v2-
+          keep: ${{ steps.cache-astc.outputs.cache-primary-key }}
+
       - name: Build
         run: haxelib run lime build android -release -arm64 -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP
+
+      - name: Save Gradle cache
+        if: steps.cache-gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/transforms-4
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-key.outputs.value }}
+
+      - name: Delete older Gradle caches
+        if: steps.cache-gradle.outputs.cache-hit != 'true'
+        uses: ./.github/actions/prune-caches
+        with:
+          prefix: gradle-
+          keep: ${{ steps.gradle-key.outputs.value }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -564,7 +607,8 @@ jobs:
         run: echo "ref=$(git -C assets rev-parse HEAD 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
 
       - name: Restore ASTC cache
-        uses: actions/cache@v4
+        id: cache-astc
+        uses: actions/cache/restore@v4
         with:
           path: astc-textures
           key: astc-v3-ios-${{ hashFiles('astc-compression-data.json', 'tools/optimize_assets.py') }}-${{ steps.assets.outputs.ref }}
@@ -588,6 +632,20 @@ jobs:
           echo "API_NG_APP_ID=$API_NG_APP_ID" >> .env
           echo "API_NG_ENC_KEY=$API_NG_ENC_KEY" >> .env
           echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> .env
+
+      - name: Save ASTC cache
+        if: steps.cache-astc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: astc-textures
+          key: ${{ steps.cache-astc.outputs.cache-primary-key }}
+
+      - name: Delete older ASTC caches
+        if: steps.cache-astc.outputs.cache-hit != 'true'
+        uses: ./.github/actions/prune-caches
+        with:
+          prefix: astc-v3-ios-
+          keep: ${{ steps.cache-astc.outputs.cache-primary-key }}
 
       - name: Build
         run: haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP $IOS_EXTRA_FLAGS

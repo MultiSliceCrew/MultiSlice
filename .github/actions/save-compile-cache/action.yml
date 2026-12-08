@@ -12,7 +12,27 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Count compiled objects
+      id: count
+      shell: bash
+      run: |
+        cache="${{ github.workspace }}/.hxcpp_cache"
+        marker="${RUNNER_TEMP}/lime-addons-multislice-${{ inputs.platform }}.marker"
+        total=0
+        added=0
+        if [ -d "$cache" ]; then
+          total=$(find "$cache" -type f | wc -l | tr -d ' ')
+          if [ -f "$marker" ]; then
+            added=$(find "$cache" -type f -newer "$marker" | wc -l | tr -d ' ')
+          else
+            added=$total
+          fi
+        fi
+        echo "total=$total" >> "$GITHUB_OUTPUT"
+        echo "added=$added" >> "$GITHUB_OUTPUT"
+
     - name: Save compile cache
+      id: save
       uses: MultiSliceCrew/lime-addons/actions/save@main
       with:
         key: multislice-${{ inputs.platform }}
@@ -28,3 +48,21 @@ runs:
         gh cache list --repo "${{ github.repository }}" --key "hxcpp-v5-${{ inputs.platform }}-" --limit 100 --json id --jq '.[].id' 2>/dev/null | while read -r id; do
           gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true
         done || true
+
+    - name: Write cache summary
+      if: always()
+      shell: bash
+      run: |
+        total=${{ steps.count.outputs.total || 0 }}
+        added=${{ steps.count.outputs.added || 0 }}
+        reused=$((total - added))
+        rate=0
+        if [ "$total" -gt 0 ]; then rate=$((reused * 100 / total)); fi
+        size=$(du -sh "${{ github.workspace }}/.hxcpp_cache" 2>/dev/null | cut -f1 || echo 0)
+        {
+          echo "### Compile cache (${{ inputs.platform }})"
+          echo
+          echo "| Objects | Reused | Compiled | Hit rate | Size | Saved |"
+          echo "| --- | --- | --- | --- | --- | --- |"
+          echo "| $total | $reused | $added | ${rate}% | $size | ${{ steps.save.outputs.saved || 'false' }} |"
+        } >> "$GITHUB_STEP_SUMMARY"

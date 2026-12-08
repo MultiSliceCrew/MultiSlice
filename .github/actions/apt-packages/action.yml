@@ -1,0 +1,60 @@
+name: APT Packages
+description: Installs Ubuntu packages and keeps the downloaded .deb files between builds, keyed by the runner image and the package list.
+
+inputs:
+  packages:
+    description: Space separated package names.
+    required: true
+  name:
+    description: Name used to separate the caches of different package lists.
+    required: false
+    default: default
+
+runs:
+  using: composite
+  steps:
+    - name: Compute package key
+      id: key
+      shell: bash
+      run: |
+        sum=$(echo "${{ inputs.packages }}" | tr ' ' '\n' | sed '/^$/d' | sort -u | sha1sum | cut -c1-16)
+        echo "value=apt-v1-${{ inputs.name }}-${ImageOS:-ubuntu}-${ImageVersion:-0}-$sum" >> "$GITHUB_OUTPUT"
+        echo "prefix=apt-v1-${{ inputs.name }}-" >> "$GITHUB_OUTPUT"
+        mkdir -p "$RUNNER_TEMP/apt-archives/partial"
+
+    - name: Restore package downloads
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/apt-archives
+        key: ${{ steps.key.outputs.value }}
+
+    - name: Install packages
+      shell: bash
+      run: |
+        sudo rm -f /var/lib/man-db/auto-update
+        archives="$RUNNER_TEMP/apt-archives"
+        mkdir -p "$archives/partial"
+        options=(-o "Dir::Cache::Archives=$archives" -o Acquire::Retries=3 -o APT::Keep-Downloaded-Packages=true)
+        if [ "${{ steps.restore.outputs.cache-hit }}" = "true" ] && sudo apt-get install -y -qq --no-install-recommends --no-download "${options[@]}" ${{ inputs.packages }}; then
+          echo "Installed every package from the cache"
+        else
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends "${options[@]}" ${{ inputs.packages }}
+        fi
+        sudo rm -rf "$archives/partial" "$archives/lock"
+        sudo chown -R "$(id -u):$(id -g)" "$archives"
+
+    - name: Save package downloads
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/apt-archives
+        key: ${{ steps.key.outputs.value }}
+
+    - name: Delete older package caches
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: ./.github/actions/prune-caches
+      with:
+        prefix: ${{ steps.key.outputs.prefix }}
+        keep: ${{ steps.key.outputs.value }}
