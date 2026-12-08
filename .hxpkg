@@ -195,7 +195,7 @@
 			{
 				"name": "hxvlc",
 				"link": "https://github.com/MultiSliceCrew/hxvlc",
-				"branch": "6300dc637044c57ee8945a0569b6355eabc7f123"
+				"branch": "424ac52d8b1676696f51578098fc402b7a179b24"
 			},
 			{
 				"name": "json2object",
@@ -254,7 +254,7 @@
 			{
 				"name": "openfl",
 				"link": "https://github.com/MultiSliceCrew/openfl",
-				"branch": "88dba608f3142de60497f048673a3f7620c5122f"
+				"branch": "e0f817fd553351f600ae2f1e32587061468dfca6"
 			},
 			{
 				"name": "polymod",
