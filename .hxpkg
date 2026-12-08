@@ -92,6 +92,11 @@
 				"branch": "7de0f81dfa35cebaf4685fc4ae0c8b17a41309fe"
 			},
 			{
+				"name": "flixel-retrotools",
+				"link": "https://github.com/MultiSliceCrew/flixel-retrotools",
+				"branch": "c5612b4e21561ea4cfffc99dd912302501b55f26"
+			},
+			{
 				"name": "foxlite",
 				"link": "https://github.com/MultiSliceCrew/foxlite",
 				"branch": "fb69cf3a07b0f797ee8a34a2178c786083f68e33"

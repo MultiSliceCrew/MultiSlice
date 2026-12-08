@@ -1446,6 +1446,9 @@ class Project extends HXProject
     // Ensure all flixel-animate classes are available at runtime.
     addHaxeMacro("include('animate')");
 
+    // Ensure all flixel-retrotools classes are available at runtime.
+    addHaxeMacro("include('retrotools')");
+
     // Ensure all openfl classes are available at runtime.
     addHaxeMacro("include('openfl')");
 
@@ -1783,6 +1786,7 @@ class Project extends HXProject
 
     addHaxelib('polymod'); // Modding framework
     addHaxelib('flixel-animate'); // Texture atlas rendering
+    addHaxelib('flixel-retrotools'); // Retro controllers, dialog boxes, Tiled maps and CRT/palette shaders
 
     addHaxelib('extension-language'); // Translations
 
