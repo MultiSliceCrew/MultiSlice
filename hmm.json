@@ -92,7 +92,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "33f9ba2a58959d47fa688dac3e28363f3527ebe7",
+      "ref": "460a66543c3908873ca7505f7ce8b325a49a7e39",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
@@ -237,7 +237,7 @@
     {
       "name": "hxvlc",
       "type": "git",
-      "ref": "8add50e04d0c094a6b1af095ab902a54d55e13e7",
+      "ref": "2e543ab3ea2e5ffdea3d564d569202aad30ec3b5",
       "url": "https://github.com/MultiSliceCrew/hxvlc"
     },
     {
@@ -315,7 +315,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "91b04fff29e883c73f2e2170a286db443408a930",
+      "ref": "f661f8ead00cccccba83157fbe7fc34725274781",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
