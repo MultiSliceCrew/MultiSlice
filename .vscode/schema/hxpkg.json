@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "HxPKG package list",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["profile", "pkgs"],
+    "properties": {
+      "profile": { "type": "string", "description": "Profile name, default is always installed." },
+      "pkgs": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "description": "Haxelib name." },
+            "version": { "type": "string", "description": "Haxelib version, for packages from lib.haxe.org." },
+            "link": { "type": "string", "description": "Git repository URL." },
+            "branch": { "type": "string", "description": "Branch, tag or commit of the git repository." },
+            "dir": { "type": "string", "description": "Folder inside the git repository that holds the haxelib." }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

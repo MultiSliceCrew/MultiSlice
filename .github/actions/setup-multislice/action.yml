@@ -12,10 +12,10 @@ inputs:
 
 outputs:
   haxelib-cache-hit:
-    description: Whether the dependency cache matched hmm.json exactly.
+    description: Whether the dependency cache matched .hxpkg exactly.
     value: ${{ steps.cache-haxelib.outputs.cache-hit }}
   lime-ref:
-    description: Commit of Lime used by hmm.json.
+    description: Commit of Lime used by .hxpkg.
     value: ${{ steps.refs.outputs.lime }}
   lime-native:
     description: Hash of the Lime native project, which changes only when the native code changes.
@@ -31,8 +31,8 @@ runs:
       id: refs
       shell: bash
       run: |
-        echo "lime=$(jq -r '.dependencies[] | select(.name == "lime") | .ref' hmm.json)" >> "$GITHUB_OUTPUT"
-        echo "hxcpp=$(jq -r '.dependencies[] | select(.name == "hxcpp") | .ref' hmm.json)" >> "$GITHUB_OUTPUT"
+        echo "lime=$(jq -r '.[] | select(.profile == "default") | .pkgs[] | select(.name == "lime") | .branch' .hxpkg)" >> "$GITHUB_OUTPUT"
+        echo "hxcpp=$(jq -r '.[] | select(.profile == "default") | .pkgs[] | select(.name == "hxcpp") | .branch' .hxpkg)" >> "$GITHUB_OUTPUT"
 
     - name: Setup Haxe
       uses: krdlab/setup-haxe@v2
@@ -45,7 +45,7 @@ runs:
         haxelib --never --global install haxelib 4.1.0
         haxelib --global set haxelib 4.1.0
         haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
-        haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
+        haxelib --never --global install hxpkg 1.6.2
         haxelib --never newrepo
 
     - name: Restore dependency cache
@@ -53,8 +53,9 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: .haxelib
-        key: haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
+        key: haxelib-v4-${{ inputs.platform }}-${{ hashFiles('.hxpkg') }}
         restore-keys: |
+          haxelib-v4-${{ inputs.platform }}-
           haxelib-v3-${{ inputs.platform }}-
 
     - name: Install dependencies
@@ -71,7 +72,7 @@ runs:
           git config --global "url.https://x-access-token:${GH_TOKEN_FOR_CLONES}@github.com/.insteadOf" https://github.com/
           trap 'git config --global --unset "url.https://x-access-token:${GH_TOKEN_FOR_CLONES}@github.com/.insteadOf" || true' EXIT
         fi
-        jq -r '.dependencies[] | select(.type == "git") | [.name, .ref] | @tsv' hmm.json | tr -d '\r' | while IFS=$'\t' read -r name ref; do
+        jq -r '.[] | select(.profile == "default") | .pkgs[] | select(.link != null) | [.name, .branch] | @tsv' .hxpkg | tr -d '\r' | while IFS=$'\t' read -r name ref; do
           folder=$(ls .haxelib 2>/dev/null | grep -ix "${name//./,}" | head -n 1 || true)
           [ -z "$folder" ] && continue
           dir=".haxelib/$folder/git"
@@ -85,9 +86,16 @@ runs:
           fi
         done || true
         for attempt in 1 2 3 4; do
-          if haxelib --global run hmm install -q; then
+          haxelib --global run hxpkg install --update --quiet
+          missing=$(bash "$GITHUB_ACTION_PATH/missing-packages.sh")
+          if [ -z "$missing" ]; then
             break
           fi
+          echo "Missing packages: $(echo $missing)"
+          for name in $missing; do
+            folder=$(ls .haxelib 2>/dev/null | grep -ix "${name//./,}" | head -n 1 || true)
+            [ -n "$folder" ] && rm -rf ".haxelib/$folder"
+          done
           if [ "$attempt" = 4 ]; then
             echo "Could not install the dependencies"
             exit 1
@@ -112,7 +120,7 @@ runs:
       uses: actions/cache/save@v4
       with:
         path: .haxelib
-        key: haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}
+        key: haxelib-v4-${{ inputs.platform }}-${{ hashFiles('.hxpkg') }}
 
     - name: Delete older dependency caches
       if: steps.cache-haxelib.outputs.cache-hit != 'true'
@@ -120,9 +128,13 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        current="haxelib-v3-${{ inputs.platform }}-${{ hashFiles('hmm.json') }}"
-        gh cache list --repo "${{ github.repository }}" --key "haxelib-v3-${{ inputs.platform }}-" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
+        current="haxelib-v4-${{ inputs.platform }}-${{ hashFiles('.hxpkg') }}"
+        gh cache list --repo "${{ github.repository }}" --key "haxelib-v" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
           [ "$key" = "$current" ] && continue
+          case "$key" in
+            haxelib-v*-"${{ inputs.platform }}"-*) ;;
+            *) continue ;;
+          esac
           gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true
         done || true
 

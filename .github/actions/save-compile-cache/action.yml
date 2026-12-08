@@ -6,7 +6,7 @@ inputs:
     description: Name used to separate the caches of each platform.
     required: true
   hxcpp-ref:
-    description: Commit of hxcpp used by hmm.json.
+    description: Commit of hxcpp used by .hxpkg.
     required: true
 
 runs:

@@ -9,7 +9,7 @@ class HaxelibVersions
   {
     if (!haxe.macro.Context.defined('display'))
     {
-      return macro $v{formatHmmData()};
+      return macro $v{formatPackageData()};
     }
 
     // `#if display` is used for code completion. In this case returning an
@@ -20,19 +20,30 @@ class HaxelibVersions
 
   #if (macro)
   @SuppressWarnings('checkstyle:Dynamic')
-  static function formatHmmData():Array<String>
+  static function formatPackageData():Array<String>
   {
     var result:Array<String> = [];
 
-    var hmmFile:String = "hmm.json";
+    var packageFile:String = ".hxpkg";
 
     #if ios
-    if (!sys.FileSystem.exists(hmmFile)) hmmFile = "../../../../../" + hmmFile;
+    if (!sys.FileSystem.exists(packageFile)) packageFile = "../../../../../" + packageFile;
     #end
 
-    var hmmData:Dynamic = haxe.Json.parse(sys.io.File.getContent(hmmFile));
+    var parsed:Array<Dynamic> = cast haxe.Json.parse(sys.io.File.getContent(packageFile));
+    var packages:Array<Dynamic> = [];
+    if (parsed.length > 0 && Reflect.hasField(parsed[0], 'profile'))
+    {
+      for (profile in parsed)
+        if (profile.profile == 'default') packages = packages.concat(cast profile.pkgs);
+    }
+    else
+      packages = parsed;
 
-    var dependencies:Array<Dynamic> = cast hmmData.dependencies;
+    var dependencies:Array<Dynamic> = [
+      for (pkg in packages)
+        pkg.link != null ? {name: pkg.name, type: 'git', url: pkg.link, ref: pkg.branch, dir: pkg.dir} : {name: pkg.name, type: 'haxelib', version: pkg.version}
+    ];
     for (library in dependencies)
     {
       switch (library.type)
@@ -46,7 +57,7 @@ class HaxelibVersions
         case 'dev':
           result.push('${library.name} dev(${library.path})');
         case ty:
-          throw 'Unhandled hmm library type ${ty}';
+          throw 'Unhandled package type ${ty}';
       }
     }
 

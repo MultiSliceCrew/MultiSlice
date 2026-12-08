@@ -2586,13 +2586,37 @@ class Project extends HXProject
   }
 
   @SuppressWarnings('checkstyle:Dynamic')
+  static function readPackageList(prefix:String):Array<Dynamic>
+  {
+    var result:Array<Dynamic> = [];
+    var parsed:Dynamic = haxe.Json.parse(sys.io.File.getContent(prefix + '.hxpkg'));
+    var profiles:Array<Dynamic> = cast parsed;
+    var packages:Array<Dynamic> = [];
+    if (profiles.length > 0 && Reflect.hasField(profiles[0], 'profile'))
+    {
+      for (profile in profiles)
+        if (profile.profile == 'default') packages = packages.concat(cast profile.pkgs);
+    }
+    else
+    {
+      packages = profiles;
+    }
+    for (pkg in packages)
+    {
+      if (pkg.link != null)
+        result.push({name: pkg.name, type: 'git', url: pkg.link, ref: pkg.branch, dir: pkg.dir});
+      else
+        result.push({name: pkg.name, type: 'haxelib', version: pkg.version});
+    }
+    return result;
+  }
+
+  @SuppressWarnings('checkstyle:Dynamic')
   function checkLibraries():Void
   {
     var differentLibraries:Map<String, Array<String>> = new Map<String, Array<String>>();
 
-    var hmmData:Dynamic = haxe.Json.parse(sys.io.File.getContent(#if ios '../../../../../' + #end 'hmm.json'));
-
-    var dependencies:Array<Dynamic> = cast hmmData.dependencies;
+    var dependencies:Array<Dynamic> = readPackageList(#if ios '../../../../../' #else '' #end);
 
     for (library in dependencies)
     {
@@ -2667,8 +2691,8 @@ class Project extends HXProject
 
     if (Lambda.count(differentLibraries) > 0)
     {
-      warn("Some libraries differ from the versions defined in hmm.json.".bold().yellow());
-      warn("To ensure consistency, it's recommended to stop the build and run `hmm reinstall [library]`.".bold().yellow());
+      warn("Some libraries differ from the versions defined in .hxpkg.".bold().yellow());
+      warn("To ensure consistency, it's recommended to stop the build and run `hxpkg install --update`.".bold().yellow());
       warn("If you're intentionally using development builds or newer versions, you can ignore this warning.".bold().yellow());
 
       Sys.println('');

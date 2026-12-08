@@ -142,7 +142,7 @@ RUN <<EOF
 HOME=/etc haxelib setup "$HAXEPATH/lib"
 haxelib --global --never install haxelib $haxelib_version
 haxelib --global --never git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
-haxelib --global --never git hmm https://github.com/FunkinCrew/hmm funkin-patches
+haxelib --global --never install hxpkg 1.6.2
 EOF
 
 # hxcpp

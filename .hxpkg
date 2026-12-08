@@ -1,0 +1,276 @@
+[
+	{
+		"profile": "default",
+		"pkgs": [
+			{
+				"name": "FlxPartialSound",
+				"link": "https://github.com/FunkinCrew/FlxPartialSound",
+				"branch": "e664e49e4dc86e44825040fdcdcc8e9c8972cccf"
+			},
+			{
+				"name": "astc-compressor",
+				"link": "https://github.com/KarimAkra/astc-compressor",
+				"branch": "6c0fa6f46d3547ca58859b6ede87e659018a7ff5"
+			},
+			{
+				"name": "extension-admob",
+				"link": "https://github.com/FunkinCrew/extension-admob",
+				"branch": "c3fea546634c0e799195e6c45d1666e1683ee59d"
+			},
+			{
+				"name": "extension-agesignals",
+				"link": "https://github.com/FunkinCrew/extension-agesignals",
+				"branch": "26a95f90c39db95d9fab59244f22e612b2295957"
+			},
+			{
+				"name": "android-manager",
+				"link": "https://github.com/MultiSliceCrew/android-manager",
+				"branch": "60014be96f695869b812ff81e39789fd1a7e3c2a"
+			},
+			{
+				"name": "extension-bluetooth",
+				"link": "https://github.com/MultiSliceCrew/extension-bluetooth",
+				"branch": "ae07408ec237f2a9ef1552121d2c27f0ee55cc3b"
+			},
+			{
+				"name": "extension-python",
+				"link": "https://github.com/MultiSliceCrew/extension-python",
+				"branch": "582eba4ef1fd16d4b2a1cf8fef83357665ef049c"
+			},
+			{
+				"name": "extension-language",
+				"link": "https://github.com/MultiSliceCrew/extension-language",
+				"branch": "6da8483f7031d0f6ad96e0c6bfdcd15eb5b84b0c"
+			},
+			{
+				"name": "extension-macro",
+				"link": "https://github.com/MultiSliceCrew/extension-macro",
+				"branch": "ef6337022dd24b30791b4ea599070b6e675aead4"
+			},
+			{
+				"name": "extension-iostools",
+				"link": "https://github.com/MultiSliceCrew/extension-iostools",
+				"branch": "bcfc84c36b1b11b24cf9d911fc9d8146c75b3a9b"
+			},
+			{
+				"name": "dox",
+				"version": "1.6.0"
+			},
+			{
+				"name": "extension-haptics",
+				"link": "https://github.com/MultiSliceCrew/extension-haptics",
+				"branch": "a1f00af0b7a7b10ea69a6576a69bc4aa234dcaab"
+			},
+			{
+				"name": "extension-iapcore",
+				"link": "https://github.com/LimeExtensions/extension-iapcore",
+				"branch": "fd22c391be8bb59ded6c0b3f5fcc5f6358dd8897"
+			},
+			{
+				"name": "extension-iarcore",
+				"link": "https://github.com/LimeExtensions/extension-iarcore",
+				"branch": "a78e49fe69feecef9abcdbcfd08ccc510ed00c6c"
+			},
+			{
+				"name": "extension-webviewcore",
+				"link": "https://github.com/LimeExtensions/extension-webviewcore",
+				"branch": "82f84ca88261dbdeca9a5276c594dac5209886ca"
+			},
+			{
+				"name": "flixel",
+				"link": "https://github.com/MultiSliceCrew/flixel",
+				"branch": "489b2578ccc2b9d3c44380542deddced60bd1962"
+			},
+			{
+				"name": "flixel-addons",
+				"link": "https://github.com/MultiSliceCrew/flixel-addons",
+				"branch": "29ca740063ccc4f4d6aca987017c9aeeeb139916"
+			},
+			{
+				"name": "flixel-animate",
+				"link": "https://github.com/MultiSliceCrew/flixel-animate",
+				"branch": "7de0f81dfa35cebaf4685fc4ae0c8b17a41309fe"
+			},
+			{
+				"name": "foxlite",
+				"link": "https://github.com/MultiSliceCrew/foxlite",
+				"branch": "373c52407b5c78068e2dff1f84f26b42dc95a9c6"
+			},
+			{
+				"name": "google-drive",
+				"link": "https://github.com/MultiSliceCrew/google-drive",
+				"branch": "d7450c5ef81aeef5f371adf82edea44b6429a4d7"
+			},
+			{
+				"name": "haxe-gifsupport",
+				"link": "https://github.com/MultiSliceCrew/haxe-gifsupport",
+				"branch": "5a1a4650890ce248aefc28181450b91e4bb8a73e"
+			},
+			{
+				"name": "hxluajit",
+				"link": "https://github.com/MultiSliceCrew/hxluajit",
+				"branch": "da292e5685025683d07203bd32cb74131fec1378"
+			},
+			{
+				"name": "format",
+				"version": "3.8.0"
+			},
+			{
+				"name": "svg",
+				"version": "1.1.3"
+			},
+			{
+				"name": "funkin.vis",
+				"link": "https://github.com/FunkinCrew/funkVis",
+				"branch": "b6717304eb154f7b1201ca56b789c01b6a43439f"
+			},
+			{
+				"name": "tink_core",
+				"version": "1.26.0"
+			},
+			{
+				"name": "hamcrest",
+				"version": "3.0.0"
+			},
+			{
+				"name": "haxe-concurrent",
+				"link": "https://github.com/FunkinCrew/haxe-concurrent",
+				"branch": "3624fbd33e315b0684696bf310798a56d524a8f5"
+			},
+			{
+				"name": "haxeui-core",
+				"link": "https://github.com/MultiSliceCrew/haxeui-core",
+				"branch": "a2cdc31353e2d22226bedf754dc587b709cb90a6"
+			},
+			{
+				"name": "haxeui-flixel",
+				"link": "https://github.com/MultiSliceCrew/haxeui-flixel",
+				"branch": "e65d735bc2bac97d2ca8fe3b3ed47a4166ce054f"
+			},
+			{
+				"name": "hxcpp",
+				"link": "https://github.com/MultiSliceCrew/hxcpp",
+				"branch": "441f4f139bdcf378765e6a983a19ec2c0cc70c1a"
+			},
+			{
+				"name": "hxcpp-debug-server",
+				"link": "https://github.com/FunkinCrew/hxcpp-debugger",
+				"branch": "7459934666a473a4cc4d066ba4a93ef92f1ce94c",
+				"dir": "hxcpp-debug-server"
+			},
+			{
+				"name": "hxdiscord_rpc",
+				"link": "https://github.com/MultiSliceCrew/hxdiscord_rpc",
+				"branch": "9256482640df5bace6adc059b613d2f0a9ce7f13"
+			},
+			{
+				"name": "hxjsonast",
+				"link": "https://github.com/nadako/hxjsonast",
+				"branch": "20e72cc68c823496359775ac1f06500e67f189d5"
+			},
+			{
+				"name": "hxgamemode",
+				"version": "1.0.1"
+			},
+			{
+				"name": "hscript",
+				"link": "https://github.com/MultiSliceCrew/hscript",
+				"branch": "a0cf961888bb01a5c69659725d021f1087cadae8"
+			},
+			{
+				"name": "dconsole",
+				"link": "https://github.com/MultiSliceCrew/dconsole",
+				"branch": "efb0c8a43e1caebc9537133e7c7b85d9219b14a0"
+			},
+			{
+				"name": "spotify",
+				"link": "https://github.com/MultiSliceCrew/spotify",
+				"branch": "2769690e1a31e72ef71e1f76d7515f75cf455485"
+			},
+			{
+				"name": "hxp",
+				"link": "https://github.com/MultiSliceCrew/hxp",
+				"branch": "522183c1be03c99c67f700cc6d7e1532d9903312"
+			},
+			{
+				"name": "hxvlc",
+				"link": "https://github.com/MultiSliceCrew/hxvlc",
+				"branch": "2e543ab3ea2e5ffdea3d564d569202aad30ec3b5"
+			},
+			{
+				"name": "json2object",
+				"link": "https://github.com/FunkinCrew/json2object",
+				"branch": "316eaefbbe6ea4aad9726611662a75605c2f6b20"
+			},
+			{
+				"name": "jsonpatch",
+				"version": "1.1.0"
+			},
+			{
+				"name": "jsonpath",
+				"link": "https://github.com/EliteMasterEric/jsonpath",
+				"branch": "23f5821ed0a5241c10afe2fa12bfb6ae4fb8f17f"
+			},
+			{
+				"name": "lime",
+				"link": "https://github.com/MultiSliceCrew/lime",
+				"branch": "86aedb0a8330bc36388433372e0e4ea67a724e65"
+			},
+			{
+				"name": "multiscript",
+				"link": "https://github.com/MultiSliceCrew/multiscript",
+				"branch": "78de91a020ffab38de619a5d73e8e2dd2f521aec"
+			},
+			{
+				"name": "lime-addons",
+				"link": "https://github.com/MultiSliceCrew/lime-addons",
+				"branch": "83c4e520b5d8a79222e98d28267eedf187d5c52c"
+			},
+			{
+				"name": "lime-debug",
+				"link": "https://github.com/MultiSliceCrew/lime-debug",
+				"branch": "32621ad67ba72c0034730ca218f991efa7591e9c"
+			},
+			{
+				"name": "miniaudio",
+				"link": "https://github.com/MultiSliceCrew/miniaudio",
+				"branch": "a4dbce79a66cfee55e28b940c0e1e3f8a4165455"
+			},
+			{
+				"name": "moonchart",
+				"link": "https://github.com/MultiSliceCrew/moonchart",
+				"branch": "62076292bf8fc6652377526fbd2ec2720f2b5857"
+			},
+			{
+				"name": "newgrounds",
+				"link": "https://github.com/FunkinCrew/Newgrounds",
+				"branch": "60162762e6ca65da011ffee7a6617f547ea5dff9"
+			},
+			{
+				"name": "network",
+				"link": "https://github.com/MultiSliceCrew/network",
+				"branch": "63054980f962c22df0ff3b328f4e30f715118e21"
+			},
+			{
+				"name": "openfl",
+				"link": "https://github.com/MultiSliceCrew/openfl",
+				"branch": "88dba608f3142de60497f048673a3f7620c5122f"
+			},
+			{
+				"name": "polymod",
+				"link": "https://github.com/MultiSliceCrew/polymod",
+				"branch": "f661f8ead00cccccba83157fbe7fc34725274781"
+			},
+			{
+				"name": "thx.core",
+				"link": "https://github.com/fponticelli/thx.core",
+				"branch": "2bf2b992e06159510f595554e6b952e47922f128"
+			},
+			{
+				"name": "thx.semver",
+				"link": "https://github.com/FunkinCrew/thx.semver",
+				"branch": "d7ed6011c506130702ef4953a9ec8ecc86b32210"
+			}
+		]
+	}
+]

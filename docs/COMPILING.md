@@ -11,9 +11,10 @@
 3. Run `cd funkin` to enter the cloned repository's directory.
 4. Run `git submodule update --init --recursive` to download the game's assets.
     - NOTE: By performing this operation, you are downloading Content which is proprietary and protected by national and international copyright and trademark laws. See [the LICENSE.md file for the funkin.assets](https://github.com/FunkinCrew/funkin.assets/blob/main/LICENSE.md) repo for more information.
-5. Run `haxelib --global install hmm` and then `haxelib --global run hmm setup` to install hmm.json
-6. Run `hmm install` to install all haxelibs of the current branch.
-    - If you have issues installing Lime, try utilizing Funkin's patched libraries for hmm and haxelib: `haxelib --global git haxelib https://github.com/FunkinCrew/haxelib.git` and `haxelib --global git hmm  https://github.com/FunkinCrew/hmm.git`
+5. Run `haxelib --global install hxpkg` and then `haxelib --global run hxpkg setup` to install the `hxpkg` command.
+6. Run `haxelib newrepo` and then `hxpkg install --update` to install every haxelib listed in `.hxpkg` for the current branch.
+    - If you have issues installing Lime, try utilizing Funkin's patched haxelib: `haxelib --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches`
+    - Run `hxpkg install --update` again after pulling, it only reinstalls the libraries whose version or commit changed.
 7. Perform additional platform setup
    - For Windows, download the [Visual Studio Build Tools](https://aka.ms/vs/17/release/vs_BuildTools.exe)
         - When prompted, select "Individual Components" and make sure to download the following:

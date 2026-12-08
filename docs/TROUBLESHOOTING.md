@@ -33,7 +33,7 @@
 ## Lime Related Issues
 - Segmentation fault and/or crash after `Done mapping time changes: [SongTimeChange(0ms,102bpm)]`
   - Caused by using official Lime instead of Funkin's fork. Reinstalling Lime should fix it.  
-    (NOTE: Make sure you do this via `hmm` (e.g `hmm reinstall -f lime`) to guarantee you get Funkin's version of Lime.)
+    (NOTE: Make sure you do this via `hxpkg` (delete `.haxelib/lime` and run `hxpkg install --update`) to guarantee you get the version of Lime listed in `.hxpkg`.)
 
 - `Uncaught exception - Could not find lime.ndll.` ... `Advanced users may run "lime rebuild cpp" instead.`
   - If on Linux:

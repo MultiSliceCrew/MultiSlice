@@ -67,10 +67,11 @@
     "*.hscript": "haxe",
     "*.haxe": "haxe",
     "*.hxs": "haxe",
-    "*.hxc": "haxe"
+    "*.hxc": "haxe",
+    ".hxpkg": "json"
   },
   "json.schemas": [
-    { "fileMatch": ["/hmm.json"], "url": "./.vscode/schema/hmm.json" }
+    { "fileMatch": ["/.hxpkg"], "url": "./.vscode/schema/hxpkg.json" }
   ],
 
   // Haxe
