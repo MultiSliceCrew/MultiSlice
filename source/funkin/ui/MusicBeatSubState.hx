@@ -61,6 +61,28 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
   public var optionsButton:Null<FunkinOptionsButton>;
   public var camControls:Null<FunkinCamera>;
 
+  /**
+   * The camera for touch controls, made again when a state reset or destroyed the cameras,
+   * so controls never point at a dead camera.
+   */
+  function ensureControlsCamera():FunkinCamera
+  {
+    final old:Null<FunkinCamera> = camControls;
+    if (old != null && !old.destroyed && FlxG.cameras.list.contains(old)) return old;
+    final camera:FunkinCamera = new FunkinCamera('camControls');
+    FlxG.cameras.add(camera, false);
+    camera.bgColor = 0x0;
+    camControls = camera;
+    if (old != null)
+    {
+      for (control in ([hitbox, backButton, optionsButton] : Array<Null<flixel.FlxBasic>>))
+      {
+        if (control != null && control.cameras != null && control.cameras.contains(old)) control.cameras = [camera];
+      }
+    }
+    return camera;
+  }
+
   public function addHitbox(visible:Bool = true,
     initInput:Bool = true,
     ?schemeOverride:String,
@@ -74,15 +96,10 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
       hitbox.destroy();
     }
 
-    if (camControls == null)
-    {
-      camControls = new FunkinCamera('camControls');
-      FlxG.cameras.add(camControls, false);
-      camControls.bgColor = 0x0;
-    }
+    final controlsCamera:FunkinCamera = ensureControlsCamera();
 
     hitbox = new FunkinHitbox(schemeOverride, directionsOverride, colorsOverride);
-    hitbox.cameras = [camControls];
+    hitbox.cameras = [controlsCamera];
     hitbox.visible = visible;
     add(hitbox);
 
@@ -98,15 +115,10 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
   {
     if (backButton != null) remove(backButton);
 
-    if (camControls == null)
-    {
-      camControls = new FunkinCamera('camControls');
-      FlxG.cameras.add(camControls, false);
-      camControls.bgColor = 0x0;
-    }
+    final controlsCamera:FunkinCamera = ensureControlsCamera();
 
     backButton = new FunkinBackButton(xPos, yPos, color, confirmCallback, restOpacity, instant);
-    backButton.cameras = [camControls];
+    backButton.cameras = [controlsCamera];
     add(backButton);
   }
   #end
@@ -151,6 +163,10 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
   override function update(elapsed:Float):Void
   {
+    #if FEATURE_TOUCH_CONTROLS
+    if (camControls != null && (camControls.destroyed || !FlxG.cameras.list.contains(camControls))) ensureControlsCamera();
+    #end
+
     super.update(elapsed);
 
     // Display Conductor info in the watch window.
