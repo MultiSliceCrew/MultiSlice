@@ -27,7 +27,7 @@
     {
       "name": "android-manager",
       "type": "git",
-      "ref": "425e61bad112e6606ba85525ea0e29014b5603ec",
+      "ref": "175bb141766d79ca364f6c70d2122f0566c46d4c",
       "url": "https://github.com/MultiSliceCrew/android-manager"
     },
     {
@@ -315,7 +315,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "0e59798db9db4451a634be6dcd262732c9117f23",
+      "ref": "91b04fff29e883c73f2e2170a286db443408a930",
       "url": "https://github.com/MultiSliceCrew/polymod"
     },
     {
