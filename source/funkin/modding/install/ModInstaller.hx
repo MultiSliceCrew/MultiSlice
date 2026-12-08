@@ -977,6 +977,24 @@ class ModInstaller
    * @param name What to call the folder when the metadata is at the top of the archive.
    * @return Where the mods landed.
    */
+  static function writeModPack(archivePath:String, pack:polymod.mods.ModPack.ModPackManifest, job:InstallJob):Array<String>
+  {
+    final result = polymod.mods.ModPack.install(archivePath, getModFolder(), false, (done, total) -> job.report(total > 0 ? done / total : 1));
+    if (result == null) throw 'Could not read that modpack.';
+    final folders:Array<String> = result.installed.concat(result.replaced);
+    if (folders.length == 0 && result.skipped.length > 0) throw 'Every mod in "${pack.name}" is already installed.';
+    if (folders.length == 0) throw 'That modpack has no mods in it.';
+    try
+    {
+      var dir:String = lime.system.System.applicationStorageDirectory;
+      if (dir == null || dir.length == 0) dir = Sys.getCwd();
+      polymod.mods.ModProfiles.file = Path.join([dir, 'mod-profiles.json']);
+      polymod.mods.ModProfiles.store(pack.name, polymod.mods.ModPack.orderFor(pack, folders.concat(result.skipped)), pack.description);
+    }
+    catch (e:Dynamic) {}
+    return [for (folder in folders) Path.join([getModFolder(), folder])];
+  }
+
   static function write(name:String, archivePath:String, job:InstallJob):Array<String>
   {
     #if sys
@@ -989,6 +1007,9 @@ class ModInstaller
       job.report(1);
       return [target];
     }
+
+    final pack = polymod.mods.ModPack.inspect(archivePath);
+    if (pack != null) return writeModPack(archivePath, pack, job);
 
     final roots:Null<Array<String>> = findModRoots(archivePath);
 

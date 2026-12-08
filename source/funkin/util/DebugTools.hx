@@ -189,6 +189,46 @@ class DebugTools
         return 'export failed: $e';
       }
     }, 'Zips a mod folder without the files the engine made, ready to share, into the _exports folder next to the mods');
+    Debug.command('modpack', args ->
+    {
+      final action:String = args.length > 0 ? args[0].toLowerCase() : '';
+      final rest:String = args.slice(1).join(' ');
+      final exports:String = haxe.io.Path.join([funkin.modding.PolymodHandler.MOD_FOLDER, '_exports']);
+      switch (action)
+      {
+        case 'export':
+          final ids:Array<String> = funkin.modding.PolymodHandler.enabledModIds.copy();
+          if (ids.length == 0) return 'enable some mods first';
+          final name:String = rest.length > 0 ? rest : 'Modpack';
+          final folders:Array<String> = [];
+          for (id in ids)
+          {
+            final meta = funkin.modding.PolymodHandler.getMetadataByModId(id);
+            if (meta != null && meta.modPath != null) folders.push(haxe.io.Path.withoutDirectory(haxe.io.Path.removeTrailingSlashes(meta.modPath)));
+          }
+          try
+          {
+            final safe:String = ~/[^A-Za-z0-9._-]+/g.replace(name, '_');
+            final result = polymod.mods.ModPack.export(funkin.modding.PolymodHandler.MOD_FOLDER, folders, haxe.io.Path.join([exports, '$safe.zip']), name, null, null, folders);
+            return 'packed ${folders.length} mods (${Math.round(result.bytes / 1024)} KB) into ${result.path}' + (result.skipped.length > 0 ? ', skipped ' + result.skipped.join(', ') : '');
+          }
+          catch (e:Dynamic)
+          {
+            return 'modpack failed: $e';
+          }
+        case 'info':
+          final manifest = polymod.mods.ModPack.inspect(rest);
+          if (manifest == null) return 'not a modpack: $rest';
+          return '${manifest.name}: ' + [for (mod in manifest.mods) mod.id + (mod.version != null ? ' ${mod.version}' : '')].join(', ');
+        case 'install':
+          funkin.modding.install.ModInstaller.installArchive(rest, haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(rest)), false, _ -> {},
+            paths -> DebugLog.log(INFO, 'installed ${paths.length} mods from the modpack', 'mods'),
+            error -> DebugLog.log(ERROR, 'modpack install failed: $error', 'mods'));
+          return 'installing $rest...';
+        default:
+          return 'usage: modpack export <name> | info <zip> | install <zip>';
+      }
+    }, 'Packs the enabled mods and their order into one zip to share, or installs a modpack zip');
     #end
     Debug.command('chartrate', args ->
     {
