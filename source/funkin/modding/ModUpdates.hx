@@ -86,20 +86,57 @@ class ModUpdates
     check(null, true);
   }
 
+  public static function directSources():Array<ModMetadata>
+  {
+    return [
+      for (meta in PolymodHandler.getAllMods())
+        if (idForMod(meta) == null && polymod.mods.ModUpdates.hasUpdateUrl(meta)) meta
+    ];
+  }
+
+  static function pollDirect():Void
+  {
+    polymod.mods.ModUpdates.poll();
+  }
+
   public static function check(?onDone:Array<ModUpdateInfo>->Void, quiet:Bool = false):Void
   {
     if (checking) return;
     final targets:Map<Int, Array<String>> = sources();
     final ids:Array<Int> = [for (id in targets.keys()) id];
+    final direct:Array<ModMetadata> = directSources();
     final found:Array<ModUpdateInfo> = [];
     final errors:Array<String> = [];
-    if (ids.length == 0)
+    if (ids.length == 0 && direct.length == 0)
     {
       finish(found, errors, onDone, quiet);
       return;
     }
     checking = true;
-    var pending:Int = ids.length;
+    var pending:Int = ids.length + (direct.length > 0 ? 1 : 0);
+    if (direct.length > 0)
+    {
+      FlxG.signals.postUpdate.add(pollDirect);
+      polymod.mods.ModUpdates.cacheFile = haxe.io.Path.join([PolymodHandler.modDataDirectory(), 'mod-updates.json']);
+      polymod.mods.ModUpdates.checkAsync(direct, function(info:polymod.mods.ModUpdates.ModUpdateInfo):Void
+      {
+        if (info.error != null) errors.push('${info.modId}: ${info.error}');
+        else if (info.available)
+        {
+          final meta:Null<ModMetadata> = PolymodHandler.getMetadataByModId(info.modId);
+          found.push({
+            id: -1,
+            name: '${meta?.title ?? info.modId} ${info.current} -> ${info.latest}',
+            folders: [info.modId],
+            url: info.download ?? info.page
+          });
+        }
+      }, function(_):Void
+      {
+        FlxG.signals.postUpdate.remove(pollDirect);
+        if (--pending == 0) finish(found, errors, onDone, quiet);
+      });
+    }
     for (id in ids)
     {
       final folders:Array<String> = targets.get(id) ?? [];

@@ -310,8 +310,43 @@ class DebugTools
       }
       if (args.length > 0 && args[0] == 'show') return funkin.modding.ModUpdates.report();
       funkin.modding.ModUpdates.check();
-      return 'checking ${[for (id in funkin.modding.ModUpdates.sources().keys()) id].length} GameBanana mods, use modupdates show for the list';
-    }, 'Checks GameBanana for newer files of installed mods, SHOW for the last result, AUTO ON or OFF for the daily check');
+      return 'checking ${[for (id in funkin.modding.ModUpdates.sources().keys()) id].length} GameBanana mods and ${funkin.modding.ModUpdates.directSources().length} with an updateUrl, use modupdates show for the list';
+    }, 'Checks GameBanana and the updateUrl of installed mods for newer versions, SHOW for the last result, AUTO ON or OFF for the daily check');
+    Debug.command('modperms', args ->
+    {
+      if (args.length == 0)
+      {
+        final lines:Array<String> = [];
+        for (meta in funkin.modding.PolymodHandler.getAllMods())
+        {
+          final summary = polymod.mods.ModPermissions.summary(meta);
+          if (summary.length == 0) continue;
+          lines.push(meta.id + ': ' + [for (entry in summary) '${entry.permission.id} ${entry.allowed ? 'yes' : 'no'}${entry.state == polymod.mods.ModPermissions.ModPermissionState.UNDECIDED ? ' (not answered)' : ''}'].join(', '));
+        }
+        return lines.length == 0 ? 'no mod asks for permissions' : lines.join('\n');
+      }
+      final modId:String = args[0];
+      final action:String = args.length > 1 ? args[1].toLowerCase() : 'show';
+      final permission:Null<String> = args.length > 2 ? args[2] : null;
+      final meta = funkin.modding.PolymodHandler.getMetadataByModId(modId);
+      if (meta == null) return 'no mod $modId';
+      switch (action)
+      {
+        case 'grant':
+          if (permission == null) polymod.mods.ModPermissions.grantAll(meta);
+          else
+            polymod.mods.ModPermissions.grant(modId, permission);
+        case 'deny':
+          if (permission == null) return 'name the permission to deny';
+          polymod.mods.ModPermissions.deny(modId, permission);
+        case 'revoke':
+          polymod.mods.ModPermissions.revoke(modId, permission);
+        default:
+      }
+      final summary = polymod.mods.ModPermissions.summary(meta);
+      if (summary.length == 0) return '$modId asks for no permissions';
+      return [for (entry in summary) '${entry.permission.title} (${entry.permission.id}): ${entry.allowed ? 'allowed' : 'blocked'}, ${entry.state} - ${entry.permission.description}'].join('\n');
+    }, 'Mod permissions: modperms [mod] [grant|deny|revoke] [permission]');
     Debug.command('modorder', args ->
     {
       if (args.length > 0 && args[0] == 'fix')
