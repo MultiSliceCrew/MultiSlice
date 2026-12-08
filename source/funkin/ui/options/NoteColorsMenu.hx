@@ -76,8 +76,19 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     {name: 'Toxic', colors: [0xFF9BFF3B, 0xFF12FA05, 0xFFC6FF3B, 0xFF2EE8A0], seconds: [0xFF8A3BFF, 0xFF5B2DFF, 0xFF12FA05, 0xFFB86BFF], style: PULSE},
     {name: 'Heartbeat', colors: [0xFFFF2E88, 0xFFFF5C8A, 0xFFF9393F, 0xFFFF8AA8], seconds: [0xFF8B1E3F, 0xFFFFFFFF, 0xFF8B1E3F, 0xFFFFFFFF], style: PULSE},
     {name: 'Aurora', colors: [0xFF2EE8A0, 0xFF1EE8C8, 0xFF8A3BFF, 0xFF3BA7FF], seconds: [0xFF8A3BFF, 0xFF2EE8A0, 0xFF3BA7FF, 0xFFFF5CCB], style: SHIFT},
-    {name: 'Rainbow', colors: [0xFFF9393F, 0xFFFFE135, 0xFF12FA05, 0xFF2E4BFF], style: RAINBOW}
+    {name: 'Rainbow', colors: [0xFFF9393F, 0xFFFFE135, 0xFF12FA05, 0xFF2E4BFF], style: RAINBOW},
+    {name: 'Balanced', colors: evenHues(0.72, 0.17)},
+    {name: 'Soft', colors: evenHues(0.86, 0.09)},
+    {name: 'Deep', colors: evenHues(0.52, 0.19)},
+    {name: 'Glow', colors: evenHues(0.8, 0.2), seconds: evenHues(0.97, 0.05), style: MIX},
+    {name: 'Sunrise', colors: FlxColor.gradientPerceptual(0xFF8A3BFF, 0xFFFFB347, 4)},
+    {name: 'Lagoon', colors: FlxColor.gradientPerceptual(0xFF1542B7, 0xFF2EE8A0, 4)}
   ];
+
+  static function evenHues(lightness:Float, chroma:Float):Array<FlxColor>
+  {
+    return [for (hue in [340.0, 205.0, 145.0, 25.0]) FlxColor.fromOKLCH(lightness, chroma, hue)];
+  }
 
   var menuCamera:FunkinCamera;
 
@@ -692,10 +703,16 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
     var clean:String = text.trim().replace('#', '').replace('0x', '').toUpperCase();
     if (clean.length == 3) clean = [for (i in 0...3) clean.charAt(i) + clean.charAt(i)].join('');
     if (clean.length == 8) clean = clean.substr(2);
-    if (clean.length != 6 || !~/^[0-9A-F]{6}$/.match(clean)) return false;
-    final value:Null<Int> = Std.parseInt('0x' + clean);
-    if (value == null) return false;
-    applyPaletteColor(FlxColor.fromInt(value | 0xFF000000));
+    if (clean.length == 6 && ~/^[0-9A-F]{6}$/.match(clean))
+    {
+      final value:Null<Int> = Std.parseInt('0x' + clean);
+      if (value == null) return false;
+      applyPaletteColor(FlxColor.fromInt(value | 0xFF000000));
+      return true;
+    }
+    final parsed:Null<FlxColor> = flixel.util.FlxColorSpace.parseCSS(text);
+    if (parsed == null) return false;
+    applyPaletteColor(FlxColor.fromInt(parsed | 0xFF000000));
     return true;
   }
 
@@ -703,12 +720,12 @@ class NoteColorsMenu extends Page<OptionsState.OptionsMenuPageName>
   {
     #if sys
     enabled = false;
-    FlxG.state.openSubState(new funkin.ui.online.OnlineTextInput('Color code', editedColor().toHexString(false, false), result ->
+    FlxG.state.openSubState(new funkin.ui.online.OnlineTextInput('Color code, name, rgb(), hsl() or oklch()', editedColor().toHexString(false, false), result ->
     {
       enabled = true;
       inputCooldown = 0.15;
       if (result != null && !applyHex(result)) flash('NOT A COLOR CODE');
-    }, 7, false, ~/[0-9A-Fa-f#]/));
+    }, 40, false, ~/[0-9A-Za-z#(),.%\/ -]/));
     #end
   }
 
