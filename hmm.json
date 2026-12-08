@@ -57,7 +57,7 @@
     {
       "name": "extension-iostools",
       "type": "git",
-      "ref": "f672ada025500f9f420c55dc4e396264a4898af0",
+      "ref": "bcfc84c36b1b11b24cf9d911fc9d8146c75b3a9b",
       "url": "https://github.com/MultiSliceCrew/extension-iostools"
     },
     {
@@ -68,7 +68,7 @@
     {
       "name": "extension-haptics",
       "type": "git",
-      "ref": "63b3b25c5acafc1cc0c16e2ae2bac81e5514c6fb",
+      "ref": "a1f00af0b7a7b10ea69a6576a69bc4aa234dcaab",
       "url": "https://github.com/MultiSliceCrew/extension-haptics"
     },
     {
@@ -92,7 +92,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "460a66543c3908873ca7505f7ce8b325a49a7e39",
+      "ref": "489b2578ccc2b9d3c44380542deddced60bd1962",
       "url": "https://github.com/MultiSliceCrew/flixel"
     },
     {
@@ -173,7 +173,7 @@
     {
       "name": "haxeui-flixel",
       "type": "git",
-      "ref": "39b5de9487dbb7d552351dab94c8c41dfb7de487",
+      "ref": "e65d735bc2bac97d2ca8fe3b3ed47a4166ce054f",
       "url": "https://github.com/MultiSliceCrew/haxeui-flixel"
     },
     {
