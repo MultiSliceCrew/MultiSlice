@@ -185,7 +185,7 @@
 			{
 				"name": "dconsole",
 				"link": "https://github.com/MultiSliceCrew/dconsole",
-				"branch": "efb0c8a43e1caebc9537133e7c7b85d9219b14a0"
+				"branch": "838764afa173687891bc45f039ea676389a7d094"
 			},
 			{
 				"name": "spotify",
@@ -219,7 +219,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "9f77019163f730568997f578e6a1fd59622d1c96"
+				"branch": "15afaa4dae08a9689ef9450634043eda996ef044"
 			},
 			{
 				"name": "multiscript",
