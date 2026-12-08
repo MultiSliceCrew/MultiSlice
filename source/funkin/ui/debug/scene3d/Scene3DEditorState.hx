@@ -123,6 +123,22 @@ class Scene3DEditorState extends UIState
 
   var hud:FlxText;
 
+  var diagnostics:FlxText;
+
+  var showDiagnostics:Bool = false;
+
+  var autoDiagnostics:Bool = false;
+
+  var framesDrawn:Int = 0;
+
+  var blankFrames:Int = 0;
+
+  var layoutWidth:Int = 0;
+
+  var layoutHeight:Int = 0;
+
+  var panelScroll:Null<ScrollView> = null;
+
   var vectorSteppers:Map<String, Array<NumberStepper>> = [];
 
   public function new(?initialData:Dynamic, ?path:String)
@@ -194,6 +210,16 @@ class Scene3DEditorState extends UIState
     hud.scrollFactor.set();
     add(hud);
 
+    diagnostics = new FlxText(PANEL_WIDTH + 10, 34, viewWidth - 20, '', 13);
+    diagnostics.setBorderStyle(OUTLINE, FlxColor.BLACK, 1);
+    diagnostics.color = 0xFFFFD27A;
+    diagnostics.scrollFactor.set();
+    diagnostics.visible = false;
+    add(diagnostics);
+    layoutWidth = FlxG.width;
+    layoutHeight = FlxG.height;
+    foxlite.renderer.FoxRenderer.onIssue.add(onRendererIssue);
+
     buildPanel();
     selected = instance.names()[0] ?? '';
     snapshot = Scene3DData.serialize(data);
@@ -261,6 +287,7 @@ class Scene3DEditorState extends UIState
   {
     final built = EditorUI.panel(PANEL_WIDTH, FlxG.height);
     final scroll:ScrollView = built.scroll;
+    panelScroll = scroll;
     final panel:VBox = built.content;
     scroll.cameras = [camUI];
     scroll.scrollFactor.set();
@@ -794,10 +821,18 @@ class Scene3DEditorState extends UIState
     handleTouch();
     #end
 
+    if (FlxG.width != layoutWidth || FlxG.height != layoutHeight) relayout();
+    if (FlxG.keys.justPressed.F3)
+    {
+      showDiagnostics = !showDiagnostics;
+      autoDiagnostics = false;
+    }
+
     orbit.apply(camera3D);
     camera3D.update(0);
     updateGizmo();
     updateHud();
+    updateDiagnostics();
 
     historyTimer -= elapsed;
     if (historyTimer <= 0 && !FlxG.mouse.pressed && !transforming)
@@ -1081,6 +1116,46 @@ class Scene3DEditorState extends UIState
     helper.setScale(size, size, size);
   }
 
+  function relayout():Void
+  {
+    layoutWidth = FlxG.width;
+    layoutHeight = FlxG.height;
+    viewWidth = Std.int(Math.max(64, FlxG.width - PANEL_WIDTH));
+    viewHeight = Std.int(Math.max(64, FlxG.height));
+    foxScene.setupBuffers(viewWidth, viewHeight);
+    foxScene.setPosition(PANEL_WIDTH, 0);
+    camera3D.aspect = camera3D.aspect;
+    hud.fieldWidth = viewWidth - 20;
+    diagnostics.fieldWidth = viewWidth - 20;
+    final scroll:Null<ScrollView> = panelScroll;
+    if (scroll != null) scroll.height = FlxG.height;
+  }
+
+  function onRendererIssue(message:String):Void
+  {
+    setStatus('3D renderer: $message (F3 shows details)');
+  }
+
+  function updateDiagnostics():Void
+  {
+    framesDrawn++;
+    final drawCalls:Int = foxlite.renderer.FoxRenderer.drawCalls;
+    if (framesDrawn > 20 && drawCalls == 0) blankFrames++;
+    else if (drawCalls > 0) blankFrames = 0;
+    if (!showDiagnostics && !autoDiagnostics && (blankFrames > 30 || foxlite.renderer.FoxRenderer.issues.length > 0))
+    {
+      autoDiagnostics = true;
+      showDiagnostics = true;
+      setStatus('The 3D view has a problem, the details are on the viewport. F3 hides them.');
+    }
+    diagnostics.visible = showDiagnostics;
+    if (!showDiagnostics || framesDrawn % 15 != 0) return;
+    var text:String = foxScene.describe();
+    if (blankFrames > 30) text = 'Nothing was drawn in the last frames.\n' + text;
+    if (instance.errors.length > 0) text += '\nScene: ' + instance.errors.join(' | ');
+    diagnostics.text = text + '\nF3 hides this';
+  }
+
   function updateHud():Void
   {
     final entry:Null<Dynamic> = selectedEntry();
@@ -1275,6 +1350,7 @@ class Scene3DEditorState extends UIState
   override public function destroy():Void
   {
     shortcuts?.unlisten();
+    foxlite.renderer.FoxRenderer.onIssue.remove(onRendererIssue);
     instance?.destroy();
     super.destroy();
   }
