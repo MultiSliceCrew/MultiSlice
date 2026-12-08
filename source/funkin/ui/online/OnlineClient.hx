@@ -507,6 +507,9 @@ class OnlineClient
 
   function onConnected():Void
   {
+    #if android
+    androidmanager.net.LocalNetwork.acquireWifiLock(true);
+    #end
     everConnected = true;
     name = network.name;
     motd = network.motd;
@@ -525,6 +528,9 @@ class OnlineClient
 
   function onDisconnected(code:Int, reason:String):Void
   {
+    #if android
+    androidmanager.net.LocalNetwork.releaseWifiLock();
+    #end
     account = null;
     accountBusy = false;
     users = [];
@@ -849,8 +855,14 @@ class OnlineClient
     if (discovering) return;
     discovering = true;
     discovered = [];
+    #if android
+    androidmanager.net.LocalNetwork.acquireMulticastLock();
+    #end
     final search:Discovery = new Discovery(DISCOVERY_PORT, DISCOVERY_REQUEST, GAME);
     search.onDone = servers -> {
+      #if android
+      androidmanager.net.LocalNetwork.releaseMulticastLock();
+      #end
       discovery = null;
       discovering = false;
       discovered = [
