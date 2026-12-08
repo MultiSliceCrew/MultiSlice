@@ -45,6 +45,16 @@ class OptionsState extends MusicBeatState
 
   var optionsCodex:Codex<OptionsMenuPageName>;
 
+  /**
+   * The option pages, where scripts made before v0.6 looked for them.
+   */
+  public var pages(get, never):Map<OptionsMenuPageName, funkin.ui.Page<OptionsMenuPageName>>;
+
+  function get_pages():Map<OptionsMenuPageName, funkin.ui.Page<OptionsMenuPageName>>
+  {
+    return @:privateAccess optionsCodex.pages;
+  }
+
   public var drumsBG:FunkinSound;
 
   public static var rememberedSelectedIndex:Int = 0;

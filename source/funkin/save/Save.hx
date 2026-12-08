@@ -52,6 +52,14 @@ class Save implements ConsoleClass implements ISerializable
    */
   public static var instance(get, never):Save;
 
+  /**
+   * The save, for scripts made before `Save.instance` existed.
+   */
+  public static function get():Save
+  {
+    return instance;
+  }
+
   static var _instance:Null<Save> = null;
 
   static function get_instance():Save
