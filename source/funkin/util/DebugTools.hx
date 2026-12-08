@@ -189,6 +189,33 @@ class DebugTools
         return 'export failed: $e';
       }
     }, 'Zips a mod folder without the files the engine made, ready to share, into the _exports folder next to the mods');
+    Debug.command('autosave', args ->
+    {
+      final action:String = args.length > 0 ? args[0].toLowerCase() : 'status';
+      switch (action)
+      {
+        case 'now':
+          return funkin.save.AutoSave.saveNow('console', true) ? 'saved' : 'save failed';
+        case 'backup':
+          return funkin.save.AutoSave.writeBackup() ? 'backup written to ${funkin.save.AutoSave.backupFolder()}' : 'backup failed';
+        case 'backups':
+          final backups = funkin.save.AutoSave.listBackups();
+          if (backups.length == 0) return 'no backups yet';
+          return [for (i => backup in backups) '$i: ${Date.fromTime(backup.time).toString()} (${Math.round(backup.size / 1024)} KB)'].join('\n');
+        case 'restore':
+          final index:Int = args.length > 1 ? (Std.parseInt(args[1]) ?? -1) : 0;
+          return funkin.save.AutoSave.restoreBackup(index) ? 'restored backup $index, restart the game to reload every menu' : 'no valid backup $index';
+        case 'interval':
+          final minutes:Int = args.length > 1 ? (Std.parseInt(args[1]) ?? 2) : 2;
+          funkin.save.AutoSave.intervalMinutes = minutes;
+          return minutes == 0 ? 'timed auto save off' : 'auto save every $minutes min';
+        default:
+          final last:Float = funkin.save.AutoSave.lastSaveTime;
+          return 'every ${funkin.save.AutoSave.intervalMinutes} min, ${funkin.save.AutoSave.saveCount} saves, ${funkin.save.AutoSave.skippedCount} skipped with no changes, last '
+            + (last > 0 ? Date.fromTime(last).toString() + ' (${funkin.save.AutoSave.lastReason})' : 'never')
+            + (funkin.save.AutoSave.pendingReason != null ? ', waiting to save (${funkin.save.AutoSave.pendingReason})' : '');
+      }
+    }, 'Auto save: autosave [status|now|backup|backups|restore <n>|interval <minutes>]');
     Debug.command('update', args ->
     {
       final action:String = args.length > 0 ? args[0].toLowerCase() : 'check';

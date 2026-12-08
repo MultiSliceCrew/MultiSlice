@@ -272,6 +272,27 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.renderScale = value;
     }, if (Preferences.renderScale <= Preferences.RENDER_SCALE_BALANCED) "Balanced" else if (Preferences.renderScale <= Preferences.RENDER_SCALE_HIGH) "High" else "Native");
     #end
+    createPrefItemEnum('Auto Save', 'How often your progress is saved while you play. Progress is also saved when you switch screens or leave the game.', [
+      "Off" => 0,
+      "1 Minute" => 1,
+      "2 Minutes" => 2,
+      "5 Minutes" => 5,
+      "10 Minutes" => 10,
+    ], function(key:String, value:Int):Void
+    {
+      funkin.save.AutoSave.intervalMinutes = value;
+    }, switch (funkin.save.AutoSave.intervalMinutes)
+      {
+        case 0: "Off";
+        case 1: "1 Minute";
+        case 5: "5 Minutes";
+        case 10: "10 Minutes";
+        default: "2 Minutes";
+      });
+    createPrefItemCheckbox('Auto Save Indicator', 'When enabled, a small "Saved" text shows in the corner after each auto save.', function(value:Bool):Void
+    {
+      funkin.save.AutoSave.showIndicator = value;
+    }, funkin.save.AutoSave.showIndicator);
     createPrefItemCheckbox('Check for Updates', 'When enabled, the main menu tells you when a new MultiSlice version is out.', function(value:Bool):Void
     {
       funkin.util.updates.UpdateManager.autoCheck = value;
