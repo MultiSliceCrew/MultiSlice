@@ -109,7 +109,7 @@
 			{
 				"name": "hxluajit",
 				"link": "https://github.com/MultiSliceCrew/hxluajit",
-				"branch": "da292e5685025683d07203bd32cb74131fec1378"
+				"branch": "5a17457dd81741e5722ca8f3ff9c36abb77fa816"
 			},
 			{
 				"name": "format",
@@ -214,7 +214,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "aeef8787a7e76e633f420f8811c43c7a27234737"
+				"branch": "ccd148b665e9e411ebd1d0002ee61875596d1c88"
 			},
 			{
 				"name": "multiscript",
