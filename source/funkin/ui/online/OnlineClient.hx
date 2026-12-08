@@ -857,6 +857,8 @@ class OnlineClient
     discovered = [];
     #if android
     androidmanager.net.LocalNetwork.acquireMulticastLock();
+    #elseif ios
+    ios.net.LocalNetwork.requestAccess(DISCOVERY_PORT);
     #end
     final search:Discovery = new Discovery(DISCOVERY_PORT, DISCOVERY_REQUEST, GAME);
     search.onDone = servers -> {
