@@ -21,9 +21,9 @@ runs:
         total=0
         added=0
         if [ -d "$cache" ]; then
-          total=$(find "$cache" -type f | wc -l | tr -d ' ')
+          total=$(find "$cache" -type f ! -name usage.txt ! -name "*.tmp" | wc -l | tr -d ' ')
           if [ -f "$marker" ]; then
-            added=$(find "$cache" -type f -newer "$marker" | wc -l | tr -d ' ')
+            added=$(find "$cache" -type f -newer "$marker" ! -name usage.txt ! -name "*.tmp" | wc -l | tr -d ' ')
           else
             added=$total
           fi
