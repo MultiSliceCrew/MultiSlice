@@ -80,7 +80,7 @@ jobs:
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild windows -64 -release -nocffi
 
       - name: Optimize Assets
@@ -175,7 +175,7 @@ jobs:
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Optimize Assets
@@ -291,7 +291,7 @@ jobs:
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild linux -64 -release -nocffi
 
       - name: Configure Lime
@@ -305,7 +305,7 @@ jobs:
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild android -release -nocffi -arm64
 
       - name: Restore keystore
@@ -500,7 +500,7 @@ jobs:
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild mac -release -nocffi
 
       - name: Optimize Assets
@@ -606,14 +606,14 @@ jobs:
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild mac -release -nocffi
 
       - name: Rebuild Lime for iOS
         timeout-minutes: 60
         if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
         run: |
-          git -C .haxelib/lime/git submodule update --init --recursive --depth 1 || git -C .haxelib/lime/git submodule update --init --recursive
+          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
           haxelib run lime rebuild ios -release -nocffi
 
       - name: Read assets commit
