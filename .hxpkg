@@ -214,7 +214,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "3ef455880339f53124b4a80570d3ab322f092487"
+				"branch": "aeef8787a7e76e633f420f8811c43c7a27234737"
 			},
 			{
 				"name": "multiscript",
@@ -234,7 +234,7 @@
 			{
 				"name": "miniaudio",
 				"link": "https://github.com/MultiSliceCrew/miniaudio",
-				"branch": "a4dbce79a66cfee55e28b940c0e1e3f8a4165455"
+				"branch": "226cda99fcde10a90eac2e4c90cd2abcabcda383"
 			},
 			{
 				"name": "moonchart",
