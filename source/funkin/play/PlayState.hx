@@ -2414,8 +2414,11 @@ class PlayState extends MusicBeatSubState
     add(healthBar);
 
     // The score text below the health bar.
-    scoreText.y = healthBarBG.y + 30;
     scoreText.alignment = Preferences.legacyHud ? RIGHT : CENTER;
+    if (Preferences.legacyHud)
+      scoreText.y = healthBarBG.y + 30;
+    else
+      scoreText.y = isDownscroll ? healthBarBG.y + HealthIcon.HEALTH_ICON_SIZE / 2 - 2 : healthBarBG.y - HealthIcon.HEALTH_ICON_SIZE / 2 - 18;
     centerScoreText();
     scoreText.borderStyle = OUTLINE;
     scoreText.borderColor = FlxColor.BLACK;
