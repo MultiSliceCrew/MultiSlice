@@ -147,10 +147,18 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     Conductor.stepHit.add(this.stepHit);
 
     initConsoleHelpers();
+
+    codenameStateScripts = funkin.modding.codename.CodenameStateScripts.attach(this);
+    codenameStateScripts?.call('create');
   }
+
+  public var codenameStateScripts:Null<funkin.modding.codename.CodenameStateScripts> = null;
 
   override public function destroy():Void
   {
+    codenameStateScripts?.destroy();
+    codenameStateScripts = null;
+
     super.destroy();
 
     #if FEATURE_TOUCH_CONTROLS
@@ -167,7 +175,11 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     if (camControls != null && (camControls.destroyed || !FlxG.cameras.list.contains(camControls))) ensureControlsCamera();
     #end
 
+    codenameStateScripts?.update(elapsed);
+
     super.update(elapsed);
+
+    codenameStateScripts?.call('postUpdate', [elapsed]);
 
     // Display Conductor info in the watch window.
     FlxG.watch.addQuick('musicTime', FlxG.sound.music?.time ?? 0.0);
@@ -246,9 +258,16 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     }
   }
 
+  override public function draw():Void
+  {
+    if (codenameStateScripts == null || codenameStateScripts.draw()) super.draw();
+    codenameStateScripts?.postDraw();
+  }
+
   override function onFocus():Void
   {
     super.onFocus();
+    codenameStateScripts?.call('onFocus');
 
     var event:ScriptEvent = FocusScriptEvent.get(FOCUS_GAINED);
     dispatchEvent(event);
@@ -257,6 +276,7 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
   override function onFocusLost():Void
   {
     super.onFocusLost();
+    codenameStateScripts?.call('onFocusLost');
 
     var event:ScriptEvent = FocusScriptEvent.get(FOCUS_LOST);
     dispatchEvent(event);
@@ -328,6 +348,7 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     }
 
     event.finish();
+    codenameStateScripts?.call('stepHit', [conductorInUse.currentStep]);
     return true;
   }
 
@@ -351,6 +372,7 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     }
 
     event.finish();
+    codenameStateScripts?.beatHit(conductorInUse.currentBeat);
     return true;
   }
 
@@ -408,6 +430,8 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
   override public function openSubState(targetSubState:FlxSubState):Void
   {
+    if (codenameStateScripts != null && !codenameStateScripts.openSubState(targetSubState)) return;
+
     var event = SubStateScriptEvent.get(SUBSTATE_OPEN_BEGIN, targetSubState, true);
 
     dispatchEvent(event, false);
@@ -436,6 +460,8 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
 
   override public function closeSubState():Void
   {
+    if (codenameStateScripts != null && !codenameStateScripts.closeSubState(this.subState)) return;
+
     var event = SubStateScriptEvent.get(SUBSTATE_CLOSE_BEGIN, this.subState, true);
 
     dispatchEvent(event, false);

@@ -62,7 +62,7 @@ class CodenameScriptManager
     current = this;
   }
 
-  static function report(text:String):Void
+  public static function report(text:String):Void
   {
     #if FEATURE_LUA
     funkin.modding.lua.LuaScriptManager.showMessage(text, FlxColor.RED);
@@ -87,7 +87,7 @@ class CodenameScriptManager
     return result;
   }
 
-  static function findScript(base:String):Null<String>
+  public static function findScript(base:String):Null<String>
   {
     final clean:String = base.startsWith('assets/') ? base : 'assets/$base';
     if (EXTENSIONS.exists(ext -> clean.toLowerCase().endsWith(ext)) && openfl.utils.Assets.exists(clean)) return clean;
@@ -112,7 +112,6 @@ class CodenameScriptManager
     addPath(paths, findScript('data/stages/$stageId'));
     for (name in info.events) addPath(paths, findScript('data/events/$name'));
     for (name in info.noteTypes) addPath(paths, findScript('data/notes/$name'));
-    addPath(paths, findScript('data/global'));
 
     for (path in paths) loadScript(path, game);
 

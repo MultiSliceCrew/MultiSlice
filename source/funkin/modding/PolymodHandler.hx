@@ -333,6 +333,7 @@ class PolymodHandler
     funkin.modding.ScriptGuard.clear();
     ModScope.clearCache();
     MultiSlice.resetScriptState();
+    funkin.modding.codename.CodenameStateScripts.CodenameGlobalScript.invalidate();
 
     try
     {

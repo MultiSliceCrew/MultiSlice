@@ -118,6 +118,10 @@ class CodenameScript
     'funkin.backend.shaders.FunkinShader' => 'funkin.modding.codename.CodenameScript.CodenameCustomShader',
     'funkin.menus.PauseSubState' => 'funkin.play.PauseSubState',
     'funkin.game.cutscenes.VideoCutscene' => 'funkin.modding.compat.VideoCutscene',
+    'funkin.backend.scripting.ModState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModState',
+    'funkin.backend.scripting.ModSubState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModSubState',
+    'ModState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModState',
+    'ModSubState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModSubState',
     'PlayState' => 'funkin.play.PlayState',
     'Character' => 'funkin.play.character.BaseCharacter',
     'HealthIcon' => 'funkin.play.components.HealthIcon',
@@ -185,6 +189,8 @@ class CodenameScript
     addImport('funkin.modding.codename.CodenameScript.CodenameCustomShader', 'CustomShader');
     addImport('funkin.play.character.BaseCharacter', 'Character');
     addImport('funkin.play.components.HealthIcon', 'HealthIcon');
+    addImport('funkin.modding.codename.CodenameStateScripts.CodenameModState', 'ModState');
+    addImport('funkin.modding.codename.CodenameStateScripts.CodenameModSubState', 'ModSubState');
     interp.variables.set('__script__', this);
     interp.variables.set('disableScript', () ->
     {
