@@ -83,7 +83,7 @@ class HapticUtil
     #if FLX_GAMEPAD
     if (!flixel.input.FlxInputDevices.usingGamepad) return false;
     final gamepad:Null<flixel.input.gamepad.FlxGamepad> = flixel.input.FlxInputDevices.lastGamepad ?? FlxG.gamepads.lastActive;
-    if (gamepad == null || !gamepad.connected || !gamepad.hasRumble) return false;
+    if (gamepad == null || !gamepad.connected || !gamepad.hasRumble()) return false;
     final hapticsModes:Array<HapticsMode> = targetHapticsModes ?? [HapticsMode.ALL];
     final gameplay:Bool = hapticsModes.contains(HapticsMode.NOTES_ONLY);
     if (!allowed(gameplay)) return true;
