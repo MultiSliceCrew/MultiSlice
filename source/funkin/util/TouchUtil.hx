@@ -76,9 +76,7 @@ class TouchUtil
   {
     if (object == null || touch == null) return false;
 
-    return touch.overlaps(object, camera ?? object.camera);
-
-    return false;
+    return touch.overlaps(object, camera ?? object.getDefaultCamera());
   }
 
   /**
@@ -93,12 +91,12 @@ class TouchUtil
   {
     if (object == null || touch == null) return false;
 
-    if (camera == null) camera = object.cameras[0];
+    if (camera == null) camera = object.getDefaultCamera();
 
-    @:privateAccess
-    return object.overlapsPoint(touch.getWorldPosition(camera, object._point), true, camera);
-
-    return false;
+    final point:FlxPoint = touch.getWorldPosition(camera, FlxPoint.get());
+    final result:Bool = object.overlapsPoint(point, true, camera);
+    point.put();
+    return result;
   }
 
   /**
@@ -115,17 +113,10 @@ class TouchUtil
   {
     if (object == null || point == null) return false;
 
-    if (camera == null) camera = object.cameras[0];
-    @:privateAccess
-    if (object.overlapsPoint(point, inScreenSpace, camera))
-    {
-      point.putWeak();
-      return true;
-    }
-
+    if (camera == null) camera = object.getDefaultCamera();
+    final result:Bool = object.overlapsPoint(point, inScreenSpace, camera);
     point.putWeak();
-
-    return false;
+    return result;
   }
 
   /**
@@ -138,25 +129,25 @@ class TouchUtil
    */
   public static function pressAction(?object:FlxBasic, ?camera:FlxCamera, useOverlapsComplex:Bool = true):Bool
   {
-    if (TouchUtil.touch == null || TouchUtil.touch.ticksDeltaSincePress > tapMaxTicks) return false;
+    final current = TouchUtil.touch;
+    if (current == null || !justReleased || current.ticksDeltaSincePress > tapMaxTicks) return false;
 
-    if (multiTouchSincePress()) return false;
+    if (multiTouchSincePress() || movedSincePress(current)) return false;
 
-    #if mobile
-    if (movedSincePress(TouchUtil.touch)) return false;
-    #end
+    if (object == null) return camera == null || insideCamera(camera);
 
-    if (object == null && camera == null)
-    {
-      return justReleased;
-    }
-    else if (object != null)
-    {
-      final overlapsObject:Bool = useOverlapsComplex ? overlapsComplex(cast(object, FlxObject), camera) : overlaps(object, camera);
-      return justReleased && overlapsObject;
-    }
+    final flxObject:Null<FlxObject> = useOverlapsComplex ? Std.downcast(object, FlxObject) : null;
+    return flxObject != null ? overlapsComplex(flxObject, camera) : overlaps(object, camera);
+  }
 
-    return false;
+  public static function insideCamera(camera:FlxCamera):Bool
+  {
+    final current = touch;
+    if (current == null || camera == null) return false;
+    final point:FlxPoint = current.getViewPosition(camera, FlxPoint.get());
+    final inside:Bool = point.x >= 0 && point.y >= 0 && point.x < camera.width && point.y < camera.height;
+    point.put();
+    return inside;
   }
 
   public static var touchCount(get, never):Int;
@@ -193,6 +184,9 @@ class TouchUtil
     trackPressed = false;
     gestureAxis = NONE;
     lastTapTicks = -1;
+    owner = null;
+    maxDistanceSq = 0;
+    resetPinch();
     #if mobile
     for (current in FlxG.touches.list)
     {
@@ -231,6 +225,7 @@ class TouchUtil
       final current:Null<FlxTouch> = FlxG.touches.getByID(blockedTouches[i]);
       if (current == null || !current.pressed) blockedTouches.splice(i, 1);
     }
+    pruneStamps();
     #else
     if (mouseBlocked && !FlxG.mouse.pressed) mouseBlocked = false;
     #end
@@ -561,7 +556,7 @@ class TouchUtil
     final y:Float = mouse.viewY;
     #end
 
-    if (down || (isDown && id != trackedID)) beginTrack(id, x, y);
+    if (down || (isDown && id != trackedID)) beginTrack(id, x, y, !down);
 
     if (trackedID != -1 && id == trackedID)
     {
@@ -578,7 +573,7 @@ class TouchUtil
     updatePinch();
   }
 
-  static function beginTrack(id:Int, x:Float, y:Float):Void
+  static function beginTrack(id:Int, x:Float, y:Float, handoff:Bool = false):Void
   {
     trackedID = id;
     trackPressed = true;
@@ -588,8 +583,8 @@ class TouchUtil
     maxDistanceSq = 0;
     velocityX = velocityY = 0;
     gestureAxis = NONE;
-    hadMultiTouch = touchCount > 1;
-    longPressFired = false;
+    hadMultiTouch = handoff || touchCount > 1;
+    longPressFired = handoff;
     if (touchCount <= 1)
     {
       startGameX = gameX;
@@ -662,7 +657,12 @@ class TouchUtil
         lastTapY = y;
       }
     }
-    else if (moved && !hadMultiTouch)
+    else
+    {
+      lastTapTicks = -1;
+    }
+
+    if (moved && !hadMultiTouch)
     {
       final dx:Float = x - startX;
       final dy:Float = y - startY;
@@ -712,11 +712,7 @@ class TouchUtil
 
     if (first == null || second == null)
     {
-      pinching = false;
-      pinchScale = 1;
-      pinchDelta = 0;
-      pinchRotation = 0;
-      pinchFirstID = pinchSecondID = -1;
+      resetPinch();
       return;
     }
 
@@ -749,7 +745,29 @@ class TouchUtil
     #end
   }
 
+  static function resetPinch():Void
+  {
+    pinching = false;
+    pinchScale = 1;
+    pinchDelta = 0;
+    pinchRotation = 0;
+    pinchFirstID = pinchSecondID = -1;
+  }
+
   #if mobile
+  static function pruneStamps():Void
+  {
+    for (id in [for (key in pressStamps.keys()) key])
+    {
+      final current:Null<FlxTouch> = FlxG.touches.getByID(id);
+      if (current != null && (current.pressed || current.justReleased)) continue;
+      final released:Null<Int64> = releaseStamps.get(id);
+      if (released != null && released > frameStamp) continue;
+      pressStamps.remove(id);
+      releaseStamps.remove(id);
+    }
+  }
+
   static function onTouchBegin(event:openfl.events.TouchEvent):Void
   {
     final stamp:Int64 = funkin.input.PreciseInputManager.getCurrentTimestamp();
@@ -787,6 +805,12 @@ class TouchUtil
     final distanceX:Float = touch.viewX - touch.justPressedPosition.x;
     final distanceY:Float = touch.viewY - touch.justPressedPosition.y;
     return distanceX * distanceX + distanceY * distanceY > slop * slop;
+  }
+  #else
+  static function movedSincePress(mouse:FlxMouse):Bool
+  {
+    final slop:Float = tapSlop;
+    return maxDistanceSq > slop * slop;
   }
   #end
 
@@ -909,7 +933,6 @@ class TouchUtil
   @:noCompletion
   static function get_touch():FlxMouse
   {
-    FlxG.mouse.visible = true;
     return FlxG.mouse;
   }
   #end
