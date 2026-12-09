@@ -157,7 +157,7 @@ class PolymodHandler
     createModRoot();
     #end
     trace('Initializing Polymod (using configured mods)...');
-    var ids:Array<String> = enabledModIds;
+    var ids:Array<String> = checkSafeMode(enabledModIds);
     if (autoOrderMods)
     {
       try
@@ -180,6 +180,48 @@ class PolymodHandler
   }
 
   public static var autoOrderMods:Bool = true;
+
+  static var safeModeChecked:Bool = false;
+
+  public static var safeModeDisabled(default, null):Array<String> = [];
+
+  static function checkSafeMode(ids:Array<String>):Array<String>
+  {
+    #if sys
+    if (safeModeChecked) return ids;
+    safeModeChecked = true;
+    try
+    {
+      polymod.mods.ModSafeMode.file = haxe.io.Path.join([modDataDirectory(), 'mod-safe-mode.json']);
+      final decision = polymod.mods.ModSafeMode.beginBoot(ids);
+      if (!decision.safeMode) return ids;
+      safeModeDisabled = decision.suspects.copy();
+      enabledModIds = decision.allowed.copy();
+      trace('Safe mode turned off mods after ${decision.strikes} failed starts: ${safeModeDisabled.join(', ')}');
+      final names:Array<String> = [for (id in safeModeDisabled) getMetadataByModId(id)?.title ?? id];
+      haxe.Timer.delay(() -> funkin.util.WindowUtil.showWarning('Mods turned off',
+        'MultiSlice closed unexpectedly while starting with these mods, so they were turned off:\n\n${names.join('\n')}\n\nYou can turn them back on in the Mods menu.'),
+        1500);
+      return decision.allowed.copy();
+    }
+    catch (e:Dynamic)
+    {
+      trace('Could not check mod safe mode: ${Std.string(e)}');
+    }
+    #end
+    return ids;
+  }
+
+  public static function markBootHealthy():Void
+  {
+    #if sys
+    try
+    {
+      polymod.mods.ModSafeMode.markHealthy();
+    }
+    catch (_:Dynamic) {}
+    #end
+  }
 
   public static var lastLoadReport(default, null):Null<polymod.mods.ModLoadOrder.ModLoadReport> = null;
 

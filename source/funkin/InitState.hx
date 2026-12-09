@@ -370,6 +370,8 @@ class InitState extends FlxState
    */
   function startGame():Void
   {
+    haxe.Timer.delay(funkin.modding.PolymodHandler.markBootHealthy, 8000);
+    lime.app.Application.current?.onExit.add(_ -> funkin.modding.PolymodHandler.markBootHealthy());
     // Don't play transition in when entering the title state.
     FlxTransitionableState.skipNextTransIn = true;
 
