@@ -626,6 +626,8 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
       if (!currentAnimation.startsWith('dance') && !currentAnimation.startsWith('idle') && !isAnimationFinished()) return;
     }
 
+    if (funkin.modding.codename.CodenameScriptManager.current?.characterDance(this) == true) return;
+
     // Otherwise, fallback to the super dance() method, which handles playing the idle animation.
     super.dance();
   }
@@ -942,6 +944,15 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
         PlayState.instance.vocals.opponentVolume = 1;
       }
       else if (characterType != BF || characterType != DAD) tempVocals = false;
+    }
+
+    final codenameEvent = funkin.modding.codename.CodenameScriptManager.current?.characterPlayAnim(this, name, restart, reversed);
+    if (codenameEvent != null)
+    {
+      if (codenameEvent.cancelled) return;
+      name = codenameEvent.animName;
+      restart = codenameEvent.force == true;
+      reversed = codenameEvent.reverse;
     }
 
     super.playAnimation(name, restart, ignoreOther, reversed);

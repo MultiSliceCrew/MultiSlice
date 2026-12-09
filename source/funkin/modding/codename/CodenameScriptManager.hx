@@ -34,6 +34,20 @@ class CodenameScriptManager
 
   var savedZoomRate:Float = 4;
 
+  final characterScripts:Map<BaseCharacter, Array<CodenameScript>> = [];
+
+  var cameraTarget:Int = -1;
+
+  var cameraOffsetX:Float = 0;
+
+  var cameraOffsetY:Float = 0;
+
+  var animDepth:Int = 0;
+
+  final drawEvent:CodenameEvent = new CodenameEvent();
+
+  final cameraPoint:flixel.math.FlxPoint = flixel.math.FlxPoint.get();
+
   public static function forGame(game:PlayState):Null<CodenameScriptManager>
   {
     final info:Null<CodenameSongInfo> = CodenameSongs.getInfo(game.currentSong?.id);
@@ -139,6 +153,13 @@ class CodenameScriptManager
     setup(script, parent);
     if (!script.execute(source)) return null;
     scripts.push(script);
+    if (Std.isOfType(parent, BaseCharacter))
+    {
+      final character:BaseCharacter = cast parent;
+      final list:Array<CodenameScript> = characterScripts.get(character) ?? [];
+      list.push(script);
+      characterScripts.set(character, list);
+    }
     return script;
   }
 
@@ -302,6 +323,113 @@ class CodenameScriptManager
     }
   }
 
+  public function hasFunction(name:String):Bool
+  {
+    for (script in scripts)
+      if (!script.closed && script.exists(name)) return true;
+    return false;
+  }
+
+  function callCharacter(character:BaseCharacter, name:String, args:Array<Dynamic>):Bool
+  {
+    final list:Null<Array<CodenameScript>> = characterScripts.get(character);
+    if (list == null) return false;
+    var called:Bool = false;
+    for (script in list)
+    {
+      if (script.closed || !script.exists(name)) continue;
+      script.call(name, args);
+      called = true;
+    }
+    return called;
+  }
+
+  public function characterPlayAnim(character:BaseCharacter, name:String, force:Bool, reverse:Bool):Null<CodenamePlayAnimEvent>
+  {
+    if (animDepth > 4 || !characterScripts.exists(character)) return null;
+    final event:CodenamePlayAnimEvent = new CodenamePlayAnimEvent(name, force, reverse);
+    animDepth++;
+    final called:Bool = callCharacter(character, 'onPlayAnim', [event]);
+    animDepth--;
+    return called ? event : null;
+  }
+
+  public function characterDance(character:BaseCharacter):Bool
+  {
+    if (!characterScripts.exists(character)) return false;
+    final event:CodenameDanceEvent = new CodenameDanceEvent();
+    event.danced = true;
+    callCharacter(character, 'onDance', [event]);
+    return event.cancelled;
+  }
+
+  public function bopZoom():CodenameBopZoomEvent
+  {
+    final event:CodenameBopZoomEvent = new CodenameBopZoomEvent();
+    event.zoomStrength = zoomStrength;
+    callAll('onBopZoom', [event]);
+    return event;
+  }
+
+  public function draw():Bool
+  {
+    drawEvent.cancelled = false;
+    callAll('draw', [drawEvent]);
+    return !drawEvent.cancelled;
+  }
+
+  public function postDraw():Void
+  {
+    callAll('postDraw', [drawEvent]);
+  }
+
+  public function substateOpened(substate:Dynamic):Bool
+  {
+    final event:CodenameStateEvent = new CodenameStateEvent(substate);
+    callAll('onSubstateOpen', [event]);
+    return !event.cancelled;
+  }
+
+  public function substateClosed(substate:Dynamic):Bool
+  {
+    final event:CodenameStateEvent = new CodenameStateEvent(substate);
+    callAll('onSubstateClose', [event]);
+    return !event.cancelled;
+  }
+
+  function updateCamera():Void
+  {
+    if (cameraTarget < 0 || game.isCameraOnForcedPos || !hasFunction('onCameraMove')) return;
+    final stage = game.currentStage;
+    if (stage == null) return;
+    final character:Null<BaseCharacter> = switch (cameraTarget)
+    {
+      case 0: stage.getBoyfriend();
+      case 1: stage.getDad();
+      default: stage.getGirlfriend();
+    };
+    if (character == null) return;
+    cameraPoint.set(character.cameraFocusPoint.x + cameraOffsetX, character.cameraFocusPoint.y + cameraOffsetY);
+    final line:Null<CodenameStrumLine> = cameraTarget == 2 ? null : buildStrumLines().members[cameraTarget == 0 ? 1 : 0];
+    final event:CodenameCamMoveEvent = new CodenameCamMoveEvent(cameraPoint, line);
+    callAll('onCameraMove', [event]);
+    if (!event.cancelled) game.cameraFollowPoint.setPosition(event.position.x, event.position.y);
+  }
+
+  function trackCamera(eventKind:String, value:Dynamic):Void
+  {
+    if (eventKind != 'FocusCamera' || value == null) return;
+    final rawChar:Dynamic = Std.isOfType(value, Int) ? value : Reflect.field(value, 'char');
+    final char:Int = rawChar == null ? 0 : Std.int(Std.parseFloat(Std.string(rawChar)));
+    cameraTarget = char >= 0 && char <= 2 ? char : -1;
+    final x:Dynamic = Std.isOfType(value, Int) ? null : Reflect.field(value, 'x');
+    final y:Dynamic = Std.isOfType(value, Int) ? null : Reflect.field(value, 'y');
+    cameraOffsetX = x == null ? 0 : Std.parseFloat(Std.string(x));
+    cameraOffsetY = y == null ? 0 : Std.parseFloat(Std.string(y));
+    if (Math.isNaN(cameraOffsetX)) cameraOffsetX = 0;
+    if (Math.isNaN(cameraOffsetY)) cameraOffsetY = 0;
+  }
+
   function noteEvent(note:Dynamic, player:Bool):CodenameNoteEvent
   {
     final result:CodenameNoteEvent = new CodenameNoteEvent();
@@ -334,6 +462,7 @@ class CodenameScriptManager
       case UPDATE:
         final update:UpdateScriptEvent = cast event;
         callAll('update', [update.elapsed]);
+        updateCamera();
       case SONG_BEAT_HIT:
         final time:SongTimeScriptEvent = cast event;
         callAll('beatHit', [time.beat]);
@@ -414,6 +543,7 @@ class CodenameScriptManager
         final songEvent:SongEventScriptEvent = cast event;
         final data = songEvent.eventData;
         if (data == null || data.value == null) return;
+        trackCamera(data.eventKind, data.value);
         final name:Dynamic = Reflect.field(data.value, 'cneName');
         if (name == null) return;
         final rawParams:Dynamic = Reflect.field(data.value, 'cneParams');
@@ -452,6 +582,8 @@ class CodenameScriptManager
     callAll('destroy');
     scripts.resize(0);
     loaded.resize(0);
+    characterScripts.clear();
+    cameraPoint.put();
     shared.clear();
     if (current == this) current = null;
   }

@@ -1348,7 +1348,8 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
-    super.draw();
+    if (codenameScripts == null || codenameScripts.draw()) super.draw();
+    codenameScripts?.postDraw();
   }
 
   override public function update(elapsed:Float):Void
@@ -1942,6 +1943,8 @@ class PlayState extends MusicBeatSubState
    */
   override public function openSubState(subState:FlxSubState):Void
   {
+    if (codenameScripts != null && !codenameScripts.substateOpened(subState)) return;
+
     if (shouldSubstatePause)
     {
       // Pause the music.
@@ -2023,6 +2026,8 @@ class PlayState extends MusicBeatSubState
    */
   override public function closeSubState():Void
   {
+    if (codenameScripts != null && !codenameScripts.substateClosed(subState)) return;
+
     if (shouldSubstatePause)
     {
       shouldSubstatePause = false;
@@ -2234,10 +2239,15 @@ class PlayState extends MusicBeatSubState
       && (Conductor.instance.currentStep + cameraZoomRateOffset * Constants.STEPS_PER_BEAT) % (cameraZoomRate * Constants.STEPS_PER_BEAT) == 0
     )
     {
-      // Add zoom multiplier to camera bop.
-      cameraBopMultiplier += cameraBopIntensity - 1;
-      // HUD camera zoom still uses old system. To change. (+3%)
-      camHUD.zoom += hudCameraZoomIntensity * defaultHUDCameraZoom;
+      final bop = codenameScripts?.bopZoom();
+      if (bop == null || !bop.cancelled)
+      {
+        // Add zoom multiplier to camera bop.
+        cameraBopMultiplier += cameraBopIntensity - 1;
+        // HUD camera zoom still uses old system. To change. (+3%)
+        camHUD.zoom += hudCameraZoomIntensity * defaultHUDCameraZoom;
+        if (bop != null) codenameScripts?.callAll('onPostBopZoom', [bop]);
+      }
     }
     // trace('Not bopping camera: ${FlxG.camera.zoom} < ${(1.35 * defaultCameraZoom)} && ${cameraZoomRate} > 0 && ${Conductor.instance.currentBeat} % ${cameraZoomRate} == ${Conductor.instance.currentBeat % cameraZoomRate}}');
 
@@ -3266,6 +3276,7 @@ class PlayState extends MusicBeatSubState
     vocals.pause();
     vocals.time = timeToPlayAt;
     vocals.play(true, timeToPlayAt);
+    codenameScripts?.callAll('onVocalsResync');
   }
 
   /**

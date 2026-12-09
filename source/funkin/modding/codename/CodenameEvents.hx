@@ -4,6 +4,8 @@ import funkin.play.PlayState;
 import funkin.play.character.BaseCharacter;
 import funkin.play.notes.Strumline;
 
+using StringTools;
+
 class CodenameEvent
 {
   public var cancelled:Bool = false;
@@ -153,6 +155,70 @@ class CodenameChartEvent extends CodenameEvent
   {
     super();
     event = {name: name, params: params, time: time};
+  }
+}
+
+class CodenamePlayAnimEvent extends CodenameEvent
+{
+  public var animName:String;
+
+  public var force:Null<Bool>;
+
+  public var reverse:Bool;
+
+  public var startingFrame:Int = 0;
+
+  public var context:String = 'NONE';
+
+  public function new(animName:String, force:Null<Bool>, reverse:Bool)
+  {
+    super();
+    this.animName = animName;
+    this.force = force;
+    this.reverse = reverse;
+    if (animName.startsWith('sing')) context = animName.indexOf('miss') >= 0 ? 'MISS' : 'SING';
+    else if (animName.startsWith('idle') || animName.startsWith('dance')) context = 'DANCE';
+  }
+}
+
+class CodenameDanceEvent extends CodenameEvent
+{
+  public var danced:Bool = false;
+}
+
+class CodenameCamMoveEvent extends CodenameEvent
+{
+  public var position:flixel.math.FlxPoint;
+
+  public var strumLine:Dynamic;
+
+  public var focusedCharacters:Int = 1;
+
+  public function new(position:flixel.math.FlxPoint, strumLine:Dynamic)
+  {
+    super();
+    this.position = position;
+    this.strumLine = strumLine;
+  }
+}
+
+class CodenameBopZoomEvent extends CodenameEvent
+{
+  public var useZoomMultiplier:Bool = true;
+
+  public var maxZoomMultiplier:Float = 1.35;
+
+  public var zoomStrength:Float = 1;
+}
+
+class CodenameStateEvent extends CodenameEvent
+{
+  public var substate:Dynamic;
+
+  public function new(substate:Dynamic)
+  {
+    super();
+    this.substate = substate;
   }
 }
 
