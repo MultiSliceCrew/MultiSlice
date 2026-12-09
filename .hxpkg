@@ -25,7 +25,7 @@
 			{
 				"name": "android-manager",
 				"link": "https://github.com/MultiSliceCrew/android-manager",
-				"branch": "d64b5519d08bd72b9d5cc04b4cc41057e62d829b"
+				"branch": "5c8d94cb85a2b96d54b4ff4e9ee30a2c6432043b"
 			},
 			{
 				"name": "extension-bluetooth",
@@ -219,7 +219,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "ee96d993dd3873e275841549d271997d8e9b1161"
+				"branch": "dd7f48fb33f2fb6656e0e9ad409d0c7124436928"
 			},
 			{
 				"name": "multiscript",
