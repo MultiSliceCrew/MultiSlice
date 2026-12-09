@@ -79,7 +79,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "309a38544c618dda84dd85f4e020fcedc41f2e74"
+				"branch": "e7c86e0603feba800f21d636ead46c259410eb4b"
 			},
 			{
 				"name": "flixel-addons",
@@ -99,7 +99,7 @@
 			{
 				"name": "foxlite",
 				"link": "https://github.com/MultiSliceCrew/foxlite",
-				"branch": "cee3dc1646c05e7b84f3ec9718ef8e5311841384"
+				"branch": "2f7aa54f7085983ffd91ef7f7ff2bb73e629abc8"
 			},
 			{
 				"name": "google-drive",
