@@ -121,6 +121,19 @@ class CodenameScript
     'funkin.backend.scripting.ModState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModState',
     'funkin.backend.scripting.ModSubState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModSubState',
     'ModState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModState',
+    'funkin.menus.ui.Alphabet' => 'funkin.modding.codename.CodenameAlphabet',
+    'Alphabet' => 'funkin.modding.codename.CodenameAlphabet',
+    'funkin.game.HudCamera' => 'flixel.FlxCamera',
+    'HudCamera' => 'flixel.FlxCamera',
+    'funkin.menus.MainMenuState' => 'funkin.ui.mainmenu.MainMenuState',
+    'funkin.menus.FreeplayState' => 'funkin.ui.freeplay.FreeplayState',
+    'funkin.menus.StoryMenuState' => 'funkin.ui.story.StoryMenuState',
+    'funkin.menus.TitleState' => 'funkin.ui.title.TitleState',
+    'funkin.menus.PauseSubstate' => 'funkin.play.PauseSubState',
+    'funkin.game.GameOverSubState' => 'funkin.play.GameOverSubState',
+    'GameOverSubstate' => 'funkin.play.GameOverSubState',
+    'Boyfriend' => 'funkin.play.character.BaseCharacter',
+    'funkin.backend.scripting.events.CancellableEvent' => 'funkin.modding.codename.CodenameEvents.CodenameEvent',
     'ModSubState' => 'funkin.modding.codename.CodenameStateScripts.CodenameModSubState',
     'PlayState' => 'funkin.play.PlayState',
     'Character' => 'funkin.play.character.BaseCharacter',
@@ -142,6 +155,19 @@ class CodenameScript
     'flixel.math.FlxAngle', 'flixel.util.FlxGradient', 'flixel.effects.FlxFlicker', 'openfl.filters.ShaderFilter', 'openfl.filters.BlurFilter',
     'StringTools', 'Reflect', 'Type', 'Math', 'Std', 'Lambda', 'funkin.play.PlayState', 'funkin.graphics.FunkinSprite', 'funkin.Conductor', 'funkin.Paths', 'funkin.audio.AudioEffects', 'funkin.audio.MusicPlaylists',
     'funkin.modding.codename.CodenameCoolUtil', 'funkin.modding.codename.CodenameScript.CodenameCustomShader'
+  ];
+
+  static final EXTRA_IMPORTS:Array<Array<String>> = [
+    ['haxe.Json', 'Json'], ['Xml', 'Xml'], ['Date', 'Date'], #if sys ['Sys', 'Sys'], #end
+    ['openfl.utils.Assets', 'Assets'], ['lime.app.Application', 'Application'], ['openfl.display.BlendMode', 'BlendMode'],
+    ['flixel.group.FlxGroup.FlxTypedGroup', 'FlxTypedGroup'], ['flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup', 'FlxTypedSpriteGroup'],
+    ['flixel.addons.text.FlxTypeText', 'FlxTypeText'], ['flixel.util.FlxAxes', 'FlxAxes'], ['flixel.system.FlxAssets', 'FlxAssets'],
+    ['animate.FlxAnimate', 'FlxAnimate'], ['funkin.modding.codename.CodenameAlphabet', 'Alphabet'], ['flixel.FlxCamera', 'HudCamera'],
+    ['funkin.play.notes.Strumline', 'StrumLine'], ['funkin.play.notes.NoteSprite', 'Note'], ['funkin.play.notes.StrumlineNote', 'Strum'],
+    ['funkin.play.GameOverSubState', 'GameOverSubstate'], ['funkin.play.PauseSubState', 'PauseSubState'], ['funkin.play.PauseSubState', 'PauseSubstate'],
+    ['funkin.ui.mainmenu.MainMenuState', 'MainMenuState'], ['funkin.ui.freeplay.FreeplayState', 'FreeplayState'],
+    ['funkin.ui.story.StoryMenuState', 'StoryMenuState'], ['funkin.ui.title.TitleState', 'TitleState'], ['flixel.text.FlxText', 'FunkinText'],
+    ['funkin.play.character.BaseCharacter', 'Boyfriend'], ['funkin.modding.codename.CodenameEvents.CodenameEvent', 'CancellableEvent']
   ];
 
   public final name:String;
@@ -191,6 +217,21 @@ class CodenameScript
     addImport('funkin.play.components.HealthIcon', 'HealthIcon');
     addImport('funkin.modding.codename.CodenameStateScripts.CodenameModState', 'ModState');
     addImport('funkin.modding.codename.CodenameStateScripts.CodenameModSubState', 'ModSubState');
+    for (entry in EXTRA_IMPORTS) addImport(entry[0], entry[1]);
+    interp.variables.set('engine', {name: 'Codename Engine', build: 2675, commit: 0, hash: '', runtime: 'MultiSlice'});
+    interp.variables.set('Options', {
+      downscroll: Preferences.downscroll,
+      lowMemoryMode: false,
+      camZoomOnBeat: Preferences.zoomCamera,
+      antialiasing: true,
+      gameplayShaders: true,
+      flashingMenu: Preferences.flashingLights,
+      week6PixelPerfect: false,
+      splashesEnabled: true,
+      ghostTapping: true,
+      volumeSFX: 1,
+      volumeMusic: 1
+    });
     interp.variables.set('__script__', this);
     interp.variables.set('disableScript', () ->
     {
