@@ -139,6 +139,32 @@ class ModchartEditorState extends UIState
 
   var lastSavedName:String = 'modchart';
 
+  static final PLAY_LEAD_IN_MS:Float = 1500;
+
+  static final DIRECTIONS:Array<funkin.play.notes.NoteDirection> = [LEFT, DOWN, UP, RIGHT];
+
+  var playMode:Bool = false;
+
+  var playHud:Null<flixel.text.FlxText> = null;
+
+  var playScore:Int = 0;
+
+  var playCombo:Int = 0;
+
+  var playMaxCombo:Int = 0;
+
+  var playMisses:Int = 0;
+
+  var playJudged:Int = 0;
+
+  var playAccuracy:Float = 0;
+
+  var playRatings:Map<String, Int> = [];
+
+  var playTouches:Map<Int, Int> = [];
+
+  var playTestButton:Button;
+
   var loadedVariation:String = Constants.DEFAULT_VARIATION;
 
   var loadedDifficulty:String = Constants.DEFAULT_DIFFICULTY;
@@ -377,13 +403,15 @@ class ModchartEditorState extends UIState
 
     panel.addComponent(makeTitle('Test'));
     final testRow:HBox = makeRow();
+    playTestButton = makeButton('Play Here', togglePlayTest);
+    testRow.addComponent(playTestButton);
     testRow.addComponent(makeButton('Test in Game', testInGame));
     botplayCheck = new haxe.ui.components.CheckBox();
     botplayCheck.text = 'Botplay';
     botplayCheck.selected = true;
     testRow.addComponent(botplayCheck);
     panel.addComponent(testRow);
-    panel.addComponent(makeLabel('Starts the loaded song at the playhead with this modchart.'));
+    panel.addComponent(makeLabel('Play Here plays the song in the preview from the playhead with your controls or by touching the lanes. Test in Game opens the full game.'));
 
     panel.addComponent(makeTitle('Quick Presets'));
     presetDropDown = makeDropDown([for (preset in PRESETS) {id: preset, text: preset}]);
@@ -555,6 +583,7 @@ class ModchartEditorState extends UIState
       {text: 'Previous Event', shortcut: 'Up', action: () -> jumpToEvent(-1)},
       {text: 'Next Event', shortcut: 'Down', action: () -> jumpToEvent(1)},
       null,
+      {text: 'Play Here', shortcut: 'P', action: togglePlayTest},
       {text: 'Test in Game', shortcut: 'Enter', action: testInGame}
     ]));
 
@@ -1129,6 +1158,182 @@ class ModchartEditorState extends UIState
     seekToMs(conductor.getBeatTimeInMs(event.beat));
   }
 
+  function togglePlayTest():Void
+  {
+    playMode ? stopPlayTest() : startPlayTest();
+  }
+
+  function startPlayTest():Void
+  {
+    if (playMode || testing || playerStrumline == null) return;
+    closeOpenDropdowns();
+    FocusManager.instance.focus = null;
+    pausePlayback();
+    playMode = true;
+    playScore = 0;
+    playCombo = 0;
+    playMaxCombo = 0;
+    playMisses = 0;
+    playJudged = 0;
+    playAccuracy = 0;
+    playRatings = [];
+    playTouches = [];
+    playerStrumline.isPlayer = !botplayCheck.selected;
+    seekToMs(Math.max(0, songTime - PLAY_LEAD_IN_MS));
+    if (playHud == null)
+    {
+      playHud = new flixel.text.FlxText(0, 0, FlxG.width, '', 20);
+      playHud.setFormat(Paths.font('vcr.ttf'), 20, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+      playHud.cameras = [camPreview];
+      playHud.scrollFactor.set();
+      add(playHud);
+    }
+    playHud.y = Preferences.downscroll ? 24 : FlxG.height - 60;
+    playHud.visible = true;
+    updatePlayHud();
+    if (playTestButton != null) playTestButton.text = 'Stop Playing';
+    togglePlayback();
+    setStatus(playerStrumline.isPlayer ? 'Playing from the playhead. Press Esc or P to stop.' : 'Botplay is on, watching from the playhead. Press Esc or P to stop.');
+  }
+
+  function stopPlayTest(?finished:Bool = false):Void
+  {
+    if (!playMode) return;
+    playMode = false;
+    pausePlayback();
+    if (playerStrumline != null)
+    {
+      for (dir in DIRECTIONS)
+      {
+        playerStrumline.releaseKey(dir);
+        playerStrumline.playStatic(dir);
+      }
+      playerStrumline.isPlayer = false;
+    }
+    playTouches = [];
+    if (playHud != null) playHud.visible = false;
+    if (playTestButton != null) playTestButton.text = 'Play Here';
+    reloadStrumlineNotes();
+    setStatus('${finished ? 'Song finished' : 'Stopped'}: score $playScore, accuracy ${formatNumber(accuracyPercent(), 2)}%, max combo $playMaxCombo, misses $playMisses.');
+  }
+
+  function accuracyPercent():Float
+  {
+    return playJudged == 0 ? 100 : playAccuracy / playJudged * 100;
+  }
+
+  function updatePlayHud():Void
+  {
+    if (playHud == null) return;
+    final ratings:String = [for (name in ['sick', 'good', 'bad', 'shit']) '${name.toUpperCase()} ${playRatings.get(name) ?? 0}'].join('  ');
+    playHud.text = 'Score $playScore  |  Combo $playCombo  |  Misses $playMisses  |  ${formatNumber(accuracyPercent(), 2)}%\n$ratings';
+  }
+
+  function handlePlayInput():Void
+  {
+    final strumline:Null<Strumline> = playerStrumline;
+    if (strumline == null || !strumline.isPlayer) return;
+    final controls = funkin.PlayerSettings.player1.controls;
+    final pressed:Array<Bool> = [controls.NOTE_LEFT_P, controls.NOTE_DOWN_P, controls.NOTE_UP_P, controls.NOTE_RIGHT_P];
+    final released:Array<Bool> = [controls.NOTE_LEFT_R, controls.NOTE_DOWN_R, controls.NOTE_UP_R, controls.NOTE_RIGHT_R];
+    for (i in 0...4)
+    {
+      if (pressed[i]) pressLane(i, 1000 + i);
+      if (released[i]) releaseLane(i, 1000 + i);
+    }
+
+    #if FLX_TOUCH
+    for (touch in FlxG.touches.list)
+    {
+      if (touch.justPressed)
+      {
+        final point:FlxPoint = touch.getViewPosition(camPreview);
+        final inside:Bool = point.x >= 0 && point.x < camPreview.width && point.y >= 0 && point.y < camPreview.height;
+        if (inside)
+        {
+          final lane:Int = Std.int(Math.max(0, Math.min(3, point.x / (camPreview.width / 4))));
+          playTouches.set(touch.touchPointID, lane);
+          pressLane(lane, 2000 + touch.touchPointID);
+        }
+        point.put();
+      }
+      else if (touch.justReleased && playTouches.exists(touch.touchPointID))
+      {
+        releaseLane(playTouches.get(touch.touchPointID), 2000 + touch.touchPointID);
+        playTouches.remove(touch.touchPointID);
+      }
+    }
+    #end
+  }
+
+  function pressLane(lane:Int, code:Int):Void
+  {
+    final strumline:Null<Strumline> = playerStrumline;
+    if (strumline == null) return;
+    final dir:funkin.play.notes.NoteDirection = DIRECTIONS[lane];
+    strumline.pressKey(dir, code);
+    var target:Null<NoteSprite> = null;
+    for (note in strumline.notes.members)
+    {
+      if (note == null || !note.alive || note.hasBeenHit || note.direction != dir || !note.mayHit) continue;
+      if (target == null || note.strumTime < target.strumTime) target = note;
+    }
+    if (target == null)
+    {
+      strumline.playPress(dir);
+      return;
+    }
+    final timing:Float = Math.abs(target.strumTime - songTime);
+    final rating:String = funkin.play.scoring.Scoring.judgeNote(timing);
+    playRatings.set(rating, (playRatings.get(rating) ?? 0) + 1);
+    playScore += funkin.play.scoring.Scoring.scoreNote(timing);
+    playJudged++;
+    playAccuracy += switch (rating)
+    {
+      case 'sick': 1;
+      case 'good': 0.75;
+      case 'bad': 0.4;
+      default: 0;
+    };
+    if (rating == 'shit' || rating == 'miss') playCombo = 0;
+    else
+      playCombo++;
+    if (playCombo > playMaxCombo) playMaxCombo = playCombo;
+    strumline.hitNote(target);
+    updatePlayHud();
+  }
+
+  function releaseLane(lane:Int, code:Int):Void
+  {
+    final strumline:Null<Strumline> = playerStrumline;
+    if (strumline == null) return;
+    final dir:funkin.play.notes.NoteDirection = DIRECTIONS[lane];
+    strumline.releaseKey(dir, code);
+    if (!strumline.isKeyHeld(dir)) strumline.playStatic(dir);
+  }
+
+  function judgePlayNotes():Void
+  {
+    final strumline:Null<Strumline> = playerStrumline;
+    if (strumline == null) return;
+    var changed:Bool = false;
+    for (note in strumline.notes.members)
+    {
+      if (note == null || !note.alive || note.hasBeenHit) continue;
+      funkin.util.GRhythmUtil.processWindow(note, true, conductor);
+      if (note.hasMissed && !note.handledMiss)
+      {
+        note.handledMiss = true;
+        playMisses++;
+        playJudged++;
+        playCombo = 0;
+        playScore += funkin.play.scoring.Scoring.getMissScore();
+        changed = true;
+      }
+    }
+    if (changed) updatePlayHud();
+  }
+
   override public function update(elapsed:Float):Void
   {
     if (testing)
@@ -1151,6 +1356,7 @@ class ModchartEditorState extends UIState
       {
         pausePlayback();
         songTime = songLength;
+        if (playMode) stopPlayTest(true);
       }
     }
 
@@ -1159,7 +1365,13 @@ class ModchartEditorState extends UIState
     super.update(elapsed);
 
     autoHitNotes(opponentStrumline);
-    autoHitNotes(playerStrumline);
+    if (playMode && playerStrumline != null && playerStrumline.isPlayer)
+    {
+      handlePlayInput();
+      judgePlayNotes();
+    }
+    else
+      autoHitNotes(playerStrumline);
 
     manager.update(conductor.currentBeatTime);
     if (Preferences.middlescroll && opponentStrumline != null) opponentStrumline.capAlpha(0.6);
@@ -1173,6 +1385,7 @@ class ModchartEditorState extends UIState
 
   function handleTimelineInput():Void
   {
+    if (playMode) return;
     final pointer = funkin.util.TouchUtil.touch;
     if (pointer == null) return;
     final position:FlxPoint = pointer.getViewPosition(camUI);
@@ -1515,7 +1728,16 @@ class ModchartEditorState extends UIState
 
   function handleShortcuts():Void
   {
+    if (playMode)
+    {
+      if (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.P) stopPlayTest();
+      #if android
+      if (FlxG.android.justReleased.BACK) stopPlayTest();
+      #end
+      return;
+    }
     if (FocusManager.instance.focus != null) return;
+    if (FlxG.keys.justPressed.P) startPlayTest();
     if (FlxG.keys.pressed.CONTROL)
     {
       if (FlxG.keys.justPressed.Z) undo();
