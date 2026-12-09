@@ -25,7 +25,7 @@
 			{
 				"name": "android-manager",
 				"link": "https://github.com/MultiSliceCrew/android-manager",
-				"branch": "935d314f1f3d0112296b4278117e4b6799d0f256"
+				"branch": "d64b5519d08bd72b9d5cc04b4cc41057e62d829b"
 			},
 			{
 				"name": "extension-bluetooth",
@@ -79,7 +79,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "d98ff8dd37a3d8b3dff770ca1ec3111898b6bf68"
+				"branch": "309a38544c618dda84dd85f4e020fcedc41f2e74"
 			},
 			{
 				"name": "flixel-addons",
@@ -114,7 +114,7 @@
 			{
 				"name": "hxluajit",
 				"link": "https://github.com/MultiSliceCrew/hxluajit",
-				"branch": "5a17457dd81741e5722ca8f3ff9c36abb77fa816"
+				"branch": "ddafa656884dd470f2b12929e47926982fb48645"
 			},
 			{
 				"name": "format",
@@ -219,7 +219,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "15afaa4dae08a9689ef9450634043eda996ef044"
+				"branch": "e9fb3b7efabe145668d3552cbe562f81b483d39c"
 			},
 			{
 				"name": "multiscript",
