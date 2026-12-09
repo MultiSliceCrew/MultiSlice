@@ -35,6 +35,8 @@ class MenuEditorState extends UIState
 
   static final GAME_HEIGHT:Float = 720;
 
+  static final GRID_SIZE:Int = 10;
+
   var menuId:String = 'title';
 
   var datas:Map<String, Dynamic> = [];
@@ -89,6 +91,7 @@ class MenuEditorState extends UIState
       result = MenuData.fromFile(menuId);
       datas.set(menuId, result);
     }
+    if (!savedSnapshots.exists(menuId)) savedSnapshots.set(menuId, MenuData.serialize(result));
     return result;
   }
 
@@ -178,7 +181,7 @@ class MenuEditorState extends UIState
     fields.percentWidth = 100;
     panel.addComponent(fields);
 
-    panel.addComponent(EditorUI.wrapLabel('Drag things in the preview to move them. Arrow keys nudge the selected one. Ctrl+Z undoes, Ctrl+Y redoes, Ctrl+S saves, Esc leaves.'));
+    panel.addComponent(EditorUI.wrapLabel('Drag things in the preview to move them, hold Shift to snap. Arrow keys nudge the selected one. Ctrl+Z undoes, Ctrl+Y redoes, Ctrl+S saves, Ctrl+O opens, Ctrl+T tests, Ctrl+R reloads, Esc leaves.'));
     statusLabel = EditorUI.wrapLabel('');
     statusLabel.customStyle.marginTop = 6;
     panel.addComponent(statusLabel);
@@ -202,8 +205,20 @@ class MenuEditorState extends UIState
     setStatus('Editing ${MenuData.MENU_NAMES.get(id) ?? id}.');
   }
 
+  var rebuildQueued:Bool = false;
+
+  var savedSnapshots:Map<String, String> = [];
+
+  var exitArmed:Bool = false;
+
+  function queueRebuild():Void
+  {
+    rebuildQueued = true;
+  }
+
   function rebuildFields():Void
   {
+    rebuildQueued = false;
     syncing = true;
     fields.removeAllComponents();
     positionFields.clear();
@@ -270,7 +285,7 @@ class MenuEditorState extends UIState
       row.addComponent(EditorUI.button('X', () ->
       {
         intro.remove(entry);
-        rebuildFields();
+        queueRebuild();
       }));
       fields.addComponent(row);
       final text:TextField = EditorUI.textField(MenuData.strings(entry, 'text').join('|'), 'line 1|line 2');
@@ -283,7 +298,7 @@ class MenuEditorState extends UIState
       for (entry in intro) last = Math.max(last, MenuData.float(entry, 'beat', 0));
       intro.push({beat: Std.int(last) + 1, action: 'add', text: []});
       data.intro = intro;
-      rebuildFields();
+      queueRebuild();
     }));
   }
 
@@ -310,17 +325,25 @@ class MenuEditorState extends UIState
       final select:CheckBox = EditorUI.check('#${index + 1}', index == selectedItem, value -> if (!syncing && value)
       {
         selectedItem = index;
-        rebuildFields();
+        queueRebuild();
         queueRefresh();
       });
       header.addComponent(select);
       header.addComponent(EditorUI.button('Up', () -> moveItem(items, index, -1)));
       header.addComponent(EditorUI.button('Down', () -> moveItem(items, index, 1)));
+      header.addComponent(EditorUI.button('Copy', () ->
+      {
+        final copy:Dynamic = MenuData.copy(item);
+        items.insert(items.indexOf(item) + 1, copy);
+        selectedItem = items.indexOf(copy);
+        queueRebuild();
+        queueRefresh();
+      }));
       header.addComponent(EditorUI.button('X', () ->
       {
         items.remove(item);
         selectedItem = Std.int(Math.max(0, Math.min(selectedItem, items.length - 1)));
-        rebuildFields();
+        queueRebuild();
         queueRefresh();
       }));
       fields.addComponent(header);
@@ -337,7 +360,7 @@ class MenuEditorState extends UIState
       items.push({id: 'credits', image: 'ui/main-menu/items/credits', action: 'none', value: ''});
       data.items = items;
       selectedItem = items.length - 1;
-      rebuildFields();
+      queueRebuild();
       queueRefresh();
     }));
   }
@@ -414,7 +437,7 @@ class MenuEditorState extends UIState
     items[index] = items[target];
     items[target] = item;
     selectedItem = target;
-    rebuildFields();
+    queueRebuild();
     queueRefresh();
   }
 
@@ -753,7 +776,15 @@ class MenuEditorState extends UIState
     }
     if (dragging != null && FlxG.mouse.pressed)
     {
-      setPosition(dragging, dragOrigin.x + mouse.x - dragStart.x, dragOrigin.y + mouse.y - dragStart.y);
+      var targetX:Float = dragOrigin.x + mouse.x - dragStart.x;
+      var targetY:Float = dragOrigin.y + mouse.y - dragStart.y;
+      if (FlxG.keys.pressed.SHIFT)
+      {
+        targetX = Math.round(targetX / GRID_SIZE) * GRID_SIZE;
+        targetY = Math.round(targetY / GRID_SIZE) * GRID_SIZE;
+      }
+      setPosition(dragging, targetX, targetY);
+      setStatus('X ${Math.round(currentValue(dragging.target, dragging.x))}  Y ${Math.round(currentValue(dragging.target, dragging.y))}${FlxG.keys.pressed.SHIFT ? '  (snapped to $GRID_SIZE px)' : '  (hold Shift to snap)'}');
     }
     if (FlxG.mouse.justReleased && dragging != null)
     {
@@ -815,6 +846,8 @@ class MenuEditorState extends UIState
   {
     super.update(elapsed);
 
+    if (rebuildQueued) rebuildFields();
+
     if (refreshTimer >= 0)
     {
       refreshTimer -= elapsed;
@@ -837,6 +870,9 @@ class MenuEditorState extends UIState
     if (FlxG.keys.justPressed.UP) nudge(0, -step);
     if (FlxG.keys.justPressed.DOWN) nudge(0, step);
     if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S) saveFile();
+    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.O) openFile();
+    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.T) testMenu();
+    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.R) reloadMenu();
     if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.Z && !FlxG.keys.pressed.SHIFT) undo();
     if (FlxG.keys.pressed.CONTROL && (FlxG.keys.justPressed.Y || (FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.Z))) redo();
     if (FlxG.keys.justPressed.ESCAPE) exitEditor();
@@ -845,7 +881,10 @@ class MenuEditorState extends UIState
   function saveFile():Void
   {
     final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(MenuData.serialize(data));
+    final saved:String = MenuData.serialize(data);
+    final id:String = menuId;
     FileUtil.saveFile('Save Menu', bytes, [FileUtil.FILE_FILTER_JSON], function(path:String):Void {
+      savedSnapshots.set(id, saved);
       setStatus('Saved to $path. Put it in data/${MenuData.PATH_PREFIX}$menuId.json of your mod.');
     }, null, '$menuId.json');
   }
@@ -895,12 +934,14 @@ class MenuEditorState extends UIState
   {
     final id:String = menuId;
     final saved:Map<String, Dynamic> = [for (key => value in datas) key => MenuData.copy(value)];
+    final savedFiles:Map<String, String> = savedSnapshots.copy();
     MenuData.startTest(id, data, () ->
     {
       funkin.ui.transition.Transition.switchState(() ->
       {
         final editor:MenuEditorState = new MenuEditorState(id);
         editor.datas = saved;
+        editor.savedSnapshots = savedFiles;
         return editor;
       }, {
         assetQuery: funkin.ui.transition.Transition.NO_ASSETS
@@ -919,13 +960,31 @@ class MenuEditorState extends UIState
     }
   }
 
+  function hasUnsavedChanges():Bool
+  {
+    commitHistory();
+    for (id => value in datas)
+    {
+      final saved:Null<String> = savedSnapshots.get(id);
+      if (saved != null && saved != MenuData.serialize(value)) return true;
+    }
+    return false;
+  }
+
   function exitEditor():Void
   {
+    if (!exitArmed && hasUnsavedChanges())
+    {
+      exitArmed = true;
+      setStatus('You have unsaved changes. Press Esc again to leave without saving, or Ctrl+S to save.');
+      return;
+    }
     funkin.ui.debug.DebugMenuState.leaveEditor();
   }
 
   function setStatus(text:String):Void
   {
+    if (!StringTools.startsWith(text, 'You have unsaved')) exitArmed = false;
     if (statusLabel != null) statusLabel.text = text;
   }
 
