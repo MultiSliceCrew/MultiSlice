@@ -190,8 +190,14 @@ class NoteColors
     {
       if (!getStyle(i).animated) continue;
       animatedAny = true;
+      final rainbow:Null<FlxColor> = getStyle(i) == RAINBOW ? colorAt(i) : null;
       for (pool in [shaders, desaturatedShaders])
-        pool[i]?.setTime(time);
+      {
+        final shader:Null<NoteColorShader> = pool[i];
+        if (shader == null) continue;
+        shader.setTime(time);
+        if (rainbow != null) shader.setStyle(RAINBOW, rainbow, i);
+      }
       if (psychShaders[i] != null || psychDesaturatedShaders[i] != null)
       {
         final palette:Array<FlxColor> = psychPalette(i);
@@ -211,15 +217,23 @@ class NoteColors
     return switch (getStyle(index))
     {
       case PULSE: FlxColor.interpolatePerceptual(first, second, 0.5 + 0.5 * Math.sin(now * 3.2 + index * 0.8));
-      case RAINBOW:
-        final lch:Array<Float> = first.getOKLCH();
-        FlxColor.fromOKLCH(Math.max(0.62, Math.min(0.86, lch[0])), Math.max(0.15, lch[1]), (lch[2] + (now * 0.25 + index * 0.111) * 360) % 360);
+      case RAINBOW: rainbowColor(first, now * 0.25 + index * 0.111);
       case SHIFT:
         final t:Float = (now * 0.6 + index * 0.25) % 2;
         FlxColor.interpolatePerceptual(first, second, t < 1 ? smooth(t) : smooth(2 - t));
       case MIX: FlxColor.interpolatePerceptual(first, second, 0.5);
       default: first;
     }
+  }
+
+  public static function rainbowColor(base:FlxColor, shift:Float):FlxColor
+  {
+    final lch:Array<Float> = base.getOKLCH();
+    final hue:Float = (((lch[2] + shift * 360) % 360) + 360) % 360;
+    final peak:Array<Float> = flixel.util.FlxColorSpace.cusp(hue);
+    final baseLight:Float = Math.max(0.6, Math.min(0.88, lch[0]));
+    final light:Float = Math.max(0.62, Math.min(0.9, peak[0] * 0.6 + baseLight * 0.4));
+    return flixel.util.FlxColorSpace.vivid(hue, light, 0.94);
   }
 
   static inline function smooth(t:Float):Float
@@ -304,7 +318,8 @@ class NoteColors
   static function configure(shader:NoteColorShader, index:Int):Void
   {
     shader.setColors(DEFAULTS[index], get(index));
-    shader.setStyle(getStyle(index), getSecond(index), index);
+    final style:NoteColorStyle = getStyle(index);
+    shader.setStyle(style, style == RAINBOW ? colorAt(index) : getSecond(index), index);
     shader.setTime(time);
   }
 
@@ -390,15 +405,18 @@ vec3 fromLab(vec3 lab)
   float high = max(linear.r, max(linear.g, linear.b));
   if (low < 0.0 || high > 1.0)
   {
-    float keep = 1.0;
-    for (int i = 0; i < 6; i++)
+    float inside = 0.0;
+    float outside = 1.0;
+    for (int i = 0; i < 8; i++)
     {
-      keep *= 0.75;
-      linear = labToLinear(vec3(lab.x, lab.yz * keep));
-      low = min(linear.r, min(linear.g, linear.b));
-      high = max(linear.r, max(linear.g, linear.b));
-      if (low >= 0.0 && high <= 1.0) break;
+      float keep = (inside + outside) * 0.5;
+      vec3 test = labToLinear(vec3(lab.x, lab.yz * keep));
+      if (min(test.r, min(test.g, test.b)) >= 0.0 && max(test.r, max(test.g, test.b)) <= 1.0)
+        inside = keep;
+      else
+        outside = keep;
     }
+    linear = labToLinear(vec3(lab.x, lab.yz * inside));
   }
   return clamp(toSrgb(clamp(linear, 0.0, 1.0)), 0.0, 1.0);
 }
@@ -445,21 +463,12 @@ vec3 mixLab(vec3 a, vec3 b, float t)
   return fromLab(mix(toLab(a), toLab(b), t));
 }
 
-vec3 rainbow(vec3 base, float shift)
-{
-  vec3 lch = toLch(toLab(base));
-  lch.x = clamp(lch.x, 0.62, 0.86);
-  lch.y = max(lch.y, 0.15);
-  lch.z += shift * 6.28318530718;
-  return fromLab(lchToLab(lch));
-}
-
 vec3 pickTarget(float shade)
 {
   if (_style < 0.5) return _target;
   if (_style < 1.5) return mixLab(_target, _target2, smoothstep(0.55, 1.0, shade));
   if (_style < 2.5) return mixLab(_target, _target2, 0.5 + 0.5 * sin(_time * 3.2 + _phase * 0.8));
-  if (_style < 3.5) return rainbow(_target, _time * 0.25 + _phase * 0.111);
+  if (_style < 3.5) return _target2;
   float t = mod(_time * 0.6 + _phase * 0.25, 2.0);
   t = t < 1.0 ? t : 2.0 - t;
   return mixLab(_target, _target2, t * t * (3.0 - 2.0 * t));
