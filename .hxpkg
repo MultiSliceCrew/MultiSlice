@@ -155,7 +155,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "b9b3f926c07301f57a639971365fcfb151d5c461"
+				"branch": "116b0743961d7a68dff9d71e4a975d9a2f83b147"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -264,7 +264,7 @@
 			{
 				"name": "polymod",
 				"link": "https://github.com/MultiSliceCrew/polymod",
-				"branch": "24f843419ec33a9dbe5439ce571d1bdf36b53aa0"
+				"branch": "71ec43db26700a9e810031033a6d6e04418c830a"
 			},
 			{
 				"name": "thx.core",
