@@ -625,6 +625,8 @@ class PlayState extends MusicBeatSubState
    */
   var scoreText:FlxBitmapText;
 
+  public var comboBreaks:Int = 0;
+
   /**
    * The bar which displays the player's health.
    * Dynamically updated based on the value of `healthLerp` (which is based on `health`).
@@ -1447,6 +1449,7 @@ class PlayState extends MusicBeatSubState
 
       health = Constants.HEALTH_STARTING;
       songScore = 0.0;
+      comboBreaks = 0;
       Highscore.tallies.combo = 0;
       versus?.reset();
 
@@ -1825,6 +1828,7 @@ class PlayState extends MusicBeatSubState
     vwooshTimer.cancel();
 
     songScore = 0.0;
+    comboBreaks = 0;
     updateScoreText();
 
     health = Constants.HEALTH_STARTING;
@@ -2410,9 +2414,9 @@ class PlayState extends MusicBeatSubState
     add(healthBar);
 
     // The score text below the health bar.
-    scoreText.x = healthBarBG.x + healthBarBG.width - 190;
     scoreText.y = healthBarBG.y + 30;
-    scoreText.alignment = RIGHT;
+    scoreText.alignment = CENTER;
+    centerScoreText();
     scoreText.borderStyle = OUTLINE;
     scoreText.borderColor = FlxColor.BLACK;
     scoreText.letterSpacing = -1;
@@ -3296,7 +3300,7 @@ class PlayState extends MusicBeatSubState
   function updateScoreText():Void
   {
     if (scoreTextLocked) return;
-    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore)) + '|' + extension.language.Language.current;
+    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore) + '|' + comboBreaks) + '|' + extension.language.Language.current;
     if (cacheKey == scoreTextCache) return;
     scoreTextCache = cacheKey;
 
@@ -3307,8 +3311,16 @@ class PlayState extends MusicBeatSubState
     }
     else
     {
-      scoreText.text = Translations.hudText('hud.score', 'Score: {score}', {score: Translations.formatScore(songScore)});
+      scoreText.text = Translations.hudText('hud.scoreLine', 'Combo Breaks: {breaks}    \u2022     Score: {score}',
+        {breaks: Translations.formatScore(comboBreaks), score: Translations.formatScore(songScore)});
     }
+    centerScoreText();
+  }
+
+  function centerScoreText():Void
+  {
+    if (scoreText == null || healthBarBG == null) return;
+    scoreText.x = healthBarBG.x + (healthBarBG.width - scoreText.width) / 2;
   }
 
   /**
@@ -4075,6 +4087,7 @@ class PlayState extends MusicBeatSubState
     health += healthChange;
     if (isComboBreak)
     {
+      comboBreaks++;
       // Break the combo, but don't increment tallies.misses.
       if (Highscore.tallies.combo >= 10 && Preferences.ratingPopups) comboPopUps.displayCombo(0);
       Highscore.tallies.combo = 0;
