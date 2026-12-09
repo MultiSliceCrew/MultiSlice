@@ -145,7 +145,7 @@
 			{
 				"name": "haxeui-core",
 				"link": "https://github.com/MultiSliceCrew/haxeui-core",
-				"branch": "1ab17e467087904b00965471ace6472113564923"
+				"branch": "7b0d8cba61a34644de528e71e6797b00ece09ac4"
 			},
 			{
 				"name": "haxeui-flixel",
@@ -219,7 +219,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "e9fb3b7efabe145668d3552cbe562f81b483d39c"
+				"branch": "ee96d993dd3873e275841549d271997d8e9b1161"
 			},
 			{
 				"name": "multiscript",
