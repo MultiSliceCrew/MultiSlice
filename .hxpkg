@@ -145,7 +145,7 @@
 			{
 				"name": "haxeui-core",
 				"link": "https://github.com/MultiSliceCrew/haxeui-core",
-				"branch": "a2cdc31353e2d22226bedf754dc587b709cb90a6"
+				"branch": "bce51228e6a855d79ea29dfe494de53fcceed6d3"
 			},
 			{
 				"name": "haxeui-flixel",
@@ -244,7 +244,7 @@
 			{
 				"name": "moonchart",
 				"link": "https://github.com/MultiSliceCrew/moonchart",
-				"branch": "62076292bf8fc6652377526fbd2ec2720f2b5857"
+				"branch": "545003c41ce04714b719208f70a7fa3eee912861"
 			},
 			{
 				"name": "newgrounds",
