@@ -49,8 +49,22 @@ runs:
       run: cargo build --release --locked --manifest-path tools/optimizer/Cargo.toml || echo "ms-optimizer could not be built, packing falls back to Python"
 
     - name: Setup FFmpeg
+      id: setup-ffmpeg
       if: runner.os == 'Windows'
+      continue-on-error: true
       uses: FedericoCarboni/setup-ffmpeg@v3
+      with:
+        github-token: ${{ github.token }}
+
+    - name: Install FFmpeg on Windows
+      if: runner.os == 'Windows' && steps.setup-ffmpeg.outcome != 'success'
+      shell: bash
+      run: |
+        if command -v ffmpeg >/dev/null; then exit 0; fi
+        choco install ffmpeg -y --no-progress --limit-output >/dev/null 2>&1 || winget install --id Gyan.FFmpeg -e --silent --accept-source-agreements --accept-package-agreements >/dev/null 2>&1 || true
+        for dir in /c/ProgramData/chocolatey/bin "$LOCALAPPDATA/Microsoft/WinGet/Links"; do
+          if [ -x "$dir/ffmpeg.exe" ] || [ -x "$dir/ffmpeg" ]; then echo "$dir" >> "$GITHUB_PATH"; fi
+        done
 
     - name: Install FFmpeg on macOS
       if: runner.os == 'macOS'
@@ -70,7 +84,12 @@ runs:
       shell: bash
       run: |
         python -m pip install --quiet pillow numpy pyoxipng
-        python tools/optimize_assets.py assets --profile ${{ inputs.profile }} --audio --audio-quality 8 --video --quantize --min-psnr 45 --scan --report optimize-report-${{ inputs.platform }}.json --no-cache --store ~/asset-store --prune
+        media="--audio --audio-quality 8 --video"
+        if ! command -v ffmpeg >/dev/null; then
+          echo "::warning::FFmpeg is not available, audio and video are left as they are"
+          media=""
+        fi
+        python tools/optimize_assets.py assets --profile ${{ inputs.profile }} $media --quantize --min-psnr 45 --scan --report optimize-report-${{ inputs.platform }}.json --no-cache --store ~/asset-store --prune
         if [ "${{ inputs.profile }}" = "mobile" ]; then echo "MULTISLICE_ASTC_READY=1" >> "$GITHUB_ENV"; fi
 
     - name: Save asset store
