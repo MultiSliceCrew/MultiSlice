@@ -79,7 +79,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "a9ba19d0244f13f7f7836b02d9c7c66ef1f086ec"
+				"branch": "d98ff8dd37a3d8b3dff770ca1ec3111898b6bf68"
 			},
 			{
 				"name": "flixel-addons",
@@ -155,7 +155,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "441f4f139bdcf378765e6a983a19ec2c0cc70c1a"
+				"branch": "b9b3f926c07301f57a639971365fcfb151d5c461"
 			},
 			{
 				"name": "hxcpp-debug-server",
