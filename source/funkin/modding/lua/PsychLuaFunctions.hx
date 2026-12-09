@@ -398,7 +398,14 @@ class PsychLuaFunctions
     'backend.DiscordClient' => 'funkin.modding.psych.PsychDiscord',
     'backend.Discord.DiscordClient' => 'funkin.modding.psych.PsychDiscord',
     'Language' => 'funkin.modding.psych.PsychLanguage',
-    'backend.Language' => 'funkin.modding.psych.PsychLanguage'
+    'backend.Language' => 'funkin.modding.psych.PsychLanguage',
+    'Alphabet' => 'funkin.modding.codename.CodenameAlphabet',
+    'objects.Alphabet' => 'funkin.modding.codename.CodenameAlphabet',
+    'PsychCamera' => 'flixel.FlxCamera',
+    'backend.PsychCamera' => 'flixel.FlxCamera',
+    'CustomSubstate' => 'funkin.modding.lua.PsychCustomSubstate',
+    'psychlua.CustomSubstate' => 'funkin.modding.lua.PsychCustomSubstate',
+    'FlxAnimate' => 'animate.FlxAnimate'
   ];
 
   static final prefOverrides:Map<String, Dynamic> = [];

@@ -2,6 +2,7 @@ package funkin.modding.lua;
 
 #if FEATURE_LUA
 import flixel.util.FlxColor;
+import flixel.input.gamepad.FlxGamepadInputID;
 import funkin.play.PlayState;
 import polymod.hscript._internal.Expr;
 import polymod.hscript._internal.Interp;
@@ -11,6 +12,7 @@ import polymod.hscript._internal.PolymodScriptClass;
 using StringTools;
 
 @:access(funkin.modding.lua.LuaFunctions)
+@:access(funkin.modding.lua.PsychExtraFunctions)
 class PsychHScript
 {
   static final IMPORT:EReg = ~/^[ \t]*import[ \t]+([A-Za-z0-9_.]+)(?:[ \t]+as[ \t]+([A-Za-z0-9_]+))?[ \t]*;/gm;
@@ -19,7 +21,7 @@ class PsychHScript
     'flixel.FlxG', 'flixel.FlxSprite', 'flixel.FlxCamera', 'flixel.FlxObject', 'flixel.FlxBasic', 'flixel.text.FlxText', 'flixel.tweens.FlxTween',
     'flixel.tweens.FlxEase', 'flixel.util.FlxTimer', 'flixel.math.FlxMath', 'flixel.sound.FlxSound', 'flixel.group.FlxGroup',
     'flixel.group.FlxSpriteGroup', 'flixel.addons.display.FlxRuntimeShader', 'flixel.util.FlxColor', 'flixel.math.FlxPoint', 'flixel.util.FlxSave',
-    'openfl.filters.ShaderFilter', 'openfl.filters.BlurFilter', 'StringTools', 'Reflect', 'Type', 'Math', 'Std', 'Lambda'
+    'openfl.filters.ShaderFilter', 'openfl.filters.BlurFilter', 'StringTools', 'Reflect', 'Type', 'Math', 'Std', 'Lambda', 'animate.FlxAnimate'
   ];
 
   final manager:LuaScriptManager;
@@ -136,6 +138,14 @@ class PsychHScript
       closed = true;
       return null;
     });
+    setInputHelpers(vars, game);
+    vars.set('getModSetting', (saveTag:String, ?modName:String) -> MultiSlice.getModOption(modName == null || modName == '' ? (script?.ownerMod ?? '') : modName,
+      saveTag, null));
+    vars.set('buildTarget', MultiSlice.getPlatform());
+    vars.set('controls', funkin.PlayerSettings.player1.controls);
+    vars.set('customSubstate', funkin.modding.lua.PsychExtraFunctions.PsychCustomSubstate.instance);
+    vars.set('customSubstateName', funkin.modding.lua.PsychExtraFunctions.PsychCustomSubstate.instance == null ? 'unnamed' : Reflect.field(funkin.modding.lua.PsychExtraFunctions.PsychCustomSubstate.instance, 'name') ?? 'unnamed');
+    vars.set('Countdown', {THREE: 0, TWO: 1, ONE: 2, GO: 3, START: 4});
     vars.set('scriptName', this.name);
     vars.set('modFolder', '');
     vars.set('callOnLuas', (funcName:String, ?args:Array<Dynamic>) -> manager.callLuaOnly(funcName, args ?? []));
@@ -204,6 +214,32 @@ class PsychHScript
   {
     final full:String = pkg == null || pkg.length == 0 ? name : '$pkg.$name';
     return addImport(full, name);
+  }
+
+  static function setInputHelpers(vars:Map<String, Dynamic>, game:PlayState):Void
+  {
+    vars.set('keyboardJustPressed', (name:String) -> LuaFunctions.checkKey(name, flixel.input.FlxInput.FlxInputState.JUST_PRESSED));
+    vars.set('keyboardPressed', (name:String) -> LuaFunctions.checkKey(name, flixel.input.FlxInput.FlxInputState.PRESSED));
+    vars.set('keyboardReleased', (name:String) -> LuaFunctions.checkKey(name, flixel.input.FlxInput.FlxInputState.JUST_RELEASED));
+    vars.set('anyGamepadJustPressed', (name:String) -> FlxG.gamepads.anyJustPressed(flixel.input.gamepad.FlxGamepadInputID.fromString(name)));
+    vars.set('anyGamepadPressed', (name:String) -> FlxG.gamepads.anyPressed(flixel.input.gamepad.FlxGamepadInputID.fromString(name)));
+    vars.set('anyGamepadReleased', (name:String) -> FlxG.gamepads.anyJustReleased(flixel.input.gamepad.FlxGamepadInputID.fromString(name)));
+    vars.set('gamepadJustPressed', (id:Int, name:String) -> PsychExtraFunctions.gamepadCheck(id, name, flixel.input.FlxInput.FlxInputState.JUST_PRESSED));
+    vars.set('gamepadPressed', (id:Int, name:String) -> PsychExtraFunctions.gamepadCheck(id, name, flixel.input.FlxInput.FlxInputState.PRESSED));
+    vars.set('gamepadReleased', (id:Int, name:String) -> PsychExtraFunctions.gamepadCheck(id, name, flixel.input.FlxInput.FlxInputState.JUST_RELEASED));
+    vars.set('gamepadAnalogX', (id:Int, leftStick:Bool = true) ->
+    {
+      final pad = FlxG.gamepads.getByID(id);
+      return pad == null ? 0.0 : pad.getXAxis(leftStick ? LEFT_ANALOG_STICK : RIGHT_ANALOG_STICK);
+    });
+    vars.set('gamepadAnalogY', (id:Int, leftStick:Bool = true) ->
+    {
+      final pad = FlxG.gamepads.getByID(id);
+      return pad == null ? 0.0 : pad.getYAxis(leftStick ? LEFT_ANALOG_STICK : RIGHT_ANALOG_STICK);
+    });
+    vars.set('keyJustPressed', (name:String = '') -> LuaFunctions.checkControl(game, name, 'justPressed'));
+    vars.set('keyPressed', (name:String = '') -> LuaFunctions.checkControl(game, name, 'pressed'));
+    vars.set('keyReleased', (name:String = '') -> LuaFunctions.checkControl(game, name, 'justReleased'));
   }
 
   function addImport(path:String, ?alias:String):Bool
