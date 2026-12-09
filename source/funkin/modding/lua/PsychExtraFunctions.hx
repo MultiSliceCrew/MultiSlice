@@ -24,9 +24,70 @@ class PsychExtraFunctions
 {
   static final saves:Map<String, FlxSave> = [];
 
+  static function registerBackend(script:LuaScript):Void
+  {
+    final achievements = funkin.modding.psych.PsychBackend.PsychAchievements;
+    function missing(callback:String, name:String):Bool
+    {
+      if (achievements.exists(name)) return false;
+      LuaScriptManager.showMessage('$callback: Couldnt find achievement: $name', FlxColor.RED);
+      return true;
+    }
+    script.addCallback('achievementExists', args -> achievements.exists(Std.string(args[0])));
+    script.addCallback('isAchievementUnlocked', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      return missing('isAchievementUnlocked', name) ? null : achievements.isUnlocked(name);
+    });
+    script.addCallback('unlockAchievement', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      if (missing('unlockAchievement', name)) return null;
+      final wasUnlocked:Bool = achievements.isUnlocked(name);
+      final result:Null<String> = achievements.unlock(name);
+      if (!wasUnlocked && result != null) LuaScriptManager.showMessage('Achievement unlocked: ${achievements.get(name)?.name ?? name}', FlxColor.YELLOW);
+      return result;
+    });
+    script.addCallback('getAchievementScore', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      return missing('getAchievementScore', name) ? -1 : achievements.getScore(name);
+    });
+    script.addCallback('setAchievementScore', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      return missing('setAchievementScore', name) ? -1 : achievements.setScore(name, LuaFunctions.toFloat(args[1]), args[2] != false);
+    });
+    script.addCallback('addAchievementScore', function(args:Array<Dynamic>):Dynamic
+    {
+      final name:String = Std.string(args[0]);
+      return missing('addAchievementScore', name) ? -1 : achievements.addScore(name, LuaFunctions.toFloat(args[1], 1), args[2] != false);
+    });
+    script.addCallback('changeDiscordPresence', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.modding.psych.PsychBackend.PsychDiscord.changePresence(args[0] == null ? null : Std.string(args[0]), args[1] == null ? null : Std.string(args[1]),
+        args[2] == null ? null : Std.string(args[2]), args[3] == true, args[4] == null ? null : LuaFunctions.toFloat(args[4]),
+        args[5] == null ? null : Std.string(args[5]));
+      return null;
+    });
+    script.addCallback('changeDiscordClientID', function(args:Array<Dynamic>):Dynamic
+    {
+      funkin.modding.psych.PsychBackend.PsychDiscord.clientID = args[0] == null ? null : Std.string(args[0]);
+      return null;
+    });
+    script.addCallback('getTranslationPhrase', function(args:Array<Dynamic>):Dynamic
+    {
+      final values:Null<Array<Dynamic>> = Std.isOfType(args[2], Array) ? args[2] : null;
+      return funkin.modding.psych.PsychBackend.PsychLanguage.getPhrase(Std.string(args[0]), args[1] == null ? null : Std.string(args[1]), values);
+    });
+    script.addCallback('getFileTranslation', args -> funkin.modding.psych.PsychBackend.PsychLanguage.getFileTranslation(Std.string(args[0])));
+  }
+
   public static function register(script:LuaScript, manager:LuaScriptManager):Void
   {
     final game:PlayState = manager.game;
+
+    registerBackend(script);
 
     script.addCallback('addAnimation', function(args:Array<Dynamic>):Dynamic
     {

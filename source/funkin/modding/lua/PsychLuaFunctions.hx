@@ -43,6 +43,13 @@ class PsychLuaFunctions
     script.set('difficultyName', game.currentDifficulty);
     script.set('difficulty', Std.int(Math.max(0, difficulties.indexOf(game.currentDifficulty))));
     script.set('difficultyPath', game.currentDifficulty);
+    script.set('difficultyNameTranslation', funkin.modding.psych.PsychBackend.PsychLanguage.getPhrase('difficulty_${game.currentDifficulty}', game.currentDifficulty));
+    script.set('loadedSongName', game.currentSong?.songName ?? '');
+    script.set('loadedSongPath', game.currentSong?.id ?? '');
+    script.set('chartPath', 'data/${game.currentSong?.id ?? ''}/${game.currentSong?.id ?? ''}.json');
+    script.set('deaths', game.deathCounter);
+    script.set('noteSkinPostfix', '');
+    script.set('splashSkinPostfix', '');
     script.set('weekRaw', 0);
     script.set('week', '');
     script.set('seenCutscene', false);
@@ -384,8 +391,29 @@ class PsychLuaFunctions
     'FlxEase' => 'flixel.tweens.FlxEase',
     'FlxTimer' => 'flixel.util.FlxTimer',
     'FlxCamera' => 'flixel.FlxCamera',
-    'FlxMath' => 'flixel.math.FlxMath'
+    'FlxMath' => 'flixel.math.FlxMath',
+    'Achievements' => 'funkin.modding.psych.PsychAchievements',
+    'backend.Achievements' => 'funkin.modding.psych.PsychAchievements',
+    'DiscordClient' => 'funkin.modding.psych.PsychDiscord',
+    'backend.DiscordClient' => 'funkin.modding.psych.PsychDiscord',
+    'backend.Discord.DiscordClient' => 'funkin.modding.psych.PsychDiscord',
+    'Language' => 'funkin.modding.psych.PsychLanguage',
+    'backend.Language' => 'funkin.modding.psych.PsychLanguage'
   ];
+
+  static final prefOverrides:Map<String, Dynamic> = [];
+
+  static var prefOwner:Null<LuaScriptManager> = null;
+
+  static function overridesFor(manager:LuaScriptManager):Map<String, Dynamic>
+  {
+    if (prefOwner != manager)
+    {
+      prefOwner = manager;
+      prefOverrides.clear();
+    }
+    return prefOverrides;
+  }
 
   static final characterCache:Map<String, Dynamic> = [];
 
@@ -625,7 +653,8 @@ class PsychLuaFunctions
             manager.psychHud?.refreshVisibility();
             return true;
           default:
-            return false;
+            overridesFor(manager).set(name, value);
+            return true;
         }
       default:
         return false;
@@ -639,6 +668,8 @@ class PsychLuaFunctions
     {
       case 'ClientPrefs' | 'backend.ClientPrefs':
         final name:String = StringTools.startsWith(field, 'data.') ? field.substr(5) : field;
+        final overrides:Map<String, Dynamic> = overridesFor(manager);
+        if (overrides.exists(name)) return overrides.get(name);
         return switch (name)
         {
           case 'sickWindow': 45;
