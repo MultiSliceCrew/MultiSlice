@@ -31,7 +31,7 @@ try:
 except ImportError:
     imagequant = None
 
-VERSION = "13"
+VERSION = "14"
 CACHE_NAME = ".asset_cache.json"
 SUBTEXTURE = re.compile(r"<SubTexture\b[^>]*>")
 NUMBER = r'(\b{}\s*=\s*")(-?\d+(?:\.\d+)?)(")'
@@ -525,12 +525,79 @@ def premultiplied(pixels):
     return np.concatenate([values[:, :, :3] * alpha, values[:, :, 3:4]], axis=2)
 
 
-def quantize(pixels, options):
+TILE_SIZE = 32
+TILE_MARGIN = 8.0
+
+
+def visual_psnr(reference, candidate):
+    a = premultiplied(reference)
+    b = premultiplied(candidate)
+    visible = (reference[:, :, 3] > 0) | (candidate[:, :, 3] > 0)
+    count = int(visible.sum())
+    if count == 0:
+        return float("inf"), float("inf")
+    error = np.sum((a - b) ** 2, axis=2) / 4.0
+    mse = float(error[visible].mean())
+    overall = float("inf") if mse == 0 else 10 * np.log10((255 ** 2) / mse)
+    height, width = error.shape
+    rows, cols = -(-height // TILE_SIZE), -(-width // TILE_SIZE)
+    padded_error = np.zeros((rows * TILE_SIZE, cols * TILE_SIZE), dtype=np.float64)
+    padded_mask = np.zeros_like(padded_error)
+    padded_error[:height, :width] = error
+    padded_mask[:height, :width] = visible
+    tile_error = padded_error.reshape(rows, TILE_SIZE, cols, TILE_SIZE).sum(axis=(1, 3))
+    tile_count = padded_mask.reshape(rows, TILE_SIZE, cols, TILE_SIZE).sum(axis=(1, 3))
+    enough = tile_count >= TILE_SIZE * TILE_SIZE // 8
+    if not enough.any():
+        return overall, overall
+    tile_mse = float((tile_error[enough] / tile_count[enough]).max())
+    worst = float("inf") if tile_mse == 0 else 10 * np.log10((255 ** 2) / tile_mse)
+    return overall, worst
+
+
+def quality_score(reference, candidate):
+    overall, worst = visual_psnr(reference, candidate)
+    return min(overall, worst + TILE_MARGIN)
+
+
+ASTC_TARGETS = None
+
+
+def astc_targets(options):
+    global ASTC_TARGETS
+    if ASTC_TARGETS is None:
+        ASTC_TARGETS = (None, [])
+        if options.astc and not options.astc_off and os.path.exists(options.astc_config):
+            try:
+                with open(options.astc_config, "r", encoding="utf-8") as handle:
+                    config = json.load(handle)
+                ASTC_TARGETS = (haxe_normalize(config["input"]), [item.strip() for item in config.get("excludes") or []])
+            except (OSError, ValueError, KeyError):
+                pass
+    return ASTC_TARGETS
+
+
+def becomes_astc(path, options):
+    if path is None:
+        return False
+    source, excludes = astc_targets(options)
+    if source is None:
+        return False
+    relative = os.path.relpath(path).replace(os.sep, "/")
+    normalized = haxe_normalize(relative)
+    if not (normalized + "/").startswith(source.rstrip("/") + "/"):
+        return False
+    return not astc_excluded(normalized, excludes)
+
+
+def quantize(pixels, options, path=None):
+    if becomes_astc(path, options):
+        return pixels
     image = Image.fromarray(pixels, "RGBA")
     lossy = None
     if imagequant is not None:
         try:
-            lossy = imagequant.quantize_pil_image(image, dithering_level=1.0, max_colors=options.colors, min_quality=0, max_quality=100)
+            lossy = imagequant.quantize_pil_image(image, dithering_level=0.5, max_colors=options.colors, min_quality=0, max_quality=100)
         except Exception:
             lossy = None
     if lossy is None:
@@ -540,13 +607,11 @@ def quantize(pixels, options):
         except (ValueError, OSError):
             lossy = image.quantize(colors=options.colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
     candidate = clean_alpha(np.asarray(lossy.convert("RGBA")))
-    mse = float(np.mean((premultiplied(pixels) - premultiplied(candidate)) ** 2))
-    score = float("inf") if mse == 0 else 10 * np.log10((255 ** 2) / mse)
-    return candidate if score >= options.min_psnr else pixels
+    return candidate if quality_score(pixels, candidate) >= options.min_psnr else pixels
 
 
 def settings_of(options):
-    return f"{VERSION}:{rust_binary() is not None}:{imagequant is not None}:{options.trim}:{options.repack}:{options.area_ratio}:{options.size_growth}:{options.quantize}:{options.colors}:{options.min_psnr}:{options.level}:{options.compression}:{options.zopfli_limit}:{options.zopfli_iterations}:{options.max_size}:{oxipng is not None}"
+    return f"{VERSION}:{rust_binary() is not None}:{imagequant is not None}:{options.trim}:{options.repack}:{options.area_ratio}:{options.size_growth}:{options.quantize}:{options.colors}:{options.min_psnr}:{options.level}:{options.compression}:{options.zopfli_limit}:{options.zopfli_iterations}:{options.max_size}:{oxipng is not None}:{options.astc and not options.astc_off}"
 
 
 def store_key(path, xml_path, options, grid=False):
@@ -685,7 +750,7 @@ def optimize_file(path, xml_path, options, grid):
 
     pixels = clean_alpha(pixels)
     if options.quantize and pixels.shape[2] == 4:
-        pixels = quantize(pixels, options)
+        pixels = quantize(pixels, options, path)
 
     best = encode(pixels, options)
     changed_layout = new_xml is not None or original_size is not None
@@ -1191,7 +1256,7 @@ def optimize_spritemaps(folder, options):
         if copy.shape != region.shape or not np.array_equal(copy, region):
             return before, before, False, ""
 
-    encoded = [(number, data, encode(quantize(atlas, options) if options.quantize else atlas, options)) for number, data, atlas in outputs]
+    encoded = [(number, data, encode(quantize(atlas, options, os.path.join(folder, f"spritemap{number}.png")) if options.quantize else atlas, options)) for number, data, atlas in outputs]
     after = sum(len(data) + len(png) for _, data, png in encoded)
     note = f"{len(maps)} -> {len(encoded)} spritemaps, area {old_area // 1000}k -> {new_area // 1000}k px"
     if options.dry_run:
@@ -1208,7 +1273,7 @@ def optimize_spritemaps(folder, options):
 
 
 def spritemap_store_key(folder, options):
-    digest = hashlib.sha1(f"spritemap:{VERSION}:{options.spritemap_limit}:{options.level}:{options.compression}:{oxipng is not None}:{imagequant is not None}:{options.quantize}:{options.colors}:{options.min_psnr}".encode())
+    digest = hashlib.sha1(f"spritemap:{VERSION}:{options.spritemap_limit}:{options.level}:{options.compression}:{oxipng is not None}:{imagequant is not None}:{options.quantize}:{options.colors}:{options.min_psnr}:{options.astc and not options.astc_off}".encode())
     for name in spritemap_files(folder):
         digest.update(name.encode())
         with open(os.path.join(folder, name), "rb") as handle:
@@ -1561,6 +1626,15 @@ def astc_measure(encoder, path, blocksize, quality, profile, premultiply, extra,
         result = subprocess.run(args, capture_output=True, text=True)
         if result.returncode != 0:
             return None
+        try:
+            with Image.open(path) as original, Image.open(decoded) as output:
+                reference = np.asarray(original.convert("RGBA"))
+                candidate = np.asarray(output.convert("RGBA"))
+            if reference.shape == candidate.shape:
+                score = quality_score(reference, candidate)
+                return 999.0 if score == float("inf") else score
+        except (OSError, ValueError):
+            pass
         text = result.stdout + result.stderr
         found = ASTC_PSNR_PATTERN.search(text) or ASTC_RGBA_PATTERN.search(text)
         if found is None:
@@ -1589,7 +1663,7 @@ def astc_choose_block(encoder, task, threads, options):
             if psnr >= options.astc_min_psnr:
                 break
         return chosen, chosen_psnr, reason
-    floor = max(options.astc_min_psnr, base - options.astc_max_loss)
+    floor = max(options.astc_min_psnr + 4.0, base - options.astc_max_loss)
     for bigger in ASTC_LADDER[index + 1:]:
         psnr = astc_measure(encoder, path, bigger, quality, profile, premultiply, extra, threads)
         if psnr is None or psnr < floor:
@@ -1662,7 +1736,7 @@ def run_astc(options):
                 extra = list(data.get("extraParams") or []) + extra if data.get("extraParams") is not None else extra
             target = haxe_join(output, os.path.splitext(path)[0] + ".astc")
             adapt = options.astc_adaptive and data is None
-            marker = list(extra) + ([f"adaptive:{options.astc_min_psnr}:{options.astc_max_loss}"] if adapt else [])
+            marker = list(extra) + ([f"adaptive2:{options.astc_min_psnr}:{options.astc_max_loss}"] if adapt else [])
             digest = astc_hash(path, blocksize, quality, profile, premultiply, marker)
             if astc_hash_matches(target, digest):
                 continue
@@ -1759,7 +1833,7 @@ def main():
     parser.add_argument("--astc-encoder", help="Path of the astcenc executable")
     parser.add_argument("--astc-clean", action="store_true", help="Delete every ASTC texture and compress them all again")
     parser.add_argument("--astc-adaptive", action="store_true", help="Pick the ASTC block size per texture: a bigger block when it looks the same, a smaller one when the default looks bad. Textures with a custom entry keep it")
-    parser.add_argument("--astc-min-psnr", type=float, default=32.0, help="Alpha weighted PSNR in dB a texture must reach, smaller blocks are used below it")
+    parser.add_argument("--astc-min-psnr", type=float, default=38.0, help="PSNR in dB over visible pixels a texture must reach, also counting its worst 32x32 tile, smaller blocks are used below it")
     parser.add_argument("--astc-max-loss", type=float, default=0.5, help="PSNR in dB a bigger block may lose against the default before it is refused")
     parser.add_argument("--astc-report", help="JSON file that receives the block size and PSNR picked for every texture")
     options = parser.parse_args()
