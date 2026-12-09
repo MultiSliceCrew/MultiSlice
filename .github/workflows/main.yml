@@ -698,6 +698,97 @@ jobs:
           platform: ios
           hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
 
+  switch:
+    name: Nintendo Switch (experimental)
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    timeout-minutes: 180
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: write
+    env:
+      DEVKITPRO: /opt/devkitpro
+      SWITCH_FEATURES: -DNO_FEATURE_VIDEO_PLAYBACK -DNO_FEATURE_VIDEO_SUBTITLES -DNO_FEATURE_VIDEO_RECORDING -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_LUA -DNO_FEATURE_PYTHON -DNO_FEATURE_SPOTIFY -DNO_FEATURE_GOOGLE_DRIVE -DNO_FEATURE_NATIVE_CRASH_HANDLER -DNO_FEATURE_CPPIA -DNO_FEATURE_BLUETOOTH -DNO_FEATURE_HAPTICS -DNO_FEATURE_DEBUG_TRACY -DNO_FEATURE_FILE_DROP -DNO_FEATURE_SCREENSHOTS -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP -DNO_FEATURE_MOBILE_IAR -DNO_FEATURE_MOBILE_WEBVIEW -DNO_FEATURE_NEWGROUNDS
+    steps:
+      - name: Install container tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git jq xz-utils curl ca-certificates libgc1 libpcre2-8-0 zstd >/dev/null
+
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: false
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory '*'
+
+      - name: Setup MultiSlice
+        id: setup
+        uses: ./.github/actions/setup-multislice
+        with:
+          platform: switch
+
+      - name: Check the Switch toolchain
+        run: |
+          echo "DEVKITPRO=$DEVKITPRO"
+          ls "$DEVKITPRO"
+          "$DEVKITPRO/devkitA64/bin/aarch64-none-elf-g++" --version | head -n 1
+          ls "$DEVKITPRO/portlibs/switch/lib" | grep -iE "sdl|egl|glapi|drm_nouveau" || echo "No SDL or GL portlibs found"
+
+      - name: Generate the Haxe build
+        run: |
+          haxelib run lime display linux -64 -release -DGITHUB_BUILD -Dswitch $SWITCH_FEATURES > switch.hxml
+          sed -i '/^-cmd/d' switch.hxml
+          cat switch.hxml | head -n 40
+
+      - name: Compile game code for Switch
+        id: compile
+        run: |
+          set -o pipefail
+          haxe switch.hxml -D switch -D static -D HXCPP_SILENT -D HXCPP_ARM64 2>&1 | tee switch-build.log
+          mkdir -p switch-out
+          find export -name "*.a" -newer switch.hxml -print | tee switch-libs.txt | while read -r lib; do cp "$lib" switch-out/; done
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## Nintendo Switch (experimental)"
+            echo
+            if [ "${{ steps.compile.outcome }}" = "success" ]; then
+              echo "The game code compiled for the Switch (aarch64, libnx) as a static library."
+              echo
+              echo "Still missing for a playable .nro: a Lime backend for the Switch (SDL and OpenGL from the devkitPro portlibs), linking it with the game library and packing with elf2nro."
+            else
+              echo "The game code did not compile for the Switch yet. The first errors:"
+              echo
+              echo '```'
+              grep -m 30 -iE "error|undefined reference" switch-build.log || tail -n 30 switch-build.log
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Switch build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSlice-Switch-log
+          path: |
+            switch-build.log
+            switch-libs.txt
+            switch.hxml
+          if-no-files-found: ignore
+
+      - name: Upload Switch library
+        if: steps.compile.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSlice-Switch-lib
+          path: switch-out
+          if-no-files-found: ignore
+
   release:
     name: Pre-release
     needs: [windows, linux, android, macos, ios]
