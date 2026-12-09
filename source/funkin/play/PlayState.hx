@@ -2415,7 +2415,7 @@ class PlayState extends MusicBeatSubState
 
     // The score text below the health bar.
     scoreText.y = healthBarBG.y + 30;
-    scoreText.alignment = CENTER;
+    scoreText.alignment = Preferences.legacyHud ? RIGHT : CENTER;
     centerScoreText();
     scoreText.borderStyle = OUTLINE;
     scoreText.borderColor = FlxColor.BLACK;
@@ -3300,7 +3300,8 @@ class PlayState extends MusicBeatSubState
   function updateScoreText():Void
   {
     if (scoreTextLocked) return;
-    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore) + '|' + comboBreaks) + '|' + extension.language.Language.current;
+    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore) + '|' + comboBreaks) + '|' + Preferences.legacyHud + '|'
+      + extension.language.Language.current;
     if (cacheKey == scoreTextCache) return;
     scoreTextCache = cacheKey;
 
@@ -3311,8 +3312,11 @@ class PlayState extends MusicBeatSubState
     }
     else
     {
-      scoreText.text = Translations.hudText('hud.scoreLine', 'Combo Breaks: {breaks}    \u2022     Score: {score}',
-        {breaks: Translations.formatScore(comboBreaks), score: Translations.formatScore(songScore)});
+      if (Preferences.legacyHud)
+        scoreText.text = Translations.hudText('hud.score', 'Score: {score}', {score: Translations.formatScore(songScore)});
+      else
+        scoreText.text = Translations.hudText('hud.scoreLine', 'Combo Breaks: {breaks}    \u2022     Score: {score}',
+          {breaks: Translations.formatScore(comboBreaks), score: Translations.formatScore(songScore)});
     }
     centerScoreText();
   }
@@ -3320,7 +3324,10 @@ class PlayState extends MusicBeatSubState
   function centerScoreText():Void
   {
     if (scoreText == null || healthBarBG == null) return;
-    scoreText.x = healthBarBG.x + (healthBarBG.width - scoreText.width) / 2;
+    if (Preferences.legacyHud)
+      scoreText.x = healthBarBG.x + healthBarBG.width - 190;
+    else
+      scoreText.x = healthBarBG.x + (healthBarBG.width - scoreText.width) / 2;
   }
 
   /**

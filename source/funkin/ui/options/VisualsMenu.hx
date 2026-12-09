@@ -48,6 +48,11 @@ class VisualsMenu extends PreferencesMenu
     {
       Preferences.iconBop = value;
     }, Preferences.iconBop);
+    createPrefItemCheckbox('Legacy HUD', 'When enabled, the score text goes back to the old style on the right, showing only the score.',
+      function(value:Bool):Void
+      {
+        Preferences.legacyHud = value;
+      }, Preferences.legacyHud);
     createPrefItemCheckbox('Score Zoom', 'When enabled, the score bounces every time you hit a note.', function(value:Bool):Void
     {
       Preferences.scoreZoom = value;

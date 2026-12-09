@@ -1784,6 +1784,7 @@ typedef SaveDataOptions =
    * @default `false`
    */
   var ?scoreZoom:Bool;
+  var ?legacyHud:Bool;
 
   /**
    * Disables the reset key during songs.

@@ -1093,6 +1093,21 @@ class Preferences
    * Whether the score text bounces when you hit a note.
    * @default `false`
    */
+  public static var legacyHud(get, set):Bool;
+
+  static function get_legacyHud():Bool
+  {
+    return Save?.instance?.options?.legacyHud ?? false;
+  }
+
+  static function set_legacyHud(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.legacyHud = value;
+    Save.system.flush();
+    return value;
+  }
+
   public static var scoreZoom(get, set):Bool;
 
   static function get_scoreZoom():Bool
