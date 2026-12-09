@@ -403,6 +403,8 @@ class PolymodHandler
 
       customFilesystem: modFileSystem,
 
+      cacheFileSystem: true,
+
       frameworkParams: buildFrameworkParams(),
 
       // List of filenames to ignore in mods. Use the default list to ignore the metadata file, etc.
