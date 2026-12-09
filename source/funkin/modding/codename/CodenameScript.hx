@@ -272,10 +272,10 @@ class CodenameScript
     else
     {
       var cls:Null<Class<Dynamic>> = Type.resolveClass(mapped);
-      if (cls == null && parts.length > 1)
+      if (cls == null && parts.length > 2)
       {
-        final nested:String = parts.slice(0, parts.length - 1).join('.');
-        cls = Type.resolveClass(nested + '.' + parts[parts.length - 1]);
+        final flattened:String = parts.slice(0, parts.length - 2).concat([parts[parts.length - 1]]).join('.');
+        cls = Type.resolveClass(flattened);
       }
       if (cls != null) entry.cls = cls;
       else
