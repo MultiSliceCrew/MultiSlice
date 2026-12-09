@@ -141,6 +141,12 @@ class Scene3DEditorState extends UIState
 
   var vectorSteppers:Map<String, Array<NumberStepper>> = [];
 
+  static var clipboard:Null<Dynamic> = null;
+
+  var snapEnabled:Bool = false;
+
+  var dragRaw:Null<Array<Float>> = null;
+
   public function new(?initialData:Dynamic, ?path:String)
   {
     super();
@@ -497,6 +503,57 @@ class Scene3DEditorState extends UIState
     selected = '';
     afterStructureChange();
     setStatus('Deleted $removed.');
+  }
+
+  function copySelected():Void
+  {
+    final entry:Null<Dynamic> = selectedEntry();
+    if (entry == null) return;
+    clipboard = Scene3DData.copy(entry);
+    setStatus('Copied $selected.');
+  }
+
+  function pasteClipboard():Void
+  {
+    if (clipboard == null)
+    {
+      setStatus('Nothing to paste. Copy an object with Ctrl+C first.');
+      return;
+    }
+    final copy:Dynamic = Scene3DData.copy(clipboard);
+    copy.name = Scene3DData.uniqueName(data, Scene3DData.string(copy, 'name', 'Object'));
+    if (instance.get(Scene3DData.string(copy, 'parent', '')) == null) copy.parent = '';
+    if (Scene3DData.string(copy, 'type', '') != 'directionalLight')
+    {
+      final position:Array<Float> = Scene3DData.vector(copy, 'position', 0);
+      copy.position = [round(orbit.targetX), position[1], round(orbit.targetZ)];
+    }
+    Scene3DData.objects(data).push(copy);
+    selected = copy.name;
+    afterStructureChange();
+    setStatus('Pasted ${copy.name}.');
+  }
+
+  function toggleSnap():Void
+  {
+    snapEnabled = !snapEnabled;
+    setStatus(snapEnabled ? 'Snapping on: 0.25 units, 15 degrees, 0.1 scale. Hold Ctrl to move freely.' : 'Snapping off. Hold Ctrl to snap.');
+    updateHud();
+  }
+
+  function viewFrom(yaw:Float, pitch:Float, name:String):Void
+  {
+    orbit.yaw = yaw;
+    orbit.pitch = pitch;
+    setStatus('$name view.');
+  }
+
+  function cycleSelection(step:Int):Void
+  {
+    final names:Array<String> = instance.names();
+    if (names.length == 0) return;
+    final index:Int = names.indexOf(selected);
+    select(names[((index < 0 ? 0 : index + step) % names.length + names.length) % names.length]);
   }
 
   function focusSelected():Void
@@ -898,6 +955,7 @@ class Scene3DEditorState extends UIState
     if (released)
     {
       if (!dragMoved && dragButton == 1) pick(x, y);
+      dragRaw = null;
       if (transforming)
       {
         transforming = false;
@@ -1015,11 +1073,12 @@ class Scene3DEditorState extends UIState
   {
     final entry:Null<Dynamic> = selectedEntry();
     if (entry == null) return;
-    final snap:Bool = FlxG.keys.pressed.CONTROL;
+    final snap:Bool = snapEnabled != FlxG.keys.pressed.CONTROL;
     switch (tool)
     {
       case 'move':
-        var position:Array<Float> = Scene3DData.vector(entry, 'position', 0);
+        if (dragRaw == null) dragRaw = Scene3DData.vector(entry, 'position', 0).copy();
+        var position:Array<Float> = dragRaw.copy();
         if (axis == 'free')
         {
           final world:Null<Vector3D> = instance.worldPosition(selected);
@@ -1045,16 +1104,20 @@ class Scene3DEditorState extends UIState
           final vector:Array<Float> = axisVector();
           for (index in 0...3) position[index] += vector[index] * amount;
         }
+        dragRaw = position.copy();
         if (snap) position = [for (value in position) Math.round(value * 4) / 4];
         entry.position = [for (value in position) round(value)];
       case 'rotate':
-        final rotation:Array<Float> = Scene3DData.vector(entry, 'rotation', 0);
+        if (dragRaw == null) dragRaw = Scene3DData.vector(entry, 'rotation', 0).copy();
+        final rotation:Array<Float> = dragRaw.copy();
         final index:Int = axis == 'x' ? 0 : (axis == 'z' ? 2 : 1);
         rotation[index] = Scene3DOrbit.wrap(rotation[index] + dx * 0.5);
-        if (snap) rotation[index] = Math.round(rotation[index] / 15) * 15;
+        dragRaw = rotation.copy();
+        if (snap) rotation[index] = Scene3DOrbit.wrap(Math.round(rotation[index] / 15) * 15);
         entry.rotation = [for (value in rotation) round(value)];
       case 'scale':
-        var scale:Array<Float> = Scene3DData.vector(entry, 'scale', 1);
+        if (dragRaw == null) dragRaw = Scene3DData.vector(entry, 'scale', 1).copy();
+        var scale:Array<Float> = dragRaw.copy();
         final factor:Float = Math.max(0.01, 1 + (dx - dy) * 0.01);
         if (axis == 'free') scale = [for (value in scale) value * factor];
         else
@@ -1062,6 +1125,8 @@ class Scene3DEditorState extends UIState
           final index:Int = axis == 'x' ? 0 : (axis == 'y' ? 1 : 2);
           scale[index] *= factor;
         }
+        dragRaw = scale.copy();
+        if (snap) scale = [for (value in scale) (value < 0 ? -1 : 1) * Math.max(0.1, Math.round(Math.abs(value) * 10) / 10)];
         entry.scale = [for (value in scale) round(Math.max(0.01, Math.abs(value)) * (value < 0 ? -1 : 1))];
       default:
     }
@@ -1160,7 +1225,7 @@ class Scene3DEditorState extends UIState
   {
     final entry:Null<Dynamic> = selectedEntry();
     final info:String = entry == null ? 'Nothing selected' : '$selected (${Scene3DData.string(entry, 'type', 'empty')})';
-    hud.text = '${Scene3DData.string(data, 'name', 'Untitled')} [${Scene3DData.string(data, 'kind', 'game')}]  |  Tool: ${tool.toUpperCase()}  Axis: ${axis.toUpperCase()}  |  $info';
+    hud.text = '${Scene3DData.string(data, 'name', 'Untitled')} [${Scene3DData.string(data, 'kind', 'game')}]  |  Tool: ${tool.toUpperCase()}  Axis: ${axis.toUpperCase()}${snapEnabled ? '  SNAP' : ''}  |  $info';
   }
 
   function buildShortcuts():Void
@@ -1173,6 +1238,15 @@ class Scene3DEditorState extends UIState
       .add('Ctrl+N', askNewScene)
       .add('Ctrl+O', openFile)
       .add('Ctrl+D', duplicateSelected)
+      .add('Ctrl+C', copySelected)
+      .add('Ctrl+V', pasteClipboard)
+      .add('G', toggleSnap)
+      .add('Tab', () -> cycleSelection(1))
+      .add('Shift+Tab', () -> cycleSelection(-1))
+      .add('1', () -> viewFrom(0, 0, 'Front'))
+      .add('3', () -> viewFrom(90, 0, 'Right'))
+      .add('7', () -> viewFrom(0, -89, 'Top'))
+      .add('Home', goToStartView)
       .add('Q', () -> setTool('orbit'))
       .add('W', () -> setTool('move'))
       .add('E', () -> setTool('rotate'))
@@ -1186,7 +1260,9 @@ class Scene3DEditorState extends UIState
       .add('Escape', exitEditor);
     haxe.ui.containers.dialogs.CommandPalette.clear();
     for (command in [
-      ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y'], ['Save Scene', 'Ctrl+S'], ['New Scene', 'Ctrl+N'], ['Open Scene', 'Ctrl+O'], ['Duplicate', 'Ctrl+D'],
+      ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y'], ['Save Scene', 'Ctrl+S'], ['New Scene', 'Ctrl+N'], ['Open Scene', 'Ctrl+O'], ['Duplicate', 'Ctrl+D'], ['Copy', 'Ctrl+C'], ['Paste', 'Ctrl+V'],
+      ['Toggle Snapping', 'G'], ['Next Object', 'Tab'], ['Previous Object', 'Shift+Tab'], ['Front View', '1'], ['Right View', '3'], ['Top View', '7'],
+      ['Start View', 'Home'],
       ['Orbit Tool', 'Q'], ['Move Tool', 'W'], ['Rotate Tool', 'E'], ['Scale Tool', 'R'], ['Focus Selection', 'F'], ['Play Scene', 'P'], ['Delete', 'Delete'],
       ['Exit Editor', 'Escape']
     ])
