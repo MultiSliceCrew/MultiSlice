@@ -36,6 +36,16 @@ class Main extends Sprite
     ios.app.CrashReporter.setContext('starting');
     #end
 
+    #if (linux && extension_linuxtools)
+    final crashFolder:String = extension.linuxtools.XdgPaths.state('multislice');
+    try
+    {
+      if (!sys.FileSystem.exists(crashFolder)) sys.FileSystem.createDirectory(crashFolder);
+    }
+    catch (_:Dynamic) {}
+    extension.linuxtools.CrashHandler.install(crashFolder + '/native-crash.log');
+    #end
+
     #if (cpp && mobile)
     lime.addons.GcTuner.balancedFreePercent = 50;
     #end

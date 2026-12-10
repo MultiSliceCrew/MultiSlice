@@ -1831,6 +1831,7 @@ class Project extends HXProject
     if (isLinux())
     {
       addHaxelib('hxgamemode'); // FeralInteractive gamemode
+      addHaxelib('extension-linuxtools'); // Linux Functions
     }
 
     if (FEATURE_DISCORD_RPC.isEnabled(this))
