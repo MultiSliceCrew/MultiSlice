@@ -71,6 +71,32 @@ class AtlasText extends FlxTypedSpriteGroup<AtlasChar>
     this.text = text;
   }
 
+  override function get_width():Float
+  {
+    var minX:Float = Math.POSITIVE_INFINITY;
+    var maxX:Float = Math.NEGATIVE_INFINITY;
+    for (member in group.members)
+    {
+      if (member == null || !member.exists) continue;
+      if (member.x < minX) minX = member.x;
+      if (member.x + member.width > maxX) maxX = member.x + member.width;
+    }
+    return maxX > minX ? maxX - minX : 0;
+  }
+
+  override function get_height():Float
+  {
+    var minY:Float = Math.POSITIVE_INFINITY;
+    var maxY:Float = Math.NEGATIVE_INFINITY;
+    for (member in group.members)
+    {
+      if (member == null || !member.exists) continue;
+      if (member.y < minY) minY = member.y;
+      if (member.y + member.height > maxY) maxY = member.y + member.height;
+    }
+    return maxY > minY ? maxY - minY : 0;
+  }
+
   function set_text(value:String):String
   {
     value ??= '';
