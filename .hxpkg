@@ -89,7 +89,7 @@
 			{
 				"name": "flixel-animate",
 				"link": "https://github.com/MultiSliceCrew/flixel-animate",
-				"branch": "7de0f81dfa35cebaf4685fc4ae0c8b17a41309fe"
+				"branch": "da3c0373a9c475744c2e40d30a6caf2c2591d8ae"
 			},
 			{
 				"name": "flixel-retrotools",
@@ -150,7 +150,7 @@
 			{
 				"name": "haxeui-flixel",
 				"link": "https://github.com/MultiSliceCrew/haxeui-flixel",
-				"branch": "e65d735bc2bac97d2ca8fe3b3ed47a4166ce054f"
+				"branch": "f1b5a07b50a21d62fbb8308d9e7c26f7fb26fe93"
 			},
 			{
 				"name": "hxcpp",
