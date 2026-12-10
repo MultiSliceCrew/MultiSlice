@@ -86,6 +86,15 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     #end
   }
 
+  public function restoreSelection(index:Int):Void
+  {
+    if (index < 0 || index >= items.length) return;
+    items.selectItem(index);
+    itemDesc.text = describe(index);
+    camFollow.y = items.selectedItem.y;
+    menuCamera.snapToTarget();
+  }
+
   /**
    * Create the description for preferences.
    */

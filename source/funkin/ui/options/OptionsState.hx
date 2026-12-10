@@ -58,6 +58,10 @@ class OptionsState extends MusicBeatState
   public var drumsBG:FunkinSound;
 
   public static var rememberedSelectedIndex:Int = 0;
+
+  public static var reopenPage:Null<OptionsMenuPageName> = null;
+
+  public static var reopenIndex:Int = -1;
   public static var backState:Null<String> = null;
 
   override function create():Void
@@ -130,6 +134,15 @@ class OptionsState extends MusicBeatState
       optionsCodex.setPage(Controls);
       #end
     }
+
+    if (reopenPage != null && pages.exists(reopenPage))
+    {
+      optionsCodex.setPage(reopenPage);
+      final page:Dynamic = pages.get(reopenPage);
+      if (reopenIndex >= 0 && Std.isOfType(page, PreferencesMenu)) (cast page : PreferencesMenu).restoreSelection(reopenIndex);
+    }
+    reopenPage = null;
+    reopenIndex = -1;
 
     super.create();
     #if FEATURE_TOUCH_CONTROLS

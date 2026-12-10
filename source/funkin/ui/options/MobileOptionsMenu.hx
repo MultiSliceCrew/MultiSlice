@@ -116,7 +116,11 @@ class MobileOptionsMenu extends PreferencesMenu
       "Full" => "Full"
     ], function(key:String, value:String):Void
     {
+      if (Preferences.screenStyle == value) return;
       Preferences.screenStyle = value;
+      OptionsState.reopenPage = cast "mobileOptions";
+      OptionsState.reopenIndex = items.selectedIndex;
+      FlxG.switchState(() -> new OptionsState());
     }, Preferences.screenStyle == "Full" ? "Full" : "Original");
     #if android
     final storageTypes:Map<String, StorageType> = [];
