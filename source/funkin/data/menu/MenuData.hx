@@ -81,13 +81,14 @@ class MenuData
       case 'title': ({
           backgroundColor: '#000000',
           backgroundImage: '',
+          galaxy: true,
           music: 'ui/main-menu/freaky-menu/freaky-menu',
           logo: {
             image: 'ui/title/logo-bumpin',
             animation: 'logo bumpin',
-            x: -150,
-            y: -100,
-            scale: 1,
+            x: 20,
+            y: 40,
+            scale: 0.7,
             visible: true
           },
           girlfriend: {

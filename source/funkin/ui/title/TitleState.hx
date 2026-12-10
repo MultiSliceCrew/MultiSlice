@@ -11,6 +11,7 @@ import flixel.util.FlxDirectionFlags;
 import flixel.util.FlxTimer;
 import funkin.util.HapticUtil;
 import funkin.graphics.shaders.ColorSwap;
+import funkin.graphics.shaders.GalaxyShader;
 import funkin.graphics.FunkinSprite;
 import funkin.data.menu.MenuData;
 import funkin.ui.MusicBeatState;
@@ -127,6 +128,13 @@ class TitleState extends MusicBeatState
   }
 
   var logoBl:FunkinSprite;
+  var galaxy:Null<GalaxyShader> = null;
+  var logoBaseX:Float = 0;
+  var logoBaseY:Float = 0;
+  var logoScale:Float = 1;
+  var logoPunch:Float = 1;
+  var titleTime:Float = 0;
+  var baseZoom:Float = 1;
   var gfDance:FunkinSprite;
   var danceLeft:Bool = false;
   var titleText:FunkinSprite;
@@ -142,6 +150,7 @@ class TitleState extends MusicBeatState
     if (!initialized || FlxG.sound.music == null) playMenuMusic();
 
     persistentUpdate = true;
+    baseZoom = FlxG.camera.zoom;
 
     final menu:Dynamic = MenuData.get('title');
     var bg:FunkinSprite = new FunkinSprite(-1).makeSolidColor(FlxG.width + 2, FlxG.height, MenuData.color(menu, 'backgroundColor', FlxColor.BLACK));
@@ -157,6 +166,14 @@ class TitleState extends MusicBeatState
       image.screenCenter();
       add(image);
     }
+    else if (MenuData.bool(menu, 'galaxy', true))
+    {
+      final space:FunkinSprite = new FunkinSprite(-1).makeSolidColor(FlxG.width + 2, FlxG.height, FlxColor.WHITE);
+      space.screenCenter();
+      galaxy = new GalaxyShader(space.width, space.height);
+      space.shader = galaxy;
+      add(space);
+    }
 
     final logoData:Dynamic = MenuData.object(menu, 'logo');
     logoBl = new FunkinSprite(MenuData.float(logoData, 'x', -150) + (FullScreenScaleMode.gameCutoutSize.x / 2.5), MenuData.float(logoData, 'y', -100));
@@ -166,6 +183,9 @@ class TitleState extends MusicBeatState
     logoBl.shader = swagShader.shader;
     applyMenuScale(logoBl, MenuData.float(logoData, 'scale', 1));
     logoBl.visible = MenuData.bool(logoData, 'visible', true);
+    logoScale = logoBl.scale.x;
+    logoBaseX = logoBl.x;
+    logoBaseY = logoBl.y;
 
     final gfData:Dynamic = MenuData.object(menu, 'girlfriend');
     gfDance = new FunkinSprite(MenuData.float(gfData, 'x', 512) + FullScreenScaleMode.gameCutoutSize.x / 2.5, MenuData.float(gfData, 'y', 50));
@@ -461,7 +481,23 @@ class TitleState extends MusicBeatState
     if (controls.UI_LEFT #if FEATURE_TOUCH_CONTROLS || SwipeUtil.justSwipedLeft #end) swagShader.update(-elapsed * 0.1);
     if (controls.UI_RIGHT #if FEATURE_TOUCH_CONTROLS || SwipeUtil.justSwipedRight #end) swagShader.update(elapsed * 0.1);
     if (!cheatActive && skippedIntro) cheatCodeShit();
+    updateMotion(elapsed);
     super.update(elapsed);
+  }
+
+  function updateMotion(elapsed:Float):Void
+  {
+    titleTime += elapsed;
+    galaxy?.update(elapsed);
+    if (logoBl != null)
+    {
+      logoPunch += (1 - logoPunch) * Math.min(1, elapsed * 8);
+      logoBl.scale.set(logoScale * logoPunch, logoScale * logoPunch);
+      logoBl.x = logoBaseX;
+      logoBl.y = logoBaseY + Math.sin(titleTime * 1.6) * 6;
+      logoBl.angle = Math.sin(titleTime * 0.9) * 1.5;
+    }
+    if (skippedIntro && !transitioning) FlxG.camera.zoom += (baseZoom - FlxG.camera.zoom) * Math.min(1, elapsed * 5);
   }
 
   function moveToMainMenu(?force:Bool = false):Void
@@ -604,6 +640,9 @@ class TitleState extends MusicBeatState
       if (cheatActive && Conductor.instance.currentBeat % 2 == 0) swagShader.update(0.125);
 
       if (logoBl != null && logoBl.animation != null) logoBl.animation.play('bump', true);
+      logoPunch = 1.04;
+      if (galaxy != null) galaxy.pulse = 1;
+      if (Conductor.instance.currentBeat % 4 == 0) FlxG.camera.zoom = baseZoom * 1.02;
 
       danceLeft = !danceLeft;
 
