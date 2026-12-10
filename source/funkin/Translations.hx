@@ -23,15 +23,19 @@ class Translations
     {code: 'ja', label: 'Japanese'},
     {code: 'zh-CN', label: 'Chinese (Simplified)'},
     {code: 'ru', label: 'Russian'},
-    {code: 'ar', label: 'Arabic'}
+    {code: 'ar', label: 'Arabic'},
+    {code: 'tr', label: 'Turkish'}
   ];
 
   static final LANGUAGE_FONTS:Map<String, Array<String>> = [
     'ja' => ['ui/fonts/NotoSansJP-Bold', 'otf'],
     'zh' => ['ui/fonts/NotoSansSC-Bold', 'otf'],
     'ru' => ['ui/fonts/NotoSans-Bold', 'ttf'],
-    'ar' => ['ui/fonts/NotoSansArabic-Bold', 'ttf']
+    'ar' => ['ui/fonts/NotoSansArabic-Bold', 'ttf'],
+    'tr' => ['ui/fonts/NotoSans-Bold', 'ttf']
   ];
+
+  static final EXTRA_FALLBACK_CHARS:String = 'ğĞıİşŞ';
 
   static final FOLDERS:Array<String> = ['assets/multi/languages', 'assets/languages'];
 
@@ -96,6 +100,7 @@ class Translations
     {
       final code:Int = StringTools.fastCodeAt(text, i);
       if (code > 0x24F && (code < 0x2000 || code > 0x206F) && (code < 0x20A0 || code > 0x20CF)) return true;
+      if (code > 0x7F && EXTRA_FALLBACK_CHARS.indexOf(String.fromCharCode(code)) >= 0) return true;
     }
     return false;
   }
