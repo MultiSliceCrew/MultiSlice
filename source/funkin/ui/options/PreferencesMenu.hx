@@ -203,12 +203,15 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
   function createPrefItems():Void
   {
     var languageValues:Map<String, String> = [for (option in Translations.LANGUAGES) option.label => option.code];
-    var languageItem = createPrefItemEnum('Language', 'Changes the language of the menus.', languageValues, function(key:String, value:String):Void
-    {
-      if (value == Translations.currentCode() && Preferences.language == value) return;
-      Preferences.language = value;
-    }, Translations.labelOf(Translations.currentCode()));
+    languageValues.set(Translations.systemLabel(), Translations.SYSTEM);
+    var languageItem = createPrefItemEnum('Language', 'Changes the language of the menus. System follows the language of your device.', languageValues,
+      function(key:String, value:String):Void
+      {
+        if (Preferences.language == value) return;
+        Preferences.language = value;
+      }, Preferences.language == Translations.SYSTEM ? Translations.systemLabel() : Translations.labelOf(Translations.currentCode()));
     languageItem.keyFormatter = null;
+    languageItem.setOrder([Translations.systemLabel()].concat([for (option in Translations.LANGUAGES) option.label]));
 
     #if FEATURE_NAUGHTYNESS
     createPrefItemCheckbox('Naughtyness', 'When enabled, raunchy content (such as swearing, etc.) is displayed.', function(value:Bool):Void

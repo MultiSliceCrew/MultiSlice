@@ -51,6 +51,7 @@ class Translations
       Language.reader = readText;
       Language.lister = listFiles;
       reload();
+      FlxG.signals.focusGained.add(refreshSystem);
     }
     apply(Preferences.language);
   }
@@ -61,7 +62,28 @@ class Translations
     Language.clear();
     for (folder in FOLDERS)
       Language.loadFolder(folder);
-    if (ready) Language.set(previous);
+    if (!ready) return;
+    if (Preferences.language == SYSTEM) Language.useSystem('en');
+    else
+      Language.set(previous);
+  }
+
+  public static function refreshSystem():Void
+  {
+    if (Language.refreshSystem()) applyFonts();
+  }
+
+  public static function systemCode():String
+  {
+    final match = Language.systemMatch('en');
+    for (option in LANGUAGES)
+      if (match.sameLanguage(option.code)) return option.code;
+    return 'en';
+  }
+
+  public static function systemLabel():String
+  {
+    return '${Language.getDisplay('preferences.value.system', null, 'System')} (${labelOf(systemCode())})';
   }
 
   public static function apply(code:Null<String>):Void

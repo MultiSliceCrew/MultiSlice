@@ -53,6 +53,15 @@ class EnumPreferenceItem<T> extends TextMenuItem
     this.fireInstantly = true;
   }
 
+  public function setOrder(order:Array<String>):Void
+  {
+    final ordered:Array<String> = [for (key in order) if (map.exists(key)) key];
+    for (key in keys)
+      if (!ordered.contains(key)) ordered.push(key);
+    keys = ordered;
+    index = Std.int(Math.max(0, keys.indexOf(currentKey)));
+  }
+
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
