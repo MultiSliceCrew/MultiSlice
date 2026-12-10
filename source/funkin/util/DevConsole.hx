@@ -156,6 +156,39 @@ class DevConsole
     }, 'moddoctor', 'md', 'Checks a mod folder for duplicates, broken atlases, empty files and names that break on Android');
     DC.registerCommand(args ->
     {
+      final move:Bool = args.length > 0 && args[0] == '--move';
+      final name:String = (move ? args.slice(1) : args).join(' ');
+      if (name.length == 0)
+      {
+        DC.logError('Use modunused <mod folder name>, or modunused --move <mod folder name> to move them into _unused');
+        return;
+      }
+      final path:String = haxe.io.Path.join([funkin.modding.PolymodHandler.MOD_FOLDER, name]);
+      if (!sys.FileSystem.exists(path))
+      {
+        DC.logError('No mod folder at $path');
+        return;
+      }
+      final report = polymod.mods.ModUnusedAssets.scan(path);
+      DC.logInfo('${report.unused.length} of ${report.assets} files look unused (${polymod.mods.ModAssets.formatBytes(report.unusedBytes)}), checked ${report.scannedTextFiles} text files');
+      for (asset in report.unused.slice(0, 40))
+        DC.logInfo('  ${asset.path} (${polymod.mods.ModAssets.formatBytes(asset.size)})');
+      if (report.unused.length > 40) DC.logInfo('  ...and ${report.unused.length - 40} more');
+      if (move) DC.logInfo('Moved ${polymod.mods.ModUnusedAssets.moveToFolder(path, report)} files into _unused');
+    }, 'modunused', 'mu', 'Lists files in a mod that no data or script mentions, with --move to set them aside');
+    DC.registerCommand(args ->
+    {
+      final list = args.length > 0 && args[0] == 'recent' ? polymod.mods.ModUsage.recent() : polymod.mods.ModUsage.mostPlayed();
+      if (list.length == 0)
+      {
+        DC.logInfo('No mod usage recorded yet');
+        return;
+      }
+      for (entry in list)
+        DC.logInfo('${entry.id}: ${Math.round(entry.seconds / 60)} min, loaded ${entry.loads} times, last ${Date.fromTime(entry.lastUsed).toString()}');
+    }, 'modusage', 'mus', 'Shows the mods played the most, or the most recent ones with modusage recent');
+    DC.registerCommand(args ->
+    {
       final root:String = funkin.modding.PolymodHandler.MOD_FOLDER;
       if (args.length == 0)
       {

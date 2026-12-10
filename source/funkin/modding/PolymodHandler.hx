@@ -454,6 +454,9 @@ class PolymodHandler
     }
 
     #if sys
+    polymod.mods.ModUsage.path = haxe.io.Path.join([MOD_FOLDER, '_polymod_usage.json']);
+    polymod.mods.ModUsage.loaded(loadedModIds.copy());
+    polymod.mods.ModUsage.flush();
     ModTreeCache.save();
     ModOptions.clearCache();
     ModLiveReload.restart();
