@@ -13,6 +13,7 @@ enum ArchiveKind
 {
   ZIP;
   RAR;
+  SEVEN_ZIP;
 }
 
 typedef ArchiveEntry =
@@ -93,7 +94,7 @@ class ArchiveMount implements ModStorage
       final raw:Array<ArchiveEntry> = switch (kind)
       {
         case ZIP: readZipIndex();
-        case RAR: readRarContent();
+        case RAR | SEVEN_ZIP: readExtractedContent();
       };
       prefix = findRoot(raw);
       buildIndex(raw);
@@ -127,7 +128,7 @@ class ArchiveMount implements ModStorage
     return result;
   }
 
-  function readRarContent():Array<ArchiveEntry>
+  function readExtractedContent():Array<ArchiveEntry>
   {
     #if cpp
     final markerPath:String = Path.join([workspace, 'archive.json']);
@@ -141,7 +142,7 @@ class ArchiveMount implements ModStorage
     {
       ArchiveMods.deleteTree(contentDir);
       FileSystem.createDirectory(contentDir);
-      final status:Int = RarNative.walk(archivePath, (name:String, size:Float, data:Null<haxe.io.BytesData>) ->
+      final onEntry = (name:String, size:Float, data:Null<haxe.io.BytesData>) ->
       {
         final relative:String = normalize(name);
         if (relative.length == 0) return false;
@@ -150,11 +151,13 @@ class ArchiveMount implements ModStorage
         FileSystem.createDirectory(Path.directory(target));
         File.saveBytes(target, Bytes.ofData(data));
         return true;
-      });
+      };
+      final status:Int = kind == SEVEN_ZIP ? SevenZipNative.walk(archivePath, onEntry) : RarNative.walk(archivePath, onEntry);
       if (status != 0)
       {
         ArchiveMods.deleteTree(contentDir);
-        throw 'Could not read ${Path.withoutDirectory(archivePath)}: ${RarNative.describe(status)}';
+        final reason:String = kind == SEVEN_ZIP ? SevenZipNative.describe(status) : RarNative.describe(status);
+        throw 'Could not read ${Path.withoutDirectory(archivePath)}: $reason';
       }
       File.saveContent(markerPath, haxe.Json.stringify({signature: signature}));
     }
@@ -162,7 +165,7 @@ class ArchiveMount implements ModStorage
     collectDisk(contentDir, '', result);
     return result;
     #else
-    throw 'RAR archives are not supported on this platform.';
+    throw 'RAR and 7z archives are not supported on this platform.';
     #end
   }
 
@@ -344,7 +347,7 @@ class ArchiveMount implements ModStorage
     {
       case ZIP:
         return readZipEntry(entry);
-      case RAR:
+      case RAR | SEVEN_ZIP:
         final full:String = Path.join([contentDir, entry.source]);
         return FileSystem.exists(full) ? File.getBytes(full) : null;
     }
@@ -463,7 +466,7 @@ class ArchiveMount implements ModStorage
     if (generated != null) return generated;
     final entry:Null<ArchiveEntry> = entries.get(key(relative));
     if (entry == null) return null;
-    if (kind == RAR) return Path.join([contentDir, entry.source]);
+    if (kind == RAR || kind == SEVEN_ZIP) return Path.join([contentDir, entry.source]);
     final target:String = Path.join([workspace, 'cache', relative]);
     if (FileSystem.exists(target) && FileSystem.stat(target).size == entry.size) return target;
     final bytes:Null<Bytes> = getBytes(relative);

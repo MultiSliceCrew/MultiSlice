@@ -11,7 +11,7 @@ class ArchiveMods
 {
   public static final WORKSPACE_FOLDER:String = '.multislice';
 
-  public static final EXTENSIONS:Array<String> = ['.zip', '.rar'];
+  public static final EXTENSIONS:Array<String> = ['.zip', '.rar', '.7z'];
 
   public static var mounts(default, null):Array<ArchiveMount> = [];
 
@@ -28,6 +28,7 @@ class ArchiveMods
     final lower:String = fileName.toLowerCase();
     if (lower.endsWith('.zip')) return ZIP;
     if (lower.endsWith('.rar')) return RAR;
+    if (lower.endsWith('.7z')) return SEVEN_ZIP;
     return null;
   }
 
@@ -90,7 +91,7 @@ class ArchiveMods
       final kind:Null<ArchiveKind> = kindOf(archive);
       if (kind == null) continue;
       #if !cpp
-      if (kind == RAR) continue;
+      if (kind == RAR || kind == SEVEN_ZIP) continue;
       #end
       final workspace:String = Path.join([workspaces, safeName(id)]);
       used.push(safeName(id));
