@@ -155,7 +155,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "3b566dac0dedf85456c310d5a75fadea42a57055"
+				"branch": "453fdbc2c091b5dd8f0780bdf529d0538011721a"
 			},
 			{
 				"name": "hxcpp-debug-server",
