@@ -322,7 +322,7 @@ class MenuEditorState extends UIState
     for (index => item in items)
     {
       final header:HBox = EditorUI.row();
-      final select:CheckBox = EditorUI.check('#${index + 1}', index == selectedItem, value -> if (!syncing && value)
+      final select:CheckBox = EditorUI.check('#${index + 1}', index == selectedItem, value -> if (!syncing && value && index != selectedItem)
       {
         selectedItem = index;
         queueRebuild();
@@ -455,7 +455,7 @@ class MenuEditorState extends UIState
   function textInput(target:Dynamic, field:String, label:String, placeholder:String):TextField
   {
     final input:TextField = EditorUI.textField(MenuData.string(target, field, ''), placeholder);
-    input.onChange = _ -> if (!syncing)
+    input.onChange = _ -> if (!syncing && MenuData.string(target, field, '') != (input.text ?? ''))
     {
       Reflect.setField(target, field, input.text);
       queueRefresh();
@@ -466,7 +466,7 @@ class MenuEditorState extends UIState
 
   function checkInput(target:Dynamic, field:String, label:String, fallback:Bool):CheckBox
   {
-    final input:CheckBox = EditorUI.check(label, MenuData.bool(target, field, fallback), value -> if (!syncing)
+    final input:CheckBox = EditorUI.check(label, MenuData.bool(target, field, fallback), value -> if (!syncing && MenuData.bool(target, field, fallback) != value)
     {
       Reflect.setField(target, field, value);
       queueRefresh();
@@ -478,7 +478,7 @@ class MenuEditorState extends UIState
   function numberInput(target:Dynamic, field:String, label:String, fallback:Float, min:Float, max:Float, step:Float, precision:Int):NumberStepper
   {
     final input:NumberStepper = EditorUI.stepper(MenuData.float(target, field, fallback), min, max, step, precision);
-    input.onChange = _ -> if (!syncing)
+    input.onChange = _ -> if (!syncing && MenuData.float(target, field, fallback) != EditorUI.stepperValue(input, fallback))
     {
       Reflect.setField(target, field, EditorUI.stepperValue(input, fallback));
       queueRefresh();
