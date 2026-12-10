@@ -11,6 +11,7 @@ import network.Probe;
 import network.Probe.ProbeResult;
 import network.Http as NetHttp;
 import network.ServerList;
+import network.WebSocket;
 import network.ServerList.ServerListEntry;
 import network.Types.DiscoveredServer;
 import network.Types.NetworkError;
@@ -388,7 +389,9 @@ class OnlineClient
     network.reconnectDelay = 1;
     network.maxReconnectDelay = 30;
     network.pingInterval = 2;
-    network.timeout = 20;
+    network.timeout = 12;
+    network.queueWhileOffline = true;
+    network.firstReconnectDelay = 0.25;
     network.onRaw = handle;
     network.onConnect = onConnected;
     network.onDisconnect = onDisconnected;
@@ -791,6 +794,7 @@ class OnlineClient
   public function probe(host:String, port:Int):Void
   {
     probing = true;
+    WebSocket.prewarm(buildUrl(host, port));
     Probe.server(buildUrl(host, port), result ->
     {
       probing = false;
