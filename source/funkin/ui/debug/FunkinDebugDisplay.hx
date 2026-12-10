@@ -210,6 +210,9 @@ class FunkinDebugDisplay extends Sprite
 
   override function __enterFrame(deltaTime:Float):Void
   {
+    #if FEATURE_MINIAUDIO
+    if (audioGraph != null) audioGraph.tick(deltaTime);
+    #end
     var currentTime:Float = Lib.getTimer();
 
     times.push(currentTime);

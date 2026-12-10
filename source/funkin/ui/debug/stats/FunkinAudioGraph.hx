@@ -91,9 +91,8 @@ class FunkinAudioGraph extends Sprite
     return field;
   }
 
-  override function __enterFrame(deltaTime:Float):Void
+  public function tick(deltaTime:Float):Void
   {
-    super.__enterFrame(deltaTime);
     if (!visible || stage == null) return;
     final elapsed:Float = Math.min(0.1, deltaTime / 1000);
     phase += elapsed;
