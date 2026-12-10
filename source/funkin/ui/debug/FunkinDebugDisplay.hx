@@ -2,6 +2,9 @@ package funkin.ui.debug;
 
 import flixel.util.FlxStringUtil;
 import funkin.ui.debug.stats.FunkinStatsGraph;
+#if FEATURE_MINIAUDIO
+import funkin.ui.debug.stats.FunkinAudioGraph;
+#end
 import funkin.util.MemoryUtil;
 import openfl.display.Shape;
 import openfl.display.Sprite;
@@ -51,6 +54,9 @@ class FunkinDebugDisplay extends Sprite
   var gcMemGraph:FunkinStatsGraph;
   var taskMemGraph:FunkinStatsGraph;
   var infoDisplay:TextField;
+  #if FEATURE_MINIAUDIO
+  var audioGraph:Null<FunkinAudioGraph>;
+  #end
 
   public function new(x:Float = 10, y:Float = 10, color:Int = 0x000000):Void
   {
@@ -77,6 +83,9 @@ class FunkinDebugDisplay extends Sprite
   function buildDebugDisplay(advanced:Bool):Void
   {
     removeChildren(0, numChildren);
+    #if FEATURE_MINIAUDIO
+    audioGraph = null;
+    #end
 
     var bgWidthMultiplier:Float = advanced ? 1 : 0.75;
 
@@ -99,7 +108,11 @@ class FunkinDebugDisplay extends Sprite
     var extraHeight:Float = advanced ? 0 : SIMPLE_ENGINE_LINE_HEIGHT;
     if (!advanced && showAudio)
     {
+      #if FEATURE_MINIAUDIO
+      extraHeight += FunkinAudioGraph.HEIGHT + OTHERS_OFFSET;
+      #else
       extraHeight += SIMPLE_ENGINE_LINE_HEIGHT * (AUDIO_LINES + 0.5);
+      #end
       bgWidthMultiplier = 1.25;
     }
 
@@ -181,6 +194,18 @@ class FunkinDebugDisplay extends Sprite
     infoDisplay.multiline = true;
     infoDisplay.height = showAudio ? 260 : 100;
     addChild(infoDisplay);
+    #if FEATURE_MINIAUDIO
+    if (showAudio)
+    {
+      infoDisplay.height = 100;
+      var lines:Int = 2;
+      if (MemoryUtil.supportsGCMem()) lines++;
+      if (MemoryUtil.supportsTaskMem()) lines++;
+      final graphWidth:Int = Std.int(OUTER_RECT_DIMENSIONS[0] * 1.25) - OTHERS_OFFSET * 2;
+      audioGraph = new FunkinAudioGraph(OTHERS_OFFSET, OTHERS_OFFSET + lines * SIMPLE_ENGINE_LINE_HEIGHT + 4, graphWidth, color);
+      addChild(audioGraph);
+    }
+    #end
   }
 
   override function __enterFrame(deltaTime:Float):Void
@@ -292,7 +317,7 @@ class FunkinDebugDisplay extends Sprite
 
       info.push(engineLabel());
 
-      if (showAudio)
+      if (showAudio #if FEATURE_MINIAUDIO && audioGraph == null #end)
       {
         info.push('');
         for (line in audioLines()) info.push(line);
