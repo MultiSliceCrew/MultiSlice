@@ -90,7 +90,7 @@ class Translations
     final font:Null<String> = cjkFont();
     flixel.text.FlxText.fontRedirect = null;
     flixel.text.FlxText.fontFallback = font == null ? null : ((_, text) -> needsFallback(text) ? font : null);
-    funkin.ui.AtlasText.AtlasChar.fallbackFont = font ?? fontFor('zh');
+    funkin.ui.AtlasText.AtlasChar.fallbackFont = font ?? fontFor('ru') ?? fontFor('zh');
   }
 
   public static function needsFallback(text:Null<String>):Bool

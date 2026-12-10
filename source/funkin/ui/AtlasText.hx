@@ -330,13 +330,23 @@ class AtlasChar extends FlxSprite
     return this.char;
   }
 
+  static final missingGlyphs:Map<String, Bool> = [];
+
   function needsFallback(value:String, prefix:String):Bool
   {
-    final first:Null<Int> = value.length == 0 ? null : value.charCodeAt(0);
-    if (first == null || first < 128) return false;
+    if (value.length == 0) return false;
+    final key:String = fontName + ':' + prefix;
+    final cached:Null<Bool> = missingGlyphs.get(key);
+    if (cached != null) return cached;
+    var missing:Bool = true;
     for (frame in atlasFrames.frames)
-      if (frame.name != null && StringTools.startsWith(frame.name, prefix)) return false;
-    return true;
+      if (frame.name != null && StringTools.startsWith(frame.name, prefix))
+      {
+        missing = false;
+        break;
+      }
+    missingGlyphs.set(key, missing);
+    return missing;
   }
 
   function loadFallback(value:String):Bool
