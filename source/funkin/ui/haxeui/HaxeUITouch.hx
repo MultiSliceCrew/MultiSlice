@@ -78,8 +78,28 @@ class HaxeUITouch
     FlxG.stage.addEventListener(openfl.events.MouseEvent.MOUSE_MOVE, onMove);
     FlxG.signals.postUpdate.add(update);
     FlxG.signals.postStateSwitch.add(() -> scanTimer = 0.05);
-    FlxG.signals.preStateSwitch.add(() -> shrunk.clear());
+    FlxG.signals.preStateSwitch.add(() ->
+    {
+      shrunk.clear();
+      nearTarget = null;
+      resetToolTips();
+    });
     DeviceSupport.onKeyboardChange.add(onKeyboard);
+  }
+
+  @:access(haxe.ui.tooltips.ToolTipManager)
+  static function resetToolTips():Void
+  {
+    final manager:haxe.ui.tooltips.ToolTipManager = haxe.ui.tooltips.ToolTipManager.instance;
+    try
+    {
+      manager.stopCurrent();
+      manager.reset();
+    }
+    catch (_:Dynamic) {}
+    manager._currentRegion = null;
+    manager._toolTip = null;
+    manager._toolTipContents = null;
   }
 
   static function screenX():Float
