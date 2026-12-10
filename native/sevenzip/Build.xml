@@ -1,0 +1,32 @@
+<xml>
+  <files id="multislice-7z" dir="${this_dir}">
+    <compilerflag value="-I${this_dir}" />
+    <compilerflag value="-DZ7_PPMD_SUPPORT" />
+    <compilerflag value="-DZ7_EXTRACT_ONLY" />
+    <compilerflag value="-w" unless="windows" />
+    <compilerflag value="/wd4996" if="windows" />
+    <file name="7zAlloc.c" />
+    <file name="7zArcIn.c" />
+    <file name="7zBuf.c" />
+    <file name="7zBuf2.c" />
+    <file name="7zCrc.c" />
+    <file name="7zCrcOpt.c" />
+    <file name="7zDec.c" />
+    <file name="7zFile.c" />
+    <file name="7zStream.c" />
+    <file name="Bcj2.c" />
+    <file name="Bra.c" />
+    <file name="Bra86.c" />
+    <file name="BraIA64.c" />
+    <file name="CpuArch.c" />
+    <file name="Delta.c" />
+    <file name="Lzma2Dec.c" />
+    <file name="LzmaDec.c" />
+    <file name="Ppmd7.c" />
+    <file name="Ppmd7Dec.c" />
+    <file name="ms_7z.c" />
+  </files>
+  <target id="haxe">
+    <files id="multislice-7z" />
+  </target>
+</xml>
