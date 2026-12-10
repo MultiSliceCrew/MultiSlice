@@ -5,11 +5,7 @@ import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
-import funkin.audio.FunkinSound;
-import funkin.audio.VoicesGroup;
-import funkin.audio.waveform.WaveformData;
-import funkin.audio.waveform.WaveformDataParser;
-import funkin.audio.waveform.WaveformSprite;
+import funkin.ui.debug.music.MusicEditorAudio;
 import funkin.data.song.SongData.SongMetadata;
 import funkin.data.song.SongData.SongOffsets;
 import funkin.data.song.SongData.SongTimeChange;
@@ -57,11 +53,9 @@ class MusicEditorState extends UIState
 
   static final TAP_RESET_SECONDS:Float = 2.0;
 
-  static final SYNC_THRESHOLD:Float = 40;
+  static final CLICK_LOOKAHEAD:Float = 90;
 
-  static final METRONOME_MEASURE:String = 'ui/editors/chart-editor/charting-sounds/metronome-1';
-
-  static final METRONOME_BEAT:String = 'ui/editors/chart-editor/charting-sounds/metronome-2';
+  static final SPECTRUM_WIDTH:Int = 300;
 
   var camArea:FunkinCamera;
 
@@ -91,9 +85,9 @@ class MusicEditorState extends UIState
 
   var instId:String = '';
 
-  var instrumental:Null<FunkinSound> = null;
+  var audio:MusicEditorAudio;
 
-  var vocals:Null<VoicesGroup> = null;
+  var detected:Null<{bpm:Float, offset:Float, confidence:Float}> = null;
 
   var songLength:Float = 0;
 
@@ -115,13 +109,39 @@ class MusicEditorState extends UIState
 
   var draggingArea:Bool = false;
 
-  var instWave:Null<WaveformSprite> = null;
+  var waves:Array<MusicWaveform> = [];
 
-  var playerWave:Null<WaveformSprite> = null;
+  var overviewWave:MusicWaveform;
 
-  var opponentWave:Null<WaveformSprite> = null;
+  var meterBars:Array<FlxSprite> = [];
 
-  var overviewWave:Null<WaveformSprite> = null;
+  var meterPeaks:Array<FlxSprite> = [];
+
+  var spectrumBars:Array<FlxSprite> = [];
+
+  var spectrumLevels:Array<Float> = [];
+
+  var loopOverlay:FlxSprite;
+
+  var loopCheck:CheckBox;
+
+  var focusCheck:CheckBox;
+
+  var masterVolumeStepper:NumberStepper;
+
+  var waveGainStepper:NumberStepper;
+
+  var laneVolumeSteppers:Array<NumberStepper> = [];
+
+  var lanePanSteppers:Array<NumberStepper> = [];
+
+  var laneMuteChecks:Array<CheckBox> = [];
+
+  var laneSoloChecks:Array<CheckBox> = [];
+
+  var analysisLabels:Array<Label> = [];
+
+  var detectLabel:Label;
 
   var lines:FlxTypedGroup<FlxSprite>;
 
@@ -149,19 +169,11 @@ class MusicEditorState extends UIState
 
   var rateStepper:NumberStepper;
 
-  var instVolumeStepper:NumberStepper;
-
-  var vocalVolumeStepper:NumberStepper;
-
   var metronomeCheck:CheckBox;
 
   var followCheck:CheckBox;
 
   var loopPreviewCheck:CheckBox;
-
-  var mutePlayerCheck:CheckBox;
-
-  var muteOpponentCheck:CheckBox;
 
   var timeChangeList:ListView;
 
@@ -201,7 +213,6 @@ class MusicEditorState extends UIState
   {
     return switch (type)
     {
-      case SOUND: [funkin.assets.Paths.sound(METRONOME_MEASURE), funkin.assets.Paths.sound(METRONOME_BEAT)];
       default: [];
     };
   }
@@ -209,6 +220,7 @@ class MusicEditorState extends UIState
   override public function create():Void
   {
     FlxG.sound.music?.stop();
+    audio = new MusicEditorAudio();
 
     areaX = PANEL_WIDTH + AREA_MARGIN;
     areaWidth = FlxG.width - PANEL_WIDTH - AREA_MARGIN * 2;
@@ -247,8 +259,39 @@ class MusicEditorState extends UIState
     addLaneBackground(opponentY, VOCAL_HEIGHT, 'Opponent Vocals');
     addLaneBackground(overviewY, OVERVIEW_HEIGHT, 'Overview');
 
+    final lanes:Array<MusicLane> = audio.lanes;
+    final laneY:Array<Float> = [instY, playerY, opponentY];
+    final laneHeight:Array<Float> = [INST_HEIGHT, VOCAL_HEIGHT, VOCAL_HEIGHT];
+    for (i in 0...lanes.length)
+    {
+      final wave:MusicWaveform = new MusicWaveform(areaX, laneY[i] + 18, Std.int(areaWidth - 16), Std.int(laneHeight[i] - 22), lanes[i].color);
+      waves.push(wave);
+      add(wave);
+      final meterBack:FlxSprite = makeRect(0xFF101018);
+      placeRect(meterBack, areaX + areaWidth - 12, laneY[i] + 4, 8, laneHeight[i] - 8);
+      add(meterBack);
+      final bar:FlxSprite = makeRect(0xFF5CE07A);
+      meterBars.push(bar);
+      add(bar);
+      final peak:FlxSprite = makeRect(0xFFFFFFFF);
+      meterPeaks.push(peak);
+      add(peak);
+    }
+    overviewWave = new MusicWaveform(areaX, overviewY + 4, Std.int(areaWidth), OVERVIEW_HEIGHT - 8, 0xFF9090B0);
+    add(overviewWave);
+
+    for (i in 0...32)
+    {
+      final bar:FlxSprite = makeRect(0xFF56CCF2);
+      spectrumBars.push(bar);
+      spectrumLevels.push(0);
+      add(bar);
+    }
+
     previewOverlay = makeRect(0x3300FF88);
     add(previewOverlay);
+    loopOverlay = makeRect(0x30FFC040);
+    add(loopOverlay);
 
     lines = new FlxTypedGroup<FlxSprite>();
     add(lines);
@@ -263,12 +306,12 @@ class MusicEditorState extends UIState
     overviewPlayhead = makeRect(0xFFFF4060);
     add(overviewPlayhead);
 
-    headerText = new FlxText(areaX, 10, areaWidth, '', 16);
+    headerText = new FlxText(areaX, 10, areaWidth - SPECTRUM_WIDTH - 12, '', 16);
     headerText.setBorderStyle(OUTLINE, FlxColor.BLACK, 1);
     add(headerText);
 
     final hint:FlxText = new FlxText(areaX, overviewY + OVERVIEW_HEIGHT + 10, areaWidth,
-      'Space play/pause | Click or drag to seek | Wheel scroll | Ctrl+Wheel zoom | Left/Right beat (Shift measure) | T tap BPM | M metronome | Ctrl+S save',
+      'Space play/pause | Click or drag to seek | Wheel scroll | Ctrl+Wheel zoom | Left/Right beat (Shift measure) | [ ] loop in/out | L loop | T tap BPM | M metronome | F focus vocals | 1 2 3 solo | Ctrl+S save',
       12);
     hint.color = 0xFFA0A0B8;
     add(hint);
@@ -348,19 +391,10 @@ class MusicEditorState extends UIState
     rateStepper = EditorUI.stepper(1, 0.25, 3, 0.05, 2);
     rateStepper.onChange = _ -> applyRate();
     panel.addComponent(EditorUI.labeled('Speed', rateStepper));
-    instVolumeStepper = EditorUI.stepper(1, 0, 1, 0.05, 2);
-    instVolumeStepper.onChange = _ -> applyVolumes();
-    panel.addComponent(EditorUI.labeled('Inst volume', instVolumeStepper));
-    vocalVolumeStepper = EditorUI.stepper(1, 0, 1, 0.05, 2);
-    vocalVolumeStepper.onChange = _ -> applyVolumes();
-    panel.addComponent(EditorUI.labeled('Vocal volume', vocalVolumeStepper));
+    masterVolumeStepper = EditorUI.stepper(1, 0, 2, 0.05, 2);
+    masterVolumeStepper.onChange = _ -> applyVolumes();
+    panel.addComponent(EditorUI.labeled('Master volume', masterVolumeStepper));
 
-    final toggles = EditorUI.row();
-    mutePlayerCheck = EditorUI.check('Mute player', false, _ -> applyVolumes());
-    muteOpponentCheck = EditorUI.check('Mute opponent', false, _ -> applyVolumes());
-    toggles.addComponent(mutePlayerCheck);
-    toggles.addComponent(muteOpponentCheck);
-    panel.addComponent(toggles);
     final toggles2 = EditorUI.row();
     metronomeCheck = EditorUI.check('Metronome', false);
     followCheck = EditorUI.check('Follow playhead', true);
@@ -369,6 +403,47 @@ class MusicEditorState extends UIState
     toggles2.addComponent(followCheck);
     toggles2.addComponent(loopPreviewCheck);
     panel.addComponent(toggles2);
+    final toggles3 = EditorUI.row();
+    focusCheck = EditorUI.check('Focus vocals', false, selected -> audio.focusVocals = selected);
+    loopCheck = EditorUI.check('Loop region', false, selected -> audio.loopEnabled = selected);
+    toggles3.addComponent(focusCheck);
+    toggles3.addComponent(loopCheck);
+    panel.addComponent(toggles3);
+    final loopRow = EditorUI.row();
+    loopRow.addComponent(EditorUI.button('Loop In', () -> setLoopEdge(true)));
+    loopRow.addComponent(EditorUI.button('Loop Out', () -> setLoopEdge(false)));
+    loopRow.addComponent(EditorUI.button('Loop Bar', loopCurrentBar));
+    loopRow.addComponent(EditorUI.button('Clear', clearLoop));
+    panel.addComponent(loopRow);
+
+    panel.addComponent(EditorUI.title('Mixer'));
+    for (i in 0...audio.lanes.length)
+    {
+      final lane:MusicLane = audio.lanes[i];
+      panel.addComponent(EditorUI.label(lane.name));
+      final volume:NumberStepper = EditorUI.stepper(1, 0, 2, 0.05, 2);
+      volume.onChange = _ -> applyVolumes();
+      laneVolumeSteppers.push(volume);
+      final pan:NumberStepper = EditorUI.stepper(0, -1, 1, 0.1, 1);
+      pan.onChange = _ -> applyVolumes();
+      lanePanSteppers.push(pan);
+      final mixRow = EditorUI.row();
+      mixRow.addComponent(EditorUI.label('Vol', 30));
+      mixRow.addComponent(volume);
+      mixRow.addComponent(EditorUI.label('Pan', 30));
+      mixRow.addComponent(pan);
+      panel.addComponent(mixRow);
+      final checks = EditorUI.row();
+      final mute:CheckBox = EditorUI.check('Mute', false, _ -> applyVolumes());
+      final solo:CheckBox = EditorUI.check('Solo', false, _ -> applyVolumes());
+      laneMuteChecks.push(mute);
+      laneSoloChecks.push(solo);
+      checks.addComponent(mute);
+      checks.addComponent(solo);
+      panel.addComponent(checks);
+    }
+    waveGainStepper = EditorUI.stepper(1, 0.25, 8, 0.25, 2);
+    panel.addComponent(EditorUI.labeled('Waveform zoom', waveGainStepper));
 
     final zoomRow = EditorUI.row();
     zoomRow.addComponent(EditorUI.button('Zoom In', () -> zoomView(0.75)));
@@ -427,6 +502,13 @@ class MusicEditorState extends UIState
     panel.addComponent(tapRow);
     tapLabel = EditorUI.label('Tap along with the beat.');
     panel.addComponent(tapLabel);
+    final detectRow = EditorUI.row();
+    detectRow.addComponent(EditorUI.button('Detect BPM', detectTempo));
+    detectRow.addComponent(EditorUI.button('Use Detected', useDetectedBpm));
+    detectRow.addComponent(EditorUI.button('Align First Beat', alignFirstBeat));
+    panel.addComponent(detectRow);
+    detectLabel = EditorUI.wrapLabel('Detect reads the instrumental and guesses its tempo and first beat.');
+    panel.addComponent(detectLabel);
 
     panel.addComponent(EditorUI.title('Offsets (ms)'));
     instOffsetStepper = EditorUI.stepper(0, -10000, 10000, 1, 1);
@@ -459,6 +541,14 @@ class MusicEditorState extends UIState
     previewButtons.addComponent(EditorUI.button('Start = Playhead', () -> setPreviewEdge(true)));
     previewButtons.addComponent(EditorUI.button('End = Playhead', () -> setPreviewEdge(false)));
     panel.addComponent(previewButtons);
+
+    panel.addComponent(EditorUI.title('Audio Analysis'));
+    for (lane in audio.lanes)
+    {
+      final label:Label = EditorUI.wrapLabel('${lane.name}: not loaded');
+      analysisLabels.push(label);
+      panel.addComponent(label);
+    }
 
     panel.addComponent(EditorUI.title('Song Info'));
     songNameField = EditorUI.textField('');
@@ -556,128 +646,78 @@ class MusicEditorState extends UIState
   function reloadAudio():Void
   {
     stopAudio();
-    destroyAudio();
     instId = EditorUI.selectedId(instDropDown, '');
 
     final currentSong:Null<Song> = song;
     if (currentSong == null) return;
+    if (!audio.available) setStatus('miniaudio is not available on this build, so the editor cannot play audio.');
     final suffixVariation:String = variation != Constants.DEFAULT_VARIATION ? '-$variation' : '';
     final suffix:String = instId != '' ? '-$instId' : suffixVariation;
     var path = difficulty != null ? difficulty.getInstPath(instId) : funkin.assets.Paths.inst(currentSong.id, suffix, false);
     if (!path.exists()) path = funkin.assets.Paths.inst(currentSong.id, suffix, false);
-    if (path.exists())
-    {
-      instrumental = FunkinSound.load(path.toFlxSoundAsset(), 1.0, false, false, false, false);
-    }
-    else
-    {
-      setStatus('Instrumental not found: ${path.toString()}');
-    }
+    if (!path.exists() || audio.load(audio.inst, [path.toString()]) == 0) setStatus('Instrumental not found: ${path.toString()}');
 
     final currentDifficulty:Null<SongDifficulty> = difficulty;
+    var players:Array<String> = [];
+    var opponents:Array<String> = [];
     if (currentDifficulty != null)
     {
       try
       {
-        vocals = currentDifficulty.buildVocals(instId);
+        players = [for (voice in currentDifficulty.buildPlayerVoiceList()) if (voice.exists()) voice.toString()];
+        opponents = [for (voice in currentDifficulty.buildOpponentVoiceList()) if (voice.exists()) voice.toString()];
       }
-      catch (e:Dynamic)
-      {
-        vocals = null;
-      }
+      catch (e:Dynamic) {}
     }
+    audio.load(audio.player, players);
+    audio.load(audio.opponent, opponents);
 
-    songLength = instrumental != null ? instrumental.length : 0;
+    songLength = audio.length;
     position = 0;
     lastBeat = -1;
     viewStart = 0;
     viewLength = Math.min(8000, Math.max(MIN_VIEW_LENGTH, songLength));
+    detected = null;
 
     applyOffsets();
     applyRate();
     applyVolumes();
     rebuildWaveforms();
     refreshPreviewFields();
+    refreshAnalysis();
   }
 
   function rebuildWaveforms():Void
   {
-    for (wave in [instWave, playerWave, opponentWave, overviewWave])
+    for (i in 0...audio.lanes.length)
     {
-      if (wave == null) continue;
-      remove(wave, true);
-      wave.destroy();
+      final lane:MusicLane = audio.lanes[i];
+      waves[i].setData(lane.lows, lane.highs, lane.length);
+      laneTexts[i].text = lane.loaded ? (lane.files > 1 ? '${lane.name} (${lane.files} files)' : lane.name) : '${lane.name} (none)';
     }
-    instWave = null;
-    playerWave = null;
-    opponentWave = null;
-    overviewWave = null;
-
-    final instData:Null<WaveformData> = instrumental != null ? safeWaveform(() -> WaveformDataParser.interpretFlxSound(instrumental)) : null;
-    final currentVocals:Null<VoicesGroup> = vocals;
-    final playerData:Null<WaveformData> = currentVocals != null ? safeWaveform(() -> currentVocals.getPlayerVoiceWaveform()) : null;
-    final opponentData:Null<WaveformData> = currentVocals != null ? safeWaveform(() -> currentVocals.getOpponentVoiceWaveform()) : null;
-
-    instWave = makeWave(instData, 0xFF7FD3FF, instY + 18, INST_HEIGHT - 22);
-    playerWave = makeWave(playerData, 0xFF7FFFA0, playerY + 18, VOCAL_HEIGHT - 22);
-    opponentWave = makeWave(opponentData, 0xFFFF9F7F, opponentY + 18, VOCAL_HEIGHT - 22);
-    overviewWave = makeWave(instData, 0xFF9090B0, overviewY + 4, OVERVIEW_HEIGHT - 8);
-    if (overviewWave != null)
-    {
-      overviewWave.time = 0;
-      overviewWave.duration = Math.max(1, songLength / 1000);
-    }
-    laneTexts[0].text = instData == null ? 'Instrumental (no waveform)' : 'Instrumental';
-    laneTexts[1].text = playerData == null ? 'Player Vocals (none)' : 'Player Vocals';
-    laneTexts[2].text = opponentData == null ? 'Opponent Vocals (none)' : 'Opponent Vocals';
+    overviewWave.setData(audio.inst.lows, audio.inst.highs, audio.inst.length);
   }
 
-  function safeWaveform(getter:Void->Null<WaveformData>):Null<WaveformData>
+  function refreshAnalysis():Void
   {
-    try
+    for (i in 0...audio.lanes.length)
     {
-      return getter();
+      final lane:MusicLane = audio.lanes[i];
+      analysisLabels[i].text = lane.loaded ? '${lane.name}: ${lane.stats}' : '${lane.name}: not loaded';
     }
-    catch (e:Dynamic)
-    {
-      return null;
-    }
-  }
-
-  function makeWave(data:Null<WaveformData>, color:FlxColor, y:Float, height:Float):Null<WaveformSprite>
-  {
-    if (data == null) return null;
-    final wave:WaveformSprite = WaveformSprite.buildFromWaveformData(data, HORIZONTAL, color, viewLength / 1000);
-    wave.x = areaX;
-    wave.y = y;
-    wave.width = areaWidth;
-    wave.height = height;
-    insert(members.indexOf(previewOverlay), wave);
-    return wave;
   }
 
   function stopAudio():Void
   {
+    audio.pause();
     playing = false;
-    instrumental?.pause();
-    vocals?.pause();
+    position = audio.position;
     updatePlayButton();
   }
 
   function destroyAudio():Void
   {
-    if (instrumental != null)
-    {
-      instrumental.stop();
-      instrumental.destroy();
-      instrumental = null;
-    }
-    if (vocals != null)
-    {
-      vocals.stop();
-      vocals.destroy();
-      vocals = null;
-    }
+    audio.destroy();
   }
 
   function togglePlayback():Void
@@ -688,14 +728,11 @@ class MusicEditorState extends UIState
 
   function startPlayback():Void
   {
-    final inst:Null<FunkinSound> = instrumental;
-    if (inst == null) return;
+    if (!audio.inst.loaded) return;
     if (position >= songLength - 5) position = 0;
-    inst.play(true, position);
-    vocals?.play(true, position);
-    playing = true;
-    lastBeat = Math.floor(beatAt(songPositionOf(position)));
-    applyRate();
+    audio.play(position);
+    playing = audio.playing;
+    lastBeat = Math.floor(beatAt(songPositionOf(position)) - 0.001);
     updatePlayButton();
   }
 
@@ -717,17 +754,8 @@ class MusicEditorState extends UIState
   function seek(time:Float):Void
   {
     position = Math.max(0, Math.min(songLength, time));
-    if (playing)
-    {
-      instrumental?.play(true, position);
-      vocals?.play(true, position);
-    }
-    else
-    {
-      if (instrumental != null) instrumental.time = position;
-      if (vocals != null) vocals.time = position;
-    }
-    lastBeat = Math.floor(beatAt(songPositionOf(position)));
+    audio.seek(position);
+    lastBeat = Math.floor(beatAt(songPositionOf(position)) - 0.001);
     keepPlayheadVisible(true);
   }
 
@@ -738,19 +766,111 @@ class MusicEditorState extends UIState
 
   function applyRate():Void
   {
-    final rate:Float = EditorUI.stepperValue(rateStepper, 1);
-    if (instrumental != null) instrumental.pitch = rate;
-    if (vocals != null) vocals.pitch = rate;
+    audio.rate = EditorUI.stepperValue(rateStepper, 1);
   }
 
   function applyVolumes():Void
   {
-    if (instrumental != null) instrumental.volume = EditorUI.stepperValue(instVolumeStepper, 1);
-    final currentVocals:Null<VoicesGroup> = vocals;
-    if (currentVocals == null) return;
-    final volume:Float = EditorUI.stepperValue(vocalVolumeStepper, 1);
-    currentVocals.playerVolume = mutePlayerCheck.selected ? 0 : volume;
-    currentVocals.opponentVolume = muteOpponentCheck.selected ? 0 : volume;
+    if (masterVolumeStepper == null) return;
+    audio.masterVolume = EditorUI.stepperValue(masterVolumeStepper, 1);
+    for (i in 0...audio.lanes.length)
+    {
+      final lane:MusicLane = audio.lanes[i];
+      lane.volume = EditorUI.stepperValue(laneVolumeSteppers[i], 1);
+      lane.pan = EditorUI.stepperValue(lanePanSteppers[i], 0);
+      lane.muted = laneMuteChecks[i].selected;
+      lane.solo = laneSoloChecks[i].selected;
+    }
+  }
+
+  function toggleSolo(index:Int):Void
+  {
+    if (index >= laneSoloChecks.length) return;
+    laneSoloChecks[index].selected = !laneSoloChecks[index].selected;
+    applyVolumes();
+  }
+
+  function setLoopEdge(isStart:Bool):Void
+  {
+    if (isStart) audio.loopStart = position;
+    else
+      audio.loopEnd = position;
+    if (audio.loopEnd >= 0 && audio.loopStart >= 0 && audio.loopEnd < audio.loopStart)
+    {
+      final swap:Float = audio.loopStart;
+      audio.loopStart = audio.loopEnd;
+      audio.loopEnd = swap;
+    }
+    if (audio.loopStart >= 0 && audio.loopEnd > audio.loopStart + 50)
+    {
+      loopCheck.selected = true;
+      audio.loopEnabled = true;
+    }
+  }
+
+  function loopCurrentBar():Void
+  {
+    final songTime:Float = songPositionOf(position);
+    final change:SongTimeChange = timeChangeAt(songTime);
+    final barLength:Float = 60000 / change.bpm * change.timeSignatureNum;
+    final bar:Float = Math.floor((songTime - change.timeStamp) / barLength);
+    audio.loopStart = audioTimeOf(change.timeStamp + bar * barLength);
+    audio.loopEnd = audio.loopStart + barLength;
+    loopCheck.selected = true;
+    audio.loopEnabled = true;
+    if (playing) seek(audio.loopStart);
+  }
+
+  function clearLoop():Void
+  {
+    audio.loopStart = -1;
+    audio.loopEnd = -1;
+    audio.loopEnabled = false;
+    loopCheck.selected = false;
+  }
+
+  function detectTempo():Void
+  {
+    if (!audio.inst.loaded)
+    {
+      detectLabel.text = 'Load an instrumental first.';
+      return;
+    }
+    detected = audio.detectTempo();
+    final result = detected;
+    if (result == null)
+    {
+      detectLabel.text = 'Could not find a steady beat in this instrumental.';
+      return;
+    }
+    detectLabel.text = 'Detected ${EditorUI.formatNumber(result.bpm, 2)} BPM (${Math.round(result.confidence * 100)}% sure), first beat at ${Math.round(result.offset)} ms. Use Double or Half if it is twice or half the real tempo.';
+  }
+
+  function useDetectedBpm():Void
+  {
+    final result = detected;
+    final meta:Null<SongMetadata> = metadata;
+    if (result == null || meta == null) return;
+    final change:SongTimeChange = timeChangeAt(songPositionOf(position));
+    change.bpm = result.bpm;
+    sortTimeChanges();
+    refreshTimeChangeList(selectedChange < 0 ? 0 : selectedChange);
+    setStatus('BPM set to ${EditorUI.formatNumber(result.bpm, 2)}.');
+  }
+
+  function alignFirstBeat():Void
+  {
+    final result = detected;
+    if (result == null) return;
+    final change:SongTimeChange = timeChangeAt(0);
+    final beatLength:Float = 60000 / change.bpm;
+    var offset:Float = -(result.offset % beatLength);
+    if (offset < -beatLength / 2) offset += beatLength;
+    syncing = true;
+    instOffsetStepper.pos = Math.round(offset);
+    syncing = false;
+    applyOffsets();
+    setStatus('Instrumental offset set to ${Math.round(offset)} ms so the beats line up.');
   }
 
   function applyOffsets():Void
@@ -765,12 +885,11 @@ class MusicEditorState extends UIState
     final opponentId:String = characters?.opponent ?? 'dad';
     offsets.setVocalOffset(playerId, EditorUI.stepperValue(playerOffsetStepper, 0));
     offsets.setVocalOffset(opponentId, EditorUI.stepperValue(opponentOffsetStepper, 0));
-    final currentVocals:Null<VoicesGroup> = vocals;
-    if (currentVocals != null)
-    {
-      currentVocals.playerVoicesOffset = offsets.getVocalOffset(playerId, instId);
-      currentVocals.opponentVoicesOffset = offsets.getVocalOffset(opponentId, instId);
-    }
+    audio.player.offset = offsets.getVocalOffset(playerId, instId);
+    audio.opponent.offset = offsets.getVocalOffset(opponentId, instId);
+    waves[1].timeOffset = audio.player.offset;
+    waves[2].timeOffset = audio.opponent.offset;
+    if (playing) audio.play(audio.position);
   }
 
   function applyPreview():Void
@@ -1049,11 +1168,15 @@ class MusicEditorState extends UIState
 
   function updateAudio():Void
   {
-    final inst:Null<FunkinSound> = instrumental;
-    if (!playing || inst == null) return;
-    position = inst.time;
-    final currentVocals:Null<VoicesGroup> = vocals;
-    if (currentVocals != null && Math.abs(currentVocals.time - position) > SYNC_THRESHOLD) currentVocals.time = position;
+    final ended:Bool = audio.update(FlxG.elapsed);
+    if (ended)
+    {
+      playing = false;
+      position = songLength;
+      updatePlayButton();
+    }
+    if (!playing) return;
+    position = audio.position;
 
     final meta:Null<SongMetadata> = metadata;
     if (loopPreviewCheck.selected && meta != null && songLength > 0)
@@ -1067,24 +1190,33 @@ class MusicEditorState extends UIState
       }
     }
 
-    if (!inst.playing && position >= songLength - 20)
+    if (metronomeCheck.selected)
     {
-      stopAudio();
-      position = songLength;
-    }
-
-    final beat:Int = Math.floor(beatAt(songPositionOf(position)));
-    if (beat != lastBeat)
-    {
-      if (beat > lastBeat && metronomeCheck.selected)
+      final lookahead:Float = position + CLICK_LOOKAHEAD * audio.rate;
+      final upcoming:Int = Math.floor(beatAt(songPositionOf(lookahead)));
+      while (lastBeat < upcoming)
       {
-        final change:SongTimeChange = timeChangeAt(songPositionOf(position));
-        final beatInChange:Int = Math.round(beat - change.beatTime);
-        FunkinSound.playOnce(beatInChange % change.timeSignatureNum == 0 ? METRONOME_MEASURE : METRONOME_BEAT, 0.8);
+        lastBeat++;
+        final beatTime:Float = timeOfBeat(lastBeat);
+        if (beatTime < songPositionOf(position) - 5) continue;
+        final change:SongTimeChange = timeChangeAt(beatTime);
+        final beatInChange:Int = Math.round(lastBeat - change.beatTime);
+        audio.click(beatInChange % change.timeSignatureNum == 0, audioTimeOf(beatTime));
       }
-      lastBeat = beat;
     }
+    else
+      lastBeat = Math.floor(beatAt(songPositionOf(position)));
     keepPlayheadVisible(false);
+  }
+
+  function timeOfBeat(beat:Float):Float
+  {
+    final meta:Null<SongMetadata> = metadata;
+    if (meta == null || meta.timeChanges.length == 0) return beat * 600;
+    var result:SongTimeChange = meta.timeChanges[0];
+    for (change in meta.timeChanges)
+      if (change.beatTime <= beat) result = change;
+    return result.timeStamp + (beat - result.beatTime) * (60000 / result.bpm);
   }
 
   function handleInput():Void
@@ -1100,6 +1232,21 @@ class MusicEditorState extends UIState
       if (FlxG.keys.justPressed.LEFT) stepBeats(FlxG.keys.pressed.SHIFT ? -timeChangeAt(songPositionOf(position)).timeSignatureNum : -1);
       if (FlxG.keys.justPressed.RIGHT) stepBeats(FlxG.keys.pressed.SHIFT ? timeChangeAt(songPositionOf(position)).timeSignatureNum : 1);
       if (FlxG.keys.justPressed.ESCAPE) exitEditor();
+      if (FlxG.keys.justPressed.LBRACKET) setLoopEdge(true);
+      if (FlxG.keys.justPressed.RBRACKET) setLoopEdge(false);
+      if (FlxG.keys.justPressed.L)
+      {
+        loopCheck.selected = !loopCheck.selected;
+        audio.loopEnabled = loopCheck.selected;
+      }
+      if (FlxG.keys.justPressed.F)
+      {
+        focusCheck.selected = !focusCheck.selected;
+        audio.focusVocals = focusCheck.selected;
+      }
+      if (FlxG.keys.justPressed.ONE) toggleSolo(0);
+      if (FlxG.keys.justPressed.TWO) toggleSolo(1);
+      if (FlxG.keys.justPressed.THREE) toggleSolo(2);
     }
     if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S) saveMetadata();
     #if android
@@ -1158,13 +1305,20 @@ class MusicEditorState extends UIState
 
   function drawTimeline():Void
   {
-    final duration:Float = viewLength / 1000;
-    for (wave in [instWave, playerWave, opponentWave])
+    final gain:Float = EditorUI.stepperValue(waveGainStepper, 1);
+    final waveWidth:Float = areaWidth - 16;
+    for (wave in waves)
     {
-      if (wave == null) continue;
-      wave.time = viewStart / 1000;
-      wave.duration = duration;
+      wave.gain = gain;
+      wave.render(viewStart, viewLength * waveWidth / areaWidth);
     }
+    overviewWave.render(0, Math.max(1, songLength));
+
+    final loopLeft:Float = Math.max(areaX, timeToX(audio.loopStart));
+    final loopRight:Float = Math.min(areaX + areaWidth, timeToX(audio.loopEnd));
+    loopOverlay.visible = audio.loopStart >= 0 && audio.loopEnd > audio.loopStart && loopRight > loopLeft;
+    loopOverlay.alpha = audio.loopEnabled ? 0.22 : 0.08;
+    if (loopOverlay.visible) placeRect(loopOverlay, loopLeft, instY, loopRight - loopLeft, gridBottom - instY);
 
     var lineIndex:Int = 0;
     var labelIndex:Int = 0;
@@ -1276,8 +1430,46 @@ class MusicEditorState extends UIState
     return label;
   }
 
+  function updateMeters():Void
+  {
+    final laneY:Array<Float> = [instY, playerY, opponentY];
+    final laneHeight:Array<Float> = [INST_HEIGHT, VOCAL_HEIGHT, VOCAL_HEIGHT];
+    for (i in 0...audio.lanes.length)
+    {
+      final lane:MusicLane = audio.lanes[i];
+      final full:Float = laneHeight[i] - 8;
+      final height:Float = full * lane.level;
+      final bar:FlxSprite = meterBars[i];
+      bar.color = lane.clipped ? 0xFFEB5757 : (lane.level > 0.9 ? 0xFFF2C94C : 0xFF5CE07A);
+      placeRect(bar, areaX + areaWidth - 12, laneY[i] + 4 + full - height, 8, height);
+      placeRect(meterPeaks[i], areaX + areaWidth - 12, laneY[i] + 4 + full - full * lane.peakLevel, 8, 2);
+      waves[i].alpha = lane.loaded && (lane.muted || isSilencedBySolo(lane)) ? 0.35 : 1;
+    }
+    final bands:Array<Float> = audio.spectrum;
+    final slot:Float = SPECTRUM_WIDTH / spectrumBars.length;
+    final left:Float = areaX + areaWidth - SPECTRUM_WIDTH;
+    for (i in 0...spectrumBars.length)
+    {
+      final target:Float = i < bands.length ? Math.min(1, Math.sqrt(Math.max(0, bands[i]))) : 0;
+      spectrumLevels[i] += (target - spectrumLevels[i]) * (target > spectrumLevels[i] ? 0.6 : 0.15);
+      final height:Float = Math.max(1, spectrumLevels[i] * 52);
+      final bar:FlxSprite = spectrumBars[i];
+      bar.color = FlxColor.interpolate(0xFF56CCF2, 0xFFBB6BD9, i / (spectrumBars.length - 1));
+      placeRect(bar, left + i * slot + 1, HEADER_HEIGHT - 16 - height, slot - 2, height);
+    }
+  }
+
+  function isSilencedBySolo(lane:MusicLane):Bool
+  {
+    if (lane.solo) return false;
+    for (other in audio.lanes)
+      if (other.solo && other.loaded) return true;
+    return false;
+  }
+
   function updateHeader():Void
   {
+    updateMeters();
     final songTime:Float = songPositionOf(position);
     final change:SongTimeChange = timeChangeAt(songTime);
     final beat:Float = beatAt(songTime);
@@ -1286,7 +1478,8 @@ class MusicEditorState extends UIState
     headerText.text = '${EditorUI.formatTime(position)} / ${EditorUI.formatTime(songLength)}    '
       + 'Beat ${EditorUI.formatNumber(beat, 2)}  Step ${Math.floor(beat * 4)}  Bar ${measure + 1}.${beatInMeasure}    '
       + '${EditorUI.formatNumber(change.bpm, 3)} BPM  ${change.timeSignatureNum}/${change.timeSignatureDen}    '
-      + 'View ${EditorUI.formatNumber(viewLength / 1000, 1)}s';
+      + 'View ${EditorUI.formatNumber(viewLength / 1000, 1)}s    ${EditorUI.formatNumber(audio.rate, 2)}x'
+      + (audio.loopEnabled && audio.loopEnd > audio.loopStart ? '    Loop ${EditorUI.formatTime(audio.loopStart)}-${EditorUI.formatTime(audio.loopEnd)}' : '');
   }
 
   function fileName():String
@@ -1344,7 +1537,7 @@ class MusicEditorState extends UIState
 
   override public function destroy():Void
   {
-    destroyAudio();
+    audio.destroy();
     super.destroy();
   }
 }
