@@ -51,7 +51,25 @@ class ChartEditorToolsHandler
       {text: 'Randomize Lanes', tooltip: 'Shuffle the lanes of the selected notes without changing their side.', action: randomizeLanes},
       {text: 'Swap Left and Right', tooltip: 'Swap the left and right arrows of the selected notes.', action: s -> remapLanes(s, [3, 1, 2, 0])},
       {text: 'Swap Up and Down', tooltip: 'Swap the up and down arrows of the selected notes.', action: s -> remapLanes(s, [0, 2, 1, 3])},
-      {text: 'Copy to the Other Side', tooltip: 'Add a copy of the selected notes to the other strumline.', action: copyToOtherSide}
+      {text: 'Copy to the Other Side', tooltip: 'Add a copy of the selected notes to the other strumline.', action: copyToOtherSide},
+      {text: 'Move to the Other Side', tooltip: 'Move the selected notes to the other strumline, keeping their lanes.', action: moveToOtherSide},
+      null,
+      {text: 'Reverse Order', tooltip: 'Play the selected notes backwards: the last note comes first, keeping the same rhythm span.', action: reverseOrder},
+      {text: 'Connect into Holds', tooltip: 'Make each selected note hold until the next note in its lane.', action: connectHolds},
+      {text: 'Make Jumps', tooltip: 'Add the mirrored arrow next to every selected note, turning singles into jumps.', action: makeJumps},
+      {text: 'Remove Jumps', tooltip: 'Keep only one arrow where the selection has several at the same time on the same side.', action: removeJumps},
+      {text: 'Turn Jacks into Trills', tooltip: 'When two selected notes in a row use the same lane, move the second one to a neighbour lane.', action: breakJacks}
+    ]));
+
+    tools.addComponent(section('Patterns', [
+      {text: 'Stairs Up', tooltip: 'With notes selected, change their lanes; with none, fill this section at the current snap.', action: s -> applyPattern(s, 'Stairs Up', i -> i % 4)},
+      {text: 'Stairs Down', action: s -> applyPattern(s, 'Stairs Down', i -> 3 - i % 4)},
+      {text: 'Zigzag', action: s -> applyPattern(s, 'Zigzag', i -> [0, 1, 2, 3, 2, 1][i % 6])},
+      {text: 'Trill Left and Right', action: s -> applyPattern(s, 'Trill', i -> i % 2 == 0 ? 0 : 3)},
+      {text: 'Trill Down and Up', action: s -> applyPattern(s, 'Trill', i -> i % 2 == 0 ? 1 : 2)},
+      {text: 'Jumptrill', tooltip: 'Alternate between the left pair and the right pair of arrows.', action: s -> applyPattern(s, 'Jumptrill', i -> i % 2 == 0 ? 0 : 3, i -> i % 2 == 0 ? 1 : 2)},
+      {text: 'Jacks', tooltip: 'Repeat the lane of the first note.', action: s -> applyPattern(s, 'Jacks', null)},
+      {text: 'Random Without Repeats', action: s -> applyPattern(s, 'Random', randomLane())}
     ]));
 
     tools.addComponent(section('Section', [
@@ -75,7 +93,10 @@ class ChartEditorToolsHandler
       {text: 'Select Notes with a Kind', tooltip: 'Select every note that has a note kind.', action: s -> selectWhere(s, n -> n.kind != null && n.kind != '')},
       {text: 'Select Overlapping Notes', tooltip: 'Select notes that start inside a hold note of the same lane.', action: selectOverlapping},
       null,
-      {text: 'Keep Every Other Note', tooltip: 'Keep only every second note of the selection selected.', action: s -> thinSelection(s, 2)}
+      {text: 'Keep Every Other Note', tooltip: 'Keep only every second note of the selection selected.', action: s -> thinSelection(s, 2)},
+      {text: 'Select Same Lane', tooltip: 'Select every note in the lanes of the selected notes.', action: selectSameLanes},
+      {text: 'Select Same Kind', tooltip: 'Select every note with the same note kind as the selected notes.', action: selectSameKinds},
+      {text: 'Select Unsnapped Notes', tooltip: 'Select notes that are not on a 1/192 grid line.', action: selectUnsnapped}
     ]));
 
     tools.addComponent(section('Navigation', [
@@ -614,6 +635,241 @@ class ChartEditorToolsHandler
     final average:Float = seconds > 0 ? Math.round(times.length / seconds * 10) / 10 : 0;
     state.info('Chart Statistics',
       'Notes: ${notes.length} (player $player, opponent $opponent)\nHolds: $holds, with a kind: $kinds\nEvents: ${state.currentSongChartEventData.length}\nPlayer NPS: average $average, peak $peak');
+  }
+
+  static function byTime(a:SongNoteData, b:SongNoteData):Int
+  {
+    return a.time < b.time ? -1 : (a.time > b.time ? 1 : (a.data - b.data));
+  }
+
+  static function moveToOtherSide(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    final result:Array<SongNoteData> = [for (note in notes) copyNote(note, null, (note.getStrumlineIndex(SIZE) == 0 ? 1 : 0) * SIZE + note.getDirection(SIZE))];
+    replace(state, notes, result, 'Move to Other Side');
+  }
+
+  static function reverseOrder(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    var start:Float = Math.POSITIVE_INFINITY;
+    var end:Float = Math.NEGATIVE_INFINITY;
+    for (note in notes)
+    {
+      start = Math.min(start, note.time);
+      end = Math.max(end, note.time);
+    }
+    final result:Array<SongNoteData> = [for (note in notes) copyNote(note, start + end - note.time)];
+    replace(state, notes, result, 'Reverse Order');
+  }
+
+  static function connectHolds(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    final all:Array<SongNoteData> = state.currentSongChartNoteData.copy();
+    all.sort(byTime);
+    final result:Array<SongNoteData> = [];
+    final changed:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      var next:Null<Float> = null;
+      for (other in all)
+      {
+        if (other.data == note.data && other.time > note.time + 1)
+        {
+          next = other.time;
+          break;
+        }
+      }
+      if (next == null) continue;
+      final gap:Float = stepMs(note.time) * state.noteSnapRatio * 0.5;
+      final length:Float = Math.max(0, next - note.time - gap);
+      if (length <= 0) continue;
+      changed.push(note);
+      result.push(copyNote(note, null, null, length));
+    }
+    if (changed.length == 0)
+    {
+      state.warning('Nothing to Connect', 'None of the selected notes have a later note in the same lane.');
+      return;
+    }
+    replace(state, changed, result, 'Connect into Holds');
+  }
+
+  static function makeJumps(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    final existing:Map<String, Bool> = [for (note in state.currentSongChartNoteData) '${note.data}:${Math.round(note.time)}' => true];
+    final added:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      final side:Int = note.getStrumlineIndex(SIZE);
+      final data:Int = side * SIZE + (SIZE - 1 - note.getDirection(SIZE));
+      final key:String = '$data:${Math.round(note.time)}';
+      if (data == note.data || existing.exists(key)) continue;
+      existing.set(key, true);
+      added.push(copyNote(note, null, data));
+    }
+    if (added.length == 0)
+    {
+      state.warning('Nothing to Add', 'Every selected note already has its mirrored arrow.');
+      return;
+    }
+    replace(state, [], added, 'Make Jumps');
+  }
+
+  static function removeJumps(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    notes.sort(byTime);
+    final kept:Map<String, Bool> = [];
+    final removed:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      final key:String = '${note.getStrumlineIndex(SIZE)}:${Math.round(note.time)}';
+      if (kept.exists(key)) removed.push(note);
+      else
+        kept.set(key, true);
+    }
+    if (removed.length == 0)
+    {
+      state.warning('No Jumps', 'The selection has no notes at the same time on the same side.');
+      return;
+    }
+    replace(state, removed, [], 'Remove Jumps');
+  }
+
+  static function breakJacks(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    notes.sort(byTime);
+    final previousLane:Map<Int, Int> = [];
+    final changed:Array<SongNoteData> = [];
+    final result:Array<SongNoteData> = [];
+    for (note in notes)
+    {
+      final side:Int = note.getStrumlineIndex(SIZE);
+      var lane:Int = note.getDirection(SIZE);
+      if (previousLane.get(side) == lane)
+      {
+        lane = lane == SIZE - 1 ? lane - 1 : lane + 1;
+        changed.push(note);
+        result.push(copyNote(note, null, side * SIZE + lane));
+      }
+      previousLane.set(side, lane);
+    }
+    if (changed.length == 0)
+    {
+      state.warning('No Jacks', 'No two selected notes in a row share a lane.');
+      return;
+    }
+    replace(state, changed, result, 'Break Jacks');
+  }
+
+  static function randomLane():Int->Int
+  {
+    var last:Int = -1;
+    return i ->
+    {
+      var lane:Int = FlxG.random.int(0, SIZE - 1);
+      if (lane == last) lane = (lane + FlxG.random.int(1, SIZE - 1)) % SIZE;
+      last = lane;
+      return lane;
+    };
+  }
+
+  static function applyPattern(state:ChartEditorState, label:String, lanes:Null<Int->Int>, ?second:Int->Int):Void
+  {
+    final selected:Array<SongNoteData> = state.currentNoteSelection.copy();
+    if (selected.length > 0)
+    {
+      selected.sort(byTime);
+      final times:Array<Float> = [];
+      for (note in selected)
+        if (times.length == 0 || Math.abs(times[times.length - 1] - note.time) > 1) times.push(note.time);
+      final side:Int = selected[0].getStrumlineIndex(SIZE);
+      final firstLane:Int = selected[0].getDirection(SIZE);
+      final result:Array<SongNoteData> = [];
+      for (i => time in times)
+      {
+        final source:SongNoteData = Lambda.find(selected, n -> Math.abs(n.time - time) <= 1) ?? selected[0];
+        result.push(copyNote(source, time, side * SIZE + (lanes == null ? firstLane : lanes(i))));
+        if (second != null) result.push(copyNote(source, time, side * SIZE + second(i)));
+      }
+      replace(state, selected, result, label);
+      return;
+    }
+    final conductor = Conductor.instance;
+    final measure:Int = measureAt(playheadTime(state));
+    final startStep:Float = conductor.getTimeInSteps(measureStart(measure));
+    final endStep:Float = conductor.getTimeInSteps(measureStart(measure + 1));
+    final ratio:Float = state.noteSnapRatio;
+    final existing:Map<String, Bool> = [for (note in state.currentSongChartNoteData) '${note.data}:${Math.round(note.time)}' => true];
+    final added:Array<SongNoteData> = [];
+    var index:Int = 0;
+    var step:Float = startStep;
+    while (step < endStep - 0.001 && index < 512)
+    {
+      final time:Float = conductor.getStepTimeInMs(step);
+      final datas:Array<Int> = [lanes == null ? 0 : lanes(index)];
+      if (second != null) datas.push(second(index));
+      for (data in datas)
+      {
+        final key:String = '$data:${Math.round(time)}';
+        if (existing.exists(key)) continue;
+        existing.set(key, true);
+        added.push(new SongNoteData(time, data, 0, state.noteKindToPlace ?? ''));
+      }
+      index++;
+      step += ratio;
+    }
+    if (added.length == 0)
+    {
+      state.warning('Nothing Added', 'This section already has those notes.');
+      return;
+    }
+    replace(state, [], added, label);
+    state.info(label, 'Added ${added.length} player notes to section ${measure + 1}. Use Move to the Other Side for the opponent.');
+  }
+
+  static function selectSameLanes(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    final lanes:Array<Int> = [for (note in notes) note.data];
+    selectWhere(state, n -> lanes.contains(n.data));
+  }
+
+  static function selectSameKinds(state:ChartEditorState):Void
+  {
+    final notes = selection(state);
+    if (notes == null) return;
+    final kinds:Array<String> = [for (note in notes) note.kind ?? ''];
+    selectWhere(state, n -> kinds.contains(n.kind ?? ''));
+  }
+
+  static function selectUnsnapped(state:ChartEditorState):Void
+  {
+    final conductor = Conductor.instance;
+    final unsnapped:Array<SongNoteData> = [];
+    for (note in state.currentSongChartNoteData)
+    {
+      final grid:Float = conductor.getTimeInSteps(note.time) * 48;
+      if (Math.abs(grid - Math.round(grid)) > 0.05) unsnapped.push(note);
+    }
+    if (unsnapped.length == 0)
+    {
+      state.success('All Snapped', 'Every note is on a 1/192 grid line.');
+      return;
+    }
+    selectNotes(state, unsnapped);
+    state.warning('Unsnapped Notes', '${unsnapped.length} notes are off the grid. Use Quantize to Snap to fix them.');
   }
 
   static function findProblems(state:ChartEditorState):Void
