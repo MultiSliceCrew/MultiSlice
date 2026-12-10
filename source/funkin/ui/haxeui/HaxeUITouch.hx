@@ -63,6 +63,10 @@ class HaxeUITouch
 
   static var scanTimer:Float = 0;
 
+  static var nearTarget:Null<Component> = null;
+
+  public static var hitSlop:Float = 14;
+
   static final shrunk:Map<ScrollView, Float> = [];
 
   public static function init():Void
@@ -103,9 +107,11 @@ class HaxeUITouch
     {
       pressX = screenX();
       pressY = screenY();
+      nearTarget = null;
       if (!enabled) return;
       final target:Null<Component> = topComponent(pressX, pressY);
       if (target != null && isPressable(target)) DeviceSupport.haptic(TAP);
+      else if (target != null && textInputOf(target) == null) nearTarget = nearestPressable(pressX, pressY);
     });
   }
 
@@ -120,11 +126,65 @@ class HaxeUITouch
   static function onUp(_):Void
   {
     pressing = false;
+    final target:Null<Component> = nearTarget;
+    nearTarget = null;
+    if (target == null || moved || longPressed || !enabled || target.hidden || target.disabled) return;
+    Toolkit.callLater(() -> pressNear(target));
+  }
+
+  static function pressNear(target:Component):Void
+  {
+    final event:MouseEvent = new MouseEvent(Std.isOfType(target, DropDown) ? MouseEvent.MOUSE_DOWN : MouseEvent.CLICK);
+    event.screenX = target.screenLeft + target.width / 2;
+    event.screenY = target.screenTop + target.height / 2;
+    DeviceSupport.haptic(TAP);
+    target.dispatch(event);
+  }
+
+  static function pressableOf(component:Component):Null<Component>
+  {
+    var current:Null<Component> = component;
+    while (current != null)
+    {
+      if (current.hidden || current.disabled) return null;
+      if (Std.isOfType(current, Button) || Std.isOfType(current, CheckBox) || Std.isOfType(current, OptionBox)) return current;
+      current = current.parentComponent;
+    }
+    return null;
+  }
+
+  static function nearestPressable(x:Float, y:Float):Null<Component>
+  {
+    if (Screen.instance == null) return null;
+    final radius:Float = hitSlop / Math.max(0.1, Toolkit.scaleX);
+    var best:Null<Component> = null;
+    var bestDistance:Float = radius * radius;
+    for (step in [0.5, 1.0])
+      for (angle in 0...8)
+      {
+        final ax:Float = x + Math.cos(angle * Math.PI / 4) * radius * step;
+        final ay:Float = y + Math.sin(angle * Math.PI / 4) * radius * step;
+        for (component in Screen.instance.findComponentsUnderPoint(ax, ay))
+        {
+          final pressable:Null<Component> = pressableOf(component);
+          if (pressable == null) continue;
+          final cx:Float = Math.max(pressable.screenLeft, Math.min(x, pressable.screenLeft + pressable.width));
+          final cy:Float = Math.max(pressable.screenTop, Math.min(y, pressable.screenTop + pressable.height));
+          final distance:Float = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+          if (distance <= bestDistance)
+          {
+            bestDistance = distance;
+            best = pressable;
+          }
+        }
+      }
+    return best;
   }
 
   static function update():Void
   {
     final elapsed:Float = FlxG.elapsed;
+    ScrollView.dragThreshold = enabled ? slop() / Math.max(0.1, Toolkit.scaleX) : 0;
     if (pressing && !longPressed && !moved && enabled)
     {
       pressTime += elapsed;
