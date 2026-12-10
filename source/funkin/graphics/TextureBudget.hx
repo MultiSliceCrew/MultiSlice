@@ -41,6 +41,7 @@ class TextureBudget
     TextureFit.usage = used;
     #if sys
     TextureFit.sourceSizeOf = polymod.mods.ModTextures.sourceSize;
+    FlxG.signals.postUpdate.add(() -> polymod.mods.ModTextures.update());
     #end
     RenderStats.onUploadFailed.add(onUploadFailed);
     MemoryMonitor.onPressureChange.add(onPressure);
@@ -82,11 +83,14 @@ class TextureBudget
     final limit:Int = diskLimit();
     try
     {
-      if (shrinkModTextures && limit > 0 && !polymod.mods.ModTextures.isUpToDate(dir, limit))
+      if (shrinkModTextures && limit > 0 && !polymod.mods.ModTextures.isOptimizing(dir) && !polymod.mods.ModTextures.isUpToDate(dir, limit))
       {
-        report = polymod.mods.ModTextures.optimize(dir, limit);
-        if (report.shrunk.length > 0)
-          lime.utils.Log.info('Shrunk ${report.shrunk.length} big images in $dir to ${limit}px, saved ${RenderStats.formatBytes(report.savedBytes)}');
+        polymod.mods.ModTextures.optimizeInBackground(dir, limit, (result) ->
+        {
+          if (result.shrunk.length > 0)
+            lime.utils.Log.info('Shrunk ${result.shrunk.length} big images in $dir to ${limit}px, saved ${RenderStats.formatBytes(result.savedBytes)}');
+          if (result.failed.length > 0) lime.utils.Log.warn('Could not shrink ${result.failed.join(', ')} in $dir');
+        });
       }
     }
     catch (e:Dynamic)
