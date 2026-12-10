@@ -33,6 +33,7 @@ runs:
       shell: bash
       run: |
         sudo rm -f /var/lib/man-db/auto-update
+        grep -rlE "packages\.microsoft\.com|azure\.archive" /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
         archives="$RUNNER_TEMP/apt-archives"
         mkdir -p "$archives/partial"
         options=(-o "Dir::Cache::Archives=$archives" -o Acquire::Retries=3 -o APT::Keep-Downloaded-Packages=true)
