@@ -84,8 +84,20 @@ class Translations
   static function applyFonts():Void
   {
     final font:Null<String> = cjkFont();
-    flixel.text.FlxText.fontRedirect = font == null ? null : (_ -> font);
+    flixel.text.FlxText.fontRedirect = null;
+    flixel.text.FlxText.fontFallback = font == null ? null : ((_, text) -> needsFallback(text) ? font : null);
     funkin.ui.AtlasText.AtlasChar.fallbackFont = font ?? fontFor('zh');
+  }
+
+  public static function needsFallback(text:Null<String>):Bool
+  {
+    if (text == null) return false;
+    for (i in 0...text.length)
+    {
+      final code:Int = StringTools.fastCodeAt(text, i);
+      if (code > 0x24F && (code < 0x2000 || code > 0x206F) && (code < 0x20A0 || code > 0x20CF)) return true;
+    }
+    return false;
   }
 
   public static inline function isRTL():Bool
