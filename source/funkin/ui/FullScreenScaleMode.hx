@@ -551,9 +551,14 @@ class FullScreenScaleMode extends flixel.system.scaleModes.BaseScaleMode
     if (instance != null)
     {
       mustAwait = false;
+      final oldWidth:Int = FlxG.width;
+      final oldHeight:Int = FlxG.height;
       instance.horizontalAlign = enabled ? LEFT : CENTER;
       instance.verticalAlign = enabled ? TOP : CENTER;
       instance.onMeasure(FlxG.stage.stageWidth, FlxG.stage.stageHeight);
+      if (FlxG.width != oldWidth || FlxG.height != oldHeight)
+        for (camera in FlxG.cameras.list)
+          if (camera.width == oldWidth && camera.height == oldHeight) camera.setSize(FlxG.width, FlxG.height);
 
       FlxG.signals.gameResized.dispatch(FlxG.stage.stageWidth, FlxG.stage.stageHeight);
     }
