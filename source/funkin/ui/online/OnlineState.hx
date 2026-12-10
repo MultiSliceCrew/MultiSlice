@@ -70,7 +70,7 @@ class OnlineState extends MusicBeatState
 
   static final BOTTOM_HEIGHT:Float = 48;
 
-  static final ROW_HEIGHT:Int = 58;
+  public static final ROW_HEIGHT:Int = 58;
 
   static final ROW_SPACING:Float = 68;
 
@@ -138,7 +138,7 @@ class OnlineState extends MusicBeatState
 
   var popups:FlxSpriteGroup;
 
-  var titleText:FlxText;
+  var titleText:OnlineAtlasText;
 
   var statusDot:FlxSprite;
 
@@ -152,7 +152,9 @@ class OnlineState extends MusicBeatState
 
   var chatText:FlxText;
 
-  var panelTitle:FlxText;
+  var panelTitle:OnlineAtlasText;
+
+  var highlight:FlxSprite;
 
   var panelSub:FlxText;
 
@@ -246,6 +248,10 @@ class OnlineState extends MusicBeatState
 
     buildBackground();
 
+    highlight = roundRect(listWidth + 12, ROW_HEIGHT, 16, FlxColor.WHITE);
+    highlight.alpha = 0;
+    add(highlight);
+
     rows = new FlxTypedSpriteGroup<OnlineRow>();
     add(rows);
 
@@ -338,7 +344,7 @@ class OnlineState extends MusicBeatState
     panel.add(logo);
     FlxTween.angle(logo, -5, 5, 2.4, {type: PINGPONG, ease: FlxEase.sineInOut});
 
-    panelTitle = makeText(panelX + 24, TAB_Y + 22, panelWidth - 120, 30);
+    panelTitle = new OnlineAtlasText(panelX + 24, TAB_Y + 24, '', BOLD, 0.5, panelWidth - 130);
     panel.add(panelTitle);
     panelSub = makeText(panelX + 24, TAB_Y + 60, panelWidth - 120, 16);
     panelSub.color = TEXT_DIM;
@@ -384,13 +390,12 @@ class OnlineState extends MusicBeatState
     smallLogo.scrollFactor.set();
     add(smallLogo);
 
-    titleText = makeText(MARGIN + 56, 14, 420, 28);
-    titleText.text = 'MULTISLICE ONLINE';
+    titleText = new OnlineAtlasText(MARGIN + 58, 8, 'MULTISLICE ONLINE', BOLD, 0.44, 560);
     add(titleText);
 
-    statusDot = roundRect(12, 12, 6, FlxColor.WHITE, MARGIN + 58, 50);
+    statusDot = roundRect(12, 12, 6, FlxColor.WHITE, MARGIN + 60, 52);
     add(statusDot);
-    statusText = makeText(MARGIN + 76, 46, 560, 16);
+    statusText = makeText(MARGIN + 78, 48, 560, 14);
     statusText.color = TEXT_DIM;
     add(statusText);
 
@@ -1707,10 +1712,21 @@ class OnlineState extends MusicBeatState
       {
         final y:Float = rowY(offset);
         final inside:Bool = y >= listTop() - 4 && y + ROW_HEIGHT <= FlxG.height - BOTTOM_HEIGHT - 8;
-        final target:Float = !inside ? 0 : (offset == 0 ? 1 : 0.78);
+        final target:Float = !inside ? 0 : (offset == 0 ? 1 : 0.6);
         row.alpha = funkin.util.MathUtil.smoothLerpPrecision(row.alpha, entries[i].disabled == true ? target * 0.45 : target, elapsed, 0.06);
       }
     }
+
+    final current:Null<OnlineRow> = selected < rows.length ? rows.members[selected] : null;
+    if (current != null)
+    {
+      highlight.x = funkin.util.MathUtil.smoothLerpPrecision(highlight.x, current.x - 10, elapsed, 0.05);
+      highlight.y = funkin.util.MathUtil.smoothLerpPrecision(highlight.y, current.y, elapsed, 0.05);
+      highlight.color = current.accentColor;
+      highlight.alpha = funkin.util.MathUtil.smoothLerpPrecision(highlight.alpha, entries[selected].disabled == true ? 0.12 : 0.26, elapsed, 0.08);
+    }
+    else
+      highlight.alpha = funkin.util.MathUtil.smoothLerpPrecision(highlight.alpha, 0, elapsed, 0.08);
 
     if (inputCooldown > 0)
     {
@@ -1786,19 +1802,23 @@ class OnlineRow extends FlxSpriteGroup
 {
   public var id(default, null):String;
 
-  var back:FlxSprite;
-
   var bar:FlxSprite;
 
-  var label:FlxText;
+  var label:OnlineAtlasText;
 
-  var value:FlxText;
+  var value:OnlineAtlasText;
 
   var badge:Null<OnlineBadge>;
 
   var rowWidth:Float;
 
-  var accentColor:FlxColor = FlxColor.WHITE;
+  var rawValue:String = '';
+
+  var changeable:Bool = false;
+
+  var selected:Bool = false;
+
+  public var accentColor(default, null):FlxColor = FlxColor.WHITE;
 
   public function new(entry:OnlineEntry, width:Float)
   {
@@ -1806,17 +1826,11 @@ class OnlineRow extends FlxSpriteGroup
     id = entry.id;
     rowWidth = width;
     scrollFactor.set();
-    back = OnlineState.roundRect(width, 58, 14, FlxColor.WHITE);
-    back.color = 0xFF1A1A2A;
-    back.alpha = 0.92;
-    add(back);
-    bar = OnlineState.roundRect(6, 34, 3, FlxColor.WHITE, 12, 12);
+    bar = OnlineState.roundRect(6, 34, 3, FlxColor.WHITE, 8, 12);
     add(bar);
-    label = new FlxText(30, 0, width * 0.6, '', 24);
-    label.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, LEFT);
+    label = new OnlineAtlasText(26, 0, '', BOLD, 0.5, width * 0.6);
     add(label);
-    value = new FlxText(width * 0.4, 0, width * 0.6 - 22, '', 18);
-    value.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, 0xFFFFE08A, RIGHT);
+    value = new OnlineAtlasText(0, 0, '', DEFAULT, 0.4, width * 0.4 - 24);
     add(value);
     apply(entry);
   }
@@ -1825,15 +1839,13 @@ class OnlineRow extends FlxSpriteGroup
   {
     accentColor = entry.accent ?? 0xFF8E8EB4;
     bar.color = accentColor;
-    var title:String = entry.label;
-    if (title.length > 28) title = title.substr(0, 26) + '..';
-    if (label.text != title) label.text = title;
-    label.y = y + (58 - label.height) * 0.5;
-    var text:String = entry.value ?? '';
-    if (text.length > 34) text = text.substr(0, 31) + '...';
-    if (value.text != text) value.text = text;
-    value.y = y + (58 - value.height) * 0.5;
-    value.color = entry.disabled == true ? 0xFF8A8A9A : 0xFFFFE08A;
+    label.text = entry.label;
+    label.x = x + 26;
+    label.y = y + (OnlineState.ROW_HEIGHT - label.height) * 0.5;
+    rawValue = entry.value ?? '';
+    changeable = entry.change != null && entry.disabled != true;
+    value.tint = entry.disabled == true ? 0xFF8A8A9A : 0xFFFFE08A;
+    layoutValue();
     if (entry.badge != null && badge == null)
     {
       badge = new OnlineBadge(entry.badge, 0, 0);
@@ -1842,21 +1854,29 @@ class OnlineRow extends FlxSpriteGroup
     if (badge != null)
     {
       badge.visible = entry.badge != null;
-      badge.x = label.x + Math.min(label.textField.textWidth, label.fieldWidth) + 12;
-      badge.y = y + (58 - badge.height) * 0.5;
+      badge.x = label.x + label.width + 12;
+      badge.y = y + (OnlineState.ROW_HEIGHT - badge.height) * 0.5;
     }
+  }
+
+  function layoutValue():Void
+  {
+    value.text = rawValue.length == 0 ? '' : (selected && changeable ? '< $rawValue >' : rawValue);
+    value.x = x + rowWidth - 16 - value.width;
+    value.y = y + (OnlineState.ROW_HEIGHT - value.height) * 0.5;
   }
 
   public function setSelected(value:Bool):Void
   {
-    back.color = value ? 0xFF34345A : 0xFF1A1A2A;
+    selected = value;
     bar.scale.y = value ? 1 : 0.5;
-    label.color = value ? FlxColor.WHITE : 0xFFD6D6E6;
+    label.tint = value ? FlxColor.WHITE : 0xFFD6D6E6;
+    layoutValue();
   }
 
   public function overlapsValue():Bool
   {
-    return value.text.length > 0 && TouchUtil.overlaps(value);
+    return rawValue.length > 0 && TouchUtil.overlaps(value);
   }
 }
 
@@ -1866,27 +1886,28 @@ class OnlineTab extends FlxSpriteGroup
 
   var back:FlxSprite;
 
-  var text:FlxText;
+  var text:OnlineAtlasText;
 
   public function new(page:OnlinePage, name:String, x:Float, y:Float)
   {
-    super(x, y);
+    super();
     this.page = page;
     scrollFactor.set();
-    text = new FlxText(0, 0, 0, name, 18);
-    text.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 18, FlxColor.WHITE, CENTER);
+    text = new OnlineAtlasText(0, 0, name, BOLD, 0.36);
     final width:Float = text.width + 40;
     back = OnlineState.roundRect(width, 42, 21, FlxColor.WHITE);
     add(back);
-    text.x = this.x + (width - text.width) * 0.5;
-    text.y = this.y + (42 - text.height) * 0.5;
+    text.x = (width - text.width) * 0.5;
+    text.y = (42 - text.height) * 0.5;
     add(text);
+    this.x = x;
+    this.y = y;
   }
 
   public function setActive(active:Bool, color:FlxColor, enabled:Bool):Void
   {
     back.color = active ? color : 0xFF22223A;
-    text.color = active ? FlxColor.WHITE : (enabled ? 0xFFC8C8DC : 0xFF6A6A80);
+    text.tint = active ? FlxColor.WHITE : (enabled ? 0xFFC8C8DC : 0xFF6A6A80);
     alpha = enabled ? 1 : 0.6;
   }
 }
@@ -1895,15 +1916,17 @@ class OnlineBadge extends FlxSpriteGroup
 {
   public function new(label:String, x:Float, y:Float)
   {
-    super(x, y);
+    super();
     scrollFactor.set();
     final text:FlxText = new FlxText(0, 0, 0, label, 14);
     text.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 14, FlxColor.WHITE, CENTER);
     final back:FlxSprite = OnlineState.roundRect(text.width + 14, 22, 11, 0xFFE85FB4);
     add(back);
-    text.x = this.x + 7;
-    text.y = this.y + (22 - text.height) * 0.5;
+    text.x = 7;
+    text.y = (22 - text.height) * 0.5;
     add(text);
+    this.x = x;
+    this.y = y;
   }
 }
 #end
