@@ -659,11 +659,25 @@ class PolymodHandler
         return;
       }
       importModZipUri(uris[0], onComplete, onProgress);
-    }, ['application/zip', 'application/x-zip-compressed', 'application/octet-stream']);
+    }, ['application/zip', 'application/x-zip-compressed', 'application/x-7z-compressed', 'application/vnd.rar', 'application/x-rar-compressed', 'application/octet-stream']);
   }
 
   public static function importModZipUri(uri:String, ?onComplete:(modId:Null<String>, error:String) -> Void, ?onProgress:Float->Void):Void
   {
+    final picked = androidmanager.content.FileManager.getUriInfo(uri);
+    final pickedName:String = picked != null && picked.name != null ? picked.name : '';
+    final pickedExtension:String = haxe.io.Path.extension(pickedName).toLowerCase();
+    if (pickedExtension == '7z' || pickedExtension == 'rar')
+    {
+      var archiveName:String = ~/[^A-Za-z0-9 _.\-]/g.replace(haxe.io.Path.withoutExtension(pickedName), '_');
+      if (archiveName.length == 0 || archiveName == '.' || archiveName == '..') archiveName = 'imported-mod';
+      final archiveTarget:String = haxe.io.Path.join([Sys.getCwd(), MOD_FOLDER, '$archiveName.$pickedExtension']);
+      if (onProgress != null) onProgress(0);
+      final copied:Bool = androidmanager.content.FileManager.copyUriToFile(uri, archiveTarget);
+      if (onProgress != null) onProgress(1);
+      if (onComplete != null) onComplete(copied ? archiveName : null, copied ? '' : 'Could not copy the archive');
+      return;
+    }
     final root:String = androidmanager.content.FileManager.commonRoot(androidmanager.content.FileManager.listZip(uri));
     var name:String = root.length > 0 ? root.substr(0, root.length - 1) : '';
     if (name.length == 0)

@@ -96,7 +96,7 @@ class GameBananaAPI
 
   public static final ROOT_CATEGORIES:Array<Int> = [43771, 29202];
 
-  public static final INSTALLABLE:Array<String> = ['.zip', '.fnfmod', '.rar'];
+  public static final INSTALLABLE:Array<String> = ['.zip', '.fnfmod', '.rar', '.7z'];
 
   static final YOUTUBE_ID:EReg = ~/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:[^"'<>\s]*&(?:amp;)?)?v=|shorts\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
 

@@ -313,11 +313,11 @@ class ModMenuInstaller
     final extension:String = pathInfo.ext;
 
     #if sys
-    if (extension != null && extension.toLowerCase() == 'rar')
+    if (extension != null && (extension.toLowerCase() == 'rar' || extension.toLowerCase() == '7z'))
     {
       try
       {
-        sys.io.File.copy(path, Path.join([PolymodHandler.MOD_FOLDER, '$name.rar']));
+        sys.io.File.copy(path, Path.join([PolymodHandler.MOD_FOLDER, '$name.${extension.toLowerCase()}']));
       }
       catch (e:Dynamic)
       {
@@ -815,6 +815,14 @@ class ModMenuInstaller
       }
 
       final path:String = Path.join([Sys.getCwd(), PolymodHandler.MOD_FOLDER, modId]);
+      if (!sys.FileSystem.exists(path))
+      {
+        onInstalled();
+        popup.showResult(modId, 'Installed!');
+        funkin.util.mobile.DeviceSupport.toast('$modId installed');
+        funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.CONFIRM);
+        return;
+      }
       polymod.mods.ModLayout.extraMarkers = ['pack.json', 'pack.png', '_multislice_psych.json', '_multislice_codename.json'];
       final issues:Array<polymod.mods.ModLayout.ModLayoutIssue> = polymod.mods.ModLayout.repair(path);
       final fatal:Array<String> = [for (issue in issues) if (polymod.mods.ModLayout.isFatal(issue)) polymod.mods.ModLayout.describe(issue)];

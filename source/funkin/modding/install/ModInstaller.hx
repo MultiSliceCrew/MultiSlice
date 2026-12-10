@@ -28,7 +28,7 @@ class ModInstaller
   /**
    * The file types a mod can arrive as. A `.fnfmod` is a zip under another name.
    */
-  static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.fnfmod', '.rar'];
+  static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.fnfmod', '.rar', '.7z'];
 
   /**
    * Whether a downloaded file's name says it's an archive we can unpack.
@@ -1000,9 +1000,10 @@ class ModInstaller
     #if sys
     PolymodHandler.createModRoot();
 
-    if (isRarArchive(archivePath))
+    final mountedExtension:Null<String> = isRarArchive(archivePath) ? '.rar' : (isSevenZipArchive(archivePath) ? '.7z' : null);
+    if (mountedExtension != null)
     {
-      final target:String = uniquePath(Path.join([getModFolder(), sanitizeName(name) + '.rar']));
+      final target:String = uniquePath(Path.join([getModFolder(), sanitizeName(name) + mountedExtension]));
       sys.io.File.copy(archivePath, target);
       job.report(1);
       return [target];
@@ -1043,6 +1044,23 @@ class ModInstaller
   }
 
   #if sys
+  static function isSevenZipArchive(path:String):Bool
+  {
+    try
+    {
+      final input:sys.io.FileInput = sys.io.File.read(path, true);
+      final header:Bytes = Bytes.alloc(6);
+      final read:Int = input.readBytes(header, 0, 6);
+      input.close();
+      return read == 6 && header.get(0) == 0x37 && header.get(1) == 0x7A && header.get(2) == 0xBC && header.get(3) == 0xAF && header.get(4) == 0x27
+        && header.get(5) == 0x1C;
+    }
+    catch (e:Dynamic)
+    {
+      return false;
+    }
+  }
+
   static function isRarArchive(path:String):Bool
   {
     try
@@ -1157,7 +1175,7 @@ class ModInstaller
     final modFolder:String = getModFolder();
 
     return FileUtil.pathExists(Path.join([modFolder, '${baseName}.zip'])) || FileUtil.pathExists(Path.join([modFolder, '${baseName}.rar']))
-      || FileUtil.pathExists(Path.join([modFolder, baseName]));
+      || FileUtil.pathExists(Path.join([modFolder, '${baseName}.7z'])) || FileUtil.pathExists(Path.join([modFolder, baseName]));
     #else
     return false;
     #end
