@@ -281,6 +281,8 @@ class BackingCard extends FlxSpriteGroup implements IBPMSyncedScriptedClass impl
       onUpdate: function(_)
       {
         instance.angleMaskShader.extraColor = instance.backingImage.color;
+        final city = instance.cityShader;
+        if (city != null) city.extraColor = instance.angleMaskShader.extraColor;
       }
     });
     FlxTween.tween(confirmGlow2, {
@@ -304,6 +306,8 @@ class BackingCard extends FlxSpriteGroup implements IBPMSyncedScriptedClass impl
           onUpdate: function(_)
           {
             instance.angleMaskShader.extraColor = instance.backingImage.color;
+            final city = instance.cityShader;
+            if (city != null) city.extraColor = instance.angleMaskShader.extraColor;
           }
         });
       }

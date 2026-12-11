@@ -311,6 +311,8 @@ class NewCharacterCard extends BackingCard
     if (instance != null)
     {
       instance.angleMaskShader.extraColor = FlxColor.interpolate(0xFF2E2E46, 0xFF60607B, sinTest);
+      final city = instance.cityShader;
+      if (city != null) city.extraColor = instance.angleMaskShader.extraColor;
     }
   }
 
