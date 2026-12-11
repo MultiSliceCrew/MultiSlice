@@ -84,12 +84,12 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "496dce0270fb135ec63cc0d14c3a6d8ba42492ad"
+				"branch": "bb91c173b7c9184254bc81179611020e4a03586c"
 			},
 			{
 				"name": "flixel-addons",
 				"link": "https://github.com/MultiSliceCrew/flixel-addons",
-				"branch": "29ca740063ccc4f4d6aca987017c9aeeeb139916"
+				"branch": "264d72fdccd8fc63b4319fb57773daadf386baf9"
 			},
 			{
 				"name": "flixel-animate",
