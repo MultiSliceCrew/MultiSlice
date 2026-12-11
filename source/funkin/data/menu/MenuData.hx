@@ -147,16 +147,21 @@ class MenuData
         } : Dynamic);
       case 'story-menu': ({
           music: 'ui/main-menu/freaky-menu/freaky-menu',
-          consoleColor: '#2A2840',
-          edgeColor: '#4B4870',
-          plateColor: '#3D3A5C',
-          screenColor: '#15141F',
-          tracksColor: '#E55777',
-          labelColor: '#B8B5D6',
-          counterColor: '#8A87AD',
+          galaxy: true,
+          consoleColor: '#1A0F33',
+          consoleAlpha: 0.78,
+          edgeColor: '#9B5CFF',
+          glowColor: '#C77DFF',
+          plateColor: '#26174A',
+          screenColor: '#0D0820',
+          tracksColor: '#FF7AD9',
+          labelColor: '#D9C6FF',
+          counterColor: '#A48BD6',
           tracksLabel: 'TRACKS:',
           highScoreLabel: 'HIGH SCORE',
-          pattern: true,
+          backgroundAlpha: 0.32,
+          warpTransition: true,
+          pattern: false,
           patternAlpha: 0.08
         } : Dynamic);
       default: ({} : Dynamic);
