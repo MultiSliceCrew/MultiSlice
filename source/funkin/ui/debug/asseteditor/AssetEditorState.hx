@@ -338,6 +338,17 @@ class AssetEditorState extends UIState
 
   // HaxeUI
   var criticalFailure:Bool = false;
+
+  var camBackground:Null<FunkinCamera> = null;
+  var galaxy:Null<funkin.graphics.shaders.GalaxyShader> = null;
+  var galaxySprite:Null<FunkinSprite> = null;
+  var gridOverlay:Null<FlxBackdrop> = null;
+  var gridCellPixels:Int = 0;
+  var gridSize:Int = 32;
+  var snapToGrid:Bool = false;
+  var showGrid:Bool = false;
+  var nudgeStep:Int = 5;
+  var panel3D:Null<funkin.ui.debug.asseteditor.components.AssetEditor3DPanel> = null;
   var activeToolboxes:Map<String, Dialog> = new Map<String, Dialog>();
 
   // Objects
@@ -606,7 +617,7 @@ class AssetEditorState extends UIState
     WindowManager.instance.reset();
 
     FlxG.sound.music?.stop();
-    WindowUtil.setWindowTitle("Friday Night Funkin\' Asset Editor");
+    WindowUtil.setWindowTitle("MultiSlice Stage Editor");
 
     FlxG.autoPause = false;
 
@@ -645,6 +656,7 @@ class AssetEditorState extends UIState
 
     super.create();
     root.scrollFactor.set();
+    root.addClass('multislice-stage-editor');
     root.cameras = [camHUD];
     root.width = FlxG.width;
     root.height = FlxG.height;
@@ -666,6 +678,7 @@ class AssetEditorState extends UIState
     this.setupNotifications();
     this.setupAutoSave();
     this.setupLoadingThrobber();
+    this.setupTools();
 
     Cursor.show();
     FunkinSound.playMusicTrack(Paths.music('ui/editors/chart-editor/artistic-expression'), {
@@ -1284,6 +1297,8 @@ class AssetEditorState extends UIState
     this.updateOnionSkin();
     this.updateLoadingThrobber(elapsed);
 
+    this.updateTools(elapsed);
+
     this.updateViewportCursor();
     this.endFrame();
   }
@@ -1347,6 +1362,7 @@ class AssetEditorState extends UIState
     if (criticalFailure || camHUD == null) return;
     camView.setSize(FlxG.width, FlxG.height);
     camHUD.setSize(FlxG.width, FlxG.height);
+    funkin.ui.debug.asseteditor.handlers.AssetEditorToolsHandler.onResize(this);
     if (root != null)
     {
       root.width = Screen.instance.width;
@@ -1387,6 +1403,7 @@ class AssetEditorState extends UIState
     Screen.instance.unregisterEvent(KeyboardEvent.KEY_DOWN, onScreenKeyDown);
 
     this.cleanupAutoSave();
+    this.cleanupTools();
     this.cancelPlacement(false);
     this.destroyOnionSkin();
     this.clearHistory();

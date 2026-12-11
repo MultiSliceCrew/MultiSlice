@@ -11,4 +11,5 @@ using funkin.ui.debug.asseteditor.handlers.AssetEditorSaveHandler;
 using funkin.ui.debug.asseteditor.handlers.AssetEditorSelectionHandler;
 using funkin.ui.debug.asseteditor.handlers.AssetEditorStageHandler;
 using funkin.ui.debug.asseteditor.handlers.AssetEditorToolboxHandler;
+using funkin.ui.debug.asseteditor.handlers.AssetEditorToolsHandler;
 #end

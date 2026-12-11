@@ -528,7 +528,7 @@ class AssetEditorSelectionHandler
     var x:Float = Math.round(state.buildDragOrigin[0] + mouse.x - state.buildDragStart.x);
     var y:Float = Math.round(state.buildDragOrigin[1] + mouse.y - state.buildDragStart.y);
     mouse.put();
-    return [x, y];
+    return AssetEditorToolsHandler.snapDragPosition(state, x, y);
   }
 
   /**
