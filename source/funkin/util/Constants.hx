@@ -169,7 +169,12 @@ class Constants
   /**
    * Every GameBanana category tree one-click installs are allowed from: base game mod folders, and the mod folders of other engines MultiSlice plays.
    */
-  public static final ONE_CLICK_CATEGORY_ROOTS:Array<Int> = [ONE_CLICK_CATEGORY_ROOT, 43771];
+  public static final ONE_CLICK_CATEGORY_ROOTS:Array<Int> = [ONE_CLICK_CATEGORY_ROOT, 43771, PSYCH_ONLINE_SKINS_CATEGORY];
+
+  /**
+   * The GameBanana category for Psych Online character skins.
+   */
+  public static inline final PSYCH_ONLINE_SKINS_CATEGORY:Int = 43788;
 
   /**
    * The GameBanana API endpoint listing the child categories of a category.
