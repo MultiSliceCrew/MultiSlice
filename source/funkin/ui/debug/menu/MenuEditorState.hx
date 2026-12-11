@@ -240,7 +240,7 @@ class MenuEditorState extends UIState
     fields.addComponent(EditorUI.title('Screen'));
     textInput(data, 'backgroundColor', 'Background Color', '#000000');
     textInput(data, 'backgroundImage', 'Background Image', 'menuBG');
-    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu/freaky-menu');
+    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu');
 
     for (part in [
       {field: 'logo', name: 'Logo', animated: true},
@@ -308,7 +308,7 @@ class MenuEditorState extends UIState
     textInput(data, 'background', 'Background', 'ui/main-menu/menu-bg');
     textInput(data, 'flashBackground', 'Flash Background', 'ui/main-menu/menu-bg-magenta');
     checkInput(data, 'flashing', 'Flash On Select', true);
-    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu/freaky-menu');
+    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu');
 
     fields.addComponent(EditorUI.title('Layout'));
     positionFields.set('x', numberInput(data, 'x', 'Center X', 640, -2000, 4000, 5, 1));
@@ -368,7 +368,7 @@ class MenuEditorState extends UIState
   function buildStoryFields():Void
   {
     fields.addComponent(EditorUI.title('Screen'));
-    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu/freaky-menu');
+    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu');
     checkInput(data, 'galaxy', 'Galaxy Background', true);
     checkInput(data, 'warpTransition', 'Warp Transition', true);
     numberInput(data, 'consoleAlpha', 'Console Alpha', 0.78, 0, 1, 0.01, 2);

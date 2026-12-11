@@ -96,17 +96,6 @@ class CLIUtil
               result.camera.shouldLoadChart = true;
               result.camera.chartPath = args.shift();
             }
-          case '--stage':
-            if (args.length == 0)
-            {
-              trace('No stage path provided for Stage Editor.');
-              printUsage();
-            }
-            else
-            {
-              result.stage.shouldLoadStage = true;
-              result.stage.stagePath = args.shift();
-            }
           case '--song':
             if (args.length == 0)
             {
@@ -133,11 +122,6 @@ class CLIUtil
           result.chart.shouldLoadChart = true;
           result.chart.chartPath = arg;
         }
-        else if (arg.endsWith(Constants.EXT_STAGE))
-        {
-          result.stage.shouldLoadStage = true;
-          result.stage.stagePath = arg;
-        }
         else
         {
           trace('Unrecognized argument: ${arg}');
@@ -151,7 +135,7 @@ class CLIUtil
 
   static function printUsage():Void
   {
-    trace('Usage: Funkin.exe [--chart <chart>] [--camera <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
+    trace('Usage: Funkin.exe [--chart <chart>] [--camera <chart>] [--song <song>] [--help] [--version]');
   }
 
   static function buildDefaultParams():CLIParams
@@ -167,10 +151,6 @@ class CLIUtil
       camera: {
         shouldLoadChart: false,
         chartPath: null
-      },
-      stage: {
-        shouldLoadStage: false,
-        stagePath: null
       },
       song: {
         shouldLoadSong: false,
@@ -213,7 +193,6 @@ typedef CLIParams =
 
   var chart:CLIChartParams;
   var camera:CLIChartParams;
-  var stage:CLIStageParams;
   var song:CLISongParams;
 }
 
@@ -221,12 +200,6 @@ typedef CLIChartParams =
 {
   var shouldLoadChart:Bool;
   var chartPath:Null<String>;
-};
-
-typedef CLIStageParams =
-{
-  var shouldLoadStage:Bool;
-  var stagePath:Null<String>;
 };
 
 typedef CLISongParams =

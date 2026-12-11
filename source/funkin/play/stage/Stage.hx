@@ -82,6 +82,16 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   public var stage3D(default, null):Null<Stage3D> = null;
 
   /**
+   * The sprite built for each of the stage data's props, in the same order. `null` where a prop couldn't be built.
+   */
+  public var dataPropSprites:Array<Null<StageProp>> = [];
+
+  /**
+   * A custom function that can be set to override the default prop loading behavior.
+   */
+  public static var customPropLoader:Null<(StageProp, StageDataProp) -> Bool> = null;
+
+  /**
    * Retrieve a list of all the asset paths required to load the stage.
    *
    * If you have a scripted class which initializes sprites, or plays sounds or something,
@@ -186,7 +196,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     super();
 
     this.id = id;
-    _data = _fetchData(id);
+    _data = params?.data ?? _fetchData(id);
 
     if (_data == null)
     {
@@ -291,6 +301,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     log('Building stage "${this.id}" for display...');
 
     this.debugIconGroup = new FlxSpriteGroup();
+    dataPropSprites = [];
 
     if (stage3D != null) stage3D.destroy();
     stage3D = new Stage3D(id, function(sprite:FlxSprite):Void
@@ -327,7 +338,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       else if (isAnimated)
       {
         // Initalize sprite frames.
-        switch (dataProp.animType)
+        if (!(customPropLoader != null && customPropLoader(propSprite, dataProp))) switch (dataProp.animType)
         {
           case 'packer':
             var packerPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', Constants.EXT_IMAGE);
@@ -360,7 +371,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       {
         // Initalize static sprite.
         var assetPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', 'png');
-        propSprite.loadTexture(assetPath);
+        if (!(customPropLoader != null && customPropLoader(propSprite, dataProp))) propSprite.loadTexture(assetPath);
 
         // Disables calls to update() for a performance boost.
         propSprite.active = false;
@@ -370,6 +381,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       {
         @:privateAccess
         log(' ERROR '.error() + ' Could not build texture for prop. Check the asset path (assets/${dataProp.assetPath}).');
+        dataPropSprites.push(null);
         continue;
       }
 
@@ -455,6 +467,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       }
 
       if (Stage3D.needsPerspective(dataProp)) perspectiveProps.push({prop: propSprite, data: dataProp});
+      dataPropSprites.push(propSprite);
 
       if (Std.isOfType(propSprite, BaseCharacter))
       {
@@ -963,6 +976,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       }
     }
     namedProps.clear();
+    dataPropSprites = [];
 
     for (char in this.characters)
     {

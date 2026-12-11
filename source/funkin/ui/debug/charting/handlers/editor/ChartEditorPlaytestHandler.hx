@@ -24,6 +24,7 @@ import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
 
 using Lambda;
 
+@:access(funkin.audio.VoicesGroup)
 @:access(funkin.ui.debug.charting.ChartEditorState)
 class ChartEditorPlaytestHandler
 {
@@ -54,16 +55,12 @@ class ChartEditorPlaytestHandler
       state.writePreferences(state.saveDataDirty);
     }
 
-    if (!ChartEditorState.wasPlaytesting)
-    {
-    }
-
     // Stop audio playback after note preview is stopped.
     // `false` to force the welcome theme to stop too.
     state.stopAudioPlayback(false);
 
     var startTimestamp:Float = 0;
-    if (state.playtestStartTime) startTimestamp = state.scrollPositionInMs + state.playheadPositionInMs;
+    if (state.playtestStartTime) startTimestamp = Math.max(0, state.scrollPositionInMs + state.playheadPositionInMs);
 
     var playbackRate:Float = 1.0;
     if (state.playtestAudioSettings)
@@ -117,11 +114,15 @@ class ChartEditorPlaytestHandler
     }
     if (addedUnlisted) listedDifficulties.remove(state.selectedDifficulty);
 
+    if (!ChartEditorState.wasPlaytesting) state.rememberOpenToolboxes();
+    state.hideAllToolboxes();
+
     PlayStatePlaylist.reset();
     var oldListener:Null<FlxSubState->Void> = playtestClosedListener;
     if (oldListener != null) state.subStateClosed.remove(oldListener);
     var listener:FlxSubState->Void = closed ->
     {
+      if (!(closed is PlayState)) return;
       state.reviveUICamera(closed);
       state.resetConductorAfterTest(closed);
     };
@@ -169,9 +170,15 @@ class ChartEditorPlaytestHandler
           playState.instrumentalVolume = state.instrumentalMuted ? 0.0 : ((state.preferencesVolumeInstrumental.value / 100.0) ?? 1.0);
           playState.playerVocalsVolume = state.playerVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsPlayer.value / 100.0) ?? 1.0);
           playState.opponentVocalsVolume = state.opponentVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsOpponent.value / 100.0) ?? 1.0);
+          state.applyMixerGains();
         }
         else
+        {
           state.audioVocalTrackGroup.muted = false;
+          if (state.audioInstTrack != null) state.audioInstTrack.gain = 1.0;
+          state.audioVocalTrackGroup.playerVoices?.forEach(voice -> voice.gain = 1.0);
+          state.audioVocalTrackGroup.opponentVoices?.forEach(voice -> voice.gain = 1.0);
+        }
 
         playState.vocals = state.audioVocalTrackGroup;
       }
@@ -211,6 +218,7 @@ class ChartEditorPlaytestHandler
     state.uiScaleDirty = false;
     ChartEditorScaleMode.apply(state.uiScale);
     state.uiCamera.revive();
+    if (FlxG.cameras.list.contains(state.uiCamera)) FlxG.cameras.remove(state.uiCamera, false);
     FlxG.cameras.reset(state.uiCamera);
     state.uiCamera.setSize(FlxG.width, FlxG.height);
     state.uiCamera.onResize();
@@ -273,6 +281,7 @@ class ChartEditorPlaytestHandler
       state.audioInstTrack.volume = instTargetVolume;
       state.audioInstTrack.pitch = playbackRate;
       state.audioInstTrack.onComplete = null;
+      if (FlxG.sound.music == state.audioInstTrack) FlxG.sound.music = null;
     }
     if (state.audioVocalTrackGroup != null)
     {
@@ -282,8 +291,10 @@ class ChartEditorPlaytestHandler
     }
     if (state.audioInstTrack != null) state.audioInstTrack.muted = state.instrumentalMuted;
     state.applyVocalMutes();
+    state.applyMixerGains();
 
     state.noteTooltipsDirty = true;
+    haxe.ui.Toolkit.callLater(() -> state.openRememberedToolboxes());
   }
 
   public static function moveToCameraEditor(state:ChartEditorState, hasSaved:Bool = false):Void

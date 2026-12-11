@@ -4,16 +4,19 @@ import flixel.FlxCamera;
 import flixel.addons.transition.Transition as FlxTransition;
 import flixel.addons.transition.TransitionData;
 import flixel.addons.transition.FlxTransitionSprite.TransitionStatus;
+import flixel.addons.transition.FlxTransitionableState;
 import funkin.ui.transition.Transition.FlxTransition;
 import flixel.FlxG;
 import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
 import flixel.math.FlxMath;
 import flixel.util.FlxSort;
 import flixel.util.FlxTimer;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.ui.transition.stickers.StickerSprite;
 import funkin.ui.transition.stickers.StickerPack;
 import funkin.data.stickers.StickerRegistry;
+import funkin.ui.transition.SpatialSfx;
 import funkin.util.HapticUtil;
 import funkin.assets.Paths.AssetPath;
 import funkin.assets.Assets.AssetType;
@@ -63,7 +66,7 @@ class StickerTransition extends FlxTransition
       case SOUND:
         for (i in 1...(8 + 1))
         {
-          results.push(funkin.assets.Paths.sound('ui/loading/stickers/sounds/key-click-$i'));
+          results.push(Paths.sound('ui/loading/stickers/sounds/key-click-$i'));
         }
       default:
         // Nothing.
@@ -77,7 +80,13 @@ class StickerTransition extends FlxTransition
     var packId:String = stickerPackId ?? Constants.DEFAULT_STICKER_PACK;
 
     var existing:Null<Future<Array<Future<Bool>>>> = cachedPacks.get(packId);
-    if (existing != null && !existing.isComplete) return existing;
+    if (existing != null)
+    {
+      // Still loading, or finished and every image is still permanently cached.
+      if (!existing.isComplete || isPackPermanentlyCached(packId)) return existing;
+
+      cachedPacks.remove(packId);
+    }
 
     var assets:Array<AssetPath> = [];
     assets.append(queryAssets(IMAGE, packId));
@@ -111,6 +120,20 @@ class StickerTransition extends FlxTransition
     lime.addons.Prewarm.queueTextures(bitmaps);
   }
 
+  static function isPackPermanentlyCached(packId:String):Bool
+  {
+    for (path in queryAssets(IMAGE, packId))
+    {
+      if (!funkin.assets.FunkinBitmapFrontend.instance.stagedFlxGraphic.existsPermanent(path.toString())) return false;
+    }
+    return true;
+  }
+
+  public static function clearCachedPacks():Void
+  {
+    cachedPacks.clear();
+  }
+
   public static function ensureCached(?stickerPackId:String):Void
   {
     cacheAssets(stickerPackId);
@@ -138,7 +161,7 @@ class StickerTransition extends FlxTransition
   var pops:Array<{sticker:StickerSprite, at:Float, last:Bool}> = [];
   var stickerPackId:String;
   var stickerPack:StickerPack;
-  var sounds:Array<String> = [];
+  var sounds:Array<AssetPath> = [];
 
   public function new(params:StickerTransitionParams):Void
   {
@@ -180,6 +203,11 @@ class StickerTransition extends FlxTransition
         regenStickers();
       case OUT:
         trace('Ending sticker transition!');
+        if (FlxTransitionableState.defaultTransIn?.transitionState == this)
+        {
+          @:nullSafety(Off)
+          FlxTransitionableState.defaultTransIn = null;
+        }
         degenStickers();
       default:
         // Nothing
@@ -282,11 +310,11 @@ class StickerTransition extends FlxTransition
     pops = [];
   }
 
-  function stickerFeedback():Void
+  function stickerFeedback(sticker:StickerSprite):Void
   {
     if (lastSoundAt >= 0 && clock - lastSoundAt < soundInterval) return;
     lastSoundAt = clock;
-    funkin.audio.AudioEngine.play(FlxG.random.getObject(sounds), {bus: UI, maxInstances: 4, cooldownMs: 0});
+    playStickerSound(FlxG.random.getObject(sounds), sticker);
     HapticUtil.vibrate(0, 0.01, Constants.MIN_VIBRATION_AMPLITUDE * 0.5);
   }
 
@@ -312,7 +340,7 @@ class StickerTransition extends FlxTransition
       if (animating == OUT)
       {
         sticker.visible = false;
-        stickerFeedback();
+        stickerFeedback(sticker);
         if (isLast)
         {
           animating = NULL;
@@ -323,7 +351,7 @@ class StickerTransition extends FlxTransition
       }
 
       sticker.visible = true;
-      stickerFeedback();
+      stickerFeedback(sticker);
       var frameTimer:Int = isLast ? 2 : FlxG.random.int(0, 2);
       pops.push({sticker: sticker, at: clock + frameTimer / 24, last: isLast});
     }
@@ -345,6 +373,11 @@ class StickerTransition extends FlxTransition
         }
       }
     }
+  }
+
+  function playStickerSound(path:AssetPath, sticker:StickerSprite):Void
+  {
+    SpatialSfx.playAt(path, sticker.x + sticker.width / 2, sticker.y + sticker.height / 2);
   }
 
   function onLastStickerPlaced():Void

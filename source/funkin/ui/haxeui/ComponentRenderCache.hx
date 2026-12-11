@@ -8,7 +8,11 @@ import haxe.ui.core.Component;
 import haxe.ui.focus.FocusManager;
 import openfl.Lib;
 import openfl.display.BitmapData;
-import openfl.display.OpenGLRenderer;
+#if lime_bgfx
+import openfl.display.Context3DRenderer;
+#else
+import openfl.display.OpenGLRenderer as Context3DRenderer;
+#end
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
 
@@ -19,6 +23,7 @@ import openfl.geom.Matrix;
 @:access(flixel.FlxCamera)
 @:access(openfl.display.BitmapData)
 @:access(openfl.display.DisplayObject)
+@:access(openfl.display.Context3DRenderer)
 @:access(openfl.display.OpenGLRenderer)
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display3D.textures.TextureBase)
@@ -33,20 +38,20 @@ class ComponentRenderCache implements IComponentRenderCache
 
   static final MAX_SIZE:Int = 4096;
 
-  var renderer:Null<OpenGLRenderer> = null;
+  var renderer:Null<Context3DRenderer> = null;
   var camera:Null<FlxCamera> = null;
   var bitmap:Null<BitmapData> = null;
   var graphic:Null<FlxGraphic> = null;
   var matrix:FlxMatrix = new FlxMatrix();
-
   var stale:Bool = true;
-
   var lastScaleX:Float = 0;
   var lastScaleY:Float = 0;
   var lastWidth:Float = 0;
   var lastHeight:Float = 0;
 
-  public function new() {}
+  public function new()
+  {
+  }
 
   public function drawCached(component:Component):Bool
   {
@@ -135,7 +140,7 @@ class ComponentRenderCache implements IComponentRenderCache
     cam.render();
     cam.canvas.__update(false, true);
 
-    var r:OpenGLRenderer = renderer ?? (renderer = createRenderer());
+    var r:Context3DRenderer = renderer ?? (renderer = createRenderer());
     r.__cleanup();
     r.setShader(r.__defaultShader);
     r.__allowSmoothing = true;
@@ -174,9 +179,9 @@ class ComponentRenderCache implements IComponentRenderCache
     cam.canvas.graphics.clear();
   }
 
-  static function createRenderer():OpenGLRenderer
+  static function createRenderer():Context3DRenderer
   {
-    var r:OpenGLRenderer = new OpenGLRenderer(FlxG.stage.context3D);
+    var r:Context3DRenderer = new Context3DRenderer(FlxG.stage.context3D);
     r.__worldTransform = new Matrix();
     r.__worldColorTransform = new ColorTransform();
     return r;

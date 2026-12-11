@@ -74,8 +74,8 @@ class ChartEditorCursorHandler
     if (state.gridCursorLine != null) state.gridCursorLine.visible = false;
 
     // Mouse sounds
-    if (FlxG.mouse.justPressed) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down').toString());
-    if (FlxG.mouse.justReleased) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up').toString());
+    if (FlxG.mouse.justPressed) FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
+    if (FlxG.mouse.justReleased) FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
 
     if (state.playbarHeadDragging) Screen.instance.setCursor('grabbing');
 
@@ -121,8 +121,15 @@ class ChartEditorCursorHandler
       highlightedNote = state.renderedNotes.members.find(function(note:ChartEditorNoteSprite):Bool
       {
         // If note.alive is false, the note is dead and awaiting recycling.
-        return note.alive && FlxG.mouse.overlaps(note);
+        return note.alive && note.noteData != null && FlxG.mouse.overlaps(note) && state.isNoteSelected(note.noteData);
       });
+      if (highlightedNote == null)
+      {
+        highlightedNote = state.renderedNotes.members.find(function(note:ChartEditorNoteSprite):Bool
+        {
+          return note.alive && FlxG.mouse.overlaps(note);
+        });
+      }
     }
 
     if (highlightedNote == null)
@@ -333,7 +340,7 @@ class ChartEditorCursorHandler
     var cursorFractionalStep:Float = ChartEditorTimeScale.pixelsToStep(cursorY);
     var cursorMs:Float = Conductor.instance.getStepTimeInMs(cursorFractionalStep);
     // Round the cursor step to the nearest snap quant.
-    var cursorSnappedStep:Float = Math.max(0, Math.fround(cursorFractionalStep / state.noteSnapRatio) * state.noteSnapRatio);
+    var cursorSnappedStep:Float = Math.max(-state.countdownLengthInSteps, Math.fround(cursorFractionalStep / state.noteSnapRatio) * state.noteSnapRatio);
     cursorSnappedStep = Math.min(cursorSnappedStep, state.lastSnappedGridStep);
 
     cursorSnappedStep = state.snapToSubBeat(cursorFractionalStep, cursorSnappedStep);
@@ -346,7 +353,10 @@ class ChartEditorCursorHandler
 
     if (state.showCursorLine && state.gridCursorLine != null && (draggedStep != null || (overlapsGrid && !state.isCursorOverHaxeUI)))
     {
-      var lineStep:Float = (draggedStep != null) ? (draggedStep + state.dragTargetCurrentStep).clamp(0, state.lastSnappedGridStep) : cursorSnappedStep;
+      var lineStep:Float = (draggedStep != null) ? (
+        draggedStep
+        + state.dragTargetCurrentStep
+      ).clamp(-state.countdownLengthInSteps, state.lastSnappedGridStep) : cursorSnappedStep;
       state.gridCursorLine.visible = true;
       state.gridCursorLine.x = state.gridTiledSprite.x;
       state.gridCursorLine.y = Math.round(state.gridToScreenY(ChartEditorTimeScale.stepToPixels(lineStep))) - Std.int(state.gridCursorLine.height / 2);
@@ -373,8 +383,7 @@ class ChartEditorCursorHandler
         {
           // We released the mouse. Select the notes in the box.
           var cursorFractionalStepStart:Float = ChartEditorTimeScale.pixelsToStep(cursorYStart);
-          var cursorStepStart:Int = Math.floor(cursorFractionalStepStart);
-          var cursorMsStart:Float = Conductor.instance.getStepTimeInMs(cursorStepStart);
+          var cursorMsStart:Float = Conductor.instance.getStepTimeInMs(cursorFractionalStepStart);
           var cursorColumnBase:Int = Math.floor(cursorX / ChartEditorState.GRID_SIZE);
           var cursorColumnBaseStart:Int = Math.floor(cursorXStart / ChartEditorState.GRID_SIZE);
 
@@ -622,8 +631,8 @@ class ChartEditorCursorHandler
         FlxG.mouse.viewY,
         (state.notePreview?.y ?? 0.0),
         (state.notePreview?.y ?? 0.0) + (state.notePreview?.height ?? 0.0),
-        state.isViewDownscroll ? state.songLengthInPixels : 0,
-        state.isViewDownscroll ? 0 : state.songLengthInPixels
+        state.isViewDownscroll ? state.songLengthInPixels : -state.countdownLengthInPixels,
+        state.isViewDownscroll ? -state.countdownLengthInPixels : state.songLengthInPixels
       );
 
       state.currentScrollEase = clickedPosInPixels;
@@ -734,7 +743,9 @@ class ChartEditorCursorHandler
         state.scrollMouseToGrid();
 
         // calculate distance between the position dragged to and the original position.
-        var dragDistanceSteps:Float = Conductor.instance.getTimeInSteps(cursorSnappedMs).clamp(0, state.lastSnappedGridStep) - state.dragStartCursorStep;
+        var dragDistanceSteps:Float =
+          Conductor.instance.getTimeInSteps(cursorSnappedMs).clamp(-state.countdownLengthInSteps, state.lastSnappedGridStep)
+          - state.dragStartCursorStep;
 
         // Alt drags freely, off the snap.
         if (FlxG.keys.pressed.ALT)
@@ -750,12 +761,15 @@ class ChartEditorCursorHandler
           if (anchorStep != null && dragDistanceSteps != 0)
           {
             var rawStep:Float = anchorStep + cursorFractionalStep - state.dragStartCursorFractionalStep;
-            var gridStep:Float = Math.min(Math.max(0, Math.fround(rawStep / state.noteSnapRatio) * state.noteSnapRatio), state.lastSnappedGridStep);
+            var gridStep:Float = Math.min(
+              Math.max(-state.countdownLengthInSteps, Math.fround(rawStep / state.noteSnapRatio) * state.noteSnapRatio),
+              state.lastSnappedGridStep
+            );
             dragDistanceSteps = state.snapToSubBeat(rawStep, gridStep) - anchorStep;
           }
         }
 
-        var selectionEndStep:Float = 0;
+        var selectionEndStep:Float = -state.countdownLengthInSteps;
         for (note in state.currentNoteSelection)
         {
           selectionEndStep = Math.max(selectionEndStep, note.getStepTime() + note.getStepLength() + 1);
@@ -765,7 +779,10 @@ class ChartEditorCursorHandler
           selectionEndStep = Math.max(selectionEndStep, event.getStepTime() + 1);
         }
 
-        var maxDragDistanceSteps:Float = Math.max(Math.floor((state.gridLengthInSteps - selectionEndStep) / state.noteSnapRatio) * state.noteSnapRatio, 0);
+        var maxDragDistanceSteps:Float = Math.max(
+          Math.floor((state.gridLengthInSteps - selectionEndStep) / state.noteSnapRatio) * state.noteSnapRatio,
+          -state.countdownLengthInSteps
+        );
         if (dragDistanceSteps > maxDragDistanceSteps) dragDistanceSteps = maxDragDistanceSteps;
 
         var dragDistanceColumns:Int = cursorGridPos - state.dragStartCursorColumn;
@@ -1004,9 +1021,12 @@ class ChartEditorCursorHandler
                   ChartEditorNoteUtil.cloneNoteParams(state.noteParamsToPlace)
                 );
 
-                state.performCommand(new AddNotesCommand([newNoteData], state.pressingControl()));
+                if (cursorSnappedMs >= 0) // Disallow placing notes during the countdown.
+                {
+                  state.performCommand(new AddNotesCommand([newNoteData], state.pressingControl()));
 
-                state.currentPlaceNoteData = newNoteData;
+                  state.currentPlaceNoteData = newNoteData;
+                }
               }
               #end
             }

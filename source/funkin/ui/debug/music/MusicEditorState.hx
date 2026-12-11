@@ -879,7 +879,7 @@ class MusicEditorState extends UIState
     if (meta == null) return;
     final offsets:SongOffsets = meta.offsets ?? new SongOffsets();
     meta.offsets = offsets;
-    offsets.setInstrumentalOffset(EditorUI.stepperValue(instOffsetStepper, 0), instId);
+    offsets.setInstrumentalOffset(EditorUI.stepperValue(instOffsetStepper, 0));
     final characters = meta.playData.characters;
     final playerId:String = characters?.player ?? 'bf';
     final opponentId:String = characters?.opponent ?? 'dad';

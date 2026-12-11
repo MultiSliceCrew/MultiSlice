@@ -223,6 +223,7 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
     testStrumline.setPosition(FlxG.width / 2, FlxG.height / 2);
     testStrumline.x -= testStrumline.width / 2;
     testStrumline.scrollFactor.set(0, 0);
+    add(testStrumline.background);
     add(testStrumline);
     testStrumline.warmPools();
 
@@ -392,8 +393,9 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
       {
         if (testStrumline != null)
         {
-          testStrumline.destroy();
+          remove(testStrumline.background);
           remove(testStrumline);
+          testStrumline.destroy();
         }
 
         testStrumline = new Strumline(noteStyle, true);
@@ -401,6 +403,7 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
         testStrumline.setPosition(FlxG.width / 2, FlxG.height / 2);
         testStrumline.x -= testStrumline.width / 2;
         testStrumline.scrollFactor.set(0, 0);
+        add(testStrumline.background);
         add(testStrumline);
         testStrumline.warmPools();
       }
@@ -483,11 +486,11 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
       if (calibrating) Preferences.globalOffset = savedOffset;
       #if !FEATURE_TOUCH_CONTROLS
       // mobile would play this twice
-      if (!destroying) FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+      if (!destroying) FunkinSound.playSoundOnce(funkin.assets.Paths.sound('ui/main-menu/cancel-menu'));
       #end
     }
     else
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+      FunkinSound.playSoundOnce(funkin.assets.Paths.sound('ui/main-menu/confirm-menu'));
     offsetItem.currentValue = Preferences.globalOffset;
 
     final drums:Null<FunkinSound> = OptionsState.instance?.drumsBG;

@@ -67,6 +67,9 @@ class DebugMenuState extends MusicBeatState
     #if FEATURE_CAMERA_EDITOR
     createItem('CAMERA EDITOR', () -> openEditor(() -> new funkin.ui.debug.cameraeditor.CameraEditorState(), Transition.NO_ASSETS));
     #end
+    #if FEATURE_ASSET_EDITOR
+    createItem('ASSET EDITOR', () -> openEditor(() -> new funkin.ui.debug.asseteditor.AssetEditorState(), Transition.NO_ASSETS));
+    #end
     #if !FEATURE_TOUCH_CONTROLS
     createItem('EXIT', exit);
     #end

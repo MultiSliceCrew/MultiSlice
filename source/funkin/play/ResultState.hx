@@ -212,7 +212,7 @@ class ResultState extends MusicBeatSubState
           Paths.xml('ui/results/interface/score-digital-numbers'),
           Paths.xml('ui/results/interface/tallie-number'),
         ]);
-      case SOUND:
+      case MUSIC:
         var musicPath:MusicAssetPathBuilder = getMusicPath(entryPlayerCharacter, rank);
         var introMusicPath:MusicAssetPathBuilder = musicPath.withSuffix('-intro');
         if (introMusicPath.audioExists()) results.push(introMusicPath.audio());
@@ -661,23 +661,37 @@ class ResultState extends MusicBeatSubState
       {
         // preload the loop music
         @:nullSafety(Off)
-        var musicLoop:FunkinSound = FunkinSound.load(musicPath.audio().toFlxSoundAsset(), 1.0, true, true, false, false, null, null);
+        var musicLoop:FunkinSound = FunkinSound.loadSound(musicPath.audio(), {
+          volume: 1.0,
+          looped: true,
+          autoDestroy: true,
+          autoPlay: false,
+          persist: false,
+          stream: true
+        });
 
         // Play the intro music.
-        introMusicAudio = FunkinSound.load(introMusicPath.audio().toFlxSoundAsset(), 1.0, false, true, true, () ->
-        {
-          introMusicAudio = null;
-          musicLoop.play();
-          if (!isChartingMode)
+        introMusicAudio = FunkinSound.loadSound(introMusicPath.audio(), {
+          volume: 1.0,
+          looped: false,
+          autoDestroy: true,
+          autoPlay: true,
+          onComplete: () ->
           {
-            // Don't override the music and cause problems on the chart editor
-            FunkinSound.setMusic(musicLoop);
-          }
-          else // Play the results music as a looped sound instead (that we cancel before closing and returning to the chart editor)
-          {
-            resultsMusic = musicLoop;
-            false; // Why is this necessary for this to work?
-          }
+            introMusicAudio = null;
+            musicLoop.play();
+            if (!isChartingMode)
+            {
+              // Don't override the music and cause problems on the chart editor
+              FunkinSound.setMusic(musicLoop);
+            }
+            else // Play the results music as a looped sound instead (that we cancel before closing and returning to the chart editor)
+            {
+              resultsMusic = musicLoop;
+              false; // Why is this necessary for this to work?
+            }
+          },
+          stream: true
         });
       }
       else
@@ -764,7 +778,7 @@ class ResultState extends MusicBeatSubState
         {
           // trace('$clearPercentLerp and ${clearPercentCounter.curNumber}');
           clearPercentLerp = clearPercentCounter.curNumber;
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu').toFlxSoundAsset());
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'));
 
           // Weak vibration each number increase.
           HapticUtil.vibrate(0, 0.01);
@@ -776,7 +790,7 @@ class ResultState extends MusicBeatSubState
         HapticUtil.vibrate(Constants.DEFAULT_VIBRATION_PERIOD, Constants.DEFAULT_VIBRATION_DURATION * 5, Constants.MAX_VIBRATION_AMPLITUDE);
 
         // Play confirm sound.
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
         // Just to be sure that the lerp didn't mess things up.
         clearPercentCounter.curNumber = clearPercentTarget;
@@ -891,7 +905,9 @@ class ResultState extends MusicBeatSubState
 
         if (atlas.sound != "")
         {
-          FunkinSound.playOnce(Paths.sound(atlas.sound).toFlxSoundAsset(), 1.0);
+          FunkinSound.playSoundOnce(Paths.sound(atlas.sound), {
+            volume: 1.0
+          });
         }
       });
     }

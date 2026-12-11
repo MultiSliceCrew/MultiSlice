@@ -116,8 +116,8 @@ class BitmapUtil
         var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
 
         context.setRenderToTexture(bitmap.__texture);
-        context.__flushGLFramebuffer();
-        context.__flushGLViewport();
+        #if lime_bgfx context.__flushFramebuffer(); #else context.__flushGLFramebuffer(); #end
+        #if lime_bgfx context.__flushViewport(); #else context.__flushGLViewport(); #end
 
         gl.readPixels(0, 0, bitmap.width, bitmap.height, bitmap.__texture.__format, gl.UNSIGNED_BYTE, image.buffer.data);
 

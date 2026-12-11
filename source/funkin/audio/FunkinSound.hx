@@ -69,10 +69,20 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
   public var paused(get, never):Bool;
 
   /**
+   * The current playback time of the sound, in seconds.
+   */
+  public var playbackTime(get, never):Float;
+
+  /**
    * Set this to `true` to mute this sound,
    * making it inaudible without overriding the sound's volume.
    */
   public var muted(default, set):Bool = false;
+
+  /**
+   * Gain for this sound, which multiplies the volume of the sound.
+   */
+  public var gain(default, set):Float = 1.0;
 
   /**
    * Waveform data for this sound.
@@ -80,17 +90,28 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
    */
   public var waveformData(get, never):WaveformData;
 
+  /**
+   * Whether this FunkinSound is currently streaming or not.
+   */
+  public var isStreaming(get, never):Bool;
+
+  function get_isStreaming():Bool
+  {
+    #if NO_FEATURE_STREAMED_AUDIO
+    return false;
+    #else
+    if (this == null || this._sound == null) return false;
+    @:privateAccess
+    return this._sound.isStreaming;
+    #end
+  }
+
   var _waveformData:Null<WaveformData> = null;
 
   /**
    * Identifies this audio for the purposes of debugging.
    */
   var _label:String = 'unknown';
-
-  public function new()
-  {
-    super();
-  }
 
   /**
    * Creates a new `FunkinSound` object containing the same audio data as this one.
@@ -100,7 +121,6 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
   public function clone():FunkinSound
   {
     var sound:FunkinSound = new FunkinSound();
-    FlxG.sound.list.add(sound);
 
     // Clone the sound by creating one with the same data buffer.
     // Reusing the `Sound` object directly causes issues with playback.
@@ -114,7 +134,21 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     @:privateAccess
     sound._waveformData = this._waveformData;
 
+    // Make sure to add the sound to the list.
+    // If it's already in, it won't get re-added.
+    // If it's not in the list (it gets removed by FunkinSound.playMusic()),
+    // it will get re-added (then if this was called by playMusic(), removed again)
+    FlxG.sound.list.add(sound);
+    FlxG.sound.defaultSoundGroup.add(sound);
+
     return sound;
+  }
+
+  override public function update(elapsed:Float):Void
+  {
+    var queuedTime:Null<Float> = _queuedTime;
+    if (queuedTime != null && queuedTime < 0) elapsed *= pitch;
+    super.update(elapsed);
   }
 
   @:nullSafety(Off)
@@ -127,6 +161,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     funkin.assets.FunkinAssetCache.FunkinAssetCache.instance.releaseSoundIfUnused(sound);
 
     FlxTween.cancelTweensOf(this);
+    @:bypassAccessor this.gain = 1.0;
     this._label = 'unknown';
     this._waveformData = null;
   }
@@ -153,6 +188,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     var persist:Bool = params?.persist ?? false;
     var looped:Bool = params?.looped ?? false;
     var autoDestroy:Bool = params?.autoDestroy ?? true;
+    var stream:Bool = #if FEATURE_STREAMED_AUDIO params?.stream ?? false #else false #end;
 
     if (suppressOneShots && (params?.autoPlay ?? false) && !looped) return null;
 
@@ -160,11 +196,21 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
 
     // Load the sound.
     // Sets `exists = true` as a side effect.
-    sound.loadEmbedded(funkin.assets.Assets.getSound(assetPath), looped, autoDestroy, params?.onComplete);
 
-    sound._label = '${assetPath.toString()}';
+    if (stream && funkin.assets.FunkinAssetCache.instance.hasSound(assetPath.toString()))
+    {
+      funkin.assets.FunkinAssetCache.instance.removeSound(assetPath.toString());
+      trace(' WARNING '.warning() + ' Sound asset: "${assetPath.toString()}" is cached and was queued up to streaming! Removing sound.');
+    }
+
+    var soundPath:Sound = stream ? funkin.assets.Assets.getMusic(assetPath) : funkin.assets.Assets.getSound(assetPath);
+
+    sound.loadAudio(soundPath, stream, looped, autoDestroy, params?.onComplete);
+
+    sound._label = assetPath.toString();
 
     sound.volume = volume;
+
     sound.persist = persist;
 
     // Make sure to add the sound to the list.
@@ -203,6 +249,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
    * @param onLoad A function to call when the sound is loaded.
    * @return The constructed `FunkinSound` object, or `null` if the sound failed to be loaded.
    */
+  @:deprecated("Use `loadSound()` instead.")
   public static function load(embeddedSound:FlxSoundAsset,
     volume:Float = 1.0,
     looped:Bool = false,
@@ -228,8 +275,15 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     {
       // Backwards compatibility for `FunkinSound.load(openfl.media.Sound)`
       var sound:FunkinSound = new FunkinSound();
+
+      sound.loadAudio(embeddedSound, false, looped, autoDestroy, onComplete);
+
+      // Make sure to add the sound to the list.
+      // If it's already in, it won't get re-added.
+      // If it's not in the list (it gets removed by FunkinSound.playMusic()),
+      // it will get re-added (then if this was called by playMusic(), removed again)
       FlxG.sound.list.add(sound);
-      sound.loadEmbedded(embeddedSound, looped, autoDestroy, onComplete);
+      FlxG.sound.defaultSoundGroup.add(sound);
 
       return sound;
     }
@@ -248,11 +302,11 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     // We're basically just calling loadSound() with different default parameters.
     return loadSound(assetPath, {
       // Default to playing once then destroying when we're done.
+      stream: params?.stream ?? false,
       autoDestroy: params?.autoDestroy ?? true,
       autoPlay: params?.autoPlay ?? true,
       looped: params?.looped ?? false,
       persist: params?.persist ?? false,
-
       volume: params?.volume ?? MAX_VOLUME,
       onComplete: params?.onComplete,
       onLoad: params?.onLoad,
@@ -269,6 +323,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
    * @param onLoad A function to call when the sound is finished loading.
    * @return The constructed `FunkinSound` object, or `null` if the sound failed to be loaded.
    */
+  @:deprecated("Use `playSoundOnce()` instead.")
   public static function playOnce(assetKey:String, volume:Float = 1.0, ?onComplete:Void->Void, ?onLoad:Void->Void):Null<FunkinSound>
   {
     return FunkinSound.playSoundOnce(Paths.sound(assetKey), {
@@ -331,9 +386,13 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
       }
     }
 
+    var autoPlay:Bool = params?.autoPlay ?? true;
+    var looped:Bool = params?.looped ?? true;
+
     // Play the new music.
     emptyPartialQueue();
     var music:Null<FunkinSound> = loadSound(musicAssetPath.audio(), {
+      stream: params?.stream ?? true,
       looped: params?.looped ?? true,
       persist: params?.persist ?? false,
 
@@ -341,19 +400,26 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
       autoPlay: params?.autoPlay ?? true,
       volume: params?.volume ?? MAX_VOLUME,
       onComplete: params?.onComplete,
-      onLoad: params?.onLoad,
     });
 
-    if (music != null)
-    {
-      setMusic(music);
-
-      return true;
-    }
-    else
+    if (music == null)
     {
       return false;
     }
+
+    setMusic(music);
+
+    if (autoPlay)
+    {
+      music.play();
+    }
+
+    if (params != null && params.onLoad != null && music._sound != null)
+    {
+      params.onLoad(music);
+    }
+
+    return true;
   }
 
   /**
@@ -364,6 +430,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
    * @param params A set of parameters for playback.
    * @return Whether the sound successfully played.
    */
+  @:deprecated("Use `playMusicTrack()` instead.")
   public static function playMusic(assetKey:String, ?params:FunkinMusicCompatParams):Bool
   {
     var usePartial:Bool = params?.partialParams?.loadPartial ?? false;
@@ -432,19 +499,51 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
 
     var result:Promise<FunkinSound> = new Promise<FunkinSound>();
 
-    var partialSoundRequest:Promise<Sound> = FlxPartialSound.partialLoadFromFile(assetPath.toString(), params?.start, params?.end);
+    var partialSoundRequest:Promise<Null<Sound>>;
 
+    #if web
+    partialSoundRequest = new Promise<Null<Sound>>();
     partialQueue.push(partialSoundRequest);
 
-    partialSoundRequest.future.onComplete((partialSound:Sound) ->
+    funkin.assets.Assets.loadBytes(assetPath).onComplete((bytes:openfl.utils.ByteArray) ->
     {
+      if (!partialQueue.contains(partialSoundRequest)) return;
+
+      var partialLoadRequest = FlxPartialSound.partialLoadFromBytes(assetPath.path, bytes, params?.start, params?.end);
+      partialLoadRequest.future.onComplete((partialSound:Null<Sound>) ->
+      {
+        if (!partialQueue.contains(partialSoundRequest)) return;
+        partialSoundRequest.complete(partialSound);
+      });
+      partialLoadRequest.future.onError((error:Dynamic) ->
+      {
+        if (!partialQueue.contains(partialSoundRequest)) return;
+        partialSoundRequest.error(error);
+      });
+    }).onError((error:Dynamic) ->
+      {
+        if (!partialQueue.contains(partialSoundRequest)) return;
+        partialSoundRequest.error(error);
+      });
+    #else
+    partialSoundRequest = FlxPartialSound.partialLoadFromFile(assetPath.toString(), params?.start, params?.end);
+    partialQueue.push(partialSoundRequest);
+    #end
+
+    partialSoundRequest.future.onComplete((partialSound:Null<Sound>) ->
+    {
+      if (partialSound == null)
+      {
+        result.error('Partial sound loading returned no sound: ${assetPath.toString()}');
+        return;
+      }
+
       // Once the partial sound is loaded, create a FunkinSound that contains its sound data.
       var sound:FunkinSound = new FunkinSound();
-      FlxG.sound.list.add(sound);
 
       // Load the sound.
       // Sets `exists = true` as a side effect.
-      sound.loadEmbedded(partialSound, looped, autoDestroy, params?.onComplete);
+      sound.loadAudio(partialSound, false, looped, autoDestroy, params?.onComplete);
 
       sound._label = '${assetPath.toString()}';
 
@@ -608,20 +707,34 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     return value;
   }
 
+  function set_gain(value:Float):Float
+  {
+    if (value == gain) return value;
+    gain = value;
+    updateVolume();
+    return value;
+  }
+
   /**
-   * Calculate the volume of the sound, taking into account whether it is muted.
+   * Calculate the volume of the sound, taking into account whether it is muted and its gain.
    */
   public var category:String = 'sfx';
 
   override function calcTransformVolume():Float
   {
     if (muted) return 0.0;
-    return super.calcTransformVolume() * AudioMix.forSound(this);
+    return super.calcTransformVolume() * gain * AudioMix.forSound(this);
   }
 
   function get_paused():Bool
   {
     return this._paused;
+  }
+
+  function get_playbackTime():Float
+  {
+    var queuedTime:Null<Float> = _queuedTime;
+    return queuedTime ?? time;
   }
 
   function get_isPlaying():Bool
@@ -660,6 +773,14 @@ typedef FunkinSoundParams =
    */
   @:optional
   var looped:Bool;
+
+  /**
+   * Whether to stream this audio on runtime asynchronously.
+   *
+   * @default `false` for `loadSound()`, `true` for `playMusicTrack()`.
+   */
+  @:optional
+  var stream:Bool;
 
   /**
    * Whether to automatically destroy the sound when it finishes playing,

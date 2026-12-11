@@ -213,6 +213,14 @@ class MenuData
     return value == null ? fallback : Std.string(value);
   }
 
+  public static function music(source:Dynamic, fallback:String = 'ui/main-menu/freaky-menu'):funkin.assets.Paths.MusicAssetPathBuilder
+  {
+    var key:String = string(source, 'music', fallback);
+    final parts:Array<String> = key.split('/');
+    if (parts.length >= 2 && parts[parts.length - 1] == parts[parts.length - 2]) key = parts.slice(0, parts.length - 1).join('/');
+    return funkin.assets.Paths.music(key);
+  }
+
   public static function bool(source:Dynamic, field:String, fallback:Bool):Bool
   {
     final value:Dynamic = source == null ? null : Reflect.field(source, field);

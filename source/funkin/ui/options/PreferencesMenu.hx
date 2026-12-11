@@ -26,6 +26,8 @@ import funkin.util.SwipeUtil;
 #end
 import funkin.util.HapticUtil;
 import lime.ui.WindowVSyncMode;
+import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
 
 class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 {
@@ -110,10 +112,13 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.screenCenter();
     itemDesc.y += 270;
 
-    // Create the box around the text.
-    itemDescBox.setPosition(itemDesc.x - 10, itemDesc.y - 10);
-    itemDescBox.setGraphicSize(Std.int(itemDesc.width + 20), Std.int(itemDesc.height + 25));
+    var textWidth = Math.max(itemDesc.fieldWidth, itemDesc.textField.textWidth);
+    var boxWidth = Std.int(Math.ceil(textWidth + 20));
+    var boxHeight = Std.int(Math.ceil(itemDesc.height + 25));
+
+    itemDescBox.setGraphicSize(boxWidth, boxHeight);
     itemDescBox.updateHitbox();
+    itemDescBox.setPosition(itemDesc.x + (itemDesc.width - itemDescBox.width) / 2, itemDesc.y - 10);
   }
 
   /**
@@ -126,7 +131,9 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.", [
       "Off" => WindowVSyncMode.OFF,
       "On" => WindowVSyncMode.ON,
+      #if !lime_bgfx
       "Adaptive" => WindowVSyncMode.ADAPTIVE,
+      #end
     ], function(key:String, value:WindowVSyncMode):Void
     {
       trace("Setting vsync mode to " + key);
@@ -140,6 +147,33 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
         case WindowVSyncMode.ADAPTIVE:
           "Adaptive";
       });
+    #if lime_bgfx
+    if (WindowUtil.supportsReflex())
+    {
+      createPrefItemEnum(
+        'Low Latency',
+        'Toggles NVIDIA Reflex Low Latency to sync the CPU and GPU in order of reducing input latency.\nBoost also keeps GPU clocks high under light loads.',
+        [
+          "Disabled" => NVIDIAReflex.OFF,
+          "Enabled" => NVIDIAReflex.ON,
+          "Boost" => NVIDIAReflex.BOOST,
+        ],
+        function(key:String, value:NVIDIAReflex):Void
+        {
+          Preferences.nvReflex = value;
+        },
+        switch (Preferences.nvReflex)
+        {
+          case NVIDIAReflex.ON:
+            "Enabled";
+          case NVIDIAReflex.BOOST:
+            "Boost";
+          default:
+            "Disabled";
+        }
+      );
+    }
+    #end
     #end
     #if !web
     createPrefItemCheckbox(
@@ -182,6 +216,21 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.antialiasing = value;
     }, Preferences.antialiasing);
+    #if lime_bgfx
+    if (Preferences.getAvailableRenderers().length > 2)
+    {
+      createPrefItemEnum(
+        'Renderer',
+        'Which render backend the game should run on. Requires a restart.\nCurrently running ${Preferences.getRendererName(lime.graphics.bgfx.BGFX.getRendererType())}',
+        [for (name in Preferences.getAvailableRendererNames()) name => name],
+        function(key:String, value:String):Void
+        {
+          Preferences.renderer = value;
+        },
+        Preferences.renderer
+      );
+    }
+    #end
     #if FEATURE_DEBUG_DISPLAY
     // note: technically we can do DebugDisplayMode.Advanced => DebugDisplayMode.Advanced, etc. here, but that's a bit headache inducing.
     createPrefItemEnum('Debug Display', 'When enabled, FPS and other debug stats are displayed.', [
@@ -276,13 +325,24 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     #end
     #if mobile
     createPrefItemEnum('Resolution', 'Lower resolutions save performance and battery, Native gives the best visuals.', [
+      "Performance" => Preferences.RENDER_SCALE_PERFORMANCE,
       "Balanced" => Preferences.RENDER_SCALE_BALANCED,
-      "High" => Preferences.RENDER_SCALE_HIGH,
+      "Quality" => Preferences.RENDER_SCALE_QUALITY,
       "Native" => Preferences.RENDER_SCALE_NATIVE,
-    ], function(key:String, value:Float):Void
+    ], function(key:String, value:Int):Void
     {
       Preferences.renderScale = value;
-    }, if (Preferences.renderScale <= Preferences.RENDER_SCALE_BALANCED) "Balanced" else if (Preferences.renderScale <= Preferences.RENDER_SCALE_HIGH) "High" else "Native");
+    }, switch (Preferences.renderScale)
+      {
+        case Preferences.RENDER_SCALE_PERFORMANCE:
+          "Performance";
+        case Preferences.RENDER_SCALE_BALANCED:
+          "Balanced";
+        case Preferences.RENDER_SCALE_QUALITY:
+          "Quality";
+        default:
+          "Native";
+      });
     #end
     createPrefItemEnum('Auto Save', 'How often your progress is saved while you play. Progress is also saved when you switch screens or leave the game.', [
       "Off" => 0,

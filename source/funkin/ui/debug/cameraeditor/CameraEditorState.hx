@@ -12,6 +12,8 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
+import funkin.assets.FunkinAssetCache;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.assets.FunkinAssetCache;
 import funkin.data.character.CharacterRegistry;
@@ -52,6 +54,7 @@ import funkin.ui.debug.cameraeditor.commands.AutoSortLayersCommand;
 import funkin.ui.debug.cameraeditor.commands.CameraEditorCommand;
 import funkin.ui.debug.cameraeditor.commands.CompoundCommand;
 import funkin.ui.debug.cameraeditor.commands.FlattenLayerCommand;
+import funkin.ui.debug.cameraeditor.commands.MoveLayerCommand;
 import funkin.ui.debug.cameraeditor.commands.MoveResizeEventCommand;
 import funkin.ui.debug.cameraeditor.commands.PasteEventsCommand;
 import funkin.ui.debug.cameraeditor.commands.RemoveEventCommand;
@@ -76,7 +79,6 @@ import funkin.ui.debug.cameraeditor.handlers.CameraEditorNotificationHandler;
 import funkin.ui.debug.charting.ChartEditorState;
 import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
 import funkin.ui.debug.charting.util.ChartEditorScaleMode;
-import funkin.ui.debug.stageeditor.handlers.AssetDataHandler;
 import funkin.ui.haxeui.components.editors.camera.CameraViewportEvent;
 import funkin.ui.haxeui.components.editors.timeline.TimelineEvent;
 import funkin.ui.haxeui.components.editors.timeline.TimelineLayerData;
@@ -446,7 +448,16 @@ class CameraEditorState extends UIState implements ConsoleClass
     {
       if (autoSaveTimer == null) autoSaveTimer = new FlxTimer();
       if (!autoSaveTimer.finished) autoSaveTimer.cancel();
-      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> saveBackup());
+      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> {
+        #if FEATURE_MULTITHREADING
+        funkin.util.tasks.TaskHandler.performSimpleTask(() -> {
+          saveBackup();
+          return true;
+        });
+        #else
+        saveBackup();
+        #end
+      });
     }
   }
 
@@ -707,7 +718,7 @@ class CameraEditorState extends UIState implements ConsoleClass
   {
     if (editSoundPlayed) return;
     editSoundPlayed = true;
-    FunkinSound.playOnce(Paths.sound(path));
+    FunkinSound.playSoundOnce(Paths.sound(path));
   }
 
   // History
@@ -837,8 +848,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     CrashHandler.criticalErrorSignal.add(autosavePerCrash);
 
     Cursor.show();
-    FunkinSound.playMusic('ui/editors/chart-editor/artistic-expression/artistic-expression', {
-      startingVolume: 0.0
+    FunkinSound.playMusicTrack(Paths.music('ui/editors/chart-editor/artistic-expression'), {
+      volume: 0.0
     });
     if (playThemeMusic) FlxG.sound.music.fadeIn(10, 0, 1);
 
@@ -1578,11 +1589,11 @@ class CameraEditorState extends UIState implements ConsoleClass
     //
     if (FlxG.mouse.justPressed || FlxG.mouse.justPressedRight)
     {
-      FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
     }
     if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedRight)
     {
-      FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
     }
 
     //
@@ -2219,6 +2230,8 @@ class CameraEditorState extends UIState implements ConsoleClass
       this.performCommand(cmd);
     });
 
+    timeline.registerEvent(TimelineEvent.LAYER_MOVED, (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex)));
+
     timeline.registerEvent(
       TimelineEvent.DEFAULT_LAYER_PROTECTED,
       (_:TimelineEvent) -> this.warning('Default Layer', 'Default layer cannot be renamed or removed')
@@ -2253,7 +2266,12 @@ class CameraEditorState extends UIState implements ConsoleClass
     playerVocals = [];
 
     var instData:Null<Bytes> = audioInstTrackData.get(currentVariation);
-    if (instData != null) currentInstrumental = SoundUtil.buildSoundFromBytes(instData);
+    if (instData != null) currentInstrumental = SoundUtil.buildSoundFromBytes(instData, true);
+    if (currentInstrumental == null)
+    {
+      trace('Failed to decode instrumental for variation "$currentVariation"');
+      return;
+    }
 
     currentInstrumental.onComplete = function()
     {
@@ -2286,9 +2304,9 @@ class CameraEditorState extends UIState implements ConsoleClass
         // For example, for voice ID "bf" on variation "pico", the file name would be "Voices-bf-pico.ogg"
 
         var vocalData:Null<Bytes> = audioVocalTrackData.get(trackKey);
-        if (vocalData != null)
+        var vocalSound:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalData, true);
+        if (vocalSound != null)
         {
-          var vocalSound = SoundUtil.buildSoundFromBytes(vocalData);
           currentVocals.push(vocalSound);
           if (isPlayer) playerVocals.push(vocalSound);
         }

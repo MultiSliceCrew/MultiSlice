@@ -158,6 +158,8 @@ class Main extends Sprite
     #end
   }
 
+  var bgfxStatsShown:Bool = false;
+
   function handleDebugDisplayKeys():Void
   {
     if (PlayerSettings.player1.controls == null || !PlayerSettings.player1.controls.check(DEBUG_DISPLAY)) return;
@@ -166,13 +168,29 @@ class Main extends Sprite
 
     switch (Preferences.debugDisplay)
     {
+      case DebugDisplayMode.Off if (bgfxStatsShown):
+        bgfxStatsShown = false;
+        #if lime_bgfx
+        lime.graphics.bgfx.BGFX.setDebug(0);
+        #end
+        return;
       case DebugDisplayMode.Off:
         nextMode = DebugDisplayMode.Simple;
+        #if lime_bgfx
+        lime.graphics.bgfx.BGFX.setDebug(0);
+        #end
       case DebugDisplayMode.Simple:
+        #if lime_bgfx
+        lime.graphics.bgfx.BGFX.setDebug(0);
+        #end
         nextMode = DebugDisplayMode.Audio;
       case DebugDisplayMode.Audio:
         nextMode = DebugDisplayMode.Advanced;
       case DebugDisplayMode.Advanced:
+        #if lime_bgfx
+        lime.graphics.bgfx.BGFX.setDebug(lime.graphics.bgfx.BGFX.DEBUG_STATS);
+        bgfxStatsShown = true;
+        #end
         nextMode = DebugDisplayMode.Off;
     }
 
@@ -190,7 +208,10 @@ class Main extends Sprite
 
       if (FlxG.game != null)
       {
-        final thypos:Float = Math.max(FullScreenScaleMode.notchSize.x, 10 * scale);
+        final thypos:Float = Math.max(
+          Math.max(FullScreenScaleMode.notchSize.x, FullScreenScaleMode.hasFakeCutouts ? FullScreenScaleMode.cutoutSize.x / 2 : 0),
+          10 * scale
+        );
 
         if (lerp)
         {

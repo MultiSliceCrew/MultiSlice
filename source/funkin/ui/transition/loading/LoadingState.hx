@@ -99,6 +99,16 @@ class LoadingState extends MusicBeatSubState
     }
   }
 
+  override public function transitionIn():Void
+  {
+    super.transitionIn();
+
+    if (hasTransIn)
+    {
+      persistentUpdate = true;
+    }
+  }
+
   function isSubState():Bool
   {
     switch (target)
@@ -269,11 +279,22 @@ class LoadingState extends MusicBeatSubState
   {
     if (transitionCancelled) return;
 
+    final musicQuery:Array<AssetPath> = queryAll([MUSIC]);
+    #if FEATURE_STREAMED_AUDIO
+    final soundQuery:Array<AssetPath> = queryAll([SOUND]).filter(item -> !musicQuery.contains(item));
+    final byteQuery:Array<AssetPath> = queryAll([VIDEO, CHART, STAGE, FONT, UNKNOWN]);
+    byteQuery.appendUnique(musicQuery);
+    #else
+    final soundQuery:Array<AssetPath> = queryAll([SOUND]);
+    soundQuery.appendUnique(musicQuery);
+    final byteQuery:Array<AssetPath> = queryAll([VIDEO, CHART, STAGE, FONT, UNKNOWN]);
+    #end
+
     final groups:Array<Array<AssetPath>> = [
       queryAll([IMAGE]),
-      queryAll([SOUND]),
+      soundQuery,
       queryAll([TEXT, JSON, SHADER, SCRIPT, SCRIPTED_CLASS, XML]),
-      queryAll([VIDEO, CHART, STAGE, FONT, UNKNOWN])
+      byteQuery
     ];
 
     final totals:Array<Int> = [for (group in groups) group.length];

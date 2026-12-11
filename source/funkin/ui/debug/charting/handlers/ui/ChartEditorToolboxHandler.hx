@@ -227,12 +227,39 @@ class ChartEditorToolboxHandler
     }
   }
 
+  static var rememberedToolboxes:Array<String> = [];
+
   public static function rememberOpenToolboxes(state:ChartEditorState):Void
   {
+    rememberedToolboxes = [];
+    for (id => toolbox in state.activeToolboxes)
+    {
+      if (toolbox != null && !toolbox.hidden && isToolboxOnScreen(toolbox)) rememberedToolboxes.push(id);
+    }
   }
 
   public static function openRememberedToolboxes(state:ChartEditorState):Void
   {
+    var ids:Array<String> = rememberedToolboxes;
+    rememberedToolboxes = [];
+    for (id in ids)
+    {
+      var menuItem:Null<MenuCheckBox> = switch (id)
+      {
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_DIFFICULTY_LAYOUT: state.menubarItemToggleToolboxDifficulty;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT: state.menubarItemToggleToolboxMetadata;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT: state.menubarItemToggleToolboxTiming;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT: state.menubarItemToggleToolboxNoteData;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT: state.menubarItemToggleToolboxEventData;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT: state.menubarItemToggleToolboxPlayerPreview;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT: state.menubarItemToggleToolboxOpponentPreview;
+        default: null;
+      }
+      if (menuItem != null) menuItem.selected = true;
+      if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT) state.playerPreviewDirty = true;
+      if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT) state.opponentPreviewDirty = true;
+      setToolboxState(state, id, true);
+    }
   }
 
   public static function hideAllToolboxes(state:ChartEditorState):Void
@@ -276,6 +303,8 @@ class ChartEditorToolboxHandler
         toolbox = buildToolboxMetadataLayout(state);
       case ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT:
         toolbox = ChartEditorTimingToolbox.build(state);
+        toolbox.minResizeWidth = 290;
+        toolbox.minResizeHeight = 280;
       case ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT:
         toolbox = buildToolboxPlayerPreviewLayout(state);
       case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT:
@@ -396,6 +425,10 @@ class ChartEditorToolboxHandler
     if (beatLines == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBeatLines component.';
     beatLines.onChange = _ -> if (state.preferencesListening) state.showBeatLines = beatLines.selected;
 
+    var beatShading:Null<CheckBox> = toolbox.findComponent('preferencesBeatShading', CheckBox);
+    if (beatShading == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBeatShading component.';
+    beatShading.onChange = _ -> if (state.preferencesListening) state.showBeatShading = beatShading.selected;
+
     var snapLines:Null<CheckBox> = toolbox.findComponent('preferencesSnapLines', CheckBox);
     if (snapLines == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesSnapLines component.';
     snapLines.onChange = _ -> if (state.preferencesListening) state.showSnapLines = snapLines.selected;
@@ -493,6 +526,10 @@ class ChartEditorToolboxHandler
         ChartEditorLiveInputStyle.NumberKeys;
       case 2:
         ChartEditorLiveInputStyle.WASDKeys;
+      case 3:
+        ChartEditorLiveInputStyle.NumberKeysCondensed;
+      case 4:
+        ChartEditorLiveInputStyle.WASDKeysCondensed;
       default:
         ChartEditorLiveInputStyle.None;
     };
@@ -607,6 +644,9 @@ class ChartEditorToolboxHandler
     var beatLines:Null<CheckBox> = toolbox.findComponent('preferencesBeatLines', CheckBox);
     if (beatLines != null) beatLines.selected = state.showBeatLines;
 
+    var beatShading:Null<CheckBox> = toolbox.findComponent('preferencesBeatShading', CheckBox);
+    if (beatShading != null) beatShading.selected = state.showBeatShading;
+
     var snapLines:Null<CheckBox> = toolbox.findComponent('preferencesSnapLines', CheckBox);
     if (snapLines != null) snapLines.selected = state.showSnapLines;
 
@@ -658,6 +698,10 @@ class ChartEditorToolboxHandler
         1;
       case ChartEditorLiveInputStyle.WASDKeys:
         2;
+      case ChartEditorLiveInputStyle.NumberKeysCondensed:
+        3;
+      case ChartEditorLiveInputStyle.WASDKeysCondensed:
+        4;
       default:
         0;
     };
@@ -693,6 +737,8 @@ class ChartEditorToolboxHandler
     var toolbox:ChartEditorBaseToolbox = ChartEditorDifficultyToolbox.build(state);
 
     if (toolbox == null) return null;
+    toolbox.minResizeWidth = 340;
+    toolbox.minResizeHeight = 260;
 
     return toolbox;
   }
@@ -702,6 +748,8 @@ class ChartEditorToolboxHandler
     var toolbox:ChartEditorBaseToolbox = ChartEditorMetadataToolbox.build(state);
 
     if (toolbox == null) return null;
+    toolbox.minResizeWidth = 320;
+    toolbox.minResizeHeight = 200;
 
     return toolbox;
   }
@@ -763,7 +811,8 @@ class ChartEditorToolboxHandler
 
     toggle.registerEvent(MouseEvent.MOUSE_DOWN, event -> event.cancel());
     toggle.registerEvent(MouseEvent.DBL_CLICK, event -> event.cancel());
-    toggle.onClick = function(_) {
+    toggle.onClick = function(_)
+    {
       var transparent:Bool = !toolbox.hasClass(PREVIEW_TRANSPARENT_CLASS);
       if (transparent)
       {

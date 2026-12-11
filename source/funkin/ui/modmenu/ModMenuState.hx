@@ -13,6 +13,7 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxDirection;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinCamera;
 import funkin.graphics.FunkinSprite;
@@ -27,6 +28,7 @@ import funkin.ui.transition.Transition;
 import funkin.ui.transition.preload.hotreload.HotReloadState;
 import funkin.util.FileUtil;
 import funkin.util.PropertyAnimator;
+import funkin.util.stateMachine.StateMachine;
 import haxe.io.Path;
 #if android
 import funkin.external.android.DataFolderUtil;
@@ -217,7 +219,7 @@ class ModMenuState extends MusicBeatState
     super();
 
     ambience = new ModMenuAmbience({
-      baseAmbiencePath: 'ui/mods/mod-menu-ambience/mod-menu-ambience',
+      baseAmbiencePath: 'ui/mods/mod-menu-ambience',
       randomSoundPath: 'ui/mods/sounds',
       randomSoundWait: 7.0,
       randomTimeRange: FlxPoint.get(6.0, 10.0),
@@ -237,7 +239,7 @@ class ModMenuState extends MusicBeatState
 
     // uiState
     uiState = new UIStateMachine();
-    uiState.onStateChanged(onUIStateChange);
+    uiState.onStateChange.add(onUIStateChange);
   }
 
   override public function create():Void
@@ -318,7 +320,7 @@ class ModMenuState extends MusicBeatState
     #if FEATURE_TOUCH_CONTROLS
     dragText.text = 'Tap to move, hold for options, drag to reorder';
     #end
-    dragText.setFormat(funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 32, FlxColor.WHITE, FlxTextAlign.CENTER);
+    dragText.setFormat(Paths.font('ui/fonts/FunkinLingLong', 'otf'), 32, FlxColor.WHITE, FlxTextAlign.CENTER);
     dragText.scale.set(1, 0.8);
     dragText.letterSpacing = 5;
     dragText.zIndex = 10;
@@ -448,6 +450,7 @@ class ModMenuState extends MusicBeatState
     {
       uiState.transition((enabled) ? Idle : Disabled);
     });
+
     installer.build(camHUD);
     #if (FEATURE_ONE_CLICK_INSTALL && sys)
     funkin.modding.install.ModInstallQueue.onInstalled.add(onQueueInstalled);
@@ -521,7 +524,7 @@ class ModMenuState extends MusicBeatState
 
   function pressBackButton():Void
   {
-    if (uiState.is(Exiting) || !uiState.transition(Exiting)) return;
+    if (uiState.is(Exiting) || !uiState.transition(UIState.Exiting)) return;
     backPressStage = 1;
     playBackButtonAnimation('press', true);
   }
@@ -737,7 +740,7 @@ class ModMenuState extends MusicBeatState
 
     if (androidBack && uiState.canInteract() && #if (FEATURE_ONE_CLICK_INSTALL || android) !installer.popup.isBlocking() #else true #end)
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'), {volume: 0.4});
       pressBackButton();
       return;
     }
@@ -833,7 +836,7 @@ class ModMenuState extends MusicBeatState
     if (list.selectedModItem != item)
     {
       list.selectModItem(item, false);
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
     }
   }
 
@@ -871,7 +874,7 @@ class ModMenuState extends MusicBeatState
     lists.reorder(mouseItem, slot > index);
     if (enabledModItems.modItems.indexOf(mouseItem) == index) mouseReorderSlot = slot;
     else
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
   }
 
   function pressMouseButton(target:ModMenuSelection):Void
@@ -879,7 +882,7 @@ class ModMenuState extends MusicBeatState
     switch (target)
     {
       case OpenModsFolder:
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
         openFolderAnimator.playAnimation('accept');
         openFolderAnimator.onFinish = () ->
         {
@@ -889,10 +892,10 @@ class ModMenuState extends MusicBeatState
       case GameBanana:
         openGameBanana();
       case Done:
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
         playElectrocutionSequence();
       case BackToMenu:
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.4);
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'), {volume: 0.4});
         pressBackButton();
       default:
     }
@@ -959,7 +962,7 @@ class ModMenuState extends MusicBeatState
           mouseReordering = true;
           mouseReorderSlot = enabledModItems.modItems.indexOf(mouseItem);
           enabledModItems.selectModItem(mouseItem, false);
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
         }
         else
           mouseScrolling = true;
@@ -971,7 +974,7 @@ class ModMenuState extends MusicBeatState
     {
       if (mouseItem != null && !mouseScrolling && !mouseReordering && !mouseItem.locked && mouseOver(mouseItem))
       {
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
         enabledModItems.repositionItems();
         disabledModItems.repositionItems();
         if (mouseList == disabledModItems) lists.enable(mouseItem, false);
@@ -1031,7 +1034,7 @@ class ModMenuState extends MusicBeatState
       });
 
     doneButtonAnimator.playAnimation('accept');
-    uiState.transition(Exiting);
+    uiState.transition(UIState.Exiting);
   }
 
   // NAVIGATION //
@@ -1279,7 +1282,9 @@ class ModMenuState extends MusicBeatState
   {
     if (controls.BACK_P)
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'), {
+        volume: 0.4
+      });
       pressBackButton();
       return;
     }
@@ -1292,7 +1297,9 @@ class ModMenuState extends MusicBeatState
     {
       heldDirection = null;
 
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
       enabledModItems.repositionItems();
       disabledModItems.repositionItems();
 
@@ -1370,11 +1377,11 @@ class ModMenuState extends MusicBeatState
   {
     if (uiState.is(Idle) && lists.hasTransitions)
     {
-      uiState.transition(Interacting);
+      uiState.transition(UIState.Interacting);
     }
     else if (uiState.is(Interacting) && !lists.hasTransitions)
     {
-      uiState.transition(Idle);
+      uiState.transition(UIState.Idle);
     }
   }
 
@@ -1383,7 +1390,7 @@ class ModMenuState extends MusicBeatState
    * @param previous The previous state we were in.
    * @param current The current state we have now.
    */
-  function onUIStateChange(previous:UIState, current:UIState):Void
+  function onUIStateChange(result:StateTransitionResult):Void
   {
     heldDirection = null;
   }
@@ -1448,7 +1455,9 @@ class ModMenuState extends MusicBeatState
     if (enabledModItems.modItems.indexOf(touchItem) == index) touchReorderSlot = slot;
     else
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
     }
   }
 
@@ -1526,7 +1535,9 @@ class ModMenuState extends MusicBeatState
 
         if (touchHoldTimer >= touchReorderHoldTime)
         {
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+            volume: 0.4
+          });
 
           touchReordering = true;
           touchReorderSlot = enabledModItems.modItems.indexOf(touchItem);
@@ -1568,7 +1579,9 @@ class ModMenuState extends MusicBeatState
     {
       if (!touchScrolling && !touchReordering && touchItem != null && !touchItem.locked && TouchUtil.justReleased && TouchUtil.overlapsComplex(touchItem))
       {
-        FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+        FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+          volume: 0.4
+        });
 
         funkin.util.mobile.DeviceSupport.haptic(funkin.util.mobile.DeviceSupport.UIHaptic.TAP);
         if (touchList == disabledModItems)
@@ -1607,7 +1620,9 @@ class ModMenuState extends MusicBeatState
 
     if (TouchUtil.pressAction(hitboxOpenFolder))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
 
       openFolderAnimator.playAnimation('accept');
       openFolderAnimator.onFinish = () ->
@@ -1624,7 +1639,9 @@ class ModMenuState extends MusicBeatState
 
     if (TouchUtil.pressAction(buttonDone))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
 
       playElectrocutionSequence();
     }
@@ -1638,7 +1655,7 @@ class ModMenuState extends MusicBeatState
     {
       if (TouchUtil.justReleased && TouchUtil.overlapsComplex(buttonBackToMenu))
       {
-        uiState.transition(Exiting);
+        uiState.transition(UIState.Exiting);
 
         backPressStage = 2;
 
@@ -1656,7 +1673,9 @@ class ModMenuState extends MusicBeatState
 
   function handleSelection():Void
   {
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
 
     switch (selection)
     {
@@ -1920,7 +1939,7 @@ class ModMenuState extends MusicBeatState
   {
     #if (FEATURE_ONE_CLICK_INSTALL && sys)
     if (!uiState.canInteract() || installer.isInstalling()) return;
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'), 0.6);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'), {volume: 0.6});
     Transition.switchState(() -> new funkin.ui.gamebanana.GameBananaState(), {
       assetQuery: funkin.ui.gamebanana.GameBananaState.queryAssets,
       transition: None
@@ -2116,59 +2135,61 @@ class ModMenuState extends MusicBeatState
     switch (type)
     {
       case JSON:
-        results.appendUnique([funkin.assets.Paths.music('ui/mods/mod-menu-ambience').metadata()]);
+        results.push(Paths.music('ui/mods/mod-menu-ambience').metadata());
 
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/smoke-cloud').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/back-arrow').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/foreground-wires-bottom').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/foreground-wires-top').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/sparks').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/bf').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/gf').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/empty-chair').json());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/pinhead').json());
+        results.append(Paths.animateAtlas('ui/mods/smoke-cloud').json());
+        results.append(Paths.animateAtlas('ui/mods/back-arrow').json());
+        results.append(Paths.animateAtlas('ui/mods/foreground-wires-bottom').json());
+        results.append(Paths.animateAtlas('ui/mods/foreground-wires-top').json());
+        results.append(Paths.animateAtlas('ui/mods/sparks').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/bf').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/gf').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/empty-chair').json());
+        results.append(Paths.animateAtlas('ui/mods/characters/pinhead').json());
 
         results.appendUnique(funkin.assets.Assets.listInPath('ui/mods/characters/', JSON));
 
       case IMAGE:
-        results.appendUnique([
-          funkin.assets.Paths.image('ui/mods/smoke'),
-          funkin.assets.Paths.image('ui/mods/bg'),
-          funkin.assets.Paths.image('ui/mods/top-text'),
-          funkin.assets.Paths.image('ui/mods/carbattery'),
-          funkin.assets.Paths.image('ui/mods/gfwire'),
-          funkin.assets.Paths.image('ui/mods/box'),
-          funkin.assets.Paths.image('ui/mods/base-icon'),
-          funkin.assets.Paths.image('ui/mods/fallback-icon'),
-          funkin.assets.Paths.image('ui/mods/bgwires'),
-          funkin.assets.Paths.image('ui/mods/drop-hover')
-        ]);
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/smoke-cloud').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/back-arrow').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/foreground-wires-bottom').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/foreground-wires-top').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/sparks').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/bf').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/gf').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/empty-chair').image());
-        results.appendUnique(funkin.assets.Paths.animateAtlas('ui/mods/characters/pinhead').image());
+        results.push(Paths.image('ui/mods/smoke'));
+        results.push(Paths.image('ui/mods/bg'));
+        results.push(Paths.image('ui/mods/top-text'));
+        results.push(Paths.image('ui/mods/carbattery'));
+        results.push(Paths.image('ui/mods/gfwire'));
+        results.push(Paths.image('ui/mods/box'));
+        results.push(Paths.image('ui/mods/base-icon'));
+        results.push(Paths.image('ui/mods/fallback-icon'));
+        results.push(Paths.image('ui/mods/bgwires'));
+        results.push(Paths.image('ui/mods/drop-hover'));
+        results.push(Paths.image('ui/options/prompt/box'));
+        results.push(Paths.image('ui/options/prompt/buttonBig'));
+        results.push(Paths.image('ui/options/prompt/buttonSmall'));
+        results.push(Paths.image('ui/options/prompt/icons/question'));
+        results.push(Paths.image('ui/options/prompt/icons/warning'));
+        results.append(Paths.animateAtlas('ui/mods/smoke-cloud').image());
+        results.append(Paths.animateAtlas('ui/mods/back-arrow').image());
+        results.append(Paths.animateAtlas('ui/mods/foreground-wires-bottom').image());
+        results.append(Paths.animateAtlas('ui/mods/foreground-wires-top').image());
+        results.append(Paths.animateAtlas('ui/mods/sparks').image());
+        results.append(Paths.animateAtlas('ui/mods/characters/bf').image());
+        results.append(Paths.animateAtlas('ui/mods/characters/gf').image());
+        results.append(Paths.animateAtlas('ui/mods/characters/empty-chair').image());
+        results.append(Paths.animateAtlas('ui/mods/characters/pinhead').image());
 
       case XML:
-        results.appendUnique([
-          funkin.assets.Paths.xml('ui/mods/smoke'),
-          funkin.assets.Paths.xml('ui/mods/carbattery'),
-          funkin.assets.Paths.xml('ui/mods/gfwire')
-        ]);
+        results.push(Paths.xml('ui/mods/smoke'));
+        results.push(Paths.xml('ui/mods/carbattery'));
+        results.push(Paths.xml('ui/mods/gfwire'));
 
+      case MUSIC:
+        results.push(Paths.music('ui/mods/mod-menu-ambience').audio());
       case SOUND:
-        results.appendUnique([funkin.assets.Paths.music('ui/mods/mod-menu-ambience').audio()]);
-        results.appendUnique(funkin.assets.Assets.listInPath('ui/mods/sounds/', SOUND));
+        results.append(funkin.assets.Assets.listInPath('ui/mods/sounds/', SOUND));
 
       case FONT:
-        results.appendUnique([funkin.assets.Paths.file('ui/fonts/FunkinLingLong', 'otf')]);
+        results.push(Paths.file('ui/fonts/FunkinLingLong', 'otf'));
 
       case SHADER:
-        results.appendUnique([funkin.assets.Paths.frag('ui/shaders/replace-color')]);
+        results.push(Paths.frag('ui/shaders/replace-color'));
 
       default:
     }
@@ -2180,14 +2201,14 @@ class ModMenuState extends MusicBeatState
    */
   function backToMainMenu():Void
   {
-    uiState.transition(Exiting);
+    uiState.transition(UIState.Exiting);
     FlxG.keys.enabled = false;
     Cursor.hide();
     Transition.switchState(() -> new MainMenuState(), {
       assetQuery: MainMenuState.queryAssets,
       transition: BlackScreen(Fade(North), Fade(South))
     });
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu').toString());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
   }
 }
 

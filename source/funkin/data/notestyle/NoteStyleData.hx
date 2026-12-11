@@ -187,6 +187,20 @@ typedef NoteStyleAssetData<T> =
   var offsets:Null<Array<Float>>;
 
   /**
+   * The render type of the note.
+   * @default "sparrow"
+   */
+  @:default('sparrow') @:optional
+  var renderType:String;
+
+  /**
+   * Various settings for the note.
+   * Only available for texture atlases.
+   */
+  @:optional
+  var atlasSettings:funkin.data.stage.StageData.TextureAtlasData;
+
+  /**
    * If true, the note is a pixel sprite, and will be rendered without anti-aliasing.
    */
   @:default(false) @:optional
@@ -226,6 +240,15 @@ typedef NoteStyleData_HoldNote =
 {
   @:optional
   var alpha:Null<Float>;
+
+  @:optional
+  var leftOffsets:Array<Float>;
+  @:optional
+  var downOffsets:Array<Float>;
+  @:optional
+  var upOffsets:Array<Float>;
+  @:optional
+  var rightOffsets:Array<Float>;
 
   /**
    * Sparrow animation prefixes for the left hold, when the asset is a spritesheet instead of a hold strip.

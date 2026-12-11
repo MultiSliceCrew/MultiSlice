@@ -172,6 +172,8 @@ class Save implements ConsoleClass implements ISerializable
         practiceMode: false,
         botplayMode: false,
         vsyncMode: 'Off',
+        nvReflex: 'Off',
+        renderer: 'Auto',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
         globalOffset: 0,
@@ -247,6 +249,7 @@ class Save implements ConsoleClass implements ISerializable
         showDifficultyHeatmap: false,
         showPreviewReflections: true,
         showBeatLines: true,
+        showBeatShading: false,
         showSnapLines: true,
         showCursorLine: true,
         constantScroll: false,
@@ -276,6 +279,9 @@ class Save implements ConsoleClass implements ISerializable
         theme: ChartEditorTheme.Light,
         zoomToPlayhead: false,
         fitCameraToViewport: false,
+      },
+      optionsAssetEditor: {
+        previousStageFiles: []
       },
       optionsQuickMenu: {
         firstRun: false
@@ -373,6 +379,8 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorShowPreviewReflections:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showBeatLines, true)
   public var chartEditorShowBeatLines:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showBeatShading, false)
+  public var chartEditorShowBeatShading:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showSnapLines, true)
   public var chartEditorShowSnapLines:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showCursorLine, true)
@@ -419,6 +427,10 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorThemeMusic:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.playbackSpeed, 0.5)
   public var chartEditorPlaybackSpeed:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.hiddenPlaybarItems, ['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed'])
+  public var chartEditorHiddenPlaybarItems:SaveProperty<Array<String>>;
+  @:saveProperty(data.optionsChartEditor.showPlaybarMixer, false)
+  public var chartEditorShowPlaybarMixer:SaveProperty<Bool>;
 
   /**
    * Marks whether a character has been introduced in the Character Select screen.
@@ -515,6 +527,12 @@ class Save implements ConsoleClass implements ISerializable
   public var cameraEditorZoomToPlayhead:SaveProperty<Bool>;
   @:saveProperty(data.optionsCameraEditor.fitCameraToViewport, false)
   public var cameraEditorFitCameraToViewport:SaveProperty<Bool>;
+
+  ///
+  /// ASSET EDITOR OPTIONS
+  ///
+  @:saveProperty(data.optionsAssetEditor.previousStageFiles, [])
+  public var assetEditorPreviousStageFiles:SaveProperty<Array<String>>;
 
   /// UTIL FUNCTIONS
 
@@ -1511,6 +1529,11 @@ typedef RawSaveData =
   var optionsCameraEditor:SaveDataCameraEditorOptions;
 
   /**
+   * The user's preferences specific to the Asset Editor.
+   */
+  var optionsAssetEditor:SaveDataAssetEditorOptions;
+
+  /**
    * The user's preferences specific to the Quick Menu.
    */
   var optionsQuickMenu:SaveDataQuickMenuOptions;
@@ -1828,6 +1851,18 @@ typedef SaveDataOptions =
   var vsyncMode:String;
 
   /**
+   * If enabled, the game will NVIDIA's Reflex Low Latency on supported deviceson startup.
+   * @default `Off`
+   */
+  var nvReflex:String;
+
+  /**
+   * The graphics API the game will request on startup.
+   * @default `Auto`
+   */
+  var renderer:String;
+
+  /**
    * If >0, the game will display a semi-opaque background under the notes.
    * `0` for no background, `100` for solid black if you're freaky like that
    * @default `0`
@@ -1914,11 +1949,11 @@ typedef SaveDataMobileOptions =
   var noAds:Bool;
 
   /**
-   * The maximum pixels per point to render at on mobile, capped at the screen's native scale.
+   * The render multiplier on mobile, see `funkin.Preferences.renderScale`.
    * Null means the user has not picked one, so it is detected from the device specs.
    * @default `null`
    */
-  var renderScale:Null<Float>;
+  var renderScale:Null<Int>;
 
   var invisibleHitbox:Bool;
 
@@ -2014,7 +2049,7 @@ typedef SaveControlsData =
    * Keybind for advancing cutscenes.
    * @default `Z` and `Space` and `Enter`
    */
-  var ?CUTSCENE_ADVANCE:Array<Int>;
+  var ?CUTSCENE_NEXT:Array<Int>;
 
   /**
    * Keybind for increasing volume.
@@ -2138,6 +2173,12 @@ typedef SaveDataChartEditorOptions =
    * @default `true`
    */
   var ?showBeatLines:Bool;
+
+  /**
+   * Shade every other beat darker in the Chart Editor.
+   * @default `false`
+   */
+  var ?showBeatShading:Bool;
 
   /**
    * Show a dim line on every snap of the current note snap in the Chart Editor.
@@ -2270,10 +2311,23 @@ typedef SaveDataChartEditorOptions =
    * @default `1.0`
    */
   var ?playbackSpeed:Float;
+
+  /**
+   * The ids of the items hidden from the Chart Editor's bottom bar, picked by right clicking it.
+   * @default `['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed']`
+   */
+  var ?hiddenPlaybarItems:Array<String>;
+
+  /**
+   * Whether the volume mixer bar above the Chart Editor's bottom bar is shown.
+   * @default `false`
+   */
+  var ?showPlaybarMixer:Bool;
 }
 
 /**
- * An anonymous structure containing all the user's options and preferences, specific to the Stage Editor.
+ * An anonymous structure containing all the user's options and preferences, specific to the removed Stage Editor.
+ * Only kept so older saves still parse.
  */
 typedef SaveDataStageEditorOptions =
 {
@@ -2327,6 +2381,18 @@ typedef SaveDataStageEditorOptions =
    * @default dad
    */
   var ?dadChar:String;
+}
+
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the Asset Editor.
+ */
+typedef SaveDataAssetEditorOptions =
+{
+  /**
+   * Stage files opened or saved in the Asset Editor, newest first.
+   * @default `[]`
+   */
+  var ?previousStageFiles:Array<String>;
 }
 
 /**
