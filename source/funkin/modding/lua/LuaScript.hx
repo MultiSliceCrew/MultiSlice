@@ -42,6 +42,8 @@ class LuaScript
 
   public final isPython:Bool;
 
+  public final isJavaScript:Bool;
+
   public var ownerMod(get, never):Null<String>;
 
   var ownerResolved:Bool = false;
@@ -62,6 +64,10 @@ class LuaScript
 
   #if FEATURE_PYTHON
   var python:Null<extension.python.PythonScript> = null;
+  #end
+
+  #if FEATURE_JAVASCRIPT
+  var javascript:Null<extension.javascript.JavaScriptScript> = null;
   #end
 
   public var closed(default, null):Bool = false;
@@ -87,11 +93,18 @@ class LuaScript
     this.path = path;
     this.isLuau = path.toLowerCase().endsWith('.luau');
     this.isPython = path.toLowerCase().endsWith('.py');
+    this.isJavaScript = path.toLowerCase().endsWith('.js');
     instances.set(id, this);
 
     if (isPython)
     {
       startPython(source, setup);
+      return;
+    }
+
+    if (isJavaScript)
+    {
+      startJavaScript(source, setup);
       return;
     }
 
@@ -315,6 +328,46 @@ class LuaScript
     #end
   }
 
+  function startJavaScript(source:String, ?setup:LuaScript->Void):Void
+  {
+    #if FEATURE_JAVASCRIPT
+    JavaScriptSupport.init();
+    javascript = new extension.javascript.JavaScriptScript(path);
+    if (javascript.closed || javascript.lastError != null)
+    {
+      reportError('Could not start JavaScript: ' + javascript.lastError, true);
+      close();
+      return;
+    }
+    javascript.onError = message -> reportError(message);
+
+    set('FUNCTION_CONTINUE', FUNCTION_CONTINUE);
+    set('FUNCTION_STOP', FUNCTION_STOP);
+    set('scriptName', path);
+    addCallback('print', args -> reportPrint(args));
+    addCallback('debugPrint', args -> reportPrint(args));
+    addCallback('close', function(_):Dynamic
+    {
+      close();
+      return null;
+    });
+
+    if (setup != null) setup(this);
+
+    javascript.onError = null;
+    final ok:Bool = javascript.execute(source);
+    javascript.onError = message -> reportError(message);
+    if (!ok)
+    {
+      reportError('Error while running: ' + javascript.lastError, true);
+      close();
+    }
+    #else
+    reportError('JavaScript scripts are not supported on this platform', true);
+    close();
+    #end
+  }
+
   public function getCallback(name:String):Null<Array<Dynamic>->Dynamic>
   {
     final index:Null<Int> = callbackNames.get(name);
@@ -345,6 +398,22 @@ class LuaScript
       return;
     }
     #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null)
+    {
+      if (closed) return;
+      final known:Null<Int> = callbackNames.get(name);
+      if (known == null)
+      {
+        callbackNames.set(name, callbacks.length);
+        callbacks.push(callback);
+      }
+      else
+        callbacks[known] = callback;
+      javascript.register(name, callback);
+      return;
+    }
+    #end
     if (state == null) return;
     var index:Null<Int> = callbackNames.get(name);
     if (index == null)
@@ -372,6 +441,13 @@ class LuaScript
       return;
     }
     #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null)
+    {
+      if (!closed) javascript.set(name, value);
+      return;
+    }
+    #end
     if (state == null) return;
     LuaNative.pushValue(pointer(), value, 0);
     Lua.setglobal(state, name);
@@ -381,6 +457,9 @@ class LuaScript
   {
     #if FEATURE_PYTHON
     if (python != null) return closed ? null : python.get(name);
+    #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null) return closed ? null : javascript.get(name);
     #end
     if (state == null) return null;
     Lua.getglobal(state, name);
@@ -393,6 +472,9 @@ class LuaScript
   {
     #if FEATURE_PYTHON
     if (python != null) return !closed && python.exists(functionName);
+    #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null) return !closed && javascript.exists(functionName);
     #end
     if (state == null) return false;
     if (listeners.exists(functionName)) return true;
@@ -416,6 +498,21 @@ class LuaScript
       }
       if (!python.exists(functionName)) return FUNCTION_CONTINUE;
       final value:Dynamic = python.call(functionName, args ?? []);
+      return value == null ? FUNCTION_CONTINUE : value;
+    }
+    #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null)
+    {
+      if (closed) return FUNCTION_CONTINUE;
+      if (functionName == 'onUpdate' && args != null && args.length > 0)
+      {
+        final elapsed:Float = Std.parseFloat(Std.string(args[0]));
+        if (!Math.isNaN(elapsed)) javascript.update(elapsed);
+        if (closed) return FUNCTION_CONTINUE;
+      }
+      if (!javascript.exists(functionName)) return FUNCTION_CONTINUE;
+      final value:Dynamic = javascript.call(functionName, args ?? []);
       return value == null ? FUNCTION_CONTINUE : value;
     }
     #end
@@ -488,6 +585,9 @@ class LuaScript
     #if FEATURE_PYTHON
     if (python != null) return !closed && python.get('luaDebugMode') == true;
     #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null) return !closed && javascript.get('luaDebugMode') == true;
+    #end
     if (state == null || closed) return false;
     try
     {
@@ -512,6 +612,13 @@ class LuaScript
     {
       python.close();
       python = null;
+    }
+    #end
+    #if FEATURE_JAVASCRIPT
+    if (javascript != null)
+    {
+      javascript.close();
+      javascript = null;
     }
     #end
     final current = state;
@@ -545,6 +652,15 @@ class LuaScript
       return extension.python.Python.checkSyntax(source, path);
       #else
       return 'Python scripts are not supported on this platform';
+      #end
+    }
+    if (path.toLowerCase().endsWith('.js'))
+    {
+      #if FEATURE_JAVASCRIPT
+      JavaScriptSupport.init();
+      return extension.javascript.JavaScript.checkSyntax(source, path);
+      #else
+      return 'JavaScript scripts are not supported on this platform';
       #end
     }
     var chunk:String = source;
