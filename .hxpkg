@@ -25,7 +25,7 @@
 			{
 				"name": "android-manager",
 				"link": "https://github.com/MultiSliceCrew/android-manager",
-				"branch": "81565ae0f30c697b030b23c2112f301a3ef20fd3"
+				"branch": "334b76a402372e88f24fdf491b61cf4a4ececd1b"
 			},
 			{
 				"name": "extension-bluetooth",
@@ -55,7 +55,7 @@
 			{
 				"name": "extension-linuxtools",
 				"link": "https://github.com/MultiSliceCrew/extension-linuxtools",
-				"branch": "aed5ba5c46c7e0c50f25468d3d340b0dc67474a8"
+				"branch": "d83cad49de31ed2544aa012b191fa9810e7b86af"
 			},
 			{
 				"name": "dox",
