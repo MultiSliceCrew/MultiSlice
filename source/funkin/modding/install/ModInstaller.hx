@@ -60,10 +60,10 @@ class ModInstaller
 
     var body:String = link.trim();
 
-    final prefix:String = '${Constants.ONE_CLICK_SCHEME}:';
-    if (!body.toLowerCase().startsWith(prefix)) return Rejected('That isn\'t a one-click install link.');
+    final prefixLength:Int = Constants.oneClickPrefixLength(body);
+    if (prefixLength == 0) return Rejected('That isn\'t a one-click install link.');
 
-    body = body.substr(prefix.length);
+    body = body.substr(prefixLength);
 
     while (body.endsWith('/'))
       body = body.substr(0, body.length - 1);
@@ -208,10 +208,37 @@ class ModInstaller
       return;
     }
 
-    loadUrl('${Constants.ONE_CLICK_CATEGORIES_URL}${Constants.ONE_CLICK_CATEGORY_ROOT}', URLLoaderDataFormat.TEXT, null, function(data:Dynamic):Void
-    {
-      final results:Array<Int> = [Constants.ONE_CLICK_CATEGORY_ROOT];
+    final results:Array<Int> = Constants.ONE_CLICK_CATEGORY_ROOTS.copy();
+    final roots:Array<Int> = Constants.ONE_CLICK_CATEGORY_ROOTS.copy();
+    var failed:Bool = false;
 
+    function next():Void
+    {
+      if (roots.length == 0)
+      {
+        if (failed)
+        {
+          onReady(null);
+          return;
+        }
+        modFolderCategories = results;
+        onReady(results);
+        return;
+      }
+      fetchCategoryChildren(roots.shift() ?? 0, results, function(ok:Bool):Void
+      {
+        if (!ok) failed = true;
+        next();
+      });
+    }
+
+    next();
+  }
+
+  static function fetchCategoryChildren(root:Int, results:Array<Int>, onDone:Bool->Void):Void
+  {
+    loadUrl('${Constants.ONE_CLICK_CATEGORIES_URL}${root}', URLLoaderDataFormat.TEXT, null, function(data:Dynamic):Void
+    {
       try
       {
         final categories:Null<Array<Dynamic>> = cast haxe.Json.parse(Std.string(data));
@@ -227,17 +254,14 @@ class ModInstaller
       }
       catch (e:Dynamic)
       {
-        trace('Failed to parse the mod folder categories: ${e}');
-        onReady(null);
+        onDone(false);
         return;
       }
 
-      modFolderCategories = results;
-      onReady(results);
+      onDone(true);
     }, function(reason:String):Void
     {
-      trace('Failed to fetch the mod folder categories: ${reason}');
-      onReady(null);
+      onDone(false);
     });
   }
 

@@ -113,7 +113,7 @@ class CLIUtil
       {
         // Make an attempt to interpret the argument.
 
-        if (arg.toLowerCase().startsWith('${Constants.ONE_CLICK_SCHEME}:'))
+        if (Constants.isOneClickLink(arg))
         {
           result.oneClickUrl = arg;
         }

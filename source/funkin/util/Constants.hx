@@ -98,6 +98,39 @@ class Constants
   public static final ONE_CLICK_SCHEME:String = 'funkin';
 
   /**
+   * MultiSlice's own one-click scheme, so links from the MultiSlice website always open MultiSlice.
+   * A link looks like `multislice:https://gamebanana.com/mmdl/1234567,Mod,567890`.
+   */
+  public static final MULTISLICE_SCHEME:String = 'multislice';
+
+  /**
+   * Every scheme the game installs one-click links from, the one it registers first.
+   */
+  public static final ONE_CLICK_SCHEMES:Array<String> = [MULTISLICE_SCHEME, ONE_CLICK_SCHEME];
+
+  /**
+   * Whether a link uses one of the one-click schemes.
+   */
+  public static function isOneClickLink(link:Null<String>):Bool
+  {
+    return oneClickPrefixLength(link) > 0;
+  }
+
+  /**
+   * How long the scheme part of a one-click link is, colon included, or 0 if it isn't one.
+   */
+  public static function oneClickPrefixLength(link:Null<String>):Int
+  {
+    if (link == null) return 0;
+    final lowered:String = StringTools.trim(link).toLowerCase();
+    for (scheme in ONE_CLICK_SCHEMES)
+    {
+      if (StringTools.startsWith(lowered, '${scheme}:')) return scheme.length + 1;
+    }
+    return 0;
+  }
+
+  /**
    * The domains we are willing to download mod archives from.
    */
   public static final ONE_CLICK_ALLOWED_DOMAINS:Array<String> = ['gamebanana.com'];
@@ -132,6 +165,11 @@ class Constants
    * The GameBanana category that holds mod folders for the base game.
    */
   public static final ONE_CLICK_CATEGORY_ROOT:Int = 29202;
+
+  /**
+   * Every GameBanana category tree one-click installs are allowed from: base game mod folders, and the mod folders of other engines MultiSlice plays.
+   */
+  public static final ONE_CLICK_CATEGORY_ROOTS:Array<Int> = [ONE_CLICK_CATEGORY_ROOT, 43771];
 
   /**
    * The GameBanana API endpoint listing the child categories of a category.

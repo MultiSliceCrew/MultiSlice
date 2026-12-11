@@ -60,6 +60,7 @@ public class FNFLoaderExtension extends Extension
         switch (uri.getScheme())
         {
           case "funkin":
+          case "multislice":
             lastFNFMOD = uri.toString();
 
             if (doCallback)

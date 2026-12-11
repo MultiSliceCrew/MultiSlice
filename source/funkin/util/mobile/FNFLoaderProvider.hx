@@ -21,7 +21,7 @@ class FNFLoaderProvider
     {
       final path:Null<String> = file.path;
 
-      if (path != null && path.startsWith("funkin:"))
+      if (path != null && Constants.isOneClickLink(path))
       {
         if (path == launchFNFMOD && !launchFNFMODEchoed)
         {
@@ -35,7 +35,7 @@ class FNFLoaderProvider
 
       final fileURL:Null<String> = lime.system.System.getHint('IOS_UIApplicationLaunchOptionsURLKey');
 
-      if (fileURL != null && fileURL.length > 0 && !fileURL.startsWith("funkin:"))
+      if (fileURL != null && fileURL.length > 0 && !Constants.isOneClickLink(fileURL))
       {
         getFNFCFromURL(fileURL);
       }
@@ -51,7 +51,7 @@ class FNFLoaderProvider
     #if ios
     final fileURL:Null<String> = lime.system.System.getHint('IOS_UIApplicationLaunchOptionsURLKey');
 
-    if (fileURL != null && fileURL.length > 0 && !fileURL.startsWith("funkin:"))
+    if (fileURL != null && fileURL.length > 0 && !Constants.isOneClickLink(fileURL))
     {
       getFNFCFromURL(fileURL);
     }
@@ -72,7 +72,7 @@ class FNFLoaderProvider
     #if ios
     final fileURL:Null<String> = lime.system.System.getHint('IOS_UIApplicationLaunchOptionsURLKey');
 
-    if (fileURL != null && fileURL.length > 0 && fileURL.startsWith("funkin:"))
+    if (fileURL != null && fileURL.length > 0 && Constants.isOneClickLink(fileURL))
     {
       launchFNFMOD = fileURL;
       return fileURL;

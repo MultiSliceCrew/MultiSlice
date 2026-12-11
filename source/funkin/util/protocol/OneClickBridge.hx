@@ -53,14 +53,11 @@ class OneClickBridge
   {
     if (args == null) return null;
 
-    final prefix:String = '${Constants.ONE_CLICK_SCHEME}:';
-
     for (arg in args)
     {
       if (arg == null) continue;
 
-      final trimmed:String = StringTools.trim(arg);
-      if (StringTools.startsWith(trimmed.toLowerCase(), prefix)) return trimmed;
+      if (Constants.isOneClickLink(arg)) return StringTools.trim(arg);
     }
 
     return null;

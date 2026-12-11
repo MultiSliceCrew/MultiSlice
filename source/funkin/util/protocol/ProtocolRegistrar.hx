@@ -12,12 +12,12 @@ class ProtocolRegistrar
   /**
    * The name the shell displays for the scheme.
    */
-  static inline final SCHEME_DESCRIPTION:String = "Friday Night Funkin' Mod Install";
+  static inline final SCHEME_DESCRIPTION:String = "MultiSlice Mod Install";
 
   /**
    * The file name of the desktop entry we write on Linux.
    */
-  static inline final LINUX_DESKTOP_FILE:String = 'funkin-mod-handler.desktop';
+  static inline final LINUX_DESKTOP_FILE:String = 'multislice-mod-handler.desktop';
 
   /**
    * Whether this platform can register a URL scheme at all.
@@ -42,9 +42,17 @@ class ProtocolRegistrar
     try
     {
       #if (windows && cpp)
-      return funkin.external.windows.WinAPI.isUrlProtocolRegistered(Constants.ONE_CLICK_SCHEME, getExecutablePath());
+      for (scheme in Constants.ONE_CLICK_SCHEMES)
+      {
+        if (!funkin.external.windows.WinAPI.isUrlProtocolRegistered(scheme, getExecutablePath())) return false;
+      }
+      return true;
       #elseif (macos && cpp)
-      return funkin.external.apple.AppleURLScheme.isRegistered(Constants.ONE_CLICK_SCHEME);
+      for (scheme in Constants.ONE_CLICK_SCHEMES)
+      {
+        if (!funkin.external.apple.AppleURLScheme.isRegistered(scheme)) return false;
+      }
+      return true;
       #elseif linux
       final path:Null<String> = getLinuxDesktopEntryPath();
       if (path == null) return false;
@@ -77,9 +85,19 @@ class ProtocolRegistrar
     try
     {
       #if (windows && cpp)
-      return funkin.external.windows.WinAPI.registerUrlProtocol(Constants.ONE_CLICK_SCHEME, SCHEME_DESCRIPTION, getExecutablePath());
+      var registered:Bool = true;
+      for (scheme in Constants.ONE_CLICK_SCHEMES)
+      {
+        if (!funkin.external.windows.WinAPI.registerUrlProtocol(scheme, SCHEME_DESCRIPTION, getExecutablePath())) registered = false;
+      }
+      return registered;
       #elseif (macos && cpp)
-      return funkin.external.apple.AppleURLScheme.register(Constants.ONE_CLICK_SCHEME);
+      var registered:Bool = true;
+      for (scheme in Constants.ONE_CLICK_SCHEMES)
+      {
+        if (!funkin.external.apple.AppleURLScheme.register(scheme)) registered = false;
+      }
+      return registered;
       #elseif linux
       return registerLinux();
       #end
@@ -106,7 +124,12 @@ class ProtocolRegistrar
     try
     {
       #if (windows && cpp)
-      return funkin.external.windows.WinAPI.unregisterUrlProtocol(Constants.ONE_CLICK_SCHEME);
+      var removed:Bool = true;
+      for (scheme in Constants.ONE_CLICK_SCHEMES)
+      {
+        if (!funkin.external.windows.WinAPI.unregisterUrlProtocol(scheme)) removed = false;
+      }
+      return removed;
       #elseif linux
       final path:Null<String> = getLinuxDesktopEntryPath();
       if (path == null) return false;
@@ -205,7 +228,7 @@ class ProtocolRegistrar
       'Path="${Path.directory(executablePath)}"',
       'Terminal=false',
       'NoDisplay=true',
-      'MimeType=x-scheme-handler/${Constants.ONE_CLICK_SCHEME};',
+      'MimeType=${[for (scheme in Constants.ONE_CLICK_SCHEMES) 'x-scheme-handler/${scheme};'].join('')}',
       ''
     ].join('\n');
 
@@ -216,7 +239,8 @@ class ProtocolRegistrar
 
     // xdg-mime is part of xdg-utils, which is installed by default on most distros.
     // If it is not present, the user can still manually add it I think.
-    Sys.command('xdg-mime', ['default', LINUX_DESKTOP_FILE, 'x-scheme-handler/${Constants.ONE_CLICK_SCHEME}']);
+    for (scheme in Constants.ONE_CLICK_SCHEMES)
+      Sys.command('xdg-mime', ['default', LINUX_DESKTOP_FILE, 'x-scheme-handler/${scheme}']);
 
     updateLinuxMimeApps(false);
 
@@ -235,9 +259,9 @@ class ProtocolRegistrar
   /**
    * The association line the shell looks for.
    */
-  static function getLinuxMimeEntry():String
+  static function getLinuxMimeEntry(scheme:String):String
   {
-    return 'x-scheme-handler/${Constants.ONE_CLICK_SCHEME}=${LINUX_DESKTOP_FILE}';
+    return 'x-scheme-handler/${scheme}=${LINUX_DESKTOP_FILE}';
   }
 
   static function hasLinuxMimeAssociation():Bool
@@ -246,7 +270,12 @@ class ProtocolRegistrar
     if (path == null) return false;
     if (!FileUtil.fileExists(path)) return false;
 
-    return FileUtil.readStringFromPath(path).indexOf(getLinuxMimeEntry()) != -1;
+    final content:String = FileUtil.readStringFromPath(path);
+    for (scheme in Constants.ONE_CLICK_SCHEMES)
+    {
+      if (content.indexOf(getLinuxMimeEntry(scheme)) == -1) return false;
+    }
+    return true;
   }
 
   /**
@@ -257,21 +286,25 @@ class ProtocolRegistrar
     final path:Null<String> = getLinuxMimeAppsPath();
     if (path == null) return;
 
-    final key:String = 'x-scheme-handler/${Constants.ONE_CLICK_SCHEME}=';
+    final keys:Array<String> = [for (scheme in Constants.ONE_CLICK_SCHEMES) 'x-scheme-handler/${scheme}='];
     final lines:Array<String> = FileUtil.fileExists(path) ? FileUtil.readStringFromPath(path).split('\n') : [];
 
     final kept:Array<String> = [];
     for (line in lines)
     {
-      if (StringTools.startsWith(StringTools.ltrim(line), key)) continue;
+      final trimmed:String = StringTools.ltrim(line);
+      if (Lambda.exists(keys, key -> StringTools.startsWith(trimmed, key))) continue;
 
       kept.push(line);
     }
 
     if (!remove)
     {
-      insertUnderSection(kept, '[Default Applications]', getLinuxMimeEntry());
-      insertUnderSection(kept, '[Added Associations]', '${getLinuxMimeEntry()};');
+      for (scheme in Constants.ONE_CLICK_SCHEMES)
+      {
+        insertUnderSection(kept, '[Default Applications]', getLinuxMimeEntry(scheme));
+        insertUnderSection(kept, '[Added Associations]', '${getLinuxMimeEntry(scheme)};');
+      }
     }
 
     FileUtil.createDirIfNotExists(Path.directory(path));

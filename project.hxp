@@ -1679,9 +1679,12 @@ class Project extends HXProject
         fnfModUrlSchemeIntentFilter.addChild(category);
       }
 
-      final data:Xml = Xml.createElement("data");
-      data.set("android:scheme", "funkin");
-      fnfModUrlSchemeIntentFilter.addChild(data);
+      for (scheme in ["multislice", "funkin"])
+      {
+        final data:Xml = Xml.createElement("data");
+        data.set("android:scheme", scheme);
+        fnfModUrlSchemeIntentFilter.addChild(data);
+      }
 
       intentFilters.push(fnfModUrlSchemeIntentFilter);
     }
