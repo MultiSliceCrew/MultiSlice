@@ -7,12 +7,14 @@ enum abstract ScriptLanguage(String) to String
   var LUAU = 'Luau';
   var MULTISCRIPT = 'MultiScript';
   var PYTHON = 'Python';
+  var JAVASCRIPT = 'JavaScript';
 
   public static function fromPath(path:String):ScriptLanguage
   {
     final lower:String = path.toLowerCase();
     if (lower.endsWith('.luau')) return LUAU;
     if (lower.endsWith('.py')) return PYTHON;
+    if (lower.endsWith('.js')) return JAVASCRIPT;
     if (lower.endsWith('.ms') || lower.endsWith('.mss')) return MULTISCRIPT;
     if (lower.endsWith('.lua')) return LUA;
     return HSCRIPT;
@@ -26,6 +28,7 @@ enum abstract ScriptLanguage(String) to String
       case LUAU: 'luau';
       case MULTISCRIPT: 'ms';
       case PYTHON: 'py';
+      case JAVASCRIPT: 'js';
       default: 'hxc';
     };
   }
@@ -33,7 +36,7 @@ enum abstract ScriptLanguage(String) to String
 
 class ScriptTemplates
 {
-  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.ms', '.py'];
+  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.ms', '.py', '.js'];
 
   public static final NAMES:Array<String> = [
     'HScript Song',
@@ -44,7 +47,8 @@ class ScriptTemplates
     'Lua Stage Script',
     'Luau Song Script',
     'MultiScript Song Script',
-    'Python Song Script'
+    'Python Song Script',
+    'JavaScript Song Script'
   ];
 
   public static final MULTISCRIPT_CALLBACKS:Array<{name:String, args:String}> = [
@@ -137,6 +141,7 @@ class ScriptTemplates
   {
     if (name.startsWith('Luau')) return LUAU;
     if (name.startsWith('Python')) return PYTHON;
+    if (name.startsWith('JavaScript')) return JAVASCRIPT;
     if (name.startsWith('MultiScript')) return MULTISCRIPT;
     if (name.startsWith('Lua')) return LUA;
     return HSCRIPT;
@@ -240,6 +245,22 @@ def goodNoteHit(id, direction, noteType, isSustain, judgement):
 def onEvent(name, value1, value2, time):
     pass
 ';
+      case 'JavaScript Song Script': 'let hits = 0;
+
+function onCreate() {
+  console.log("Loaded $id with JavaScript");
+}
+
+function onBeatHit(beat) {
+}
+
+function goodNoteHit(id, direction, noteType, isSustain, judgement) {
+  if (!isSustain) hits++;
+}
+
+function onEvent(name, value1, value2, time) {
+}
+';
       case 'Lua Song Script': '-- runs on song $id
 
 function onCreate()
@@ -330,6 +351,16 @@ class ${className}Song extends Song
     if (language == MULTISCRIPT)
     {
       for (entry in MULTISCRIPT_CALLBACKS) if (entry.name == name) return '\nfun $name(${entry.args}) {\n}\n';
+      return '';
+    }
+    if (language == JAVASCRIPT)
+    {
+      for (entry in CALLBACK_LIST_LUA)
+      {
+        if (entry.name != name) continue;
+        final args:String = entry.args == 'name, ...' ? 'name, ...args' : entry.args;
+        return '\nfunction $name($args) {\n}\n';
+      }
       return '';
     }
     if (language == PYTHON)

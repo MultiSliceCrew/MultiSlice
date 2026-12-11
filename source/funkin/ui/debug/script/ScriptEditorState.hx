@@ -579,7 +579,7 @@ class ScriptEditorState extends UIState
     #if FEATURE_LUA
     if (language == HSCRIPT)
     {
-      log('Only Lua, Luau and Python scripts can run inside the editor. HScript can be checked with Check.');
+      log('Only Lua, Luau, Python and JavaScript scripts can run inside the editor. HScript can be checked with Check.');
       return;
     }
     if (!checkSyntax()) return;
