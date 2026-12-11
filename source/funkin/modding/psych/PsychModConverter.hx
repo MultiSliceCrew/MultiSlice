@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 14;
+  static final MARKER_VERSION:Int = 15;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -205,6 +205,14 @@ class PsychModConverter
       final claimed:String = ModIdClaims.claim(CHARACTER, charId, id, previous);
       if (claimed != charId) renames.characters.set(charId, claimed);
       write('gameplay/characters/$claimed/$claimed.json', PsychDataConverter.character(claimed, readJson(storage, join(['characters', file])), hasAtlas, readText, scopeImage));
+    }
+
+    final characterNames:Array<String> = [for (file in listFiles(storage, 'characters', '.json')) Path.withoutExtension(file)];
+    final skins = funkin.play.character.skins.CharacterSkins.detect(characterNames);
+    if (skins.length > 0)
+    {
+      write('${funkin.play.character.skins.CharacterSkins.DATA_PATH}${ModIdClaims.slug(id)}.json',
+        funkin.play.character.skins.CharacterSkins.serialize(id, skins, name -> renames.characters.get(name) ?? name));
     }
 
     final customStages:Array<String> = [];
