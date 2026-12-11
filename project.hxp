@@ -632,12 +632,6 @@ class Project extends HXProject
   static final FEATURE_CHART_EDITOR:FeatureFlag = "FEATURE_CHART_EDITOR";
 
   /**
-   * `-DFEATURE_STAGE_EDITOR`
-   * If this flag is enabled, the Stage Editor will be accessible from the debug menu.
-   */
-  static final FEATURE_STAGE_EDITOR:FeatureFlag = "FEATURE_STAGE_EDITOR";
-
-  /**
    * `-DFEATURE_STRICT_ASSET_CACHING`
    * If this flag is enabled, trying to load an asset that wasn't cached in the loading screen will crash the game.
    * If this flag is disabled, the game will attempt to load the asset anyway (which can cause stuttering and texture corruption).
@@ -1173,13 +1167,12 @@ class Project extends HXProject
     FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
     FEATURE_ANIMATION_EDITOR.apply(this, !isWeb());
     FEATURE_CHART_EDITOR.apply(this, !isWeb());
-    FEATURE_STAGE_EDITOR.apply(this, !isWeb());
     FEATURE_CAMERA_EDITOR.apply(this, !isWeb());
-    FEATURE_ASSET_EDITOR.apply(this, !(isWeb() || isMobile()));
+    FEATURE_ASSET_EDITOR.apply(this, !isWeb());
     FEATURE_HAXEUI.apply(
       this, FEATURE_ANIMATION_EDITOR.isEnabled(
         this
-      ) || FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_STAGE_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this)
+      ) || FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this)
         || FEATURE_ASSET_EDITOR.isEnabled(this)
     );
 
@@ -1424,7 +1417,7 @@ class Project extends HXProject
     // Forcibly include all Funkin' classes in builds.
     // This prevents classes that are unused by the base game from being unavailable to HScript.
     addHaxeMacro(
-      "include('funkin', true, ['funkin.touch.*', 'funkin.ui.debug.anim.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.debug.stageeditor.*', 'funkin.ui.debug.asseteditor.*', 'funkin.ui.haxeui.*'])"
+      "include('funkin', true, ['funkin.touch.*', 'funkin.ui.debug.anim.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.debug.asseteditor.*', 'funkin.ui.haxeui.*'])"
     );
 
     if (isMobile())
@@ -1447,12 +1440,6 @@ class Project extends HXProject
       if (FEATURE_CHART_EDITOR.isEnabled(this))
       {
         addHaxeMacro("include('funkin.ui.debug.charting')");
-      }
-
-      if (FEATURE_STAGE_EDITOR.isEnabled(this))
-      {
-        addHaxeMacro("include('funkin.ui.debug.stage')");
-        addHaxeMacro("include('funkin.ui.debug.stageeditor')");
       }
 
       if (FEATURE_CAMERA_EDITOR.isEnabled(this))

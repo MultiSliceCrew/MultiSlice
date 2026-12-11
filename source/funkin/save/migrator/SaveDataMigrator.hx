@@ -59,7 +59,7 @@ class SaveDataMigrator
     saveDataWithDefaults.optionsChartEditor.chartEditorLiveInputStyle = funkin.ui.debug.charting.ChartEditorState.ChartEditorLiveInputStyle.None;
     saveDataWithDefaults.optionsChartEditor.theme = funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme.Light;
     var stageEditorOptions:Null<SaveDataStageEditorOptions> = saveDataWithDefaults.optionsStageEditor;
-    if (stageEditorOptions != null) stageEditorOptions.theme = funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme.Light;
+    if (stageEditorOptions != null) stageEditorOptions.theme = 'Light';
 
     var save:Save = new Save(saveDataWithDefaults);
     return save;

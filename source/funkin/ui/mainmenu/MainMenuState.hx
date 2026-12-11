@@ -79,7 +79,7 @@ class MainMenuState extends MusicBeatState
   #if mobile
   var gyroPan:Null<FlxPoint>;
   #end
-  #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR))
+  #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_ASSET_EDITOR || FEATURE_CAMERA_EDITOR))
   var debugButton:Null<FlxSprite>;
   var debugButtonText:Null<flixel.text.FlxText>;
   #end
@@ -353,7 +353,7 @@ class MainMenuState extends MusicBeatState
       addOptionsButton(35, FlxG.height - 210, goOptions);
     }
 
-    #if (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR)
+    #if (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_ASSET_EDITOR || FEATURE_CAMERA_EDITOR)
     createDebugButton();
     #end
 
@@ -861,7 +861,7 @@ class MainMenuState extends MusicBeatState
     }, fadeOutDuration, {
       ease: FlxEase.quadOut
     });
-    #if (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR)
+    #if (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_ASSET_EDITOR || FEATURE_CAMERA_EDITOR)
     if (debugButton != null) FlxTween.tween(debugButton, {
       alpha: 0
     }, fadeOutDuration, {
@@ -932,7 +932,7 @@ class MainMenuState extends MusicBeatState
       backButton.active = canInteract || backButton.confirming;
       backButton.enabled = backButton.active;
     }
-    #if (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR)
+    #if (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_ASSET_EDITOR || FEATURE_CAMERA_EDITOR)
     handleDebugButton();
     #end
     #end
@@ -940,7 +940,7 @@ class MainMenuState extends MusicBeatState
     menuScripts?.hook('onUpdatePost', [elapsed]);
   }
 
-  #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_STAGE_EDITOR || FEATURE_CAMERA_EDITOR))
+  #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_ASSET_EDITOR || FEATURE_CAMERA_EDITOR))
   static final EDITOR_BUTTON:String = 'assets/multi/images/mobile/editorButton.png';
 
   static final EDITOR_ATLAS:String = 'multi/images/mobile/editorsButton';

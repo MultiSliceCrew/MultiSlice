@@ -48,8 +48,8 @@ class DebugMenuState extends MusicBeatState
     #if FEATURE_ANIMATION_EDITOR
     createItem('ANIMATION EDITOR', () -> openEditor(() -> new funkin.ui.debug.anim.DebugBoundingState(), queryAnimationEditorAssets));
     #end
-    #if FEATURE_STAGE_EDITOR
-    createItem('STAGE EDITOR', () -> openEditor(() -> new funkin.ui.debug.stageeditor.StageEditorState(), Transition.NO_ASSETS));
+    #if FEATURE_ASSET_EDITOR
+    createItem('STAGE EDITOR', () -> openEditor(() -> new funkin.ui.debug.asseteditor.AssetEditorState(), Transition.NO_ASSETS));
     #end
     #if FEATURE_HAXEUI
     createItem('SHADER EDITOR', () -> openEditor(() -> new funkin.ui.debug.shader.ShaderEditorState(), funkin.ui.debug.shader.ShaderEditorState.queryAssets));
@@ -66,9 +66,6 @@ class DebugMenuState extends MusicBeatState
     #end
     #if FEATURE_CAMERA_EDITOR
     createItem('CAMERA EDITOR', () -> openEditor(() -> new funkin.ui.debug.cameraeditor.CameraEditorState(), Transition.NO_ASSETS));
-    #end
-    #if FEATURE_ASSET_EDITOR
-    createItem('ASSET EDITOR', () -> openEditor(() -> new funkin.ui.debug.asseteditor.AssetEditorState(), Transition.NO_ASSETS));
     #end
     #if !FEATURE_TOUCH_CONTROLS
     createItem('EXIT', exit);

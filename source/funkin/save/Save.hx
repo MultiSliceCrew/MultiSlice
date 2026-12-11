@@ -14,7 +14,6 @@ import funkin.ui.debug.charting.ChartEditorState.ChartEditorLiveInputStyle;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme;
-import funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme;
 import funkin.util.FileUtil;
 import funkin.util.macro.ConsoleMacro;
 import funkin.util.macro.SaveMacro;
@@ -265,15 +264,6 @@ class Save implements ConsoleClass implements ISerializable
         playbackSpeed: 0.5,
         themeMusic: true
       },
-      optionsStageEditor: {
-        previousFiles: [],
-        moveStep: "1px",
-        angleStep: 5,
-        theme: StageEditorTheme.Light,
-        bfChar: "bf",
-        gfChar: "gf",
-        dadChar: "dad"
-      },
       optionsCameraEditor: {
         previousFiles: [],
         theme: ChartEditorTheme.Light,
@@ -444,76 +434,6 @@ class Save implements ConsoleClass implements ISerializable
   @:saveProperty(data.unlocks.oldChar)
   public var oldChar:SaveProperty<Bool>;
 
-  ///
-  /// STAGE EDITOR
-  ///
-  @:saveProperty(data.optionsStageEditor.previousFiles, [])
-  public var stageEditorPreviousFiles:SaveProperty<Array<String>>;
-  @:saveProperty(data.optionsStageEditor.hasBackup, false)
-  public var stageEditorHasBackup:SaveProperty<Bool>;
-  @:saveProperty(data.optionsStageEditor.moveStep, "1px")
-  public var stageEditorMoveStep:SaveProperty<String>;
-  @:saveProperty(data.optionsStageEditor.angleStep, 5.0)
-  public var stageEditorAngleStep:SaveProperty<Float>;
-  @:saveProperty(data.optionsStageEditor.theme, StageEditorTheme.Light)
-  public var stageEditorTheme:SaveProperty<StageEditorTheme>;
-  public var stageBoyfriendChar(get, set):String;
-
-  function get_stageBoyfriendChar():String
-  {
-    if (
-      data.optionsStageEditor.bfChar == null
-      || CharacterRegistry.instance.fetchCharacterData(data.optionsStageEditor.bfChar) == null
-    ) data.optionsStageEditor.bfChar = "bf";
-    return data.optionsStageEditor.bfChar;
-  }
-
-  function set_stageBoyfriendChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.bfChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.bfChar;
-  }
-
-  public var stageGirlfriendChar(get, set):String;
-
-  function get_stageGirlfriendChar():String
-  {
-    if (
-      data.optionsStageEditor.gfChar == null
-      || CharacterRegistry.instance.fetchCharacterData(data.optionsStageEditor.gfChar ?? "") == null
-    ) data.optionsStageEditor.gfChar = "gf";
-    return data.optionsStageEditor.gfChar;
-  }
-
-  function set_stageGirlfriendChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.gfChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.gfChar;
-  }
-
-  public var stageDadChar(get, set):String;
-
-  function get_stageDadChar():String
-  {
-    if (
-      data.optionsStageEditor.dadChar == null
-      || CharacterRegistry.instance.fetchCharacterData(data.optionsStageEditor.dadChar ?? "") == null
-    ) data.optionsStageEditor.dadChar = "dad";
-    return data.optionsStageEditor.dadChar;
-  }
-
-  function set_stageDadChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.dadChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.dadChar;
-  }
-
   @:saveProperty(data.optionsQuickMenu.firstRun, false)
   public var quickMenuFirstRun:SaveProperty<Bool>;
   ///
@@ -533,6 +453,18 @@ class Save implements ConsoleClass implements ISerializable
   ///
   @:saveProperty(data.optionsAssetEditor.previousStageFiles, [])
   public var assetEditorPreviousStageFiles:SaveProperty<Array<String>>;
+
+  @:saveProperty(data.optionsAssetEditor.gridSize, 32)
+  public var stageEditorGridSize:SaveProperty<Int>;
+
+  @:saveProperty(data.optionsAssetEditor.snapToGrid, false)
+  public var stageEditorSnapToGrid:SaveProperty<Bool>;
+
+  @:saveProperty(data.optionsAssetEditor.showGrid, false)
+  public var stageEditorShowGrid:SaveProperty<Bool>;
+
+  @:saveProperty(data.optionsAssetEditor.galaxyBackground, true)
+  public var stageEditorGalaxyBackground:SaveProperty<Bool>;
 
   /// UTIL FUNCTIONS
 
@@ -1521,7 +1453,7 @@ typedef RawSaveData =
   /**
    * The user's preferences specific to the Stage Editor.
    */
-  var optionsStageEditor:SaveDataStageEditorOptions;
+  var ?optionsStageEditor:SaveDataStageEditorOptions;
 
   /**
    * The user's preferences specific to the Camera Editor.
@@ -2359,10 +2291,9 @@ typedef SaveDataStageEditorOptions =
   var ?angleStep:Float;
 
   /**
-   * Theme in the Stage Editor.
-   * @default `StageEditorTheme.Light`
+   * Theme in the Stage Editor, either `Light` or `Dark`.
    */
-  var ?theme:StageEditorTheme;
+  var ?theme:String;
 
   /**
    * The BF character ID used in testing stages.
@@ -2393,6 +2324,30 @@ typedef SaveDataAssetEditorOptions =
    * @default `[]`
    */
   var ?previousStageFiles:Array<String>;
+
+  /**
+   * The size of the Stage Editor grid, in pixels.
+   * @default `32`
+   */
+  var ?gridSize:Int;
+
+  /**
+   * Whether dragged props snap to the grid.
+   * @default `false`
+   */
+  var ?snapToGrid:Bool;
+
+  /**
+   * Whether the grid is drawn over the stage.
+   * @default `false`
+   */
+  var ?showGrid:Bool;
+
+  /**
+   * Whether the galaxy is drawn behind the stage instead of the checkerboard.
+   * @default `true`
+   */
+  var ?galaxyBackground:Bool;
 }
 
 /**
