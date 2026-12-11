@@ -64,7 +64,7 @@
 			{
 				"name": "extension-haptics",
 				"link": "https://github.com/MultiSliceCrew/extension-haptics",
-				"branch": "a1f00af0b7a7b10ea69a6576a69bc4aa234dcaab"
+				"branch": "7652cc62e79c2adf293fff2fe46a3ddfd5adba06"
 			},
 			{
 				"name": "extension-iapcore",
