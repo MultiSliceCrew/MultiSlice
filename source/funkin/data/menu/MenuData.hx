@@ -128,6 +128,8 @@ class MenuData
       case 'main-menu': ({
           background: 'ui/main-menu/menu-bg',
           flashBackground: 'ui/main-menu/menu-bg-magenta',
+          galaxy: true,
+          backgroundAlpha: 0.4,
           flashing: true,
           music: 'ui/main-menu/freaky-menu/freaky-menu',
           x: 640,

@@ -67,6 +67,7 @@ class MainMenuState extends MusicBeatState
   var menuItems:Null<MenuTypedList<AtlasMenuItem>>;
   var bg:Null<FlxSprite>;
   var magenta:Null<FlxSprite>;
+  var galaxy:Null<funkin.graphics.shaders.GalaxyShader> = null;
   var camFollow:FlxObject;
   #if mobile
   var gyroPan:Null<FlxPoint>;
@@ -169,12 +170,23 @@ class MainMenuState extends MusicBeatState
     persistentDraw = true;
 
     final menu:Dynamic = MenuData.get('main-menu');
+    final useGalaxy:Bool = MenuData.bool(menu, 'galaxy', true);
+    if (useGalaxy)
+    {
+      final space:FlxSprite = new FlxSprite().makeGraphic(FlxG.width + 2, FlxG.height + 2, FlxColor.WHITE);
+      space.scrollFactor.set();
+      space.screenCenter();
+      galaxy = new funkin.graphics.shaders.GalaxyShader(space.width, space.height);
+      space.shader = galaxy;
+      add(space);
+    }
     bg = new FlxSprite(menuImage(MenuData.string(menu, 'background', ''), 'ui/main-menu/menu-bg').toFlxGraphicAsset());
     bg.scrollFactor.x = #if !mobile 0 #else 0.17 #end; // we want a lil x scroll on mobile
     bg.scrollFactor.y = 0.17;
     bg.setGraphicSize(Std.int(FlxG.width * 1.2));
     bg.updateHitbox();
     bg.screenCenter();
+    bg.alpha = MenuData.float(menu, 'backgroundAlpha', useGalaxy ? 0.4 : 1);
     add(bg);
 
     add(camFollow);
@@ -185,6 +197,7 @@ class MainMenuState extends MusicBeatState
     magenta.updateHitbox();
     magenta.x = bg.x;
     magenta.y = bg.y;
+    magenta.alpha = useGalaxy ? Math.min(1, bg.alpha + 0.2) : 1;
     if (magenta != null) magenta.visible = false;
 
     if (Preferences.flashingLights && MenuData.bool(menu, 'flashing', true)) add(magenta);
@@ -372,16 +385,17 @@ class MainMenuState extends MusicBeatState
     final grid:FlxBackdrop = new FlxBackdrop(FlxGridOverlay.createGrid(80, 80, 160, 160, true, 0x18FFFFFF, 0x00000000));
     grid.velocity.set(22, 16);
     grid.scrollFactor.set(0.05, 0.05);
-    grid.alpha = MenuData.float(menu, 'gridAlpha', 1);
+    grid.alpha = MenuData.float(menu, 'gridAlpha', galaxy != null ? 0.5 : 1);
     add(grid);
     gridBackdrop = grid;
 
     final edgeWidth:Int = Std.int(FlxG.width * 0.3);
-    final left:FlxSprite = FlxGradient.createGradientFlxSprite(edgeWidth, FlxG.height, [0x99000000, 0x00000000], 1, 0);
+    final edge:FlxColor = galaxy != null ? 0xAA12052C : 0x99000000;
+    final left:FlxSprite = FlxGradient.createGradientFlxSprite(edgeWidth, FlxG.height, [edge, 0x00000000], 1, 0);
     left.scrollFactor.set();
     add(left);
 
-    final right:FlxSprite = FlxGradient.createGradientFlxSprite(edgeWidth, FlxG.height, [0x00000000, 0x99000000], 1, 0);
+    final right:FlxSprite = FlxGradient.createGradientFlxSprite(edgeWidth, FlxG.height, [0x00000000, edge], 1, 0);
     right.x = FlxG.width - edgeWidth;
     right.scrollFactor.set();
     add(right);
@@ -553,6 +567,7 @@ class MainMenuState extends MusicBeatState
   override function beatHit():Bool
   {
     final result:Bool = super.beatHit();
+    if (galaxy != null) galaxy.pulse = Conductor.instance.currentBeat % 4 == 0 ? 1 : 0.5;
     if (modernMenu && canInteract)
     {
       itemBump = 0.05;
@@ -861,6 +876,7 @@ class MainMenuState extends MusicBeatState
 
     super.update(elapsed);
 
+    galaxy?.update(elapsed);
     Conductor.instance.update();
     if (modernMenu) updateModernMenu(elapsed);
 
