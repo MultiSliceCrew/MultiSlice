@@ -369,17 +369,22 @@ class MenuEditorState extends UIState
   {
     fields.addComponent(EditorUI.title('Screen'));
     textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu/freaky-menu');
-    checkInput(data, 'pattern', 'Stripe Pattern', true);
+    checkInput(data, 'galaxy', 'Galaxy Background', true);
+    checkInput(data, 'warpTransition', 'Warp Transition', true);
+    numberInput(data, 'consoleAlpha', 'Console Alpha', 0.78, 0, 1, 0.01, 2);
+    numberInput(data, 'backgroundAlpha', 'Week Color Alpha', 0.32, 0, 1, 0.01, 2);
+    checkInput(data, 'pattern', 'Stripe Pattern', false);
     numberInput(data, 'patternAlpha', 'Pattern Alpha', 0.08, 0, 1, 0.01, 2);
 
     fields.addComponent(EditorUI.title('Colors'));
-    textInput(data, 'consoleColor', 'Console', '#2A2840');
-    textInput(data, 'edgeColor', 'Edges', '#4B4870');
-    textInput(data, 'plateColor', 'Plates', '#3D3A5C');
-    textInput(data, 'screenColor', 'Screens', '#15141F');
-    textInput(data, 'tracksColor', 'Tracks Label', '#E55777');
-    textInput(data, 'labelColor', 'Score Label', '#B8B5D6');
-    textInput(data, 'counterColor', 'Week Counter', '#8A87AD');
+    textInput(data, 'consoleColor', 'Console', '#1A0F33');
+    textInput(data, 'edgeColor', 'Edges', '#9B5CFF');
+    textInput(data, 'glowColor', 'Neon Glow', '#C77DFF');
+    textInput(data, 'plateColor', 'Plates', '#26174A');
+    textInput(data, 'screenColor', 'Screens', '#0D0820');
+    textInput(data, 'tracksColor', 'Tracks Label', '#FF7AD9');
+    textInput(data, 'labelColor', 'Score Label', '#D9C6FF');
+    textInput(data, 'counterColor', 'Week Counter', '#A48BD6');
 
     fields.addComponent(EditorUI.title('Text'));
     textInput(data, 'tracksLabel', 'Tracks Label', 'TRACKS:');
@@ -672,15 +677,15 @@ class MenuEditorState extends UIState
 
   function previewStory():Void
   {
-    final console:FlxColor = MenuData.color(data, 'consoleColor', 0xFF2A2840);
-    final edge:FlxColor = MenuData.color(data, 'edgeColor', 0xFF4B4870);
-    final plate:FlxColor = MenuData.color(data, 'plateColor', 0xFF3D3A5C);
-    final screen:FlxColor = MenuData.color(data, 'screenColor', 0xFF15141F);
+    final console:FlxColor = MenuData.color(data, 'consoleColor', 0xFF1A0F33);
+    final edge:FlxColor = MenuData.color(data, 'edgeColor', 0xFF9B5CFF);
+    final plate:FlxColor = MenuData.color(data, 'plateColor', 0xFF26174A);
+    final screen:FlxColor = MenuData.color(data, 'screenColor', 0xFF0D0820);
     final centerX:Float = GAME_WIDTH / 2;
     final side:Float = 24;
 
     addPreview(new FunkinSprite(0, 46).makeSolidColor(Std.int(GAME_WIDTH), 424, 0xFFF9CF51));
-    if (MenuData.bool(data, 'pattern', true))
+    if (MenuData.bool(data, 'pattern', false))
     {
       final stripes:FlxSprite = new FlxSprite(0, 46).makeGraphic(Std.int(GAME_WIDTH), 424, FlxColor.TRANSPARENT, true);
       for (i in 0...Std.int((GAME_WIDTH + 424) / 80) + 1)
