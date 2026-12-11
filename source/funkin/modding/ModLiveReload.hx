@@ -93,7 +93,7 @@ class ModLiveReload
           if (reloadLua(change)) live.push(name);
           else
             later.push(name);
-        case 'json' | 'xml' | 'txt' | 'hxc' | 'hx' | 'ms' | 'mss' | 'py' | 'ogg' | 'mp3' | 'wav':
+        case 'json' | 'xml' | 'txt' | 'hxc' | 'hx' | 'ms' | 'mss' | 'py' | 'js' | 'ogg' | 'mp3' | 'wav':
           later.push(name);
         default:
       }

@@ -49,7 +49,7 @@ class ModSecurity
 
   static final BINARY_EXTENSIONS:Array<String> = [
     'exe', 'dll', 'so', 'dylib', 'ndll', 'bat', 'cmd', 'com', 'scr', 'msi', 'sh', 'bash', 'ps1', 'psm1', 'vbs', 'vbe', 'wsf', 'jar', 'apk', 'xapk',
-    'appimage', 'deb', 'rpm', 'pkg', 'dmg', 'app', 'command', 'reg', 'lnk', 'py', 'pyc', 'js', 'jse'
+    'appimage', 'deb', 'rpm', 'pkg', 'dmg', 'app', 'command', 'reg', 'lnk', 'py', 'pyc', 'jse'
   ];
 
   static final HSCRIPT_EXTENSIONS:Array<String> = ['hxc', 'hx', 'hxs', 'hscript'];
