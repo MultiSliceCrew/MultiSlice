@@ -145,7 +145,22 @@ class CodenameScript
     'CoolUtil' => 'funkin.modding.codename.CodenameCoolUtil',
     'CustomShader' => 'funkin.modding.codename.CodenameScript.CodenameCustomShader',
     'Note' => 'funkin.play.notes.NoteSprite',
-    'Strum' => 'funkin.play.notes.StrumlineNote'
+    'Strum' => 'funkin.play.notes.StrumlineNote',
+    'funkin.savedata.FunkinSave' => 'funkin.modding.codename.CodenameShims.CodenameHighscore',
+    'funkin.savedata.HighscoreChange' => 'funkin.modding.codename.CodenameShims.CodenameHighscore',
+    'funkin.backend.utils.WindowUtils' => 'funkin.modding.codename.CodenameShims.CodenameWindowUtils',
+    'funkin.backend.system.Logs' => 'funkin.modding.codename.CodenameShims.CodenameLogs',
+    'funkin.backend.utils.DiscordUtil' => 'funkin.modding.codename.CodenameShims.CodenameDiscord',
+    'funkin.backend.utils.NativeAPI' => 'funkin.modding.codename.CodenameShims.CodenameNativeAPI',
+    'funkin.backend.utils.TranslationUtil' => 'funkin.modding.codename.CodenameShims.CodenameTranslation',
+    'FunkinSave' => 'funkin.modding.codename.CodenameShims.CodenameHighscore',
+    'Highscore' => 'funkin.modding.codename.CodenameShims.CodenameHighscore',
+    'WindowUtils' => 'funkin.modding.codename.CodenameShims.CodenameWindowUtils',
+    'Logs' => 'funkin.modding.codename.CodenameShims.CodenameLogs',
+    'DiscordUtil' => 'funkin.modding.codename.CodenameShims.CodenameDiscord',
+    'NativeAPI' => 'funkin.modding.codename.CodenameShims.CodenameNativeAPI',
+    'TranslationUtil' => 'funkin.modding.codename.CodenameShims.CodenameTranslation',
+    'TU' => 'funkin.modding.codename.CodenameShims.CodenameTranslation'
   ];
 
   static final DEFAULT_CLASSES:Array<String> = [
@@ -167,7 +182,11 @@ class CodenameScript
     ['funkin.play.GameOverSubState', 'GameOverSubstate'], ['funkin.play.PauseSubState', 'PauseSubState'], ['funkin.play.PauseSubState', 'PauseSubstate'],
     ['funkin.ui.mainmenu.MainMenuState', 'MainMenuState'], ['funkin.ui.freeplay.FreeplayState', 'FreeplayState'],
     ['funkin.ui.story.StoryMenuState', 'StoryMenuState'], ['funkin.ui.title.TitleState', 'TitleState'], ['flixel.text.FlxText', 'FunkinText'],
-    ['funkin.play.character.BaseCharacter', 'Boyfriend'], ['funkin.modding.codename.CodenameEvents.CodenameEvent', 'CancellableEvent']
+    ['funkin.play.character.BaseCharacter', 'Boyfriend'], ['funkin.modding.codename.CodenameEvents.CodenameEvent', 'CancellableEvent'],
+    ['funkin.modding.codename.CodenameShims.CodenameHighscore', 'FunkinSave'], ['funkin.modding.codename.CodenameShims.CodenameWindowUtils', 'WindowUtils'],
+    ['funkin.modding.codename.CodenameShims.CodenameLogs', 'Logs'], ['funkin.modding.codename.CodenameShims.CodenameDiscord', 'DiscordUtil'],
+    ['funkin.modding.codename.CodenameShims.CodenameNativeAPI', 'NativeAPI'], ['funkin.modding.codename.CodenameShims.CodenameTranslation', 'TranslationUtil'],
+    ['funkin.modding.codename.CodenameShims.CodenameTranslation', 'TU']
   ];
 
   public final name:String;
@@ -230,7 +249,20 @@ class CodenameScript
       splashesEnabled: true,
       ghostTapping: true,
       volumeSFX: 1,
-      volumeMusic: 1
+      volumeMusic: 1,
+      naughtyness: Preferences.naughtyness,
+      autoPause: Preferences.autoPause,
+      framerate: Preferences.framerate,
+      fpsCounter: Std.string(Preferences.debugDisplay).toLowerCase() != "off",
+      colorHealthBar: true,
+      songOffset: Preferences.globalOffset,
+      hitWindow: 250,
+      language: Translations.currentCode(),
+      streamedMusic: false,
+      streamedVocals: false,
+      quality: 1,
+      save: () -> null,
+      applySettings: () -> null
     });
     interp.variables.set('__script__', this);
     interp.variables.set('disableScript', () ->
