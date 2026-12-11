@@ -19,9 +19,11 @@ class CodenameModConverter
 {
   public static final MARKER_FILE:String = '_multislice_codename.json';
 
-  static final MARKER_VERSION:Int = 2;
+  static final MARKER_VERSION:Int = 3;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
+
+  static final FREEPLAY_LIST:String = 'data/freeplaySonglist.txt';
 
   static final AUDIO_EXTENSIONS:Array<String> = ['.ogg', '.mp3', '.wav'];
 
@@ -129,6 +131,7 @@ class CodenameModConverter
       for (file in listFiles(storage, folder, '.xml')) add(join([folder, file]));
     }
     add('data/weeks/weeks.txt');
+    add(FREEPLAY_LIST);
     if (storage.isDirectory('songs'))
     {
       for (song in storage.readDirectory('songs'))
@@ -143,6 +146,23 @@ class CodenameModConverter
       }
     }
     return haxe.crypto.Md5.encode(parts.join('|'));
+  }
+
+  static function freeplayList(storage:ModStorage):Array<String>
+  {
+    if (!storage.isFile(FREEPLAY_LIST)) return [];
+    final result:Array<String> = [];
+    for (line in storage.getContent(FREEPLAY_LIST).split('\n'))
+    {
+      var name:String = line.trim();
+      final comment:Int = name.indexOf('//');
+      if (comment >= 0) name = name.substr(0, comment).trim();
+      if (name.length == 0 || name.startsWith('#')) continue;
+      final colon:Int = name.indexOf(':');
+      if (colon > 0) name = name.substr(0, colon).trim();
+      result.push(name);
+    }
+    return result;
   }
 
   static function stringList(value:Dynamic):Array<String>
@@ -309,6 +329,22 @@ class CodenameModConverter
     for (level in levelFiles) write(level.path, ModIdClaims.remapLevel(level.content, renames.songs));
 
     final loose:Array<String> = [for (song in convertedIds) if (!weekSongs.contains(song)) renames.songs.get(song) ?? song];
+    final listed:Array<String> = freeplayList(storage);
+    if (listed.length > 0)
+    {
+      final ordered:Array<String> = [];
+      for (name in listed)
+      {
+        final base:String = PsychDataConverter.formatSongPath(name);
+        if (!convertedIds.contains(base) || weekSongs.contains(base)) continue;
+        final claimed:String = renames.songs.get(base) ?? base;
+        if (!ordered.contains(claimed)) ordered.push(claimed);
+      }
+      for (song in loose)
+        if (!ordered.contains(song)) ordered.push(song);
+      loose.resize(0);
+      for (song in ordered) loose.push(song);
+    }
     if (loose.length > 0)
     {
       final levelId:String = PsychDataConverter.formatSongPath(id) + '-freeplay';
