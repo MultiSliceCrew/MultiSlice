@@ -16,6 +16,8 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.util.typeLimit.NextState;
+import funkin.graphics.shaders.UniverseWarpShader;
+import openfl.filters.ShaderFilter;
 import funkin.api.newgrounds.Referral;
 import funkin.assets.FunkinAssetCache;
 import funkin.audio.FunkinSound;
@@ -68,6 +70,11 @@ class MainMenuState extends MusicBeatState
   var bg:Null<FlxSprite>;
   var magenta:Null<FlxSprite>;
   var galaxy:Null<funkin.graphics.shaders.GalaxyShader> = null;
+  var warp:Null<UniverseWarpShader> = null;
+  var warpTween:Null<FlxTween> = null;
+  var warpReversing:Bool = false;
+  var warpEnabled:Bool = true;
+  var itemActions:Map<String, String> = [];
   var camFollow:FlxObject;
   #if mobile
   var gyroPan:Null<FlxPoint>;
@@ -209,10 +216,12 @@ class MainMenuState extends MusicBeatState
     add(menuItems);
 
     menuItems.onChange.add(onMenuItemChange);
-    menuItems.onAcceptPress.add(_ ->
+    warpEnabled = MenuData.bool(menu, 'warpTransition', true);
+    menuItems.onAcceptPress.add(item ->
     {
       if (magenta != null) FlxFlicker.flicker(magenta, 1.1, 0.15, false, true);
       uiStateMachine.transition(Interacting);
+      startWarp(item);
     });
 
     menuItems.enabled = true; // can move on intro
@@ -225,6 +234,7 @@ class MainMenuState extends MusicBeatState
       final action:String = MenuData.string(entry, 'action', 'none');
       final value:String = MenuData.string(entry, 'value', '');
       if (itemImage.length == 0 || !Assets.exists(NewPaths.image(itemImage, false).toString())) continue;
+      itemActions.set(itemId, action);
       switch (action)
       {
         case 'upgrade':
@@ -683,6 +693,8 @@ class MainMenuState extends MusicBeatState
     var targetCharacter:Null<String> = FreeplayState.rememberedCharacterId;
     #end
 
+    reverseWarp(0.45);
+
     if (!hasUpgraded)
     {
       for (i in 0...upgradeSparkles.length)
@@ -740,6 +752,7 @@ class MainMenuState extends MusicBeatState
   override function closeSubState():Void
   {
     if (magenta != null) magenta.visible = false;
+    if (!(subState is flixel.addons.transition.Transition)) clearWarp();
 
     // when we are in Transition (fade in on new FlxState) we don't really care about substate closing
     // this fixes issue when Entering w/ fade -> interacting -> fade ends, so it transitions to Idle on our substate end here
@@ -790,7 +803,7 @@ class MainMenuState extends MusicBeatState
   function selectOnline():Void
   {
     #if (FEATURE_HAXEUI && sys)
-    FlxG.switchState(() -> new funkin.ui.online.OnlineState());
+    finishWarp(0.3, () -> FlxG.switchState(() -> new funkin.ui.online.OnlineState()));
     #else
     uiStateMachine.transition(Idle);
     #end
@@ -859,6 +872,8 @@ class MainMenuState extends MusicBeatState
     #end
     #end
 
+    finishWarp(fadeOutDuration);
+
     FlxTimer.wait(fadeOutDuration, () ->
     {
       trace('Exiting MainMenuState...');
@@ -876,7 +891,8 @@ class MainMenuState extends MusicBeatState
 
     super.update(elapsed);
 
-    galaxy?.update(elapsed);
+    galaxy?.update(elapsed * (1 + (warp?.progress ?? 0) * 6));
+    updateWarp(elapsed);
     Conductor.instance.update();
     if (modernMenu) updateModernMenu(elapsed);
 
@@ -1239,8 +1255,75 @@ class MainMenuState extends MusicBeatState
     return results;
   }
 
+  function startWarp(item:AtlasMenuItem):Void
+  {
+    if (!warpEnabled) return;
+    final action:Null<String> = itemActions.get(item.name);
+    if (action == null || action == 'url' || action == 'none' || action == 'upgrade') return;
+    warpTween?.cancel();
+    warpReversing = false;
+    var shader:Null<UniverseWarpShader> = warp;
+    if (shader == null)
+    {
+      shader = new UniverseWarpShader(FlxG.width, FlxG.height);
+      warp = shader;
+      FlxG.camera.filters = [new ShaderFilter(shader)];
+    }
+    final screen:FlxPoint = item.getScreenPosition(null, FlxG.camera);
+    shader.setCenter(screen.x / FlxG.width, screen.y / FlxG.height);
+    screen.put();
+    final from:Float = shader.progress;
+    warpTween = FlxTween.num(from, 0.62, 1.0, {ease: FlxEase.quadIn}, v -> shader.progress = v);
+  }
+
+  function finishWarp(duration:Float, ?onComplete:Void->Void):Void
+  {
+    final shader:Null<UniverseWarpShader> = warp;
+    if (shader == null)
+    {
+      if (onComplete != null) onComplete();
+      return;
+    }
+    warpTween?.cancel();
+    warpReversing = false;
+    warpTween = FlxTween.num(shader.progress, 1, duration, {
+      ease: FlxEase.quadIn,
+      onComplete: _ -> if (onComplete != null) onComplete()
+    }, v -> shader.progress = v);
+  }
+
+  function reverseWarp(duration:Float):Void
+  {
+    final shader:Null<UniverseWarpShader> = warp;
+    if (shader == null || warpReversing) return;
+    warpTween?.cancel();
+    warpReversing = true;
+    warpTween = FlxTween.num(shader.progress, 0, duration, {
+      ease: FlxEase.quadOut,
+      onComplete: _ -> clearWarp()
+    }, v -> shader.progress = v);
+  }
+
+  function updateWarp(elapsed:Float):Void
+  {
+    final shader:Null<UniverseWarpShader> = warp;
+    if (shader == null) return;
+    shader.update(elapsed);
+    if (uiStateMachine.is(Idle) && !warpReversing) reverseWarp(0.35);
+  }
+
+  function clearWarp():Void
+  {
+    warpTween?.cancel();
+    warpTween = null;
+    warpReversing = false;
+    if (warp != null) FlxG.camera.filters = null;
+    warp = null;
+  }
+
   override function destroy():Void
   {
+    clearWarp();
     FlxG.signals.postUpdate.remove(samplePanelOpen);
     menuScripts?.destroy();
     menuScripts = null;
