@@ -38,6 +38,11 @@
 				"branch": "582eba4ef1fd16d4b2a1cf8fef83357665ef049c"
 			},
 			{
+				"name": "extension-javascript",
+				"link": "https://github.com/MultiSliceCrew/extension-javascript",
+				"branch": "a6563a48cf8ef9fe98d20919aa47c953358440a6"
+			},
+			{
 				"name": "extension-language",
 				"link": "https://github.com/MultiSliceCrew/extension-language",
 				"branch": "200dc1ac3da95058054de05f9b3f1399c177459c"
