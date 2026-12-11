@@ -369,6 +369,13 @@ class OptionsMenu extends Page<OptionsMenuPageName>
       InAppPurchasesUtil.restorePurchases();
     });
     #end
+    createItem('SKINS', function()
+    {
+      funkin.ui.transition.Transition.switchState(() -> new funkin.ui.skins.SkinsState(), {
+        assetQuery: funkin.ui.skins.SkinsState.queryAssets,
+        transition: Throbber
+      });
+    });
     createItem('OPEN MOD MENU', function()
     {
       funkin.ui.transition.Transition.switchState(() -> new funkin.ui.modmenu.ModMenuState(), {

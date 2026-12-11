@@ -1705,6 +1705,11 @@ typedef SaveDataOptions =
   var ?lowQuality:Bool;
 
   /**
+   * The id of the character skin picked in the Skins menu, or an empty string for none.
+   */
+  var ?characterSkin:String;
+
+  /**
    * Trades visual extras for a higher and steadier framerate.
    * @default `false`
    */

@@ -1174,6 +1174,25 @@ class Preferences
    * Asks stages and mods to skip heavy decorations.
    * @default `false`
    */
+  /**
+   * The character skin used in place of the song's player, or an empty string for none.
+   * @default `''`
+   */
+  public static var characterSkin(get, set):String;
+
+  static function get_characterSkin():String
+  {
+    return Save?.instance?.options?.characterSkin ?? '';
+  }
+
+  static function set_characterSkin(value:String):String
+  {
+    var save:Save = Save.instance;
+    save.options.characterSkin = value ?? '';
+    Save.system.flush();
+    return value;
+  }
+
   public static var lowQuality(get, set):Bool;
 
   static function get_lowQuality():Bool

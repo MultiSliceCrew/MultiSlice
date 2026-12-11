@@ -2741,7 +2741,9 @@ class PlayState extends MusicBeatSubState
     //
     // BOYFRIEND
     //
-    var boyfriend:Null<BaseCharacter> = CharacterRegistry.instance.fetchEntry(currentCharacterData.player);
+    final skinnedPlayer:Null<String> = isChartingMode ? currentCharacterData.player : funkin.play.character.skins.CharacterSkins.resolve(currentCharacterData.player, true);
+    var boyfriend:Null<BaseCharacter> = (skinnedPlayer != null && skinnedPlayer != currentCharacterData.player) ? CharacterRegistry.instance.fetchEntry(skinnedPlayer) : null;
+    if (boyfriend == null) boyfriend = CharacterRegistry.instance.fetchEntry(currentCharacterData.player);
 
     if (boyfriend != null)
     {
