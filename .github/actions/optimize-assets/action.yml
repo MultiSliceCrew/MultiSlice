@@ -43,14 +43,51 @@ runs:
           tools/optimizer/target/release/ms-optimizer.exe
         key: ms-optimizer-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/optimizer/Cargo.lock', 'tools/optimizer/Cargo.toml', 'tools/optimizer/src/**') }}
 
+    - name: Restore Cargo build cache
+      if: steps.cache-optimizer.outputs.cache-hit != 'true'
+      id: cache-cargo
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          tools/optimizer/target
+        key: ms-optimizer-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/optimizer/Cargo.lock') }}-${{ hashFiles('tools/optimizer/src/**') }}
+        restore-keys: |
+          ms-optimizer-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/optimizer/Cargo.lock') }}-
+          ms-optimizer-cargo-${{ runner.os }}-${{ runner.arch }}-
+
     - name: Build ms-optimizer
       if: steps.cache-optimizer.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        CARGO_INCREMENTAL: '0'
+        CARGO_NET_RETRY: '5'
       run: cargo build --release --locked --manifest-path tools/optimizer/Cargo.toml || echo "ms-optimizer could not be built, packing falls back to Python"
+
+    - name: Save Cargo build cache
+      if: steps.cache-optimizer.outputs.cache-hit != 'true' && steps.cache-cargo.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          tools/optimizer/target
+        key: ${{ steps.cache-cargo.outputs.cache-primary-key }}
+
+    - name: Delete older Cargo build caches
+      if: steps.cache-optimizer.outputs.cache-hit != 'true' && steps.cache-cargo.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: ./.github/actions/prune-caches
+      with:
+        prefix: ms-optimizer-cargo-${{ runner.os }}-${{ runner.arch }}-
+        keep: ${{ steps.cache-cargo.outputs.cache-primary-key }}
 
     - name: Setup FFmpeg
       id: setup-ffmpeg
-      if: runner.os == 'Windows'
       continue-on-error: true
       uses: FedericoCarboni/setup-ffmpeg@v3
       with:
@@ -67,7 +104,7 @@ runs:
         done
 
     - name: Install FFmpeg on macOS
-      if: runner.os == 'macOS'
+      if: runner.os == 'macOS' && steps.setup-ffmpeg.outcome != 'success'
       shell: bash
       env:
         HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -76,7 +113,7 @@ runs:
       run: command -v ffmpeg >/dev/null || brew install --quiet ffmpeg
 
     - name: Install FFmpeg
-      if: runner.os == 'Linux'
+      if: runner.os == 'Linux' && steps.setup-ffmpeg.outcome != 'success'
       shell: bash
       run: |
         if command -v ffmpeg >/dev/null; then exit 0; fi
