@@ -361,7 +361,8 @@ class FunkinDebugDisplay extends Sprite
     }
     else
     {
-      lines.push('DEVICE: ${SystemStats.deviceName()}');
+      final memory:String = SystemStats.memoryLabel();
+      lines.push('DEVICE: ${SystemStats.deviceName()}' + (memory.length > 0 ? ' ($memory)' : ''));
       lines.push('OS: ${SystemStats.osName()}');
       final cores:String = SystemStats.coresLabel();
       lines.push('CPU: ${SystemStats.cpuName()}' + (cores.length > 0 ? ' ($cores)' : ''));

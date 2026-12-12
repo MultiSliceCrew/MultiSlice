@@ -95,6 +95,7 @@ class SystemStats
   {
     if (ready || preparing) return;
     preparing = true;
+    cpuInfo();
     #if target.threaded
     sys.thread.Thread.create(() ->
     {
@@ -157,7 +158,8 @@ class SystemStats
     name = cpuInfoField('model name');
     if (name.length == 0) name = cpuInfoField('Hardware');
     #elseif windows
-    name = untyped __cpp__('ms_windows_cpu()');
+    name = cpuInfo().name;
+    if (name.length == 0) name = untyped __cpp__('ms_windows_cpu()');
     if (name.length == 0) name = Sys.getEnv('PROCESSOR_IDENTIFIER') ?? '';
     #elseif (ios || mac)
     name = extension.macro.apple.Hardware.chipName();
@@ -186,12 +188,44 @@ class SystemStats
       if (range.length == 2) cores = Std.parseInt(range[1]) + 1;
     }
     #elseif windows
-    cores = Std.parseInt(Sys.getEnv('NUMBER_OF_PROCESSORS') ?? '0') ?? 0;
+    cores = cpuInfo().cores;
+    if (cores <= 0) cores = Std.parseInt(Sys.getEnv('NUMBER_OF_PROCESSORS') ?? '0') ?? 0;
     #elseif (mac || ios)
     cores = untyped __cpp__('ms_sysctl_int({0})', 'hw.logicalcpu');
     #end
     coresCache = cores;
     return cores;
+  }
+
+  static var cpuInfoCache:Null<lime.system.CPUInfo> = null;
+
+  /**
+   * Processor details from Lime: cores, memory, SIMD features and, on Windows and Mac, the processor name.
+   */
+  public static function cpuInfo():lime.system.CPUInfo
+  {
+    if (cpuInfoCache == null)
+    {
+      try
+      {
+        cpuInfoCache = System.getCPUInfo();
+      }
+      catch (e:Dynamic)
+      {
+        cpuInfoCache = new lime.system.CPUInfo();
+      }
+    }
+    return cpuInfoCache;
+  }
+
+  /**
+   * System memory as text, such as "8 GB", or an empty string when unknown.
+   */
+  public static function memoryLabel():String
+  {
+    final megabytes:Int = cpuInfo().ram;
+    if (megabytes <= 0) return '';
+    return megabytes >= 1024 ? '${Math.round(megabytes / 1024)} GB' : '$megabytes MB';
   }
 
   /**
