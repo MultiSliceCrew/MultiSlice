@@ -476,7 +476,102 @@ class DevConsole
       }
       DC.logInfo('${game.currentSong?.id ?? '?'} (${game.currentDifficulty}) at ${Math.round(funkin.Conductor.instance.songPosition)}ms, health ${Math.round(game.health * 1000) / 1000}, score ${game.songScore}');
     }, 'song', '', 'Shows the current song');
+    #if FEATURE_LUA
+    DC.registerCommand(args -> luaCommand(args), 'lua', '', 'Runs Lua in a song script: lua <code>, or lua @<script> <code>');
+    DC.registerCommand(args -> luaProfileCommand(args), 'luaprof', 'lp', 'Times Lua functions: luaprof start, stop, report [count] or self [count]');
+    DC.registerCommand(args ->
+    {
+      final scripts:Array<funkin.modding.lua.LuaScript> = luaScripts();
+      DC.logInfo(scripts.length == 0 ? 'No Lua scripts running' : [for (i in 0...scripts.length) '$i: ${scripts[i].path}'].join('\n'));
+    }, 'luascripts', 'ls', 'Lists the running song scripts');
+    #end
   }
+
+  #if FEATURE_LUA
+  static function luaScripts():Array<funkin.modding.lua.LuaScript>
+  {
+    final manager:Null<funkin.modding.lua.LuaScriptManager> = funkin.modding.lua.LuaScriptManager.current;
+    if (manager == null) return [];
+    return [for (script in manager.scripts) if (!script.closed && !script.isPython && !script.isJavaScript) script];
+  }
+
+  static function findLuaScript(scripts:Array<funkin.modding.lua.LuaScript>, query:String):Null<funkin.modding.lua.LuaScript>
+  {
+    final index:Null<Int> = Std.parseInt(query);
+    if (index != null && Std.string(index) == query) return scripts[index];
+    final lower:String = query.toLowerCase();
+    for (script in scripts)
+      if (haxe.io.Path.withoutDirectory(script.path).toLowerCase() == lower
+        || haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(script.path)).toLowerCase() == lower) return script;
+    for (script in scripts)
+      if (script.path.toLowerCase().indexOf(lower) != -1) return script;
+    return null;
+  }
+
+  static function luaCommand(args:Array<String>):Void
+  {
+    final scripts:Array<funkin.modding.lua.LuaScript> = luaScripts();
+    if (scripts.length == 0)
+    {
+      DC.logWarning('No Lua scripts running');
+      return;
+    }
+    var target:Null<funkin.modding.lua.LuaScript> = scripts[0];
+    if (args.length > 0 && StringTools.startsWith(args[0], '@'))
+    {
+      target = findLuaScript(scripts, args.shift().substr(1));
+      if (target == null)
+      {
+        DC.logWarning('No script matches that name, see luascripts');
+        return;
+      }
+    }
+    final code:String = args.join(' ');
+    if (StringTools.trim(code).length == 0)
+    {
+      DC.logWarning('Usage: lua <code> or lua @<script> <code>');
+      return;
+    }
+    final result:String = target.eval(code);
+    if (StringTools.startsWith(result, 'error: ')) DC.logError(result.substr(7));
+    else
+      DC.logInfo(result);
+  }
+
+  static function luaProfileCommand(args:Array<String>):Void
+  {
+    final action:String = args.length > 0 ? args[0].toLowerCase() : 'report';
+    final count:Int = args.length > 1 ? Std.parseInt(args[1]) ?? 10 : 10;
+    final scripts:Array<funkin.modding.lua.LuaScript> = luaScripts();
+    switch (action)
+    {
+      case 'start':
+        var started:Int = 0;
+        for (script in scripts)
+          if (script.startProfiling()) started++;
+        if (started == 0) DC.logWarning('No Lua scripts running');
+        else
+          DC.logConfirmation('Profiling $started Lua scripts, the JIT is off until luaprof stop');
+      case 'stop':
+        var stopped:Int = 0;
+        for (script in scripts)
+          if (script.stopProfiling() != null) stopped++;
+        DC.logConfirmation(stopped == 0 ? 'Nothing was being profiled' : 'Stopped profiling $stopped Lua scripts, see luaprof report');
+      case 'report' | 'self':
+        final lines:Array<String> = [];
+        for (script in scripts)
+        {
+          final profiler:Null<hxluajit.wrapper.LuaProfiler> = script.profiler;
+          if (profiler == null) continue;
+          lines.push('[${profiler.label}]');
+          lines.push(profiler.report(count, action == 'self'));
+        }
+        DC.logInfo(lines.length == 0 ? 'Nothing profiled yet, use luaprof start' : lines.join('\n'));
+      default:
+        DC.logWarning('Usage: luaprof start, stop, report [count] or self [count]');
+    }
+  }
+  #end
 
   static function registerMonitors():Void
   {

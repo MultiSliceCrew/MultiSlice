@@ -572,6 +572,62 @@ class LuaScript
     return null;
   }
 
+  public var profiler(default, null):Null<hxluajit.wrapper.LuaProfiler> = null;
+
+  public function startProfiling():Bool
+  {
+    if (state == null || closed) return false;
+    if (profiler == null || !profiler.running) profiler = hxluajit.wrapper.LuaProfiler.attach(state, haxe.io.Path.withoutDirectory(path));
+    return true;
+  }
+
+  public function stopProfiling():Null<hxluajit.wrapper.LuaProfiler>
+  {
+    final current = profiler;
+    if (current != null) current.stop();
+    return current;
+  }
+
+  public function eval(code:String):String
+  {
+    if (state == null || closed) return 'error: this script is not a running Lua script';
+    final base:Int = Lua.gettop(state);
+    final chunkName:String = '=console';
+    final expression:String = 'return ' + code;
+    if (LuaL.loadbuffer(state, expression, haxe.io.Bytes.ofString(expression).length, chunkName) != Lua.OK)
+    {
+      Lua.settop(state, base);
+      if (LuaL.loadbuffer(state, code, haxe.io.Bytes.ofString(code).length, chunkName) != Lua.OK)
+      {
+        final message:String = popString();
+        Lua.settop(state, base);
+        return 'error: ' + message;
+      }
+    }
+    if (LuaNative.protectedCall(pointer(), 0, Lua.MULTRET) != Lua.OK)
+    {
+      if (state == null) return 'error: the script closed';
+      final message:String = popError();
+      Lua.settop(state, base);
+      return 'error: ' + message;
+    }
+    if (state == null) return 'nil';
+    final values:Array<Dynamic> = [];
+    for (i in base + 1...Lua.gettop(state) + 1)
+    {
+      final value:Dynamic = LuaNative.toHaxe(pointer(), i, 0);
+      if (Std.isOfType(value, LuaCallback))
+      {
+        (cast value : LuaCallback).release();
+        values.push(new LuaInspectFunction());
+      }
+      else
+        values.push(value);
+    }
+    Lua.settop(state, base);
+    return hxluajit.wrapper.LuaInspect.formatAll(values);
+  }
+
   public function reportError(message:String, force:Bool = false):Void
   {
     final text:String = '[${haxe.io.Path.withoutDirectory(path)}] $message';
@@ -621,6 +677,11 @@ class LuaScript
       javascript = null;
     }
     #end
+    if (profiler != null)
+    {
+      profiler.stop();
+      profiler = null;
+    }
     final current = state;
     state = null;
     cachedPointer = null;
@@ -684,6 +745,16 @@ class LuaScript
     }
     Lua.close(checkState);
     return result;
+  }
+}
+
+private class LuaInspectFunction
+{
+  public function new() {}
+
+  public function toString():String
+  {
+    return 'function';
   }
 }
 
