@@ -284,6 +284,13 @@ class FunkinHitbox extends FlxTypedSpriteGroup<FunkinHint>
    */
   public var onHintDown:FlxTypedSignal<FunkinHint->Void> = new FlxTypedSignal<FunkinHint->Void>();
 
+  #if FEATURE_TOUCH_CONTROLS
+  /**
+   * Event driven touch input for gameplay, set by `PreciseInputHandler.initializeHitbox`.
+   */
+  public var touchInput:Null<funkin.touch.input.HitboxTouchInput> = null;
+  #end
+
   /**
    * A `FlxTypedSignal` that triggers every time a button is released.
    */
@@ -841,6 +848,10 @@ class FunkinHitbox extends FlxTypedSpriteGroup<FunkinHint>
   override public function destroy():Void
   {
     if (trackedInputs != null && trackedInputs.length > 0) ControlsHandler.removeCachedInput(PlayerSettings.player1.controls, trackedInputs);
+    #if FEATURE_TOUCH_CONTROLS
+    touchInput?.dispose();
+    touchInput = null;
+    #end
 
     FlxDestroyUtil.destroy(onHintDown);
     FlxDestroyUtil.destroy(onHintUp);

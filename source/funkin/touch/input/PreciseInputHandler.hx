@@ -21,6 +21,10 @@ class PreciseInputHandler
   {
     hitbox.onHintDown.add(handleHintDown);
     hitbox.onHintUp.add(handleHintUp);
+    #if FEATURE_TOUCH_CONTROLS
+    hitbox.touchInput?.dispose();
+    hitbox.touchInput = new HitboxTouchInput(hitbox);
+    #end
   }
 
   /**
@@ -30,6 +34,7 @@ class PreciseInputHandler
    */
   static function handleHintDown(hint:FunkinHint):Void
   {
+    if (hint.externalInput) return;
     final timestamp:Int64 = funkin.util.TouchUtil.pressTimestamp(hint.lastTouchID) ?? PreciseInputManager.getCurrentTimestamp();
     @:privateAccess
     if (hint.input?.justPressed ?? false)
@@ -50,6 +55,7 @@ class PreciseInputHandler
    */
   static function handleHintUp(hint:FunkinHint):Void
   {
+    if (hint.externalInput) return;
     final timestamp:Int64 = funkin.util.TouchUtil.releaseTimestamp(hint.lastTouchID) ?? PreciseInputManager.getCurrentTimestamp();
     @:privateAccess
     if (hint.input?.justReleased ?? false)

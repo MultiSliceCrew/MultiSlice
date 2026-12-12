@@ -135,6 +135,63 @@ class FunkinButton extends FunkinSprite implements IFlxInput
 
   public var hiddenByController(get, never):Bool;
 
+  /**
+   * When true, touches come from `externalPress` and `externalRelease` instead of being polled every frame.
+   */
+  public var externalInput:Bool = false;
+
+  /**
+   * How many fingers hold this button through `externalPress`.
+   */
+  public var externalTouchCount(get, never):Int;
+
+  var externalTouches:Array<Int> = [];
+
+  var pendingExternalRelease:Bool = false;
+
+  function get_externalTouchCount():Int
+  {
+    return externalTouches.length;
+  }
+
+  /**
+   * Presses the button for a finger. Returns true when it went down, false when another finger already held it.
+   */
+  public function externalPress(id:Int):Bool
+  {
+    if (!externalTouches.contains(id)) externalTouches.push(id);
+    lastTouchID = id;
+    pendingExternalRelease = false;
+    if (status == FunkinButtonStatus.NORMAL)
+    {
+      onDownHandler();
+      return true;
+    }
+    onDown.dispatch();
+    return false;
+  }
+
+  /**
+   * Lifts a finger. Returns true when it was the last one. A press and a release in the same frame still show as a press for one frame.
+   */
+  public function externalRelease(id:Int):Bool
+  {
+    if (!externalTouches.remove(id)) return false;
+    lastTouchID = id;
+    if (externalTouches.length > 0 || status == FunkinButtonStatus.NORMAL) return externalTouches.length == 0;
+    if (input.justPressed) pendingExternalRelease = true;
+    else
+      onUpHandler();
+    return true;
+  }
+
+  public function clearExternalTouches():Void
+  {
+    externalTouches = [];
+    pendingExternalRelease = false;
+    if (status != FunkinButtonStatus.NORMAL) onOutHandler();
+  }
+
   function get_hiddenByController():Bool
   {
     #if FEATURE_TOUCH_CONTROLS
@@ -194,6 +251,17 @@ class FunkinButton extends FunkinSprite implements IFlxInput
     super.update(elapsed);
 
     #if FEATURE_TOUCH_CONTROLS
+    if (externalInput)
+    {
+      if (hiddenByController && status != FunkinButtonStatus.NORMAL) clearExternalTouches();
+      input.update();
+      if (pendingExternalRelease)
+      {
+        pendingExternalRelease = false;
+        if (externalTouches.length == 0 && status != FunkinButtonStatus.NORMAL) onUpHandler();
+      }
+      return;
+    }
     if (hiddenByController && status != FunkinButtonStatus.NORMAL) onOutHandler();
     // Update the button, but only if touches are enabled
     if (visible && !hiddenByController)
@@ -231,7 +299,14 @@ class FunkinButton extends FunkinSprite implements IFlxInput
 
   function touchOverlaps(touch:FlxTouch, camera:FlxCamera):Bool
   {
-    final worldPos:FlxPoint = touch.getWorldPosition(camera, _point);
+    return containsWorldPoint(touch.getWorldPosition(camera, _point), camera);
+  }
+
+  /**
+   * Whether a point in world space hits this button on `camera`, minus its dead zones.
+   */
+  public function containsWorldPoint(worldPos:FlxPoint, camera:FlxCamera):Bool
+  {
     for (zone in deadZones)
     {
       if (zone != null && zone.overlapsPoint(worldPos, true, camera)) return false;
