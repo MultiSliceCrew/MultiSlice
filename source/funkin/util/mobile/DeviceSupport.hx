@@ -262,8 +262,8 @@ class DeviceSupport
   static var gestureReasons:Array<String> = [];
 
   /**
-   * On iOS, makes swipes from the screen edges need a second swipe while any reason holds it,
-   * so a song is not closed or covered by Control Center by accident.
+   * Protects gameplay from system edge swipes while any reason holds it: on iOS a swipe from an edge needs a second swipe,
+   * and on Android 10 and later the left and right edges stop triggering the back gesture.
    */
   public static function deferSystemGestures(reason:String, enabled:Bool):Void
   {
@@ -276,6 +276,14 @@ class DeviceSupport
     try
     {
       ios.ui.SystemGestures.mode = has ? ios.ui.GestureMode.DEFERRED : ios.ui.GestureMode.SHOWN;
+    }
+    catch (e:Dynamic) {}
+    #elseif android
+    try
+    {
+      if (has) androidmanager.view.SystemGestures.excludeEdges(true, true, 0.75);
+      else
+        androidmanager.view.SystemGestures.clear();
     }
     catch (e:Dynamic) {}
     #end
