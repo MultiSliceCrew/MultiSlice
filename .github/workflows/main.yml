@@ -791,6 +791,14 @@ jobs:
           path: switch-out
           if-no-files-found: ignore
 
+      - name: Save compile cache
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/save-compile-cache
+        with:
+          platform: switch
+          hxcpp-ref: ${{ steps.setup.outputs.hxcpp-ref }}
+
   release:
     name: Pre-release
     needs: [windows, linux, android, macos, ios]
