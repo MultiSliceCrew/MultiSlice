@@ -155,7 +155,7 @@
 			{
 				"name": "haxeui-core",
 				"link": "https://github.com/MultiSliceCrew/haxeui-core",
-				"branch": "57088546e22875cc100c69c43f5eff319cfc9947"
+				"branch": "3b6c58c8f1c81c90ca52060c37f5399d9be1180f"
 			},
 			{
 				"name": "haxeui-flixel",
@@ -274,7 +274,7 @@
 			{
 				"name": "polymod",
 				"link": "https://github.com/MultiSliceCrew/polymod",
-				"branch": "0e130fec047c219dd14f2866685375bb7f462c2e"
+				"branch": "0ab27691ee0bccdb1f5ef8aa4fee58f0d0c80f2d"
 			},
 			{
 				"name": "thx.core",
