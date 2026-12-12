@@ -31,6 +31,12 @@ class ModchartTimelineView extends FlxSpriteGroup
 
   static final COLOR_SELECTED:FlxColor = 0xFFFFFFFF;
 
+  static final COLOR_MULTI:FlxColor = 0xFF7FD8FF;
+
+  static final COLOR_BOX_EDGE:FlxColor = 0xFF7FD8FF;
+
+  public static final RESIZE_HANDLE:Int = 8;
+
   public var viewWidth(default, null):Int;
 
   public var viewHeight(default, null):Int;
@@ -161,7 +167,42 @@ class ModchartTimelineView extends FlxSpriteGroup
     return best;
   }
 
-  public function redraw(events:Array<ModchartEventData>, currentBeat:Float, selected:Null<ModchartEventData>):Void
+  /**
+   * True when `px` is on the right edge of the event, where dragging changes its duration.
+   */
+  public function isOnEventEnd(px:Float, event:ModchartEventData, grab:Float = 10):Bool
+  {
+    final localX:Float = px - x;
+    final end:Float = Math.max(xForBeat(event.beat) + 12, xForBeat(event.beat + event.duration));
+    return event.duration > 0 && localX >= end - grab && localX <= end + grab * 0.5;
+  }
+
+  /**
+   * The events whose row and time are inside the rectangle, in view coordinates.
+   */
+  public function eventsInBox(x1:Float, y1:Float, x2:Float, y2:Float, events:Array<ModchartEventData>):Array<ModchartEventData>
+  {
+    final left:Float = Math.min(x1, x2) - x;
+    final right:Float = Math.max(x1, x2) - x;
+    final top:Float = Math.min(y1, y2) - y;
+    final bottom:Float = Math.max(y1, y2) - y;
+    final result:Array<ModchartEventData> = [];
+    for (event in events)
+    {
+      final row:Int = rows.indexOf(event.modifier) - rowScroll;
+      if (row < 0 || row >= visibleRows) continue;
+      final rowTop:Float = RULER_HEIGHT + row * ROW_HEIGHT;
+      if (rowTop + ROW_HEIGHT < top || rowTop > bottom) continue;
+      final start:Float = xForBeat(event.beat);
+      final end:Float = Math.max(start + 8, xForBeat(event.beat + event.duration));
+      if (end < left || start > right) continue;
+      result.push(event);
+    }
+    return result;
+  }
+
+  public function redraw(events:Array<ModchartEventData>, currentBeat:Float, selected:Null<ModchartEventData>, ?selection:Array<ModchartEventData>,
+      ?box:Array<Float>):Void
   {
     viewStart = currentBeat - beatsVisible * 0.25;
     final bitmap = canvas.pixels;
@@ -206,15 +247,34 @@ class ModchartTimelineView extends FlxSpriteGroup
       final top:Float = RULER_HEIGHT + row * ROW_HEIGHT + 3;
       final height:Float = ROW_HEIGHT - 6;
       final color:FlxColor = getTargetColor(event.target);
+      final inSelection:Bool = selection != null && selection.contains(event);
       if (event == selected) fill(start - 2, top - 2, width + 4, height + 4, COLOR_SELECTED);
+      else if (inSelection) fill(start - 2, top - 2, width + 4, height + 4, COLOR_MULTI);
       fill(start, top, width, height, color);
       fill(start, top, 3, height, color.getLightened(0.5));
       drawEaseCurve(event.ease, start, top, width, height, color.getDarkened(0.45));
       drawLaneIcon(event.lane, start + 5, top + (height - ICON_SIZE) / 2, width - 6);
+      if ((event == selected || inSelection) && event.duration > 0 && width > RESIZE_HANDLE * 2)
+        fill(start + width - RESIZE_HANDLE / 2, top + 3, RESIZE_HANDLE / 2, height - 6, color.getLightened(0.7));
     }
 
     final playheadX:Float = xForBeat(currentBeat);
     fill(playheadX - 1, 0, 3, viewHeight, COLOR_PLAYHEAD);
+
+    if (box != null && box.length == 4)
+    {
+      final bx:Float = Math.max(LABEL_WIDTH, Math.min(box[0], box[2]) - x);
+      final by:Float = Math.max(RULER_HEIGHT, Math.min(box[1], box[3]) - y);
+      final bw:Float = Math.min(viewWidth, Math.max(box[0], box[2]) - x) - bx;
+      final bh:Float = Math.min(viewHeight, Math.max(box[1], box[3]) - y) - by;
+      if (bw > 0 && bh > 0)
+      {
+        fill(bx, by, bw, 1, COLOR_BOX_EDGE);
+        fill(bx, by + bh - 1, bw, 1, COLOR_BOX_EDGE);
+        fill(bx, by, 1, bh, COLOR_BOX_EDGE);
+        fill(bx + bw - 1, by, 1, bh, COLOR_BOX_EDGE);
+      }
+    }
 
     for (i in 0...labels.length) labels[i].visible = false;
     for (i in 0...rowCount)

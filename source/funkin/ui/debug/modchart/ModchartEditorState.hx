@@ -85,6 +85,32 @@ class ModchartEditorState extends UIState
 
   var draggingEvent:Null<ModchartEventData> = null;
 
+  var selection:Array<ModchartEventData> = [];
+
+  var multiSelectMode:Bool = false;
+
+  var dragStartBeats:Array<Float> = [];
+
+  var resizingEvent:Null<ModchartEventData> = null;
+
+  var resizeStartEnd:Float = 0;
+
+  var boxSelecting:Bool = false;
+
+  var boxRect:Array<Float> = [];
+
+  var clipboardEvents:Array<ModchartEventData> = [];
+
+  var pinching:Bool = false;
+
+  var pinchStartDistance:Float = 0;
+
+  var pinchStartBeats:Float = 16;
+
+  var pinchStartY:Float = 0;
+
+  var pinchStartScroll:Int = 0;
+
   var dragStartBeat:Float = 0;
 
   var dragStartX:Float = 0;
@@ -557,10 +583,15 @@ class ModchartEditorState extends UIState
       {text: 'Undo', shortcut: 'Ctrl+Z', action: undo},
       {text: 'Redo', shortcut: 'Ctrl+Y', action: redo},
       null,
-      {text: 'Copy Event', shortcut: 'Ctrl+C', action: copyEvent},
-      {text: 'Paste Event', shortcut: 'Ctrl+V', action: pasteEvent},
-      {text: 'Duplicate Event', action: duplicateEvent},
-      {text: 'Delete Event', shortcut: 'Delete', action: deleteEvent},
+      {text: 'Copy', shortcut: 'Ctrl+C', action: copyEvent},
+      {text: 'Paste at Playhead', shortcut: 'Ctrl+V', action: pasteEvent},
+      {text: 'Duplicate', shortcut: 'Ctrl+D', action: duplicateEvent},
+      {text: 'Delete', shortcut: 'Delete', action: deleteEvent},
+      null,
+      {text: 'Select All', shortcut: 'Ctrl+A', action: selectAll},
+      {text: 'Select This Modifier Row', action: selectRow},
+      {text: 'Clear Selection', action: clearSelection},
+      {text: 'Multi-Select Mode', shortcut: 'Shift', action: toggleMultiSelect},
       null,
       {text: 'Add Event at Playhead', action: addEvent},
       null,
@@ -610,7 +641,7 @@ class ModchartEditorState extends UIState
     bar.addComponent(makeMenu('Help', [
       {
         text: 'Controls',
-        action: () -> setStatus('Timeline: tap an event to select it, drag it to move it, tap empty space to seek, Ctrl+wheel zooms. Space plays, Left/Right moves, Up/Down jumps between events, Enter tests in game, Ctrl+Z/Y undo/redo, Ctrl+C/V copy/paste, Delete removes.')
+        action: () -> setStatus('Timeline: tap an event to select it, drag to move, drag its right edge to change its length, tap empty space to seek. Shift+click (or Multi-Select Mode) adds events, Shift+drag box selects. Pinch with two fingers to zoom and drag them to scroll rows. Ctrl+wheel zooms. Space plays, Left/Right moves, Up/Down jumps, Enter tests in game, Ctrl+Z/Y, Ctrl+C/V/D/A, Delete.')
       }
     ]));
   }
@@ -1379,13 +1410,14 @@ class ModchartEditorState extends UIState
     updatePlaybackLabels();
     handleTimelineInput();
     timelineView.updateRows(data.events, getSelectedEvent());
-    timelineView.redraw(data.events, conductor.currentBeatTime, getSelectedEvent());
+    timelineView.redraw(data.events, conductor.currentBeatTime, getSelectedEvent(), selection, boxSelecting ? boxRect : null);
     handleShortcuts();
   }
 
   function handleTimelineInput():Void
   {
     if (playMode) return;
+    if (handleTimelinePinch()) return;
     final pointer = funkin.util.TouchUtil.touch;
     if (pointer == null) return;
     final position:FlxPoint = pointer.getViewPosition(camUI);
@@ -1398,23 +1430,53 @@ class ModchartEditorState extends UIState
     {
       if (FlxG.keys.pressed.CONTROL) setTimelineZoom(timelineView.beatsVisible * (FlxG.mouse.wheel > 0 ? 0.5 : 2));
       else
-        timelineView.rowScroll -= FlxG.mouse.wheel > 0 ? 1 : -1;
+        timelineView.rowScroll = Std.int(Math.max(0, timelineView.rowScroll - (FlxG.mouse.wheel > 0 ? 1 : -1)));
     }
     #end
+
+    final additive:Bool = multiSelectMode || FlxG.keys.pressed.SHIFT || FlxG.keys.pressed.CONTROL;
 
     if (funkin.util.TouchUtil.justPressed && timelineView.containsPoint(px, py))
     {
       final hit:Null<ModchartEventData> = timelineView.eventAt(px, py, data.events);
       if (hit != null)
       {
-        selectEvent(data.events.indexOf(hit));
+        if (!additive && timelineView.isOnEventEnd(px, hit, FlxG.onMobile ? 16 : 8))
+        {
+          selectEvent(data.events.indexOf(hit));
+          resizingEvent = hit;
+          resizeStartEnd = hit.beat + hit.duration;
+          dragStartX = px;
+          dragMoved = false;
+          return;
+        }
+        if (additive)
+        {
+          toggleInSelection(hit);
+          if (!selection.contains(hit)) return;
+        }
+        else if (!selection.contains(hit))
+        {
+          selectEvent(data.events.indexOf(hit));
+        }
+        else
+        {
+          selectPrimary(hit);
+        }
         draggingEvent = hit;
         dragStartBeat = hit.beat;
+        dragStartBeats = [for (event in selection) event.beat];
         dragStartX = px;
         dragMoved = false;
       }
       else if (timelineView.isInTrack(px, py))
       {
+        if (additive)
+        {
+          boxSelecting = true;
+          boxRect = [px, py, px, py];
+          return;
+        }
         if (playing) pausePlayback();
         scrubbing = true;
         seekToBeat(snapBeat(timelineView.beatAt(px)));
@@ -1425,17 +1487,43 @@ class ModchartEditorState extends UIState
     if (funkin.util.TouchUtil.pressed)
     {
       final dragging:Null<ModchartEventData> = draggingEvent;
-      if (dragging != null)
+      final resizing:Null<ModchartEventData> = resizingEvent;
+      if (resizing != null)
       {
-        final newBeat:Float = Math.max(0, snapBeat(dragStartBeat + (px - dragStartX) / timelineView.pixelsPerBeat));
-        if (newBeat != dragging.beat)
+        final end:Float = snapBeat(resizeStartEnd + (px - dragStartX) / timelineView.pixelsPerBeat);
+        final duration:Float = Math.max(0, end - resizing.beat);
+        if (duration != resizing.duration)
         {
           if (!dragMoved) pushUndo(true);
           dragMoved = true;
-          dragging.beat = newBeat;
+          resizing.duration = duration;
           manager.reset();
           manager.refresh();
         }
+      }
+      else if (dragging != null)
+      {
+        final target:Float = snapBeat(dragStartBeat + (px - dragStartX) / timelineView.pixelsPerBeat);
+        var delta:Float = target - dragStartBeat;
+        var lowest:Float = dragStartBeat;
+        for (start in dragStartBeats)
+          if (start < lowest) lowest = start;
+        if (lowest + delta < 0) delta = -lowest;
+        if (Math.abs(dragging.beat - (dragStartBeat + delta)) > 0.0001)
+        {
+          if (!dragMoved) pushUndo(true);
+          dragMoved = true;
+          for (i in 0...selection.length)
+            if (i < dragStartBeats.length) selection[i].beat = dragStartBeats[i] + delta;
+          if (!selection.contains(dragging)) dragging.beat = dragStartBeat + delta;
+          manager.reset();
+          manager.refresh();
+        }
+      }
+      else if (boxSelecting)
+      {
+        boxRect[2] = px;
+        boxRect[3] = py;
       }
       else if (scrubbing)
       {
@@ -1447,15 +1535,131 @@ class ModchartEditorState extends UIState
     if (funkin.util.TouchUtil.justReleased)
     {
       final dragging:Null<ModchartEventData> = draggingEvent;
-      if (dragging != null && dragMoved)
+      final resizing:Null<ModchartEventData> = resizingEvent;
+      if (resizing != null && dragMoved)
+      {
+        commitEvents(resizing);
+        selectPrimary(resizing);
+        setStatus('Duration set to ${formatNumber(resizing.duration, 2)} beats.');
+      }
+      else if (dragging != null && dragMoved)
       {
         commitEvents(dragging);
-        selectEvent(data.events.indexOf(dragging));
-        setStatus('Moved event to beat ${formatNumber(dragging.beat, 2)}.');
+        selectPrimary(dragging);
+        setStatus(selection.length > 1 ? 'Moved ${selection.length} events.' : 'Moved event to beat ${formatNumber(dragging.beat, 2)}.');
+      }
+      else if (boxSelecting)
+      {
+        final found:Array<ModchartEventData> = timelineView.eventsInBox(boxRect[0], boxRect[1], boxRect[2], boxRect[3], data.events);
+        for (event in found)
+          if (!selection.contains(event)) selection.push(event);
+        if (found.length > 0) selectPrimary(found[0]);
+        setStatus('${selection.length} events selected.');
       }
       draggingEvent = null;
+      resizingEvent = null;
+      boxSelecting = false;
       scrubbing = false;
     }
+  }
+
+  function handleTimelinePinch():Bool
+  {
+    #if FLX_TOUCH
+    final touches = FlxG.touches.list;
+    if (touches.length < 2)
+    {
+      pinching = false;
+      return false;
+    }
+    final a = touches[0].getViewPosition(camUI);
+    final b = touches[1].getViewPosition(camUI);
+    final midX:Float = (a.x + b.x) / 2;
+    final midY:Float = (a.y + b.y) / 2;
+    final distance:Float = Math.max(1, Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
+    a.put();
+    b.put();
+    if (!pinching)
+    {
+      if (!timelineView.containsPoint(midX, midY)) return false;
+      pinching = true;
+      pinchStartDistance = distance;
+      pinchStartBeats = timelineView.beatsVisible;
+      pinchStartY = midY;
+      pinchStartScroll = timelineView.rowScroll;
+      draggingEvent = null;
+      resizingEvent = null;
+      boxSelecting = false;
+      scrubbing = false;
+    }
+    final beats:Float = Math.max(1, Math.min(128, pinchStartBeats * pinchStartDistance / distance));
+    if (Math.abs(beats - timelineView.beatsVisible) > 0.01) timelineView.beatsVisible = beats;
+    final rowsMoved:Int = Math.round((pinchStartY - midY) / ModchartTimelineView.ROW_HEIGHT);
+    timelineView.rowScroll = Std.int(Math.max(0, Math.min(Math.max(0, timelineView.rows.length - 1), pinchStartScroll + rowsMoved)));
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  function toggleInSelection(event:ModchartEventData):Void
+  {
+    if (selection.contains(event))
+    {
+      selection.remove(event);
+      if (getSelectedEvent() == event) selectPrimary(selection.length > 0 ? selection[selection.length - 1] : null);
+    }
+    else
+    {
+      selection.push(event);
+      selectPrimary(event);
+    }
+    setStatus(selection.length == 1 ? '1 event selected.' : '${selection.length} events selected.');
+  }
+
+  function selectPrimary(event:Null<ModchartEventData>):Void
+  {
+    final kept:Array<ModchartEventData> = selection.copy();
+    selectEvent(event == null ? -1 : data.events.indexOf(event));
+    selection = kept;
+    if (event != null && !selection.contains(event)) selection.push(event);
+  }
+
+  function selectAll():Void
+  {
+    selection = data.events.copy();
+    if (selection.length > 0) selectPrimary(getSelectedEvent() ?? selection[0]);
+    setStatus('${selection.length} events selected.');
+  }
+
+  function selectRow():Void
+  {
+    final modifier:String = getSelectedEvent()?.modifier ?? getFieldModifier();
+    selection = [for (event in data.events) if (event.modifier == modifier) event];
+    if (selection.length > 0) selectPrimary(selection[0]);
+    setStatus('${selection.length} $modifier events selected.');
+  }
+
+  function clearSelection():Void
+  {
+    final primary:Null<ModchartEventData> = getSelectedEvent();
+    selection = primary != null ? [primary] : [];
+    setStatus('Selection cleared.');
+  }
+
+  function toggleMultiSelect():Void
+  {
+    multiSelectMode = !multiSelectMode;
+    setStatus(multiSelectMode ? 'Multi-select on: tap events to add or remove them, drag on empty space to box select.' : 'Multi-select off.');
+  }
+
+  function selectedEvents():Array<ModchartEventData>
+  {
+    final primary:Null<ModchartEventData> = getSelectedEvent();
+    final list:Array<ModchartEventData> = [for (event in selection) if (data.events.contains(event)) event];
+    if (primary != null && !list.contains(primary)) list.push(primary);
+    list.sort((a, b) -> a.beat < b.beat ? -1 : (a.beat > b.beat ? 1 : 0));
+    return list;
   }
 
   function snapBeat(beat:Float):Float
@@ -1521,27 +1725,35 @@ class ModchartEditorState extends UIState
 
   function copyEvent():Void
   {
-    final event:Null<ModchartEventData> = getSelectedEvent();
-    if (event == null) return;
-    clipboard = ModchartData.copyEvent(event);
-    setStatus('Event copied.');
+    final events:Array<ModchartEventData> = selectedEvents();
+    if (events.length == 0) return;
+    clipboardEvents = [for (event in events) ModchartData.copyEvent(event)];
+    clipboard = clipboardEvents[0];
+    setStatus(events.length == 1 ? 'Event copied.' : '${events.length} events copied.');
   }
 
   function pasteEvent():Void
   {
-    final source:Null<ModchartEventData> = clipboard;
-    if (source == null)
+    if (clipboardEvents.length == 0)
     {
       setStatus('Copy an event first.');
       return;
     }
     pushUndo(true);
-    final copy:ModchartEventData = ModchartData.copyEvent(source);
-    copy.beat = Math.max(0, snapBeat(conductor.currentBeatTime));
-    data.events.push(copy);
-    commitEvents(copy);
-    selectEvent(data.events.indexOf(copy));
-    setStatus('Event pasted at beat ${formatNumber(copy.beat, 2)}.');
+    final first:Float = clipboardEvents[0].beat;
+    final at:Float = Math.max(0, snapBeat(conductor.currentBeatTime));
+    final pasted:Array<ModchartEventData> = [];
+    for (source in clipboardEvents)
+    {
+      final copy:ModchartEventData = ModchartData.copyEvent(source);
+      copy.beat = Math.max(0, at + (source.beat - first));
+      data.events.push(copy);
+      pasted.push(copy);
+    }
+    commitEvents(pasted[0]);
+    selection = pasted;
+    selectPrimary(pasted[0]);
+    setStatus(pasted.length == 1 ? 'Event pasted at beat ${formatNumber(at, 2)}.' : '${pasted.length} events pasted at beat ${formatNumber(at, 2)}.');
   }
 
   function getFieldModifier():String
@@ -1744,6 +1956,8 @@ class ModchartEditorState extends UIState
       if (FlxG.keys.justPressed.Y) redo();
       if (FlxG.keys.justPressed.C) copyEvent();
       if (FlxG.keys.justPressed.V) pasteEvent();
+      if (FlxG.keys.justPressed.D) duplicateEvent();
+      if (FlxG.keys.justPressed.A) selectAll();
       if (FlxG.keys.justPressed.S) saveModchart();
       if (FlxG.keys.justPressed.O) openModchart();
       if (FlxG.keys.justPressed.N) newModchart();
@@ -1797,6 +2011,7 @@ class ModchartEditorState extends UIState
   {
     selectedEventIndex = index;
     final event:Null<ModchartEventData> = getSelectedEvent();
+    selection = event != null ? [event] : [];
     syncing = true;
     if (eventList.selectedIndex != index) eventList.selectedIndex = index;
     if (event != null)
@@ -1905,26 +2120,40 @@ class ModchartEditorState extends UIState
 
   function duplicateEvent():Void
   {
-    final source:Null<ModchartEventData> = getSelectedEvent();
-    if (source == null) return;
+    final events:Array<ModchartEventData> = selectedEvents();
+    if (events.length == 0) return;
     pushUndo(true);
-    final copy:ModchartEventData = ModchartData.copyEvent(source);
-    copy.beat = source.beat + Math.max(1, source.duration);
-    data.events.push(copy);
-    commitEvents(copy);
-    selectEvent(data.events.indexOf(copy));
+    var start:Float = events[0].beat;
+    var end:Float = start;
+    for (event in events)
+      end = Math.max(end, event.beat + Math.max(1, event.duration));
+    final span:Float = Math.max(1, end - start);
+    final copies:Array<ModchartEventData> = [];
+    for (event in events)
+    {
+      final copy:ModchartEventData = ModchartData.copyEvent(event);
+      copy.beat = event.beat + span;
+      data.events.push(copy);
+      copies.push(copy);
+    }
+    commitEvents(copies[0]);
+    selection = copies;
+    selectPrimary(copies[0]);
+    if (copies.length > 1) setStatus('Duplicated ${copies.length} events.');
   }
 
   function deleteEvent():Void
   {
-    final event:Null<ModchartEventData> = getSelectedEvent();
-    if (event == null) return;
+    final events:Array<ModchartEventData> = selectedEvents();
+    if (events.length == 0) return;
     pushUndo(true);
-    data.events.remove(event);
+    for (event in events)
+      data.events.remove(event);
     final nextIndex:Int = Std.int(Math.min(selectedEventIndex, data.events.length - 1));
+    selection = [];
     commitEvents();
     selectEvent(nextIndex);
-    setStatus('Event deleted.');
+    setStatus(events.length == 1 ? 'Event deleted.' : '${events.length} events deleted.');
   }
 
   function newModchart():Void
