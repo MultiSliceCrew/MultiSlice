@@ -291,6 +291,7 @@ class InitState extends FlxState
       funkin.touch.input.ControlsHandler.initInputTrackers();
       #end
       funkin.util.plugins.SidePanelPlugin.initialize();
+      funkin.input.GamepadAnalog.init();
       #if FEATURE_BLUETOOTH
       funkin.util.BluetoothControllers.init();
       #end

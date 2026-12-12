@@ -1758,6 +1758,18 @@ typedef SaveDataOptions =
    */
   var ?bluetoothControllers:Bool;
 
+  /**
+   * Controller stick dead zone, in percent.
+   * @default `25`
+   */
+  var ?stickDeadZone:Int;
+
+  /**
+   * Whether stick diagonals press two directions.
+   * @default `true`
+   */
+  var ?stickDiagonals:Bool;
+
 
   var ?practiceMode:Bool;
 

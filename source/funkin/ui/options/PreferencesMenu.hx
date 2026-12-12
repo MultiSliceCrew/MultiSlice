@@ -316,6 +316,14 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.noReset = value;
     }, Preferences.noReset);
+    createPrefItemPercentage('Stick Dead Zone', 'How far a controller stick moves before it counts. Raise it if notes press by themselves.', function(value:Int):Void
+    {
+      Preferences.stickDeadZone = value;
+    }, Preferences.stickDeadZone, 5, 60);
+    createPrefItemCheckbox('Stick Diagonals', 'When enabled, pushing a stick diagonally presses two arrows at once.', function(value:Bool):Void
+    {
+      Preferences.stickDiagonals = value;
+    }, Preferences.stickDiagonals);
     #if FEATURE_BLUETOOTH
     createPrefItemCheckbox('Bluetooth Controllers', 'When enabled, a popup lets you connect Bluetooth controllers found nearby.', function(value:Bool):Void
     {

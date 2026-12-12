@@ -1357,6 +1357,46 @@ class Preferences
   }
 
   /**
+   * How far a controller stick has to move before it counts, in percent.
+   * @default `25`
+   */
+  public static var stickDeadZone(get, set):Int;
+
+  static function get_stickDeadZone():Int
+  {
+    final value:Null<Int> = Save?.instance?.options?.stickDeadZone;
+    return value == null ? 25 : Std.int(Math.max(5, Math.min(60, value)));
+  }
+
+  static function set_stickDeadZone(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.options.stickDeadZone = Std.int(Math.max(5, Math.min(60, value)));
+    Save.system.flush();
+    funkin.input.GamepadAnalog.applySettings();
+    return value;
+  }
+
+  /**
+   * Whether pushing a stick diagonally presses two directions.
+   * @default `true`
+   */
+  public static var stickDiagonals(get, set):Bool;
+
+  static function get_stickDiagonals():Bool
+  {
+    return Save?.instance?.options?.stickDiagonals ?? true;
+  }
+
+  static function set_stickDiagonals(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.stickDiagonals = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * The language of the menus. Empty means the system language.
    * @default ``
    */
