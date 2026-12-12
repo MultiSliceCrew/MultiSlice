@@ -741,7 +741,7 @@ jobs:
 
       - name: Generate the Haxe build
         run: |
-          haxelib run lime display linux -64 -release -DGITHUB_BUILD -Dswitch $SWITCH_FEATURES > switch.hxml
+          haxelib run lime display linux -64 -release -nocffi -DGITHUB_BUILD -Dswitch $SWITCH_FEATURES > switch.hxml
           sed -i '/^-cmd/d' switch.hxml
           cat switch.hxml | head -n 40
 
@@ -767,7 +767,11 @@ jobs:
               echo "The game code did not compile for the Switch yet. The first errors:"
               echo
               echo '```'
-              grep -m 30 -iE "error|undefined reference" switch-build.log || tail -n 30 switch-build.log
+              if [ -f switch-build.log ]; then
+                grep -m 30 -iE "error|undefined reference" switch-build.log || tail -n 30 switch-build.log
+              else
+                echo "The build did not start: an earlier step failed. Check the job log."
+              fi
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
