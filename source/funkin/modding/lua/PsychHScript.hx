@@ -375,6 +375,42 @@ class PsychInterp extends Interp
     return variablesFacade;
   }
 
+  final characterMaps:Map<String, Dynamic> = [];
+
+  function characterMap(role:String):Dynamic
+  {
+    final existing:Null<Dynamic> = characterMaps.get(role);
+    if (existing != null) return existing;
+    final stored:Map<String, Dynamic> = [];
+    final current = () ->
+    {
+      final value:Dynamic = PsychLuaFunctions.resolveAlias(manager, role);
+      return value == PsychLuaFunctions.NOT_FOUND ? null : value;
+    };
+    final idOf = (character:Dynamic) -> character == null ? null : Std.string(Reflect.getProperty(character, 'characterId'));
+    final facade:Dynamic = {
+      get: (name:String) ->
+      {
+        final active:Dynamic = current();
+        if (active != null && idOf(active) == name) return active;
+        return stored.get(name) ?? (active != null && name == null ? active : null);
+      },
+      set: (name:String, value:Dynamic) -> stored.set(name, value),
+      exists: (name:String) -> stored.exists(name) || idOf(current()) == name,
+      remove: (name:String) -> stored.remove(name),
+      keys: () ->
+      {
+        final names:Array<String> = [for (name in stored.keys()) name];
+        final active:Null<String> = idOf(current());
+        if (active != null && !names.contains(active)) names.push(active);
+        return names.iterator();
+      },
+      clear: () -> stored.clear()
+    };
+    characterMaps.set(role, facade);
+    return facade;
+  }
+
   override function cnew(cl:String, args:Array<Dynamic>):Dynamic
   {
     if (cl == 'Character' || cl == 'objects.Character' || cl == 'funkin.play.character.BaseCharacter')
@@ -397,6 +433,8 @@ class PsychInterp extends Interp
         return (name:String) -> Preferences.useShaders ? LuaFunctions.createShader(manager, name) : null;
       case 'variables':
         return psychVariables();
+      case 'boyfriendMap' | 'dadMap' | 'gfMap':
+        return characterMap(f.substr(0, f.length - 3));
       case 'modchartSprites':
         return {get: (tag:String) -> manager.sprites.get(tag), exists: (tag:String) -> manager.sprites.exists(tag)};
       case 'modchartTexts':
