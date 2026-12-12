@@ -440,7 +440,7 @@ class Paths implements ConsoleClass
    * Loads an image straight out of a specific mod.
    * @param imagePath The asset path of the image, including its extension.
    * @param modId The mod to load the image from.
-   * @return The bitmap, or `null` if the mod has neither version (or the device can't use the ASTC one).
+   * @return The bitmap, or `null` if the mod has neither version. ASTC is decoded on the CPU when the GPU can't read it.
    */
   public static function getBitmapDataFromMod(imagePath:String, modId:String):Null<BitmapData>
   {
@@ -451,7 +451,11 @@ class Paths implements ConsoleClass
     if (astcBytes == null) return null;
 
     var context = FlxG.stage.context3D;
-    if (context == null || !context.isASTCSupported()) return null;
+    if (context == null || !context.isASTCSupported())
+    {
+      final image:Null<lime.graphics.Image> = funkin.graphics.AstcDecoder.decode(astcBytes);
+      return image == null ? null : BitmapData.fromImage(image);
+    }
 
     return BitmapData.fromTexture(context.createASTCTexture(openfl.utils.ByteArray.fromBytes(astcBytes)), false);
   }

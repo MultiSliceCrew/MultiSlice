@@ -1,0 +1,13 @@
+<xml>
+  <files id="multislice-astc" dir="${this_dir}">
+    <compilerflag value="-I${this_dir}" />
+    <compilerflag value="-w" unless="windows" />
+    <compilerflag value="/wd4244" if="windows" />
+    <compilerflag value="/wd4146" if="windows" />
+    <file name="android_astc_decomp.cpp" />
+    <file name="ms_astc.cpp" />
+  </files>
+  <target id="haxe">
+    <files id="multislice-astc" />
+  </target>
+</xml>

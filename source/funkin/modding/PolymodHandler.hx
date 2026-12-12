@@ -108,8 +108,13 @@ class PolymodHandler
     #if sys
     PolymodConfig.archiveModExt = funkin.modding.archive.ArchiveMods.EXTENSIONS.copy();
     #end
-    PolymodConfig.imageAliases = ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi'];
-    PolymodConfig.imageDecoder = (bytes, path) -> flixel.graphics.FlxImageDecoder.decodeImage(bytes, path);
+    PolymodConfig.imageAliases = ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi', 'astc'];
+    if (!PolymodConfig.decoderImageExtensions.contains('astc')) PolymodConfig.decoderImageExtensions.push('astc');
+    PolymodConfig.imageDecoder = (bytes, path) ->
+    {
+      if (funkin.graphics.AstcDecoder.isAstc(bytes)) return funkin.graphics.AstcDecoder.decode(bytes);
+      return flixel.graphics.FlxImageDecoder.decodeImage(bytes, path);
+    };
     PolymodConfig.lenientVersions = true;
     PolymodConfig.variants = platformVariants();
     PolymodConfig.metadataOptional = true;
@@ -1601,7 +1606,58 @@ class PolymodHandler
     NoteKindManager.initialize();
     ModuleHandler.loadModuleCache();
     ModuleHandler.callOnCreate();
+    checkModImports();
   }
+
+  /**
+   * Imports in the scripts of each loaded mod that the game cannot provide, by mod id.
+   * Each one makes its script fail, so this shows what a mod needs to work.
+   */
+  public static var unresolvedImports(default, null):Map<String, Array<polymod.mods.ModImportCheck.UnresolvedImport>> = [];
+
+  static function checkModImports():Void
+  {
+    #if sys
+    unresolvedImports = [];
+    for (mod in Polymod.getLoadedMods())
+    {
+      if (mod == null || mod.modPath == null || !sys.FileSystem.exists(mod.modPath) || !sys.FileSystem.isDirectory(mod.modPath)) continue;
+      final files:Array<String> = [];
+      listScriptFiles(mod.modPath, '', files, 0);
+      final missing = polymod.mods.ModImportCheck.checkFiles(files, (file) -> try sys.io.File.getContent(haxe.io.Path.join([mod.modPath, file])) catch (e:Dynamic) null);
+      if (missing.length == 0) continue;
+      unresolvedImports.set(mod.id, missing);
+      final summary:Array<String> = [for (entry in polymod.mods.ModImportCheck.summarize(missing)) entry.count > 1 ? '${entry.path} (${entry.count})' : entry.path];
+      FlxG.log.warn('Mod "${mod.id}" imports classes this build does not have: ${summary.join(', ')}');
+    }
+    #end
+  }
+
+  #if sys
+  static function listScriptFiles(root:String, relative:String, files:Array<String>, depth:Int):Void
+  {
+    if (depth > 12) return;
+    final directory:String = relative.length == 0 ? root : haxe.io.Path.join([root, relative]);
+    final entries:Array<String> = try sys.FileSystem.readDirectory(directory) catch (e:Dynamic) [];
+    for (entry in entries)
+    {
+      if (entry.startsWith('.')) continue;
+      final path:String = relative.length == 0 ? entry : '$relative/$entry';
+      final full:String = haxe.io.Path.join([root, path]);
+      if (sys.FileSystem.isDirectory(full))
+      {
+        final lower:String = entry.toLowerCase();
+        if (lower == 'images' || lower == 'songs' || lower == 'music' || lower == 'sounds' || lower == 'videos') continue;
+        listScriptFiles(root, path, files, depth + 1);
+      }
+      else
+      {
+        final lower:String = entry.toLowerCase();
+        if (lower.endsWith('.hxc') || lower.endsWith('.hscript') || lower.endsWith('.hx')) files.push(path);
+      }
+    }
+  }
+  #end
 
   /**
    * The mods currently enabled.
