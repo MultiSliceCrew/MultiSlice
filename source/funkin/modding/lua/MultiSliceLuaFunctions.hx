@@ -13,11 +13,29 @@ import funkin.modding.lua.LuaScript.LuaCallback;
 @:access(funkin.modding.lua.LuaFunctions)
 class MultiSliceLuaFunctions
 {
+  static function registerAnalog(script:LuaScript):Void
+  {
+    final pad = (value:Dynamic) -> value == null ? null : FlxG.gamepads.getByID(Std.int(LuaFunctions.toFloat(value)));
+    script.addCallback('getStick', function(args:Array<Dynamic>):Dynamic
+    {
+      final value = funkin.input.GamepadAnalog.stick(args[0] != false && args[0] != 'right', pad(args[1]));
+      return [value.x, value.y];
+    });
+    script.addCallback('getStickStrength', args -> funkin.input.GamepadAnalog.strength(args[0] != false && args[0] != 'right', pad(args[1])));
+    script.addCallback('getStickAngle', function(args:Array<Dynamic>):Dynamic
+    {
+      final value:Float = funkin.input.GamepadAnalog.angle(args[0] != false && args[0] != 'right', pad(args[1]));
+      return Math.isNaN(value) ? -1 : value;
+    });
+    script.addCallback('getTrigger', args -> funkin.input.GamepadAnalog.trigger(args[0] != false && args[0] != 'right', pad(args[1])));
+  }
+
   public static function register(script:LuaScript, manager:LuaScriptManager):Void
   {
     final game:PlayState = manager.game;
 
     registerLanguage(script);
+    registerAnalog(script);
     registerMath(script);
     registerStrings(script);
     registerData(script);
