@@ -115,6 +115,7 @@ class LegacyLayout
     if (lower.endsWith('.hxc') || lower.endsWith('.hscript') || lower.endsWith('.lua') || lower.startsWith('_')) return null;
 
     var target:Null<String> = known(file);
+    target ??= mapSong(file);
 
     var stripped:String = file;
     final slash:Int = file.indexOf('/');
