@@ -35,7 +35,7 @@
 			{
 				"name": "extension-python",
 				"link": "https://github.com/MultiSliceCrew/extension-python",
-				"branch": "582eba4ef1fd16d4b2a1cf8fef83357665ef049c"
+				"branch": "01fe7df0d97dde22a175ab9d50fa895835fd535b"
 			},
 			{
 				"name": "extension-javascript",
@@ -109,7 +109,7 @@
 			{
 				"name": "foxlite",
 				"link": "https://github.com/MultiSliceCrew/foxlite",
-				"branch": "c6201346979089774f1924d8bc01c2cb1e20c34d"
+				"branch": "10ed87c73eb98bd51d12d672f93fb20c0f39c213"
 			},
 			{
 				"name": "google-drive",
