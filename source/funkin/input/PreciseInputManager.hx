@@ -143,6 +143,8 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   function releaseGamepadInputs(gamepadId:Int, map:Map<FlxGamepadInputID, FlxInput<FlxGamepadInputID>>, timestamp:Int64):Void
   {
+    final sticks:Null<Array<AnalogStick>> = _sticks.get(gamepadId);
+    if (sticks != null) for (stick in sticks) stick.reset();
     final dirs:Null<Map<FlxGamepadInputID, NoteDirection>> = _buttonListDir.get(gamepadId);
     for (button => input in map)
     {
@@ -194,6 +196,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     }
     _buttonList.remove(gamepad.id);
     _buttonListMap.remove(gamepad.id);
+    _sticks.remove(gamepad.id);
     _buttonListDir.remove(gamepad.id);
   }
 
@@ -455,6 +458,43 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     }
   }
 
+  static final LEFT_STICK_BUTTONS:Array<FlxGamepadInputID> = [
+    LEFT_STICK_DIGITAL_LEFT,
+    LEFT_STICK_DIGITAL_DOWN,
+    LEFT_STICK_DIGITAL_UP,
+    LEFT_STICK_DIGITAL_RIGHT
+  ];
+
+  static final RIGHT_STICK_BUTTONS:Array<FlxGamepadInputID> = [
+    RIGHT_STICK_DIGITAL_LEFT,
+    RIGHT_STICK_DIGITAL_DOWN,
+    RIGHT_STICK_DIGITAL_UP,
+    RIGHT_STICK_DIGITAL_RIGHT
+  ];
+
+  var _sticks:Map<Int, Array<AnalogStick>> = [];
+
+  /**
+   * The left (0) and right (1) sticks of a gamepad, made with the dead zone and diagonals from the preferences.
+   */
+  public function getSticks(gamepadId:Int):Array<AnalogStick>
+  {
+    var sticks:Null<Array<AnalogStick>> = _sticks.get(gamepadId);
+    if (sticks == null)
+    {
+      sticks = [new AnalogStick(), new AnalogStick()];
+      _sticks.set(gamepadId, sticks);
+    }
+    final deadZone:Float = Preferences.stickDeadZone / 100;
+    final diagonals:Bool = Preferences.stickDiagonals;
+    for (stick in sticks)
+    {
+      stick.deadZone = deadZone;
+      stick.diagonals = diagonals;
+    }
+    return sticks;
+  }
+
   function handleAxisMove(gamepad:FlxGamepad, axis:LimeGamepadAxis, value:Float, timestamp:Int64):Void
   {
     switch (axis)
@@ -464,51 +504,69 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       case TRIGGER_RIGHT:
         updateAxisInput(gamepad, RIGHT_TRIGGER, value, timestamp);
       case LEFT_X:
-        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_LEFT, -value, timestamp);
-        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_RIGHT, value, timestamp);
+        updateStick(gamepad, 0, getSticks(gamepad.id)[0].setX(value), timestamp);
       case LEFT_Y:
-        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_UP, -value, timestamp);
-        updateAxisInput(gamepad, LEFT_STICK_DIGITAL_DOWN, value, timestamp);
+        updateStick(gamepad, 0, getSticks(gamepad.id)[0].setY(value), timestamp);
       case RIGHT_X:
-        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_LEFT, -value, timestamp);
-        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_RIGHT, value, timestamp);
+        updateStick(gamepad, 1, getSticks(gamepad.id)[1].setX(value), timestamp);
       case RIGHT_Y:
-        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_UP, -value, timestamp);
-        updateAxisInput(gamepad, RIGHT_STICK_DIGITAL_DOWN, value, timestamp);
+        updateStick(gamepad, 1, getSticks(gamepad.id)[1].setY(value), timestamp);
       default:
+    }
+  }
+
+  function updateStick(gamepad:FlxGamepad, index:Int, changed:Array<Int>, timestamp:Int64):Void
+  {
+    if (changed.length == 0) return;
+    final stick:AnalogStick = getSticks(gamepad.id)[index];
+    final buttons:Array<FlxGamepadInputID> = index == 0 ? LEFT_STICK_BUTTONS : RIGHT_STICK_BUTTONS;
+    for (direction in changed)
+    {
+      if (!stick.pressed[direction]) setAxisButton(gamepad, buttons[direction], false, timestamp);
+    }
+    for (direction in changed)
+    {
+      if (stick.pressed[direction]) setAxisButton(gamepad, buttons[direction], true, timestamp);
     }
   }
 
   function updateAxisInput(gamepad:FlxGamepad, buttonId:FlxGamepadInputID, value:Float, timestamp:Int64):Void
   {
-    final buttonListEntry = _buttonList.get(gamepad.id);
-    if (buttonListEntry == null || buttonListEntry.indexOf(buttonId) == -1) return;
-
     final input:Null<FlxInput<FlxGamepadInputID>> = getButton(gamepad, buttonId);
     if (input == null) return;
 
     final pressThreshold:Float = Math.max(AXIS_PRESS_THRESHOLD, gamepad.deadZone);
     final releaseThreshold:Float = Math.min(AXIS_RELEASE_THRESHOLD, pressThreshold * 0.8);
 
-    if (!input.pressed && value >= pressThreshold)
-    {
-      input.press();
-      onInputPressed.dispatch({
-        noteDirection: getDirectionForButton(gamepad, buttonId),
-        timestamp: timestamp,
-        keyCode: getButtonKeyCode(gamepad.id, buttonId)
-      });
-      _dirPressTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
-    }
-    else if (input.pressed && value < releaseThreshold)
-    {
+    if (!input.pressed && value >= pressThreshold) setAxisButton(gamepad, buttonId, true, timestamp);
+    else if (input.pressed && value < releaseThreshold) setAxisButton(gamepad, buttonId, false, timestamp);
+  }
+
+  function setAxisButton(gamepad:FlxGamepad, buttonId:FlxGamepadInputID, down:Bool, timestamp:Int64):Void
+  {
+    final buttonListEntry = _buttonList.get(gamepad.id);
+    if (buttonListEntry == null || buttonListEntry.indexOf(buttonId) == -1) return;
+
+    final input:Null<FlxInput<FlxGamepadInputID>> = getButton(gamepad, buttonId);
+    if (input == null || input.pressed == down) return;
+
+    if (down) input.press();
+    else
       input.release();
-      onInputReleased.dispatch({
-        noteDirection: getDirectionForButton(gamepad, buttonId),
-        timestamp: timestamp,
-        keyCode: getButtonKeyCode(gamepad.id, buttonId)
-      });
-      _dirReleaseTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
+    final event:PreciseInputEvent = {
+      noteDirection: getDirectionForButton(gamepad, buttonId),
+      timestamp: timestamp,
+      keyCode: getButtonKeyCode(gamepad.id, buttonId)
+    };
+    if (down)
+    {
+      onInputPressed.dispatch(event);
+      _dirPressTimestamps.set(event.noteDirection, timestamp);
+    }
+    else
+    {
+      onInputReleased.dispatch(event);
+      _dirReleaseTimestamps.set(event.noteDirection, timestamp);
     }
   }
 
