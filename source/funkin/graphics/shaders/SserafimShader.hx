@@ -175,7 +175,7 @@ class SserafimShader extends FlxShader
 			  mat3 m3 = mat3(-0.213, 0.143, -0.787, -0.715, 0.140, 0.715, 0.928, -0.283, 0.072);
 			  mat3 m = m1 + cos(angle) * m2 + sin(angle) * m3;
 
-			  return mul(aColor, m);
+			  return aColor * m;
 		  }
 
 		  vec3 applySaturation(vec3 aColor, float value){
