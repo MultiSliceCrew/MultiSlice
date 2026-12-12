@@ -1213,6 +1213,7 @@ class PlayState extends MusicBeatSubState
   override public function create():Void
   {
     funkin.util.mobile.DeviceSupport.keepScreenOn('gameplay', true);
+    funkin.util.mobile.DeviceSupport.deferSystemGestures('gameplay', true);
     funkin.util.mobile.DeviceSupport.startGameplayHint(FlxG.updateFramerate);
     if (instance != null)
     {
@@ -2459,6 +2460,7 @@ class PlayState extends MusicBeatSubState
   {
     funkin.play.notes.NoteColors.enabled = true;
     funkin.util.mobile.DeviceSupport.keepScreenOn('gameplay', false);
+    funkin.util.mobile.DeviceSupport.deferSystemGestures('gameplay', false);
     funkin.util.mobile.DeviceSupport.stopGameplayHint();
     #if FEATURE_LUA
     luaScripts?.destroy();

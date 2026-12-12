@@ -259,6 +259,28 @@ class DeviceSupport
     #end
   }
 
+  static var gestureReasons:Array<String> = [];
+
+  /**
+   * On iOS, makes swipes from the screen edges need a second swipe while any reason holds it,
+   * so a song is not closed or covered by Control Center by accident.
+   */
+  public static function deferSystemGestures(reason:String, enabled:Bool):Void
+  {
+    final had:Bool = gestureReasons.length > 0;
+    if (enabled && !gestureReasons.contains(reason)) gestureReasons.push(reason);
+    if (!enabled) gestureReasons.remove(reason);
+    final has:Bool = gestureReasons.length > 0;
+    if (had == has) return;
+    #if ios
+    try
+    {
+      ios.ui.SystemGestures.mode = has ? ios.ui.GestureMode.DEFERRED : ios.ui.GestureMode.SHOWN;
+    }
+    catch (e:Dynamic) {}
+    #end
+  }
+
   public static function setLoading(loading:Bool):Void
   {
     loadingDepth = Std.int(Math.max(0, loadingDepth + (loading ? 1 : -1)));
