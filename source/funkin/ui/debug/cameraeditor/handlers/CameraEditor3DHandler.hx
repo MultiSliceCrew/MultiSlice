@@ -38,6 +38,7 @@ class CameraEditor3DHandler
   static var useDiorama:Bool = true;
 
   static var dragMode:Int = 0;
+  static var touchOrbit:Bool = false;
   static var lastX:Float = 0;
   static var lastY:Float = 0;
   static var syncing:Bool = false;
@@ -99,7 +100,7 @@ class CameraEditor3DHandler
       state.cameraRect.active = false;
       buildPanel(state);
       apply(state);
-      state.showToast('3D Mode: drag to orbit, right drag to pan, scroll to dolly');
+      state.showToast(FlxG.onMobile ? '3D Mode: drag to orbit, two fingers to pan, pinch to dolly' : '3D Mode: drag to orbit, right drag to pan, scroll to dolly');
     }
     else
     {
@@ -234,15 +235,52 @@ class CameraEditor3DHandler
     #end
   }
 
-  static function handleMouse(state:CameraEditorState):Bool
+  static function handleTouch(state:CameraEditorState):Bool
   {
-    final mx:Float = FlxG.mouse.gameX;
-    final my:Float = FlxG.mouse.gameY;
-    if (touchCount() > 1)
+    #if FLX_TOUCH
+    final touch = FlxG.touches.list[0];
+    if (touch == null) return false;
+    if (touch.justPressed)
     {
-      dragMode = 0;
+      dragMode = insideViewport(state, touch.gameX, touch.gameY) && !funkin.util.TouchUtil.isOverUI(touch.gameX, touch.gameY) ? 1 : 0;
+      lastX = touch.gameX;
+      lastY = touch.gameY;
       return false;
     }
+    if (dragMode != 1 || !touch.pressed)
+    {
+      if (!touch.pressed) dragMode = 0;
+      return false;
+    }
+    final dx:Float = touch.gameX - lastX;
+    final dy:Float = touch.gameY - lastY;
+    lastX = touch.gameX;
+    lastY = touch.gameY;
+    if (dx == 0 && dy == 0) return false;
+    yaw = wrapAngle(yaw - dx * ORBIT_SPEED);
+    pitch = clampPitch(pitch + dy * ORBIT_SPEED);
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  static function handleMouse(state:CameraEditorState):Bool
+  {
+    final touches:Int = touchCount();
+    if (touches > 1)
+    {
+      dragMode = 0;
+      touchOrbit = false;
+      return false;
+    }
+    if (touches == 1 || touchOrbit)
+    {
+      touchOrbit = touches == 1;
+      return handleTouch(state);
+    }
+    final mx:Float = FlxG.mouse.gameX;
+    final my:Float = FlxG.mouse.gameY;
     if (dragMode == 0 && insideViewport(state, mx, my))
     {
       if (FlxG.mouse.justPressed) dragMode = FlxG.keys.pressed.ALT || FlxG.keys.pressed.SHIFT ? 2 : 1;
@@ -339,7 +377,8 @@ class CameraEditor3DHandler
     if (!active || playing(state)) return active;
     final viewHeight:Float = state.currentStage?.stage3D?.viewHeight() ?? FlxG.height;
     final distance:Float = Stage3D.cameraDistance(fov, viewHeight);
-    dolly = Math.max(-distance * 0.95, dolly - e.zoomDelta * DOLLY_SPEED);
+    final step:Float = Math.max(-distance * 0.1, Math.min(distance * 0.1, e.zoomDelta * DOLLY_SPEED));
+    dolly = Math.max(-distance * 0.85, Math.min(distance * 4, dolly - step));
     apply(state);
     return true;
   }
