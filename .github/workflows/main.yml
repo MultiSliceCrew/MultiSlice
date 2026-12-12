@@ -262,6 +262,7 @@ jobs:
         uses: ./.github/actions/setup-multislice
         with:
           platform: android
+          cache-group: linux
 
       - name: Use prebuilt Lime
         id: prebuilt-lime
@@ -584,6 +585,7 @@ jobs:
         uses: ./.github/actions/setup-multislice
         with:
           platform: ios
+          cache-group: macos
 
       - name: Use prebuilt Lime
         id: prebuilt-lime

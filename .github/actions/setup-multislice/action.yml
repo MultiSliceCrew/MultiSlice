@@ -5,6 +5,10 @@ inputs:
   platform:
     description: Name used to separate the caches of each platform.
     required: true
+  cache-group:
+    description: Name of the dependency cache to share. Jobs on the same operating system can share one copy of .haxelib. Defaults to the platform.
+    required: false
+    default: ''
   gh-token:
     description: Token used to clone the git dependencies, so GitHub does not refuse anonymous clones.
     required: false
@@ -31,6 +35,8 @@ runs:
       id: refs
       shell: bash
       run: |
+        group="${{ inputs.cache-group }}"
+        echo "group=${group:-${{ inputs.platform }}}" >> "$GITHUB_OUTPUT"
         echo "lime=$(jq -r '.[] | select(.profile == "default") | .pkgs[] | select(.name == "lime") | .branch' .hxpkg)" >> "$GITHUB_OUTPUT"
         echo "hxcpp=$(jq -r '.[] | select(.profile == "default") | .pkgs[] | select(.name == "hxcpp") | .branch' .hxpkg)" >> "$GITHUB_OUTPUT"
 
@@ -53,8 +59,9 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: .haxelib
-        key: haxelib-v4-${{ inputs.platform }}-${{ hashFiles('.hxpkg') }}
+        key: haxelib-v4-${{ steps.refs.outputs.group }}-${{ hashFiles('.hxpkg') }}
         restore-keys: |
+          haxelib-v4-${{ steps.refs.outputs.group }}-
           haxelib-v4-${{ inputs.platform }}-
           haxelib-v3-${{ inputs.platform }}-
 
@@ -120,7 +127,7 @@ runs:
       uses: actions/cache/save@v4
       with:
         path: .haxelib
-        key: haxelib-v4-${{ inputs.platform }}-${{ hashFiles('.hxpkg') }}
+        key: haxelib-v4-${{ steps.refs.outputs.group }}-${{ hashFiles('.hxpkg') }}
 
     - name: Delete older dependency caches
       if: steps.cache-haxelib.outputs.cache-hit != 'true'
@@ -128,11 +135,11 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        current="haxelib-v4-${{ inputs.platform }}-${{ hashFiles('.hxpkg') }}"
+        current="haxelib-v4-${{ steps.refs.outputs.group }}-${{ hashFiles('.hxpkg') }}"
         gh cache list --repo "${{ github.repository }}" --key "haxelib-v" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
           [ "$key" = "$current" ] && continue
           case "$key" in
-            haxelib-v*-"${{ inputs.platform }}"-*) ;;
+            haxelib-v*-"${{ steps.refs.outputs.group }}"-*|haxelib-v*-"${{ inputs.platform }}"-*) ;;
             *) continue ;;
           esac
           gh cache delete "$id" --repo "${{ github.repository }}" >/dev/null 2>&1 || true
