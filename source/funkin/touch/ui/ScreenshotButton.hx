@@ -118,7 +118,7 @@ class ScreenshotButton extends Sprite
   function onFrame(_:Event):Void
   {
     final enabled:Bool = Preferences.screenshotButton;
-    visible = enabled && !ScreenshotPlugin.instance.capturing;
+    visible = enabled && !ScreenshotPlugin.instance.capturing && !funkin.touch.input.ControlsHandler.touchControlsHidden;
     if (!enabled) return;
 
     if (parent == null && FlxG.stage != null) FlxG.stage.addChild(this);

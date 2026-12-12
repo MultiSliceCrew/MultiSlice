@@ -75,8 +75,10 @@ class TouchUtil
   public static function overlaps(?object:FlxBasic, ?camera:FlxCamera):Bool
   {
     if (object == null || touch == null) return false;
+    final target:Null<FlxCamera> = camera ?? object.getDefaultCamera();
+    if (target != null && !target.visible) return false;
 
-    return touch.overlaps(object, camera ?? object.getDefaultCamera());
+    return touch.overlaps(object, target);
   }
 
   /**
@@ -92,6 +94,7 @@ class TouchUtil
     if (object == null || touch == null) return false;
 
     if (camera == null) camera = object.getDefaultCamera();
+    if (camera != null && !camera.visible) return false;
 
     final point:FlxPoint = touch.getWorldPosition(camera, FlxPoint.get());
     final result:Bool = object.overlapsPoint(point, true, camera);

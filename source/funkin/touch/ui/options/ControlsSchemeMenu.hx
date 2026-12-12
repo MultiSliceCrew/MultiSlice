@@ -124,6 +124,7 @@ class ControlsSchemeMenu extends MusicBeatSubState
 
   override public function create():Void
   {
+    hideControlsWithController = false;
     super.create();
 
     FlxG.state.persistentDraw = false;

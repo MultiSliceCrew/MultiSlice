@@ -38,10 +38,56 @@ class ControlsHandler
   public static var usingExternalInputDevice(get, never):Bool;
 
   /**
+   * Whether a real controller is connected. Touch controls hide while this is true.
+   */
+  public static var controllerConnected(default, null):Bool = false;
+
+  /**
+   * Dispatched when a controller connects (`true`) or the last one leaves (`false`).
+   */
+  public static final onControllerChange:flixel.util.FlxSignal.FlxTypedSignal<Bool->Void> = new flixel.util.FlxSignal.FlxTypedSignal<Bool->Void>();
+
+  /**
+   * Whether touch buttons, the hitbox and the pause button are hidden because a controller is connected.
+   */
+  public static var touchControlsHidden(get, never):Bool;
+
+  static function get_touchControlsHidden():Bool
+  {
+    return controllerConnected;
+  }
+
+  static function setControllerConnected(value:Bool):Void
+  {
+    if (controllerConnected == value) return;
+    controllerConnected = value;
+    if (value) FlxInputDevices.use(GAMEPAD);
+    onControllerChange.dispatch(value);
+  }
+
+  static function trackControllers():Void
+  {
+    #if FEATURE_BLUETOOTH
+    extension.bluetooth.ControllerPresence.onChange.add(setControllerConnected);
+    extension.bluetooth.ControllerPresence.setSystem([
+      for (gamepad in FlxG.gamepads.getActiveGamepads())
+        {id: Std.string(gamepad.id), name: gamepad.name ?? ''}
+    ]);
+    FlxG.gamepads.deviceConnected.add(gamepad -> extension.bluetooth.ControllerPresence.addSystem(Std.string(gamepad.id), gamepad.name ?? ''));
+    FlxG.gamepads.deviceDisconnected.add(gamepad -> extension.bluetooth.ControllerPresence.removeSystem(Std.string(gamepad.id)));
+    FlxG.signals.preUpdate.add(extension.bluetooth.ControllerPresence.update);
+    #else
+    FlxG.signals.preUpdate.add(() -> setControllerConnected(FlxG.gamepads.numActiveGamepads > 0));
+    #end
+  }
+
+  /**
    * Initialize input trackers used to get the current status of the `lastInputTouch` field.
    */
   public static function initInputTrackers():Void
   {
+    trackControllers();
+
     FlxInputDevices.mouseMoveThreshold = 2;
     FlxInputDevices.init();
     FlxInputDevices.onChange.add(onDeviceChange);

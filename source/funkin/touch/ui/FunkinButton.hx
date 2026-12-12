@@ -129,6 +129,28 @@ class FunkinButton extends FunkinSprite implements IFlxInput
   public var ignoreDownHandler:Bool = false;
 
   /**
+   * Hide this button and ignore touches while a controller is connected.
+   */
+  public var hideWithController:Bool = true;
+
+  public var hiddenByController(get, never):Bool;
+
+  function get_hiddenByController():Bool
+  {
+    #if FEATURE_TOUCH_CONTROLS
+    return hideWithController && funkin.touch.input.ControlsHandler.touchControlsHidden;
+    #else
+    return false;
+    #end
+  }
+
+  override public function draw():Void
+  {
+    if (hiddenByController) return;
+    super.draw();
+  }
+
+  /**
    * Creates a new `FunkinButton` object.
    *
    * @param x The x position of the button.
@@ -172,8 +194,9 @@ class FunkinButton extends FunkinSprite implements IFlxInput
     super.update(elapsed);
 
     #if FEATURE_TOUCH_CONTROLS
+    if (hiddenByController && status != FunkinButtonStatus.NORMAL) onOutHandler();
     // Update the button, but only if touches are enabled
-    if (visible)
+    if (visible && !hiddenByController)
     {
       if (limitToBounds && status != FunkinButtonStatus.NORMAL && currentInput != null && currentInput.justReleased)
       {

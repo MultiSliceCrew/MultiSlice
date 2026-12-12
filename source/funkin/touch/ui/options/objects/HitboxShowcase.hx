@@ -87,6 +87,7 @@ class HitboxShowcase extends FlxSpriteGroup
     final hitbox:FunkinHitbox = new FunkinHitbox(controlsScheme, false);
     hitbox.forEachAlive(function(hint:FunkinHint):Void
     {
+      hint.hideWithController = false;
       if (controlsScheme != FunkinHitbox.FunkinHitboxControlSchemes.FourLanes) hint.alpha = 0.3;
     });
     hitbox.active = false;

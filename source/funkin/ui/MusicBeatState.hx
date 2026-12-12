@@ -110,6 +110,11 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
   public var camControls:Null<FunkinCamera>;
 
   /**
+   * Hide the touch controls camera while a controller is connected.
+   */
+  public var hideControlsWithController:Bool = true;
+
+  /**
    * The camera for touch controls, made again when a state reset or destroyed the cameras,
    * so controls never point at a dead camera.
    */
@@ -227,6 +232,7 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
   {
     #if FEATURE_TOUCH_CONTROLS
     if (camControls != null && (camControls.destroyed || !FlxG.cameras.list.contains(camControls))) ensureControlsCamera();
+    if (camControls != null && hideControlsWithController) camControls.visible = !funkin.touch.input.ControlsHandler.touchControlsHidden;
     #end
 
     codenameStateScripts?.update(elapsed);

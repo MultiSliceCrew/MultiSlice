@@ -210,7 +210,7 @@ class FunkinHint extends FunkinButton
 
   override public function draw():Void
   {
-    if (invisible) return;
+    if (invisible || hiddenByController) return;
 
     super.draw();
 
