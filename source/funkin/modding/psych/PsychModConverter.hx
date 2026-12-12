@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 16;
+  static final MARKER_VERSION:Int = 17;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -68,6 +68,9 @@ class PsychModConverter
 
   static function convertSafely(id:String, storage:ModStorage):Void
   {
+    final nightmareVision:Bool = funkin.modding.nightmarevision.NightmareVisionMod.isStorage(storage);
+    funkin.modding.nightmarevision.NightmareVisionMod.remember(id, nightmareVision);
+    if (nightmareVision) storage = new funkin.modding.nightmarevision.NightmareVisionMod.NightmareVisionStorage(storage);
     if (!isPsychStorage(storage)) return;
     try
     {
@@ -568,6 +571,7 @@ class PsychModConverter
 
   static function songAudioFolder(storage:ModStorage, folder:String):String
   {
+    if (storage.isDirectory(join(['songs', folder, 'audio'])) && !storage.isFile(join(['songs', folder, 'Inst.ogg']))) return '$folder/audio';
     if (storage.isDirectory(join(['songs', folder])) || !storage.isDirectory('songs')) return folder;
     final key:String = PsychDataConverter.formatSongPath(folder);
     for (entry in storage.readDirectory('songs'))
@@ -583,6 +587,11 @@ class PsychModConverter
     final raw:Dynamic = storage.isFile(path) ? readJson(storage, path) : null;
     final file:String = raw == null ? '' : PsychChartConverter.stringField(raw, 'vocals_file', '').trim();
     if (file.length > 0 && storage.isFile(join([audioDir, 'Voices-$file.ogg']))) return file;
+    final shortName:String = fallback == 'Opponent' ? 'opp' : fallback.toLowerCase();
+    for (candidate in [fallback, fallback.toLowerCase(), shortName])
+    {
+      if (storage.isFile(join([audioDir, 'Voices-$candidate.ogg']))) return candidate;
+    }
     return fallback;
   }
 
