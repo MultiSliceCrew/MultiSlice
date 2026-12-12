@@ -2558,8 +2558,8 @@ class PlayState extends MusicBeatSubState
     add(healthBar);
 
     // The score text below the health bar.
-    scoreText.alignment = Preferences.legacyHud ? RIGHT : CENTER;
-    if (Preferences.legacyHud)
+    scoreText.alignment = useLegacyHud ? RIGHT : CENTER;
+    if (useLegacyHud)
       scoreText.y = healthBarBG.y + 30;
     else
       scoreText.y = isDownscroll ? healthBarBG.y + HealthIcon.HEALTH_ICON_SIZE / 2 - 2 : healthBarBG.y - HealthIcon.HEALTH_ICON_SIZE / 2 - 18;
@@ -3436,10 +3436,28 @@ class PlayState extends MusicBeatSubState
 
   public var scoreTextLocked:Bool = false;
 
+  /**
+   * Whether the HUD uses the legacy layout: when the Legacy HUD option is on, or the song comes from a V-Slice mod,
+   * whose scripts expect the score text and health bar where the base game puts them.
+   */
+  public var useLegacyHud(get, never):Bool;
+
+  var legacyHudDecided:Null<Bool> = null;
+
+  function get_useLegacyHud():Bool
+  {
+    if (Preferences.legacyHud) return true;
+    if (legacyHudDecided == null)
+    {
+      legacyHudDecided = try funkin.modding.ModScope.isVSliceMod(funkin.modding.ModScope.songOwner(currentSong?.id)) catch (e:Dynamic) false;
+    }
+    return legacyHudDecided == true;
+  }
+
   function updateScoreText():Void
   {
     if (scoreTextLocked) return;
-    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore) + '|' + comboBreaks) + '|' + Preferences.legacyHud + '|'
+    var cacheKey:String = (isBotPlayMode ? 'bot' : Std.string(songScore) + '|' + comboBreaks) + '|' + useLegacyHud + '|'
       + extension.language.Language.current;
     if (cacheKey == scoreTextCache) return;
     scoreTextCache = cacheKey;
@@ -3451,7 +3469,7 @@ class PlayState extends MusicBeatSubState
     }
     else
     {
-      if (Preferences.legacyHud)
+      if (useLegacyHud)
         scoreText.text = Translations.hudText('hud.score', 'Score: {score}', {score: Translations.formatScore(songScore)});
       else
         scoreText.text = Translations.hudText('hud.scoreLine', 'Combo Breaks: {breaks}    \u2022     Score: {score}',
@@ -3463,7 +3481,7 @@ class PlayState extends MusicBeatSubState
   function centerScoreText():Void
   {
     if (scoreText == null || healthBarBG == null) return;
-    if (Preferences.legacyHud)
+    if (useLegacyHud)
       scoreText.x = healthBarBG.x + healthBarBG.width - 190;
     else
       scoreText.x = healthBarBG.x + (healthBarBG.width - scoreText.width) / 2;

@@ -11,9 +11,42 @@ class ModScope
 
   static var globalCache:Map<String, Bool> = [];
 
+  static var vsliceCache:Map<String, Bool> = [];
+
   public static function clearCache():Void
   {
     globalCache.clear();
+    vsliceCache.clear();
+  }
+
+  /**
+   * Whether a mod was made for V-Slice, and not converted from Psych Engine or Codename Engine.
+   * A mod can say it was made for MultiSlice's own HUD with `"metadata": {"hud": "multislice"}` in its `_polymod_meta.json`.
+   */
+  public static function isVSliceMod(modId:Null<String>):Bool
+  {
+    if (modId == null || modId.length == 0) return false;
+    final cached:Null<Bool> = vsliceCache.get(modId);
+    if (cached != null) return cached;
+    var result:Bool = false;
+    final meta:Null<polymod.Polymod.ModMetadata> = Polymod.getModMetadata(modId);
+    if (meta != null)
+    {
+      final hud:Null<String> = meta.metadata?.get('hud');
+      result = hud == null || hud.toLowerCase() != 'multislice';
+      if (result && funkin.modding.psych.PsychModConverter.mods.exists(modId)) result = false;
+      #if sys
+      if (result && meta.modPath != null && sys.FileSystem.exists(meta.modPath) && sys.FileSystem.isDirectory(meta.modPath))
+      {
+        for (marker in [funkin.modding.psych.PsychModConverter.MARKER_FILE, funkin.modding.codename.CodenameModConverter.MARKER_FILE])
+        {
+          if (sys.FileSystem.exists(haxe.io.Path.join([meta.modPath, marker]))) result = false;
+        }
+      }
+      #end
+    }
+    vsliceCache.set(modId, result);
+    return result;
   }
 
   public static function isGlobal(modId:Null<String>):Bool
