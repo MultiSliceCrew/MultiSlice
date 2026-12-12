@@ -152,7 +152,7 @@ class StoryMenuState extends MusicBeatState
     COLOR_COUNTER = funkin.data.menu.MenuData.color(menu, 'counterColor', 0xFF8A87AD);
     TRACKS_LABEL = funkin.data.menu.MenuData.string(menu, 'tracksLabel', 'TRACKS:');
     COLOR_GLOW = funkin.data.menu.MenuData.color(menu, 'glowColor', 0xFFC77DFF);
-    USE_GALAXY = funkin.data.menu.MenuData.bool(menu, 'galaxy', true);
+    USE_GALAXY = funkin.data.menu.MenuData.galaxy(menu);
     CONSOLE_ALPHA = USE_GALAXY ? funkin.data.menu.MenuData.float(menu, 'consoleAlpha', 0.78) : 1;
     SIMPLE_BACKGROUND_ALPHA = USE_GALAXY ? funkin.data.menu.MenuData.float(menu, 'backgroundAlpha', 0.32) : 1;
     USE_WARP = funkin.data.menu.MenuData.bool(menu, 'warpTransition', true);

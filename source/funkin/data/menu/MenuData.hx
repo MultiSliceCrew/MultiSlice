@@ -221,6 +221,14 @@ class MenuData
     return funkin.assets.Paths.music(key);
   }
 
+  /**
+   * Whether a menu draws the galaxy: the menu has to ask for it and the Galaxy Menu option has to be on.
+   */
+  public static function galaxy(source:Dynamic):Bool
+  {
+    return Preferences.galaxyMenu && bool(source, 'galaxy', true);
+  }
+
   public static function bool(source:Dynamic, field:String, fallback:Bool):Bool
   {
     final value:Dynamic = source == null ? null : Reflect.field(source, field);

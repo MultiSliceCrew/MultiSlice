@@ -1759,6 +1759,12 @@ typedef SaveDataOptions =
   var ?bluetoothControllers:Bool;
 
   /**
+   * Whether the menus show the galaxy.
+   * @default `true`
+   */
+  var ?galaxyMenu:Bool;
+
+  /**
    * Controller stick dead zone, in percent.
    * @default `25`
    */

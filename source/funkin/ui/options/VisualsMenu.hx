@@ -78,6 +78,11 @@ class VisualsMenu extends PreferencesMenu
 
   function createTransitionItems():Void
   {
+    createPrefItemCheckbox('Galaxy Menu', 'When enabled, the menus show the animated galaxy and warp between screens. Disable it to save battery on weaker devices.',
+      function(value:Bool):Void
+      {
+        Preferences.galaxyMenu = value;
+      }, Preferences.galaxyMenu);
     createPrefItemEnum('Loading Screen', 'The screen shown while songs and menus load.', [for (screen in LOADING_SCREENS) screen => screen],
       function(key:String, value:String):Void
       {

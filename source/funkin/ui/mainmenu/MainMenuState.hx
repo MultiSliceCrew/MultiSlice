@@ -177,7 +177,7 @@ class MainMenuState extends MusicBeatState
     persistentDraw = true;
 
     final menu:Dynamic = MenuData.get('main-menu');
-    final useGalaxy:Bool = MenuData.bool(menu, 'galaxy', true);
+    final useGalaxy:Bool = MenuData.galaxy(menu);
     if (useGalaxy)
     {
       final space:FlxSprite = new FlxSprite().makeGraphic(FlxG.width + 2, FlxG.height + 2, FlxColor.WHITE);
@@ -193,7 +193,7 @@ class MainMenuState extends MusicBeatState
     bg.setGraphicSize(Std.int(FlxG.width * 1.2));
     bg.updateHitbox();
     bg.screenCenter();
-    bg.alpha = MenuData.float(menu, 'backgroundAlpha', useGalaxy ? 0.4 : 1);
+    bg.alpha = useGalaxy ? MenuData.float(menu, 'backgroundAlpha', 0.4) : 1;
     add(bg);
 
     add(camFollow);
@@ -216,7 +216,7 @@ class MainMenuState extends MusicBeatState
     add(menuItems);
 
     menuItems.onChange.add(onMenuItemChange);
-    warpEnabled = MenuData.bool(menu, 'warpTransition', true);
+    warpEnabled = useGalaxy && MenuData.bool(menu, 'warpTransition', true);
     menuItems.onAcceptPress.add(item ->
     {
       if (magenta != null) FlxFlicker.flicker(magenta, 1.1, 0.15, false, true);

@@ -632,7 +632,7 @@ class FreeplayState extends MusicBeatSubState
       }
     }
 
-    if (funkin.data.menu.MenuData.bool(funkin.data.menu.MenuData.get('main-menu'), 'galaxy', true))
+    if (funkin.data.menu.MenuData.galaxy(funkin.data.menu.MenuData.get('main-menu')))
     {
       cityShader = new GalaxyCityShader(FlxG.width, FlxG.height);
       backingImage.shader = cityShader;

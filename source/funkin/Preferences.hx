@@ -1362,6 +1362,25 @@ class Preferences
   }
 
   /**
+   * Whether the menus show the animated galaxy behind them.
+   * @default `true`
+   */
+  public static var galaxyMenu(get, set):Bool;
+
+  static function get_galaxyMenu():Bool
+  {
+    return Save?.instance?.options?.galaxyMenu ?? true;
+  }
+
+  static function set_galaxyMenu(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.galaxyMenu = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * How far a controller stick has to move before it counts, in percent.
    * @default `25`
    */

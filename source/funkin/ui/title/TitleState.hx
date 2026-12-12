@@ -167,7 +167,7 @@ class TitleState extends MusicBeatState
       image.screenCenter();
       add(image);
     }
-    else if (MenuData.bool(menu, 'galaxy', true))
+    else if (MenuData.galaxy(menu))
     {
       final space:FunkinSprite = new FunkinSprite(-1).makeSolidColor(FlxG.width + 2, FlxG.height, FlxColor.WHITE);
       space.screenCenter();
