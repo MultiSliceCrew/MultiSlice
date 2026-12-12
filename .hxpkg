@@ -50,12 +50,12 @@
 			{
 				"name": "extension-macro",
 				"link": "https://github.com/MultiSliceCrew/extension-macro",
-				"branch": "ef6337022dd24b30791b4ea599070b6e675aead4"
+				"branch": "ea717e153f18768b3d1f831f1030658d99be395e"
 			},
 			{
 				"name": "extension-iostools",
 				"link": "https://github.com/MultiSliceCrew/extension-iostools",
-				"branch": "bcfc84c36b1b11b24cf9d911fc9d8146c75b3a9b"
+				"branch": "bf211635caabd25aa817baec4ad6d5601b1af97e"
 			},
 			{
 				"name": "extension-linuxtools",
