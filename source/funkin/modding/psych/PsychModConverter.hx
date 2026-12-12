@@ -27,7 +27,7 @@ class PsychModConverter
 {
   public static final MARKER_FILE:String = '_multislice_psych.json';
 
-  static final MARKER_VERSION:Int = 15;
+  static final MARKER_VERSION:Int = 16;
 
   static final DIFFICULTY_ORDER:Array<String> = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
 
@@ -293,6 +293,7 @@ class PsychModConverter
     }
 
     final songs:Array<String> = [];
+    final songFolders:Array<{id:String, folder:String, audio:String}> = [];
     final convertedFolders:Array<String> = [];
     final events:Array<String> = [];
     final noteTypes:Array<String> = [];
@@ -304,11 +305,13 @@ class PsychModConverter
         if (!storage.isDirectory(songDir) || ['songs', 'characters', 'stages', 'levels'].contains(folder)) continue;
         final converted = convertSong(storage, folder, songDir, customStages, pixelStages, weekDifficulties.get(PsychDataConverter.formatSongPath(folder)) ?? []);
         if (converted == null) continue;
-        final songId:String = ModIdClaims.claim(SONG, folder, id, previous);
-        if (songId != folder)
+        final songKey:String = PsychDataConverter.formatSongPath(folder);
+        final songId:String = ModIdClaims.claim(SONG, songKey, id, previous);
+        if (songId != songKey) renames.songs.set(songKey, songId);
+        if (songId != folder || converted.audioFolder != folder)
         {
-          renames.songs.set(folder, songId);
-          funkin.modding.codename.CodenameSongs.register(songId, 'songs/$folder');
+          songFolders.push({id: songId, folder: folder, audio: converted.audioFolder});
+          funkin.modding.codename.CodenameSongs.register(songId, 'songs/${converted.audioFolder}');
           funkin.modding.codename.CodenameSongs.originalSongs.set(songId.toLowerCase(), folder);
         }
         final remapped = ModIdClaims.remapSong(converted.metadata, converted.chart, renames);
@@ -325,7 +328,7 @@ class PsychModConverter
         write('gameplay/songs/$songId/$songId-metadata.json', metadata);
         write('gameplay/songs/$songId/$songId-chart.json', remapped.chart);
         songs.push(songId);
-        convertedFolders.push(folder);
+        convertedFolders.push(songKey);
         for (name in converted.events) if (!events.contains(name)) events.push(name);
         for (name in converted.noteTypes) if (!noteTypes.contains(name)) noteTypes.push(name);
       }
@@ -372,7 +375,7 @@ class PsychModConverter
       signature: signatureOf(storage),
       ownsMeta: ownsMeta,
       files: written,
-      renamedSongs: [for (folder => songId in renames.songs) {id: songId, folder: folder}],
+      renamedSongs: songFolders,
       songs: songs,
       events: events,
       noteTypes: noteTypes,
@@ -477,14 +480,16 @@ class PsychModConverter
 
   static function convertSong(storage:ModStorage, folder:String, songDir:String, customStages:Array<String>, pixelStages:Array<String>, weekOrder:Array<String>)
   {
+    final songKey:String = PsychDataConverter.formatSongPath(folder);
     final charts:Array<PsychChartFile> = [];
     for (file in listFiles(storage, songDir, '.json'))
     {
       final name:String = Path.withoutExtension(file);
       if (name == 'events') continue;
+      final key:String = PsychDataConverter.formatSongPath(name);
       var difficulty:Null<String> = null;
-      if (name == folder) difficulty = 'normal';
-      else if (name.startsWith('$folder-')) difficulty = name.substr(folder.length + 1).toLowerCase();
+      if (key == songKey) difficulty = 'normal';
+      else if (key.startsWith('$songKey-')) difficulty = key.substr(songKey.length + 1);
       if (difficulty == null) continue;
       final data:Dynamic = readJson(storage, join([songDir, file]));
       if (data == null || PsychChartConverter.songBody(data) == null) continue;
@@ -535,7 +540,7 @@ class PsychModConverter
       }
     }
 
-    final audioDir:String = join(['songs', folder]);
+    final audioDir:String = join(['songs', songAudioFolder(storage, folder)]);
     final mainBody:Dynamic = PsychChartConverter.songBody(charts[0].data);
     final playerName:String = vocalsFile(storage, PsychChartConverter.stringField(mainBody, 'player1', 'bf'), 'Player', audioDir);
     final opponentName:String = vocalsFile(storage, PsychChartConverter.stringField(mainBody, 'player2', 'dad'), 'Opponent', audioDir);
@@ -551,6 +556,7 @@ class PsychModConverter
     if (converted == null) return null;
     final body:Dynamic = PsychChartConverter.songBody(charts[0].data);
     return {
+      audioFolder: songAudioFolder(storage, folder),
       metadata: converted.metadata,
       chart: converted.chart,
       events: converted.events,
@@ -558,6 +564,17 @@ class PsychModConverter
       arrowSkin: PsychChartConverter.stringField(body, 'arrowSkin', '').trim(),
       disableNoteRGB: Reflect.field(body, 'disableNoteRGB') == true
     };
+  }
+
+  static function songAudioFolder(storage:ModStorage, folder:String):String
+  {
+    if (storage.isDirectory(join(['songs', folder])) || !storage.isDirectory('songs')) return folder;
+    final key:String = PsychDataConverter.formatSongPath(folder);
+    for (entry in storage.readDirectory('songs'))
+    {
+      if (PsychDataConverter.formatSongPath(entry) == key && storage.isDirectory(join(['songs', entry]))) return entry;
+    }
+    return folder;
   }
 
   static function vocalsFile(storage:ModStorage, character:String, fallback:String, audioDir:String):String
@@ -577,7 +594,8 @@ class PsychModConverter
     {
       final songId:String = Std.string(Reflect.field(entry, 'id'));
       final folder:String = Std.string(Reflect.field(entry, 'folder'));
-      funkin.modding.codename.CodenameSongs.register(songId, 'songs/$folder');
+      final audio:Dynamic = Reflect.field(entry, 'audio');
+      funkin.modding.codename.CodenameSongs.register(songId, 'songs/${audio == null ? folder : Std.string(audio)}');
       funkin.modding.codename.CodenameSongs.originalSongs.set(songId.toLowerCase(), folder);
     }
   }
