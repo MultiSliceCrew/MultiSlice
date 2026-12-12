@@ -236,6 +236,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     createPrefItemEnum('Debug Display', 'When enabled, FPS and other debug stats are displayed.', [
       "Advanced" => DebugDisplayMode.Advanced,
       "Audio" => DebugDisplayMode.Audio,
+      "System" => DebugDisplayMode.System,
       "Simple" => DebugDisplayMode.Simple,
       "Off" => DebugDisplayMode.Off
     ], (key:String, value:DebugDisplayMode) ->

@@ -185,6 +185,8 @@ class Main extends Sprite
         #end
         nextMode = DebugDisplayMode.Audio;
       case DebugDisplayMode.Audio:
+        nextMode = DebugDisplayMode.System;
+      case DebugDisplayMode.System:
         nextMode = DebugDisplayMode.Advanced;
       case DebugDisplayMode.Advanced:
         #if lime_bgfx

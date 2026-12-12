@@ -1022,9 +1022,14 @@ class Preferences
   {
     if (FlxG.game.contains(Main.debugDisplay)) FlxG.game.removeChild(Main.debugDisplay);
 
-    if (mode == DebugDisplayMode.Off) return;
+    if (mode == DebugDisplayMode.Off)
+    {
+      Main.debugDisplay.showSystem = false;
+      return;
+    }
 
     Main.debugDisplay.showAudio = (mode == DebugDisplayMode.Audio);
+    Main.debugDisplay.showSystem = (mode == DebugDisplayMode.System);
     Main.debugDisplay.isAdvanced = (mode == DebugDisplayMode.Advanced);
 
     FlxG.game.addChild(Main.debugDisplay);

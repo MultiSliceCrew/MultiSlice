@@ -6,6 +6,7 @@ import funkin.ui.debug.stats.FunkinStatsGraph;
 import funkin.ui.debug.stats.FunkinAudioGraph;
 #end
 import funkin.util.MemoryUtil;
+import funkin.util.SystemStats;
 import openfl.display.Shape;
 import openfl.display.Sprite;
 import openfl.text.TextField;
@@ -32,6 +33,15 @@ class FunkinDebugDisplay extends Sprite
   public var showAudio(default, set):Bool = false;
 
   static final AUDIO_LINES:Int = 6;
+
+  /**
+   * Shows the device, processor and GPU.
+   */
+  public var showSystem(default, set):Bool = false;
+
+  static final SYSTEM_LINES:Int = 7;
+
+  static final SYSTEM_LINE_LENGTH:Int = 44;
 
   /**
    * The opacity of the debug display's background.
@@ -115,6 +125,11 @@ class FunkinDebugDisplay extends Sprite
       #end
       bgWidthMultiplier = 1.25;
     }
+    if (!advanced && showSystem)
+    {
+      extraHeight += SIMPLE_ENGINE_LINE_HEIGHT * (SYSTEM_LINES + 0.5);
+      bgWidthMultiplier = 1.4;
+    }
 
     background = new Shape();
     background.graphics.beginFill(0x3D3F41, 1);
@@ -192,7 +207,7 @@ class FunkinDebugDisplay extends Sprite
     infoDisplay.defaultTextFormat = new TextFormat('Monsterrat', 12, color, JUSTIFY);
     infoDisplay.antiAliasType = NORMAL;
     infoDisplay.multiline = true;
-    infoDisplay.height = showAudio ? 260 : 100;
+    infoDisplay.height = (showAudio || showSystem) ? 260 : 100;
     addChild(infoDisplay);
     #if FEATURE_MINIAUDIO
     if (showAudio)
@@ -326,8 +341,49 @@ class FunkinDebugDisplay extends Sprite
         for (line in audioLines()) info.push(line);
       }
 
+      if (showSystem)
+      {
+        info.push('');
+        for (line in systemLines()) info.push(line.length > SYSTEM_LINE_LENGTH ? line.substr(0, SYSTEM_LINE_LENGTH - 3) + '...' : line);
+      }
+
       infoDisplay.text = info.join('\n');
     }
+  }
+
+  function systemLines():Array<String>
+  {
+    final lines:Array<String> = [];
+    if (!SystemStats.ready)
+    {
+      SystemStats.prepare();
+      lines.push('DEVICE: reading...');
+    }
+    else
+    {
+      lines.push('DEVICE: ${SystemStats.deviceName()}');
+      lines.push('OS: ${SystemStats.osName()}');
+      final cores:Int = SystemStats.cpuCores();
+      lines.push('CPU: ${SystemStats.cpuName()}' + (cores > 0 ? ' ($cores cores)' : ''));
+    }
+    lines.push('GPU: ${SystemStats.gpuName()}');
+    final api:String = SystemStats.graphicsApi();
+    if (api.length > 0) lines.push('API: $api');
+    final gpuTime:Float = SystemStats.gpuFrameTime;
+    final busy:Float = SystemStats.gpuBusy();
+    var usage:String = gpuTime >= 0 ? '${formatMs(gpuTime)} ms/frame' : 'frame time n/a';
+    if (gpuTime >= 0 && fps > 0) usage += ' (${Math.round(Math.min(100, gpuTime * fps / 10))}%)';
+    if (busy >= 0) usage += ' | LOAD ${Math.round(busy)}%';
+    lines.push('GPU USE: $usage');
+    lines.push('VRAM: ${FlxStringUtil.formatBytes(SystemStats.textureMemory()).toLowerCase()} in textures');
+    return lines;
+  }
+
+  static function formatMs(value:Float):String
+  {
+    final rounded:Float = Math.round(value * 10) / 10;
+    final text:String = Std.string(rounded);
+    return text.indexOf('.') < 0 ? '$text.0' : text;
   }
 
   public static var lastProbe:Null<String> = null;
@@ -404,6 +460,16 @@ class FunkinDebugDisplay extends Sprite
     return value;
   }
 
+  function set_showSystem(value:Bool):Bool
+  {
+    if (value == showSystem) return value;
+    showSystem = value;
+    SystemStats.setGpuTiming(value);
+    if (value) SystemStats.prepare();
+    buildDebugDisplay(isAdvanced);
+    return value;
+  }
+
   function set_backgroundOpacity(value:Float):Float
   {
     if (background != null) background.alpha = value;
@@ -436,4 +502,9 @@ enum abstract DebugDisplayMode(String) from String to String
   public var Advanced;
 
   public var Audio;
+
+  /**
+   * Device, processor and GPU info.
+   */
+  public var System;
 }
