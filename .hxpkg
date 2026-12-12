@@ -124,7 +124,7 @@
 			{
 				"name": "hxluajit",
 				"link": "https://github.com/MultiSliceCrew/hxluajit",
-				"branch": "ddafa656884dd470f2b12929e47926982fb48645"
+				"branch": "9247f29ba5f357e2ca997a850fcfdf61a6502fb0"
 			},
 			{
 				"name": "format",
@@ -195,7 +195,7 @@
 			{
 				"name": "dconsole",
 				"link": "https://github.com/MultiSliceCrew/dconsole",
-				"branch": "838764afa173687891bc45f039ea676389a7d094"
+				"branch": "01db502500b3ec2932c7ede36acecd04604315e4"
 			},
 			{
 				"name": "spotify",
