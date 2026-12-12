@@ -159,10 +159,8 @@ class SystemStats
     #elseif windows
     name = untyped __cpp__('ms_windows_cpu()');
     if (name.length == 0) name = Sys.getEnv('PROCESSOR_IDENTIFIER') ?? '';
-    #elseif mac
-    name = sysctlString('machdep.cpu.brand_string');
-    #elseif ios
-    name = 'Apple ${sysctlString('hw.machine')}';
+    #elseif (ios || mac)
+    name = extension.macro.apple.Hardware.chipName();
     #end
     name = ~/\s+/g.replace(clean(name), ' ');
     name = ~/\((R|TM)\)/gi.replace(name, '');
@@ -194,6 +192,56 @@ class SystemStats
     #end
     coresCache = cores;
     return cores;
+  }
+
+  /**
+   * The cores as text, such as "8 cores" or "6 cores (2P + 4E)" on Apple chips.
+   */
+  public static function coresLabel():String
+  {
+    #if (ios || mac)
+    return extension.macro.apple.Hardware.coresLabel();
+    #else
+    final cores:Int = cpuCores();
+    return cores > 0 ? '$cores cores' : '';
+    #end
+  }
+
+  static var lastCpuTicks:Float = -1;
+  static var lastCpuTime:Float = -1;
+  static var cpuUsageCache:Float = -1;
+
+  /**
+   * How much of the whole processor the game uses, 0 to 100, or -1 when unknown.
+   */
+  public static function cpuUsage():Float
+  {
+    #if (ios || mac)
+    return extension.macro.apple.Hardware.cpuUsage();
+    #elseif (linux || android)
+    final stat:String = readFile('/proc/self/stat');
+    final close:Int = stat.lastIndexOf(')');
+    if (close < 0) return cpuUsageCache;
+    final fields:Array<String> = stat.substr(close + 2).split(' ');
+    if (fields.length < 13) return cpuUsageCache;
+    final ticks:Float = Std.parseFloat(fields[11]) + Std.parseFloat(fields[12]);
+    final now:Float = haxe.Timer.stamp();
+    if (lastCpuTime >= 0 && now - lastCpuTime >= 0.25)
+    {
+      final cores:Int = Std.int(Math.max(1, cpuCores()));
+      cpuUsageCache = Math.max(0, Math.min(100, (ticks - lastCpuTicks) / 100 / (now - lastCpuTime) / cores * 100));
+      lastCpuTicks = ticks;
+      lastCpuTime = now;
+    }
+    else if (lastCpuTime < 0)
+    {
+      lastCpuTicks = ticks;
+      lastCpuTime = now;
+    }
+    return cpuUsageCache;
+    #else
+    return -1;
+    #end
   }
 
   /**
@@ -251,7 +299,9 @@ class SystemStats
    */
   public static function gpuBusy():Float
   {
-    #if (android || linux)
+    #if mac
+    return extension.macro.apple.Hardware.gpuUtilization();
+    #elseif (android || linux)
     if (!busyChecked)
     {
       busyChecked = true;

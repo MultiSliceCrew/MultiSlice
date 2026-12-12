@@ -39,7 +39,7 @@ class FunkinDebugDisplay extends Sprite
    */
   public var showSystem(default, set):Bool = false;
 
-  static final SYSTEM_LINES:Int = 7;
+  static final SYSTEM_LINES:Int = 8;
 
   static final SYSTEM_LINE_LENGTH:Int = 44;
 
@@ -363,8 +363,10 @@ class FunkinDebugDisplay extends Sprite
     {
       lines.push('DEVICE: ${SystemStats.deviceName()}');
       lines.push('OS: ${SystemStats.osName()}');
-      final cores:Int = SystemStats.cpuCores();
-      lines.push('CPU: ${SystemStats.cpuName()}' + (cores > 0 ? ' ($cores cores)' : ''));
+      final cores:String = SystemStats.coresLabel();
+      lines.push('CPU: ${SystemStats.cpuName()}' + (cores.length > 0 ? ' ($cores)' : ''));
+      final usage:Float = SystemStats.cpuUsage();
+      if (usage >= 0) lines.push('CPU USE: ${Math.round(usage)}%');
     }
     lines.push('GPU: ${SystemStats.gpuName()}');
     final api:String = SystemStats.graphicsApi();
