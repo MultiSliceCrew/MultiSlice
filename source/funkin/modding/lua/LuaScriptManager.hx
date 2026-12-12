@@ -147,6 +147,12 @@ class LuaScriptManager
       folders.push('scripts/stages/$stageId');
       folders.push('data/stages/$stageId');
     }
+    final nightmareVision:Bool = funkin.modding.nightmarevision.NightmareVisionMod.anyLoaded();
+    if (nightmareVision && songId != '')
+    {
+      folders.push('songs/$songId');
+      if (originalFolder != songId) folders.push('songs/$originalFolder');
+    }
     final paths:Array<String> = listScriptPaths(folders);
     for (extension in EXTENSIONS)
     {
@@ -162,6 +168,10 @@ class LuaScriptManager
       if (stageId != '') addUnique(hxPaths, 'assets/stages/$stageId$extension');
       for (name in usedEventNames()) addUnique(hxPaths, 'assets/custom_events/$name$extension');
       for (name in usedNoteTypes()) addUnique(hxPaths, 'assets/custom_notetypes/$name$extension');
+      if (!nightmareVision) continue;
+      for (name in usedEventNames()) addUnique(hxPaths, 'assets/${funkin.modding.nightmarevision.NightmareVisionMod.EVENT_FOLDER}/$name$extension');
+      for (name in usedNoteTypes()) addUnique(hxPaths, 'assets/${funkin.modding.nightmarevision.NightmareVisionMod.NOTETYPE_FOLDER}/$name$extension');
+      for (id in characterIds()) addUnique(hxPaths, 'assets/${funkin.modding.nightmarevision.NightmareVisionMod.CHARACTER_FOLDER}/$id$extension');
     }
     for (path in funkin.modding.ModScope.filterGlobalScripts(hxPaths, songId)) loadHScript(path);
     if ((scripts.length > 0 || hscripts.length > 0) && psychHud == null) psychHud = new funkin.modding.psych.PsychHud.PsychHud(game);
@@ -290,6 +300,18 @@ class LuaScriptManager
     return result;
   }
 
+  function characterIds():Array<String>
+  {
+    final stage = game.currentStage;
+    if (stage == null) return [];
+    final result:Array<String> = [];
+    for (character in [stage.getBoyfriend(), stage.getDad(), stage.getGirlfriend()])
+    {
+      if (character != null && !result.contains(character.characterId)) result.push(character.characterId);
+    }
+    return result;
+  }
+
   function usedNoteTypes():Array<String>
   {
     final result:Array<String> = [];
@@ -390,6 +412,7 @@ class LuaScriptManager
 
   public function callAll(name:String, ?args:Array<Dynamic>, ?hscriptArgs:Array<Dynamic>):Dynamic
   {
+    if (name == 'onCreate' && hscripts.length > 0 && funkin.modding.nightmarevision.NightmareVisionMod.anyLoaded()) callHScriptOnly('onLoad', []);
     final hscriptResult:Dynamic = hscripts.length > 0 ? callHScriptOnly(name, hscriptArgs ?? args ?? []) : LuaScript.FUNCTION_CONTINUE;
     var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
     var i:Int = 0;

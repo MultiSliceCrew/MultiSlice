@@ -405,7 +405,25 @@ class PsychLuaFunctions
     'backend.PsychCamera' => 'flixel.FlxCamera',
     'CustomSubstate' => 'funkin.modding.lua.PsychCustomSubstate',
     'psychlua.CustomSubstate' => 'funkin.modding.lua.PsychCustomSubstate',
-    'FlxAnimate' => 'animate.FlxAnimate'
+    'FlxAnimate' => 'animate.FlxAnimate',
+    'BGSprite' => 'funkin.modding.psych.PsychBGSprite',
+    'objects.BGSprite' => 'funkin.modding.psych.PsychBGSprite',
+    'funkin.objects.BGSprite' => 'funkin.modding.psych.PsychBGSprite',
+    'funkin.states.PlayState' => 'funkin.play.PlayState',
+    'funkin.backend.Conductor' => 'funkin.Conductor',
+    'funkin.Paths' => 'funkin.Paths',
+    'funkin.objects.Character' => 'funkin.play.character.BaseCharacter',
+    'funkin.objects.HealthIcon' => 'funkin.play.components.HealthIcon',
+    'funkin.objects.note.Note' => 'funkin.play.notes.NoteSprite',
+    'funkin.objects.note.StrumNote' => 'funkin.play.notes.StrumlineNote',
+    'funkin.backend.MusicBeatState' => 'funkin.ui.MusicBeatState',
+    'funkin.backend.MusicBeatSubstate' => 'funkin.ui.MusicBeatSubState',
+    'funkin.states.substates.GameOverSubstate' => 'funkin.play.GameOverSubState',
+    'funkin.states.substates.PauseSubState' => 'funkin.play.PauseSubState',
+    'funkin.backend.FunkinCamera' => 'flixel.FlxCamera',
+    'funkin.objects.Alphabet' => 'funkin.modding.codename.CodenameAlphabet',
+    'funkin.audio.FunkinSound' => 'funkin.audio.FunkinSound',
+    'animate.FlxAnimateFrames' => 'animate.FlxAnimateFrames'
   ];
 
   static final prefOverrides:Map<String, Dynamic> = [];
