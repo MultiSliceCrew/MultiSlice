@@ -54,6 +54,18 @@ class PsychEventSongEvent extends SongEvent
       case 'Play Sound':
         final key:String = value1.trim();
         if (key.length > 0) funkin.audio.FunkinSound.playOnce(funkin.assets.Paths.sound(key).toString(), parseFloat(value2, 1));
+      case 'Camera Zoom':
+        final zoom:Float = parseFloat(value1, 1);
+        final timing:Array<String> = value2.split(',');
+        final duration:Float = parseFloat(timing[0], 0);
+        game.tweenCameraZoom(zoom, duration, false, flixel.tweens.FlxEase.circOut);
+      case 'Set Cam Zoom':
+        final zoom:Float = parseFloat(value1, Math.NaN);
+        if (!Math.isNaN(zoom)) game.tweenCameraZoom(zoom, 0, true);
+      case 'HUD Fade':
+        fade(game.camHUD, value1, value2);
+      case 'Camera Fade':
+        fade(game.camGame, value1, value2);
       case 'Set Property':
         #if FEATURE_LUA
         funkin.modding.lua.LuaFunctions.setPropertyPath(value1.trim(), parseValue(value2));
@@ -79,6 +91,17 @@ class PsychEventSongEvent extends SongEvent
       }
       return;
     }
+  }
+
+  static function fade(camera:Null<flixel.FlxCamera>, alphaValue:String, durationValue:String):Void
+  {
+    if (camera == null) return;
+    flixel.tweens.FlxTween.cancelTweensOf(camera, ['alpha']);
+    final alpha:Float = parseFloat(alphaValue, 1);
+    final duration:Float = parseFloat(durationValue, 1);
+    if (duration > 0) flixel.tweens.FlxTween.tween(camera, {alpha: alpha}, duration);
+    else
+      camera.alpha = alpha;
   }
 
   static function shake(camera:Null<flixel.FlxCamera>, value:String):Void
