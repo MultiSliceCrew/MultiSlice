@@ -577,7 +577,7 @@ class LuaScript
   public function startProfiling():Bool
   {
     if (state == null || closed) return false;
-    if (profiler == null || !profiler.running) profiler = hxluajit.wrapper.LuaProfiler.attach(state, haxe.io.Path.withoutDirectory(path));
+    if (profiler == null || !profiler.running) profiler = hxluajit.wrapper.LuaProfiler.attach(pointer(), haxe.io.Path.withoutDirectory(path));
     return true;
   }
 
