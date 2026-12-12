@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "b29fc732091c96108a274527d33287f2ffa80fb7"
+				"branch": "64c03816109a42f13a3548dd663c933debe1d6bc"
 			},
 			{
 				"name": "flixel-addons",
@@ -155,7 +155,7 @@
 			{
 				"name": "haxeui-core",
 				"link": "https://github.com/MultiSliceCrew/haxeui-core",
-				"branch": "3b6c58c8f1c81c90ca52060c37f5399d9be1180f"
+				"branch": "adb04bf9dd32f7ea4af4cd22d7831b69cf9a000a"
 			},
 			{
 				"name": "haxeui-flixel",
