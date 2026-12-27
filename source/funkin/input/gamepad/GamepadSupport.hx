@@ -95,8 +95,7 @@ class GamepadSupport
 
   public static function stopRumble():Void
   {
-    for (pad in FlxG.gamepads.getActiveGamepads())
-      if (pad != null) pad.rumbler.stop();
+    for (pad in FlxG.gamepads.getConnectedGamepads()) pad.rumbler.stop();
   }
 
   /**
@@ -142,8 +141,18 @@ class GamepadSupport
     return pad.slot >= 0 ? '$name (player ${pad.slot + 1})' : name;
   }
 
+  static function isReal(pad:FlxGamepad):Bool
+  {
+    #if FEATURE_BLUETOOTH
+    return extension.bluetooth.ControllerPresence.isRealController(pad.name);
+    #else
+    return true;
+    #end
+  }
+
   static function onConnected(pad:FlxGamepad):Void
   {
+    if (!isReal(pad)) return;
     if (showNotices) notify('Controller connected: ${describe(pad)}');
     applySettings();
     pad.playRumble(FlxRumblePattern.double(), 0.6);
@@ -151,6 +160,7 @@ class GamepadSupport
 
   static function onDisconnected(pad:FlxGamepad):Void
   {
+    if (!isReal(pad)) return;
     if (showNotices) notify('Controller disconnected: ${describe(pad)}');
     final wasInUse:Bool = flixel.input.FlxInputDevices.lastGamepad == pad || FlxG.gamepads.numActiveGamepads == 0;
     if (!pauseOnDisconnect || !wasInUse) return;
@@ -163,6 +173,6 @@ class GamepadSupport
   static function notify(text:String):Void
   {
     funkin.util.mobile.DeviceSupport.toast(text);
-    funkin.util.logging.AntiCrash.notifyLater(text);
+    funkin.util.logging.AntiCrash.notify(text);
   }
 }

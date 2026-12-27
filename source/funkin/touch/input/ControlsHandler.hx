@@ -68,9 +68,10 @@ class ControlsHandler
   static function trackControllers():Void
   {
     #if FEATURE_BLUETOOTH
+    extension.bluetooth.ControllerPresence.includeBluetooth = false;
     extension.bluetooth.ControllerPresence.onChange.add(setControllerConnected);
     extension.bluetooth.ControllerPresence.setSystem([
-      for (gamepad in FlxG.gamepads.getActiveGamepads())
+      for (gamepad in FlxG.gamepads.getConnectedGamepads())
         {id: Std.string(gamepad.id), name: gamepad.name ?? ''}
     ]);
     FlxG.gamepads.deviceConnected.add(gamepad -> extension.bluetooth.ControllerPresence.addSystem(Std.string(gamepad.id), gamepad.name ?? ''));
@@ -229,11 +230,10 @@ class ControlsHandler
   @:noCompletion
   static function get_hasExternalInputDevice():Bool
   {
-    var gamepads:Bool = FlxG.gamepads.numActiveGamepads > 0;
     var keyboards:Bool = #if android KeyboardUtil.keyboardConnected #elseif ios extension.macro.apple.Device.hardwareKeyboard() #else false #end;
     var chromebook:Bool = #if android androidmanager.Tools.isChromebook() #else false #end;
 
-    return gamepads || keyboards || chromebook;
+    return controllerConnected || keyboards || chromebook;
   }
 
   @:noCompletion

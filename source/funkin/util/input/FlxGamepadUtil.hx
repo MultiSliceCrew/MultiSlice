@@ -28,7 +28,7 @@ class FlxGamepadUtil
   public static function getLimeGamepad(input:FlxGamepad):Null<LimeGamepad>
   {
     #if FLX_GAMEINPUT_API @:privateAccess
-    return input._device.getLimeGamepad();
+    return input?._device?.getLimeGamepad();
     #else
     return null;
     #end

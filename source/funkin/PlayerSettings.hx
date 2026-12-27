@@ -69,12 +69,7 @@ class PlayerSettings
     FlxG.gamepads.deviceConnected.add(onGamepadAdded);
     FlxG.gamepads.deviceDisconnected.add(onGamepadRemoved);
 
-    var numGamepads = FlxG.gamepads.numActiveGamepads;
-    for (i in 0...numGamepads)
-    {
-      var gamepad = FlxG.gamepads.getByID(i);
-      if (gamepad != null) onGamepadAdded(gamepad);
-    }
+    for (gamepad in FlxG.gamepads.getConnectedGamepads()) onGamepadAdded(gamepad);
   }
 
   /**
@@ -198,7 +193,7 @@ class PlayerSettings
         Save.instance.setControls(id, Gamepad(controls.gamepadsAdded[0]), padData);
         for (padId in controls.gamepadsAdded)
         {
-          final pad:Null<FlxGamepad> = Lambda.find(FlxG.gamepads.getActiveGamepads(), g -> g != null && g.id == padId);
+          final pad:Null<FlxGamepad> = FlxG.gamepads.getByID(padId);
           if (pad != null && pad.guid.length > 0) Save.instance.setGamepadProfile(id, pad.guid, controls.createSaveData(Gamepad(padId)) ?? padData);
         }
       }

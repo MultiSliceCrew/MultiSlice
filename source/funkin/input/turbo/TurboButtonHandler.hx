@@ -39,7 +39,8 @@ class TurboButtonHandler extends FlxBasic
   var inputs:Array<FlxGamepadInputID>;
   var delay:Float;
   var interval:Float;
-  var targetGamepad:FlxGamepad;
+  var targetGamepad:Null<FlxGamepad>;
+  final followsPlayer:Bool;
   var allPressedTime:Float = 0;
 
   function new(inputs:Array<FlxGamepadInputID>, delay:Float = DEFAULT_DELAY, interval:Float = DEFAULT_INTERVAL, ?targetGamepad:FlxGamepad)
@@ -48,7 +49,8 @@ class TurboButtonHandler extends FlxBasic
     this.inputs = inputs;
     this.delay = delay;
     this.interval = interval;
-    this.targetGamepad = targetGamepad ?? FlxG.gamepads.firstActive;
+    this.followsPlayer = targetGamepad == null;
+    this.targetGamepad = targetGamepad ?? FlxG.gamepads.lastActive;
   }
 
   function get_allPressed():Bool
@@ -70,11 +72,7 @@ class TurboButtonHandler extends FlxBasic
   {
     super.update(elapsed);
 
-    // Try to find a gamepad if we don't have one
-    if (targetGamepad == null)
-    {
-      targetGamepad = FlxG.gamepads.firstActive;
-    }
+    if (followsPlayer) targetGamepad = FlxG.gamepads.lastActive;
 
     if (allPressed)
     {

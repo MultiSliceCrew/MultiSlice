@@ -511,7 +511,7 @@ class MultiSliceLuaFunctions
       #if (ios || mac)
       return extension.macro.apple.Controllers.names() ?? [];
       #else
-      return [for (gamepad in FlxG.gamepads.getActiveGamepads()) gamepad.name ?? 'Controller'];
+      return [for (gamepad in FlxG.gamepads.getConnectedGamepads()) gamepad.name ?? 'Controller'];
       #end
     });
     script.addCallback('getControllerBattery', function(args:Array<Dynamic>):Dynamic

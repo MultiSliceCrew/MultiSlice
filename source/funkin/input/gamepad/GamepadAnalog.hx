@@ -23,7 +23,7 @@ class GamepadAnalog
   public static function applySettings():Void
   {
     if (FlxG.gamepads == null) return;
-    for (gamepad in FlxG.gamepads.getActiveGamepads()) apply(gamepad);
+    for (gamepad in FlxG.gamepads.getConnectedGamepads()) apply(gamepad);
   }
 
   static function apply(gamepad:FlxGamepad):Void

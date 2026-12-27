@@ -195,6 +195,10 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     {
       for (input in map) _buttonListArray.remove(input);
     }
+    #if FEATURE_BLUETOOTH
+    _links.remove(gamepad.id);
+    extension.bluetooth.InputLink.remove(Std.string(gamepad.id));
+    #end
     _buttonList.remove(gamepad.id);
     _buttonListMap.remove(gamepad.id);
     _sticks.remove(gamepad.id);
@@ -306,10 +310,14 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onButtonUp: handleButtonUp.bind(gamepad),
       onAxisMove: handleAxisMove.bind(gamepad)
     };
+    if (limeGamepad == null) return;
     limeGamepad.onButtonDownPrecise.add(callbacks.onButtonDown);
     limeGamepad.onButtonUpPrecise.add(callbacks.onButtonUp);
     limeGamepad.onAxisMovePrecise.add(callbacks.onAxisMove);
     _deviceBinds.set(gamepad, callbacks);
+    #if FEATURE_BLUETOOTH
+    _links.set(gamepad.id, extension.bluetooth.InputLink.of(Std.string(gamepad.id)));
+    #end
 
     for (noteDirection in DIRECTIONS)
     {
@@ -492,6 +500,10 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   var _sticks:Map<Int, Array<AnalogStick>> = [];
 
+  #if FEATURE_BLUETOOTH
+  final _links:Map<Int, extension.bluetooth.InputLink> = [];
+  #end
+
   /**
    * The left (0) and right (1) sticks of a gamepad, made with the dead zone and diagonals from the preferences.
    */
@@ -515,6 +527,9 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   function handleAxisMove(gamepad:FlxGamepad, axis:LimeGamepadAxis, value:Float, timestamp:Int64):Void
   {
+    #if FEATURE_BLUETOOTH
+    _links.get(gamepad.id)?.reportPrecise(timestamp);
+    #end
     switch (axis)
     {
       case TRIGGER_LEFT:

@@ -295,7 +295,7 @@ class DevConsole
           funkin.play.versus.VersusMatch.p2Gamepad = args.length > 1 ? Std.parseInt(args[1]) ?? -1 : -1;
         default:
       }
-      DC.logInfo('Versus ${funkin.play.versus.VersusMatch.armed ? 'on' : 'off'}, K.O. ${funkin.play.versus.VersusMatch.knockouts ? 'on' : 'off'}, P2 gamepad ${funkin.play.versus.VersusMatch.p2Gamepad < 0 ? 'auto' : Std.string(funkin.play.versus.VersusMatch.p2Gamepad)}, gamepads ${[for (pad in FlxG.gamepads.getActiveGamepads()) '${pad.id}:${pad.name}'].join(', ')}');
+      DC.logInfo('Versus ${funkin.play.versus.VersusMatch.armed ? 'on' : 'off'}, K.O. ${funkin.play.versus.VersusMatch.knockouts ? 'on' : 'off'}, P2 gamepad ${funkin.play.versus.VersusMatch.p2Gamepad < 0 ? 'auto' : Std.string(funkin.play.versus.VersusMatch.p2Gamepad)}, gamepads ${[for (pad in FlxG.gamepads.getConnectedGamepads()) '${pad.id}:${pad.name}'].join(', ')}');
     }, 'versus', 'vs', 'Local P1 vs P2: versus [on|off|ko on/off|pad <id>|auto]');
     #if FEATURE_BLUETOOTH
     DC.registerCommand(args -> DC.logInfo(funkin.input.gamepad.BluetoothControllers.report()), 'btstats', 'bts',

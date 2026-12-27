@@ -10,6 +10,7 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
+import funkin.input.gamepad.GamepadSupport;
 import funkin.ui.text.AtlasText;
 import funkin.util.input.TouchUtil;
 import lime.ui.KeyCode;
@@ -47,6 +48,12 @@ class OnlineTextInput extends FlxSubState
 
   var finished:Bool = false;
 
+  var padReady:Bool = false;
+
+  var padHint:Bool = false;
+
+  static final KEYBOARD_HINT:String = #if mobile 'Tap OK when you are done' #else 'ENTER to confirm, ESC to cancel, CTRL+V to paste' #end;
+
   public function new(title:String, value:String, onDone:Null<String>->Void, maxLength:Int = 32, hidden:Bool = false, ?charFilter:EReg)
   {
     super(0x00000000);
@@ -83,7 +90,7 @@ class OnlineTextInput extends FlxSubState
     field.scrollFactor.set();
     add(field);
 
-    hint = new FlxText(0, box.y + box.height + 18, FlxG.width, #if mobile 'Tap OK when you are done' #else 'ENTER to confirm, ESC to cancel, CTRL+V to paste' #end, 20);
+    hint = new FlxText(0, box.y + box.height + 18, FlxG.width, KEYBOARD_HINT, 20);
     hint.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 20, 0xFFCCCCCC, CENTER, OUTLINE, FlxColor.BLACK);
     hint.scrollFactor.set();
     add(hint);
@@ -170,10 +177,29 @@ class OnlineTextInput extends FlxSubState
     blink += elapsed;
     redraw();
 
-    if (finished) return;
+    if (finished || updateGamepad()) return;
     if (TouchUtil.pressAction(okButton, null, false)) finish(true);
     else if (TouchUtil.pressAction(cancelButton, null, false)) finish(false);
     else if (TouchUtil.pressAction(box, null, false)) FlxG.stage.window.textInputEnabled = true;
+  }
+
+  function updateGamepad():Bool
+  {
+    final controls = PlayerSettings.player1.controls;
+    final onGamepad:Bool = GamepadSupport.usingGamepad;
+    if (onGamepad != padHint)
+    {
+      padHint = onGamepad;
+      hint.text = onGamepad ? '${GamepadSupport.buttonName(ACCEPT, 'A')} to confirm, ${GamepadSupport.buttonName(BACK, 'B')} to cancel' : KEYBOARD_HINT;
+    }
+    if (!padReady)
+    {
+      padReady = !controls.check(ACCEPT, PRESSED, true) && !controls.check(BACK, PRESSED, true);
+      return false;
+    }
+    if (controls.check(ACCEPT, JUST_PRESSED, true)) finish(true);
+    else if (controls.check(BACK, JUST_PRESSED, true)) finish(false);
+    return finished;
   }
 
   function finish(confirmed:Bool):Void

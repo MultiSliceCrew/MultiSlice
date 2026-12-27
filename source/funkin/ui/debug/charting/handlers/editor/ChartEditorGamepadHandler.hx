@@ -17,7 +17,7 @@ class ChartEditorGamepadHandler
 {
   public static function handleGamepadControls(chartEditorState:ChartEditorState)
   {
-    if (FlxG.gamepads.firstActive != null) handleGamepad(chartEditorState, FlxG.gamepads.firstActive);
+    if (FlxG.gamepads.lastActive != null) handleGamepad(chartEditorState, FlxG.gamepads.lastActive);
   }
 
   /**

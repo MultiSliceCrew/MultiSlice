@@ -5,6 +5,9 @@ import extension.bluetooth.ActionResult;
 import extension.bluetooth.BluetoothAction;
 import extension.bluetooth.Bluetooth;
 import extension.bluetooth.BluetoothDevice;
+import extension.bluetooth.ControllerPresence;
+import extension.bluetooth.InputLink;
+import extension.bluetooth.Reconnector;
 import funkin.ui.bluetooth.ControllerPopup;
 import funkin.ui.bluetooth.ControllerPopup.PopupMode;
 import haxe.Timer;
@@ -54,6 +57,7 @@ class BluetoothControllers
     Bluetooth.onRememberedChanged.add(saveRemembered);
     Bluetooth.setRemembered(loadRemembered());
     Bluetooth.autoReconnect = true;
+    Reconnector.enabled = true;
     Bluetooth.start();
 
     firstScan = Timer.delay(scan, 3000);
@@ -78,6 +82,8 @@ class BluetoothControllers
     Bluetooth.onBatteryLow.remove(onBatteryLow);
     Bluetooth.onUnstable.remove(onUnstable);
     Bluetooth.onRememberedChanged.remove(saveRemembered);
+    Reconnector.enabled = false;
+    Reconnector.cancelAll();
     Bluetooth.stop();
     ControllerPopup.hide();
   }
@@ -126,6 +132,8 @@ class BluetoothControllers
       return;
     }
 
+    if (result.automatic) return;
+
     if (result.error == 'use_system_settings') ControllerPopup.hide();
     else
       ControllerPopup.show(device, FAILED, result.error, 6);
@@ -156,7 +164,19 @@ class BluetoothControllers
         + ' | connects ${stats.connects}, drops ${stats.disconnects}, ${Math.round(stats.connectedSeconds)}s'
         + (stats.unstable ? ' | UNSTABLE' : ''));
     }
-    return lines.length > 0 ? lines.join('\n') : 'No Bluetooth controllers known';
+    for (device in ControllerPresence.unrecognized())
+      lines.push('${device.displayName} is connected, but the game can not read its buttons');
+    for (controller in Bluetooth.systemControllers())
+      lines.push('${controller.name} is ${controller.model.name} on ${controller.bluetooth ? 'Bluetooth' : 'a cable'}'
+        + (controller.battery >= 0 ? ', ${controller.battery}%' : ''));
+    for (gamepad in FlxG.gamepads.getConnectedGamepads())
+    {
+      final link:InputLink = InputLink.of(Std.string(gamepad.id));
+      if (link.quality < 0) continue;
+      lines.push('${gamepad.name}: ${Math.round(link.rate)} reports/s, ${Math.round(link.delay * 10) / 10} ms late, '
+        + '${link.stalls} stalls, quality ${Math.round(link.quality * 100)}%');
+    }
+    return lines.length > 0 ? lines.join('\n') : 'No controllers known';
   }
 
   static function saveFile():flixel.util.FlxSave

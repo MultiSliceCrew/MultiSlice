@@ -30,9 +30,9 @@ class FlxGamepadActionInputSource extends FlxBasic
   {
     super.update(elapsed);
 
-    if (FlxG.gamepads.firstActive != null)
+    if (FlxG.gamepads.lastActive != null)
     {
-      updateGamepad(elapsed, FlxG.gamepads.firstActive);
+      updateGamepad(elapsed, FlxG.gamepads.lastActive);
     }
   }
 

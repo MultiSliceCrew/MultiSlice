@@ -51,9 +51,8 @@ class InputMonitor
       if (key.justPressed) push('KEY ${key.ID.toString()} (${(cast key.ID : Int)})');
     }
     #end
-    for (gamepad in FlxG.gamepads.getActiveGamepads())
+    for (gamepad in FlxG.gamepads.getConnectedGamepads())
     {
-      if (gamepad == null) continue;
       for (raw in 0...gamepad.buttons.length)
       {
         final button = gamepad.buttons[raw];
@@ -96,7 +95,7 @@ class InputMonitor
   {
     final result:Array<String> = [];
     result.push('DEVICE: ${flixel.input.FlxInputDevices.last}');
-    final gamepads:Array<FlxGamepad> = [for (pad in FlxG.gamepads.getActiveGamepads()) if (pad != null) pad];
+    final gamepads:Array<FlxGamepad> = FlxG.gamepads.getConnectedGamepads();
     if (gamepads.length == 0) result.push('PAD: none');
     for (pad in gamepads)
     {

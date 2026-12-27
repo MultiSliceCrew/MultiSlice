@@ -667,32 +667,17 @@ class Controls extends FlxActionSet
 
   public function getDialogueName(action:FlxActionDigital, ?ignoreSurrounding:Bool = false):String
   {
-    if (action.inputs.length == 0) return 'N/A';
-    var input = FunkinAction.lastDeviceUsed == KEYBOARD ? action.inputs[0] : action.inputs[1];
-    if (ignoreSurrounding == false)
-    {
-      return switch (FunkinAction.lastDeviceUsed)
-      {
-        case KEYBOARD:
-          return '[${InputUtil.format(input.inputID, Keys).toUpperCase()}]';
-        case GAMEPAD:
-          return '(${InputUtil.format(input.inputID, Gamepad(input.deviceID)).toUpperCase()})';
-        case device:
-          throw 'unhandled device: $device';
-      }
-    }
-    else
-    {
-      return switch (FunkinAction.lastDeviceUsed)
-      {
-        case KEYBOARD:
-          return InputUtil.format(input.inputID, Keys).toUpperCase();
-        case GAMEPAD:
-          return InputUtil.format(input.inputID, Gamepad(input.deviceID)).toUpperCase();
-        case device:
-          throw 'unhandled device: $device';
-      }
-    }
+    final onGamepad:Bool = FunkinAction.lastDeviceUsed == GAMEPAD;
+    final gamepadID:Int = funkin.input.gamepad.GamepadSupport.current?.id ?? -1;
+    var input:Null<FlxActionInput> = null;
+    if (onGamepad) input = action.inputs.find(i -> i.device == GAMEPAD && i.deviceID == gamepadID) ?? action.inputs.find(i -> i.device == GAMEPAD);
+    if (input == null) input = action.inputs.find(i -> i.device == KEYBOARD);
+    if (input == null) return 'N/A';
+
+    final isButton:Bool = input.device == GAMEPAD;
+    final name:String = InputUtil.format(input.inputID, isButton ? Gamepad(input.deviceID) : Keys).toUpperCase();
+    if (ignoreSurrounding) return name;
+    return isButton ? '($name)' : '[$name]';
   }
 
   public function getDialogueNameFromToken(token:String, ?ignoreSurrounding:Bool = false):String
@@ -1876,7 +1861,7 @@ class FunkinAction extends FlxActionDigital
       return;
     }
 
-    if (FlxG.gamepads.lastActive != null)
+    if (flixel.input.FlxInputDevices.usingGamepad && FlxG.gamepads.lastActive != null)
     {
       lastDeviceUsed = FlxInputDevice.GAMEPAD;
       return;

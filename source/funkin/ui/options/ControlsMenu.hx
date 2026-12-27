@@ -63,6 +63,7 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
   var popup:Prompt;
   var camFollow:FlxObject;
   var labels:FlxTypedGroup<AtlasText>;
+  var headers:FlxTypedGroup<AtlasText>;
   var currentDevice:Device = Keys;
   var deviceListSelected:Bool = false;
   var actionPrevented:Bool = false;
@@ -70,6 +71,7 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
   static final CONTROL_BASE_X = 50;
   static final CONTROL_MARGIN_X = 700;
   static final CONTROL_SPACING_X = 300;
+  static final DEVICE_LIST_SPACE = 90;
 
   public function new()
   {
@@ -81,7 +83,7 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
     camera = menuCamera;
 
     labels = new FlxTypedGroup<AtlasText>();
-    var headers:FlxTypedGroup<AtlasText> = new FlxTypedGroup<AtlasText>();
+    headers = new FlxTypedGroup<AtlasText>();
     controlGrid = new MenuTypedList(Columns(COLUMNS), Vertical);
 
     add(labels);
@@ -90,26 +92,14 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
 
     if (FlxG.gamepads.numActiveGamepads > 0)
     {
-      var devicesBg:FunkinSprite = new FunkinSprite();
-      devicesBg.makeSolidColor(FlxG.width, 100, 0xFFFAFD6D);
-      add(devicesBg);
-      deviceList = new TextMenuList(Horizontal, None);
-      add(deviceList);
+      addDeviceList(members.length);
       deviceListSelected = true;
-
-      var item:TextMenuItem;
-
-      item = deviceList.createItem('Keyboard', AtlasFont.BOLD, selectDevice.bind(Keys));
-      item.x = FlxG.width / 2 - item.width - 30;
-      item.y = (devicesBg.height - item.height) / 2;
-
-      item = deviceList.createItem('Gamepad', AtlasFont.BOLD, selectDevice.bind(Gamepad(FlxG.gamepads.firstActive.id)));
-      item.x = FlxG.width / 2 + 30;
-      item.y = (devicesBg.height - item.height) / 2;
     }
+    FlxG.gamepads.deviceConnected.add(onGamepadConnected);
+    FlxG.gamepads.deviceDisconnected.add(onGamepadDisconnected);
 
     // FlxG.debugger.drawDebug = true;
-    var y = deviceList == null ? 30 : 120;
+    var y = deviceList == null ? 30 : 30 + DEVICE_LIST_SPACE;
     var spacer = 70;
     var currentHeader:String = null;
     // list order is determined by enum order
@@ -226,6 +216,60 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
     }, 1.0);
     add(backButton);
     #end
+  }
+
+  function addDeviceList(index:Int):Void
+  {
+    final background:FunkinSprite = new FunkinSprite();
+    background.makeSolidColor(FlxG.width, 100, 0xFFFAFD6D);
+    deviceList = new TextMenuList(Horizontal, None);
+    insert(index, background);
+    insert(index + 1, deviceList);
+
+    final keyboard:TextMenuItem = deviceList.createItem('Keyboard', AtlasFont.BOLD, selectDevice.bind(Keys));
+    keyboard.x = FlxG.width / 2 - keyboard.width - 30;
+    keyboard.y = (background.height - keyboard.height) / 2;
+
+    final gamepad:TextMenuItem = deviceList.createItem('Gamepad', AtlasFont.BOLD, selectGamepad);
+    gamepad.x = FlxG.width / 2 + 30;
+    gamepad.y = (background.height - gamepad.height) / 2;
+  }
+
+  function selectGamepad():Void
+  {
+    final gamepad = funkin.input.gamepad.GamepadSupport.current;
+    if (gamepad != null) selectDevice(Gamepad(gamepad.id));
+  }
+
+  function onGamepadConnected(_):Void
+  {
+    if (deviceList != null) return;
+    addDeviceList(members.indexOf(prompt));
+    for (label in labels.members) label.y += DEVICE_LIST_SPACE;
+    for (header in headers.members) header.y += DEVICE_LIST_SPACE;
+    for (item in controlGrid.members) item.y += DEVICE_LIST_SPACE;
+    deviceListSelected = !enabled;
+    deviceList.enabled = false;
+    if (deviceListSelected) controlGrid.selectedItem.idle();
+    else canExit = false;
+    camFollow.y = deviceListSelected ? deviceList.selectedItem.y : controlGrid.selectedItem.y;
+  }
+
+  function onGamepadDisconnected(gamepad:flixel.input.gamepad.FlxGamepad):Void
+  {
+    switch (currentDevice)
+    {
+      case Gamepad(id) if (id == gamepad.id):
+        prompt.exists = false;
+        popup.exists = false;
+        actionPrevented = false;
+        currentDevice = Keys;
+        for (item in controlGrid.members) item.updateDevice(Keys);
+        deviceList.selectItem(0);
+        goToDeviceList();
+        deviceList.enabled = enabled;
+      default:
+    }
   }
 
   function createItem(x = 0.0, y = 0.0, control:Control, index:Int)
@@ -523,6 +567,8 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
 
   override function destroy()
   {
+    FlxG.gamepads.deviceConnected.remove(onGamepadConnected);
+    FlxG.gamepads.deviceDisconnected.remove(onGamepadDisconnected);
     super.destroy();
 
     itemGroups = null;

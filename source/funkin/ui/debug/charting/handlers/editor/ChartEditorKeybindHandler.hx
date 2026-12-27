@@ -314,7 +314,7 @@ class ChartEditorKeybindHandler
 
     // SHIFT + Scroll = Scroll Fast
     // GAMEPAD LEFT STICK CLICK + Scroll = Scroll Fast
-    if (keyDirection == 0 && (FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_STICK_CLICK ?? false)))
+    if (keyDirection == 0 && (FlxG.keys.pressed.SHIFT || (FlxG.gamepads.lastActive?.pressed?.LEFT_STICK_CLICK ?? false)))
     {
       scrollAmount *= 2;
     }
@@ -520,7 +520,7 @@ class ChartEditorKeybindHandler
   public static function placeNoteAtPlayhead(state:ChartEditorState, column:Int, shiftRemoves:Bool = true):Void
   {
     // SHIFT + press or LEFT_SHOULDER + press to remove notes instead of placing them.
-    var removeNoteInstead:Bool = (shiftRemoves && FlxG.keys.pressed.SHIFT) || (FlxG.gamepads.firstActive?.pressed?.LEFT_SHOULDER ?? false);
+    var removeNoteInstead:Bool = (shiftRemoves && FlxG.keys.pressed.SHIFT) || (FlxG.gamepads.lastActive?.pressed?.LEFT_SHOULDER ?? false);
 
     var playheadFractionalStep:Float = ChartEditorTimeScale.pixelsToStep(state.scrollPositionInPixels + state.playheadPositionInPixels);
     // Notes are centered on their line, so the nearest snap is the one the playhead is over.
@@ -560,7 +560,7 @@ class ChartEditorKeybindHandler
   public static function placeEventAtPlayhead(state:ChartEditorState, isOpponent:Bool):Void
   {
     // SHIFT + press or LEFT_SHOULDER + press to remove events instead of placing them.
-    var removeEventInstead:Bool = FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_SHOULDER ?? false);
+    var removeEventInstead:Bool = FlxG.keys.pressed.SHIFT || (FlxG.gamepads.lastActive?.pressed?.LEFT_SHOULDER ?? false);
 
     var playheadFractionalStep:Float = ChartEditorTimeScale.pixelsToStep(state.scrollPositionInPixels + state.playheadPositionInPixels);
     var playheadSnappedStep:Float = Math.fround(playheadFractionalStep / state.noteSnapRatio) * state.noteSnapRatio;

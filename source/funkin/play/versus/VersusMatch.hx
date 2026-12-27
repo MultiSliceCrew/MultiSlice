@@ -206,7 +206,7 @@ class VersusMatch
   public function p2GamepadId():Int
   {
     if (p2Gamepad >= 0) return p2Gamepad;
-    final pads = FlxG.gamepads.getActiveGamepads();
+    final pads = FlxG.gamepads.getConnectedGamepads();
     if (pads.length == 0) return -1;
     final ids:Array<Int> = [for (pad in pads) pad.id];
     ids.sort((a, b) -> a - b);

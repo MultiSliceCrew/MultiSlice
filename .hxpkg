@@ -30,7 +30,7 @@
 			{
 				"name": "extension-bluetooth",
 				"link": "https://github.com/MultiSliceCrew/extension-bluetooth",
-				"branch": "89e827f19d195a15bcf1bdc6b4cb74978b713ff3"
+				"branch": "f117531960eee487419c564654e6182ba612efd1"
 			},
 			{
 				"name": "extension-python",
@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "6e2b26ad12987ec101f559285926399ca26004c2"
+				"branch": "24813e76d1f992e18b22f6d95f3b38d29d770456"
 			},
 			{
 				"name": "flixel-addons",
@@ -234,7 +234,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "1e367e24fb1bf9556f8028b2f8da7d5a27e7ca35"
+				"branch": "00123c282b1e2c695c7f533233f03d54027eb059"
 			},
 			{
 				"name": "multiscript",

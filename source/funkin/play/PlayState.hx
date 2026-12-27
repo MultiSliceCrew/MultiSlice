@@ -1312,6 +1312,7 @@ class PlayState extends MusicBeatSubState
       FlxG.cameras.add(camControls, false);
       camControls.bgColor = 0x0;
     }
+    ControlsHandler.onControllerChange.add(onControllerChange);
     #end
 
     #if FEATURE_DISCORD_RPC
@@ -2903,6 +2904,22 @@ class PlayState extends MusicBeatSubState
     }
     opponentStrumline.y = Constants.STRUMLINE_Y_OFFSET * 0.3;
     opponentStrumline.x -= 30;
+  }
+
+  function onControllerChange(connected:Bool):Void
+  {
+    if (connected || hitbox != null || ControlsHandler.hasExternalInputDevice) return;
+    final playing:Bool = currentSong != null && currentSong.songState.is(SongState.Playing) && !gameplayState.isGamePaused;
+    final arrows:Bool = Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows;
+    addHitbox(playing && !disableKeys, true, isVersusMode ? FunkinHitboxControlSchemes.VersusLanes : arrows ? FunkinHitboxControlSchemes.FourLanes : null);
+    final lanes:Null<FunkinHitbox> = hitbox;
+    if (lanes == null) return;
+    remove(lanes, true);
+    insert(members.indexOf(pauseCircle), lanes);
+    lanes.forEachAlive(function(hint:FunkinHint)
+    {
+      hint.deadZones.push(pauseButton);
+    });
   }
 
   function initPauseSprites()
@@ -4964,6 +4981,9 @@ class PlayState extends MusicBeatSubState
     // Remove listeners.
     PreciseInputManager.instance.onInputPressed.remove(onKeyPress);
     PreciseInputManager.instance.onInputReleased.remove(onKeyRelease);
+    #if FEATURE_TOUCH_CONTROLS
+    ControlsHandler.onControllerChange.remove(onControllerChange);
+    #end
     funkin.util.performance.AntiLag.timeToAction = null;
 
     /**#if FEATURE_TOUCH_CONTROLS
