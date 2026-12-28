@@ -7,6 +7,7 @@ import funkin.graphics.FunkinCamera;
 import funkin.input.Cursor;
 import funkin.ui.debug.EditorUI;
 import funkin.ui.debug.script.ScriptTemplates.ScriptLanguage;
+import funkin.ui.haxeui.components.editors.code.CodeArea;
 import funkin.ui.transition.Transition;
 import funkin.util.file.FileUtil;
 import haxe.ui.backend.flixel.UIState;
@@ -29,11 +30,11 @@ class ScriptEditorState extends UIState
 
   static final DIRTY_CHECK_INTERVAL:Float = 0.4;
 
-  static final FILTERS:Array<String> = ['All', 'HScript', 'Lua', 'Luau', 'MultiScript'];
+  static final FILTERS:Array<String> = ['All', 'HScript', 'Lua', 'Luau', 'LuaJ', 'MultiScript'];
 
-  static final FILE_FILTER_SCRIPTS:FileFilter = new FileFilter('Scripts', '*.hxc;*.hx;*.hxs;*.hscript;*.lua;*.luau;*.ms');
+  static final FILE_FILTER_SCRIPTS:FileFilter = new FileFilter('Scripts', '*.hxc;*.hx;*.hxs;*.hscript;*.lua;*.luau;*.luaj;*.luajx;*.luajxx;*.luajg;*.luajgx;*.ms');
 
-  static final AI_LANGUAGES:Array<String> = ['Current', 'HScript', 'Lua', 'Luau', 'MultiScript'];
+  static final AI_LANGUAGES:Array<String> = ['Current', 'HScript', 'Lua', 'Luau', 'LuaJ', 'MultiScript'];
 
   var aiPrompt:TextArea;
 
@@ -234,7 +235,8 @@ class ScriptEditorState extends UIState
     editor.percentWidth = 100;
     editor.height = FlxG.height - CONSOLE_HEIGHT - 120;
     editor.wrap = false;
-    editor.customStyle.fontSize = 14;
+    editor.customStyle.fontName = CodeArea.FONT;
+    editor.customStyle.fontSize = 15;
     area.addComponent(editor);
 
     final statusRow = EditorUI.row();
@@ -247,7 +249,8 @@ class ScriptEditorState extends UIState
     consoleArea = new TextArea();
     consoleArea.percentWidth = 100;
     consoleArea.height = CONSOLE_HEIGHT;
-    consoleArea.customStyle.fontSize = 12;
+    consoleArea.customStyle.fontName = CodeArea.FONT;
+    consoleArea.customStyle.fontSize = 13;
     consoleArea.autoScrollToBottom = true;
     area.addComponent(consoleArea);
   }
@@ -350,7 +353,7 @@ class ScriptEditorState extends UIState
     assetId = null;
     diskPath = null;
     final prefix:String = templateLanguage == HSCRIPT ? ScriptTemplates.toClassName(safeId) : safeId;
-    setDocument('$prefix.${templateLanguage.extension()}', ScriptTemplates.get(name, safeId));
+    setDocument('$prefix.${ScriptTemplates.extensionOf(name)}', ScriptTemplates.get(name, safeId));
     savedText = '';
     dirty = true;
     refreshTitle();
@@ -370,6 +373,7 @@ class ScriptEditorState extends UIState
       case 'HScript': HSCRIPT;
       case 'Lua': LUA;
       case 'Luau': LUAU;
+      case 'LuaJ': LUAJ;
       case 'MultiScript': MULTISCRIPT;
       default: language;
     }
@@ -585,7 +589,7 @@ class ScriptEditorState extends UIState
     #if FEATURE_LUA
     if (language == HSCRIPT)
     {
-      log('Only Lua, Luau, Python and JavaScript scripts can run inside the editor. HScript can be checked with Check.');
+      log('Only Lua, Luau, LuaJ, Python and JavaScript scripts can run inside the editor. HScript can be checked with Check.');
       return;
     }
     if (!checkSyntax()) return;

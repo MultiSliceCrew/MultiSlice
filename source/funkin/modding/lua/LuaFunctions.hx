@@ -22,7 +22,7 @@ import openfl.filters.ShaderFilter;
 @:access(funkin.modding.lua.PsychApi)
 class LuaFunctions
 {
-  static final BLOCKED_CLASS_PREFIXES:Array<String> = ['Sys', 'sys.', 'cpp.', 'lime.system.', 'haxe.Http', 'openfl.net.', 'lime.net.', 'polymod.'];
+  static final BLOCKED_CLASS_PREFIXES:Array<String> = funkin.modding.security.ScriptAccess.BLOCKED_PREFIXES;
 
   public static function register(script:LuaScript, manager:LuaScriptManager):Void
   {

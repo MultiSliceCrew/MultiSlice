@@ -737,9 +737,9 @@ class MultiSliceLuaFunctions
 
   static final objectTweens:Map<Int, FlxTween> = [];
 
-  static function callbackArg(value:Dynamic):Null<LuaCallback>
+  static function callbackArg(script:LuaScript, value:Dynamic):Null<LuaCallback>
   {
-    return Std.isOfType(value, LuaCallback) ? (cast value : LuaCallback) : null;
+    return LuaCallback.from(script, value);
   }
 
   static function startTimer(script:LuaScript, seconds:Float, loops:Int, callback:LuaCallback, label:String):Int
@@ -772,19 +772,19 @@ class MultiSliceLuaFunctions
   {
     script.addCallback('setTimeout', function(args:Array<Dynamic>):Dynamic
     {
-      final callback:Null<LuaCallback> = callbackArg(args[1]);
+      final callback:Null<LuaCallback> = callbackArg(script, args[1]);
       if (callback == null) return null;
       return startTimer(script, LuaFunctions.toFloat(args[0], 0), 1, callback, 'setTimeout');
     });
     script.addCallback('setInterval', function(args:Array<Dynamic>):Dynamic
     {
-      final callback:Null<LuaCallback> = callbackArg(args[1]);
+      final callback:Null<LuaCallback> = callbackArg(script, args[1]);
       if (callback == null) return null;
       return startTimer(script, Math.max(0.001, LuaFunctions.toFloat(args[0], 1)), Std.int(LuaFunctions.toFloat(args[2], 0)), callback, 'setInterval');
     });
     script.addCallback('callLater', function(args:Array<Dynamic>):Dynamic
     {
-      final callback:Null<LuaCallback> = callbackArg(args[0]);
+      final callback:Null<LuaCallback> = callbackArg(script, args[0]);
       if (callback == null) return null;
       return startTimer(script, 0, 1, callback, 'callLater');
     });
@@ -800,7 +800,7 @@ class MultiSliceLuaFunctions
     });
     script.addCallback('on', function(args:Array<Dynamic>):Dynamic
     {
-      final callback:Null<LuaCallback> = callbackArg(args[1]);
+      final callback:Null<LuaCallback> = callbackArg(script, args[1]);
       if (callback == null || args[0] == null) return false;
       script.on(Std.string(args[0]), callback);
       return true;
@@ -808,14 +808,14 @@ class MultiSliceLuaFunctions
     script.addCallback('off', function(args:Array<Dynamic>):Dynamic
     {
       if (args[0] == null) return 0;
-      return script.off(Std.string(args[0]), callbackArg(args[1]));
+      return script.off(Std.string(args[0]), callbackArg(script, args[1]));
     });
     script.addCallback('tweenObject', function(args:Array<Dynamic>):Dynamic
     {
       final target:Dynamic = Std.isOfType(args[0], String) ? LuaFunctions.getPath(manager, Std.string(args[0])) : null;
       final values:Dynamic = args[1];
       if (target == null || values == null || !Reflect.isObject(values)) return null;
-      final onComplete:Null<LuaCallback> = callbackArg(args[4]);
+      final onComplete:Null<LuaCallback> = callbackArg(script, args[4]);
       if (onComplete != null) onComplete.retain();
       final handle:Int = nextHandle++;
       final tween:FlxTween = FlxTween.tween(target, values, LuaFunctions.toFloat(args[2], 1), {

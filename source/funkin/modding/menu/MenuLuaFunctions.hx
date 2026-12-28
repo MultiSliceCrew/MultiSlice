@@ -18,6 +18,7 @@ class MenuLuaFunctions
 {
   public static function register(script:LuaScript, scripts:MenuScripts):Void
   {
+    script.menu = scripts;
     script.set('Function_Stop', MenuScripts.FUNCTION_STOP);
     script.set('Function_Continue', MenuScripts.FUNCTION_CONTINUE);
     script.set('stateName', scripts.name);

@@ -758,7 +758,8 @@ class PsychApi
       final named = (field:String) -> given == null || Reflect.field(given, field) == null ? null : () ->
       {
         final callback:Dynamic = Reflect.field(given, field);
-        if (Std.isOfType(callback, LuaScript.LuaCallback)) (cast callback : LuaScript.LuaCallback).call([str(tag), path]);
+        final fn:Null<LuaScript.LuaCallback> = LuaScript.LuaCallback.from(script, callback);
+        if (fn != null) fn.call([str(tag), path]);
         else
           manager.callLuaOnly(str(callback), [str(tag), path]);
       };

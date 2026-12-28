@@ -386,6 +386,13 @@ class Project extends HXProject
   static final FEATURE_LUAU:FeatureFlag = "FEATURE_LUAU";
 
   /**
+   * `-DFEATURE_LUAJ`
+   * If this flag is enabled, mods can use LuaJ scripts (.luaj, .luajx, .luajxx, .luajg): Lua 5.5 with shorter syntax,
+   * classes, waits and direct use of the objects of the game.
+   */
+  static final FEATURE_LUAJ:FeatureFlag = "FEATURE_LUAJ";
+
+  /**
    * `-DFEATURE_PYTHON`
    * If this flag is enabled, mods can use Python scripts (`.py`) with the same functions as Lua scripts.
    */
@@ -1136,6 +1143,7 @@ class Project extends HXProject
 
     FEATURE_LUA.apply(this, isCPP());
     FEATURE_LUAU.apply(this, FEATURE_LUA.isEnabled(this));
+    FEATURE_LUAJ.apply(this, FEATURE_LUA.isEnabled(this));
     FEATURE_PYTHON.apply(this, FEATURE_LUA.isEnabled(this));
     FEATURE_JAVASCRIPT.apply(this, FEATURE_LUA.isEnabled(this));
     FEATURE_MULTISCRIPT.apply(this, true);
@@ -1921,6 +1929,11 @@ class Project extends HXProject
     if (FEATURE_LUAU.isEnabled(this))
     {
       addHaxelib('hxluau'); // Luau scripting with the official Luau VM
+    }
+
+    if (FEATURE_LUAJ.isEnabled(this))
+    {
+      addHaxelib('luaj');
     }
 
     if (FEATURE_PYTHON.isEnabled(this))

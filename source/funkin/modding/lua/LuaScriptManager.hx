@@ -17,7 +17,7 @@ import funkin.play.PlayState;
 @:access(funkin.play.notes.Strumline)
 class LuaScriptManager
 {
-  public static final EXTENSIONS:Array<String> = ['.lua', '.luau'#if FEATURE_PYTHON , '.py'#end #if FEATURE_JAVASCRIPT , '.js'#end];
+  public static final EXTENSIONS:Array<String> = ['.lua', '.luau'#if FEATURE_LUAJ , '.luaj', '.luajx', '.luajxx'#end #if FEATURE_PYTHON , '.py'#end #if FEATURE_JAVASCRIPT , '.js'#end];
 
   public static final HSCRIPT_EXTENSIONS:Array<String> = ['.hx', '.hscript', '.hxs'];
 
@@ -28,6 +28,11 @@ class LuaScriptManager
   public final game:PlayState;
 
   public final scripts:Array<LuaScript> = [];
+
+  /**
+   * Scripts that were running before the song and go on after it.
+   */
+  public final shared:Array<LuaScript> = [];
 
   public final sprites:Map<String, FunkinSprite> = [];
 
@@ -152,6 +157,9 @@ class LuaScriptManager
 
   public function loadForSong():Void
   {
+    #if FEATURE_LUAJ
+    funkin.modding.lua.luaj.LuaJGlobals.enterSong(this);
+    #end
     final songId:String = game.currentSong?.id ?? '';
     funkin.modding.psych.PsychNoteRules.prepare(game.currentChart?.notes);
     if (PsychLuaFunctions.emulatedClassProperty(this, 'PlayState', 'isPixelStage') == true) funkin.modding.psych.PsychNoteLook.baseScale = 6;
@@ -443,12 +451,14 @@ class LuaScriptManager
   {
     var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
     var i:Int = 0;
-    while (i < scripts.length)
+    while (i < scripts.length + shared.length)
     {
-      final script:LuaScript = scripts[i];
+      final script:LuaScript = i < scripts.length ? scripts[i] : shared[i - scripts.length];
       if (script.closed)
       {
-        scripts.splice(i, 1);
+        if (i < scripts.length) scripts.splice(i, 1);
+        else
+          shared.splice(i - scripts.length, 1);
         continue;
       }
       i++;
@@ -561,13 +571,16 @@ class LuaScriptManager
       source = null;
     }
     if (source == null) return null;
-    final script:LuaScript = new LuaScript(path, source, s ->
-    {
-      LuaFunctions.register(s, this);
-      for (name => callback in globalCallbacks) s.addCallback(name, callback);
-    });
+    final script:LuaScript = new LuaScript(path, source, bind);
     if (!script.closed) scripts.push(script);
     return script;
+  }
+
+  public function bind(script:LuaScript):Void
+  {
+    script.manager = this;
+    LuaFunctions.register(script, this);
+    for (name => callback in globalCallbacks) script.addCallback(name, callback);
   }
 
   public function resolveScriptPath(path:String):Null<String>
@@ -577,17 +590,7 @@ class LuaScriptManager
     for (base in [clean, 'scripts/$clean', 'data/scripts/$clean'])
     {
       candidates.push('assets/$base');
-      if (!base.endsWith('.lua') && !base.endsWith('.luau') && !base.endsWith('.py') && !base.endsWith('.js'))
-      {
-        candidates.push('assets/$base.lua');
-        candidates.push('assets/$base.luau');
-        #if FEATURE_PYTHON
-        candidates.push('assets/$base.py');
-        #end
-        #if FEATURE_JAVASCRIPT
-        candidates.push('assets/$base.js');
-        #end
-      }
+      if (!EXTENSIONS.exists(extension -> base.endsWith(extension))) for (extension in EXTENSIONS) candidates.push('assets/$base$extension');
     }
     for (candidate in candidates)
     {
@@ -637,6 +640,8 @@ class LuaScriptManager
   public function setOnLuas(name:String, value:Dynamic, ?exclusions:Array<String>):Void
   {
     for (script in scripts)
+      if (exclusions == null || !exclusions.contains(script.path)) script.set(name, value);
+    for (script in shared)
       if (exclusions == null || !exclusions.contains(script.path)) script.set(name, value);
   }
 
@@ -781,7 +786,7 @@ class LuaScriptManager
 
   public function onScriptEvent(event:ScriptEvent):Void
   {
-    if (scripts.length == 0 && hscripts.length == 0) return;
+    if (scripts.length == 0 && hscripts.length == 0 && shared.length == 0) return;
     var result:Dynamic = LuaScript.FUNCTION_CONTINUE;
     switch (event.type)
     {
@@ -791,7 +796,7 @@ class LuaScriptManager
         updateHolds();
         PsychObjectAccess.update(update.elapsed);
         psychHud?.update(update.elapsed);
-        if (scripts.length + hscripts.length > 0)
+        if (scripts.length + hscripts.length + shared.length > 0)
         {
           setAll('cameraX', game.cameraFollowPoint.x);
           setAll('cameraY', game.cameraFollowPoint.y);
@@ -1191,6 +1196,9 @@ class LuaScriptManager
       if (frames != null && frames.parent != null) frames.parent.destroyOnNoUse = true;
     }
     atlasCache.clear();
+    #if FEATURE_LUAJ
+    funkin.modding.lua.luaj.LuaJGlobals.leaveSong(this);
+    #end
     callAll('onDestroy');
     psychHud?.destroy();
     psychHud = null;

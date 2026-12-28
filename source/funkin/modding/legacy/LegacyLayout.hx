@@ -112,7 +112,7 @@ class LegacyLayout
   public static function mapFile(file:String):Null<String>
   {
     final lower:String = file.toLowerCase();
-    if (lower.endsWith('.hxc') || lower.endsWith('.hscript') || lower.endsWith('.lua') || lower.startsWith('_')) return null;
+    if (lower.endsWith('.hxc') || lower.endsWith('.hscript') || lower.endsWith('.lua') || haxe.io.Path.extension(lower).startsWith('luaj') || lower.startsWith('_')) return null;
 
     var target:Null<String> = known(file);
     target ??= mapSong(file);

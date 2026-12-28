@@ -56,6 +56,7 @@ class ModSecurity
 
   static final HSCRIPT_EXTENSIONS:Array<String> = ['hxc', 'hx', 'hxs', 'hscript'];
   static final LUA_EXTENSIONS:Array<String> = ['lua', 'luau'];
+  static final LUAJ_EXTENSIONS:Array<String> = ['luaj', 'luajx', 'luajxx', 'luajg', 'luajgx'];
 
   static final HSCRIPT_RULES:Array<SecurityRule> = [
     rule(~/\bSys\s*\.\s*(command|exit|setCwd|putEnv)\b/, BLOCKED, 'runs system commands or changes the process'),
@@ -443,7 +444,8 @@ class ModSecurity
     }
 
     final isHScript:Bool = HSCRIPT_EXTENSIONS.contains(extension);
-    final isLua:Bool = LUA_EXTENSIONS.contains(extension);
+    final isLuaJ:Bool = LUAJ_EXTENSIONS.contains(extension);
+    final isLua:Bool = isLuaJ || LUA_EXTENSIONS.contains(extension);
     final needsMagic:Bool = !isHScript && !isLua && !SKIPPED_EXTENSIONS.contains(extension);
     if (!isHScript && !isLua && !needsMagic) return;
 
@@ -462,8 +464,9 @@ class ModSecurity
       return;
     }
 
-    final source:String = stripComments(data.toString(), isLua);
-    for (item in (isLua ? LUA_RULES : HSCRIPT_RULES))
+    var source:String = stripComments(data.toString(), isLua);
+    if (isLuaJ) source = ~/\/\*[\s\S]*?\*\//g.replace(source, ' ');
+    for (item in (isLuaJ ? LUA_RULES.concat(HSCRIPT_RULES) : (isLua ? LUA_RULES : HSCRIPT_RULES)))
     {
       if (item.pattern.match(source)) addIssue(report, item.level, file, item.reason);
     }

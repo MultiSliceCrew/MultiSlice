@@ -61,6 +61,11 @@ class AssetsUtil
     'toml' => FunkinAssetType.TEXT, // TOML configuration
     'lrc' => FunkinAssetType.TEXT, // Synced lyrics
     'lua' => FunkinAssetType.TEXT, // Lua script
+    'luaj' => FunkinAssetType.TEXT,
+    'luajx' => FunkinAssetType.TEXT,
+    'luajxx' => FunkinAssetType.TEXT,
+    'luajg' => FunkinAssetType.TEXT,
+    'luajgx' => FunkinAssetType.TEXT,
     'tmx' => FunkinAssetType.XML, // Tiled map
     'tsx' => FunkinAssetType.XML, // Tiled tileset
     'mov' => FunkinAssetType.VIDEO, // QuickTime video

@@ -238,6 +238,10 @@ end)
 - `--!native` in the first line turns the script into machine code on Windows, Linux, macOS and Android, for scripts that do a lot of math. On iOS the line does nothing.
 - `getObject`, `getGame`, `getCurrentState` and `getConductor` return the real objects, as in Lua.
 
+## LuaJ scripts
+
+Scripts that end in `.luaj`, `.luajx`, `.luajxx` and `.luajg` have shorter syntax, classes, waits, modcharts, 3D and the objects of the game as variables. See [LUAJ.md](LUAJ.md).
+
 ## Functions as values
 
 Lua functions can be passed straight to these functions, no tags needed:

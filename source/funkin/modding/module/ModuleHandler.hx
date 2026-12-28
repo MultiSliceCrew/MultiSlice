@@ -485,5 +485,8 @@ class ModuleHandler
       var module:Null<Module> = moduleCache.get(moduleId);
       if (module != null && module.active) module.onReady();
     }
+    #if FEATURE_LUAJ
+    funkin.modding.lua.luaj.LuaJGlobals.reload();
+    #end
   }
 }

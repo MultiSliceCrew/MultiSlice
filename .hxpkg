@@ -109,7 +109,7 @@
 			{
 				"name": "foxlite",
 				"link": "https://github.com/MultiSliceCrew/foxlite",
-				"branch": "0f007ac333374dc4da330e282f59717d0fda06c6"
+				"branch": "5b1703ca79b5f7c3c699e905d604d13f847fc51b"
 			},
 			{
 				"name": "google-drive",
@@ -125,6 +125,11 @@
 				"name": "hxluau",
 				"link": "https://github.com/MultiSliceCrew/hxluau",
 				"branch": "a9e03ee47dd44d917e1c3244a27f483d7a99bdc0"
+			},
+			{
+				"name": "luaj",
+				"link": "https://github.com/MultiSliceCrew/luaj",
+				"branch": "a2a12d596e5513ffe34d99f1ecbe004e97cbaad9"
 			},
 			{
 				"name": "hxluajit",

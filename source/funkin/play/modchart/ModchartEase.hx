@@ -11,6 +11,16 @@ class ModchartEase
     'elasticIn', 'elasticOut', 'elasticInOut', 'bounceIn', 'bounceOut', 'bounceInOut', 'smoothStepIn', 'smoothStepOut', 'smoothStepInOut'
   ];
 
+  static final custom:Map<String, EaseFunction> = [];
+
+  /**
+   * Adds an ease that events can use by its name.
+   */
+  public static function register(name:String, ease:EaseFunction):Void
+  {
+    if (!NAMES.contains(name)) custom.set(name, ease);
+  }
+
   public static function get(name:Null<String>):EaseFunction
   {
     return switch (name)
@@ -49,7 +59,7 @@ class ModchartEase
       case 'smoothStepIn': FlxEase.smoothStepIn;
       case 'smoothStepOut': FlxEase.smoothStepOut;
       case 'smoothStepInOut': FlxEase.smoothStepInOut;
-      default: FlxEase.linear;
+      default: (name == null ? null : custom.get(name)) ?? FlxEase.linear;
     }
   }
 }

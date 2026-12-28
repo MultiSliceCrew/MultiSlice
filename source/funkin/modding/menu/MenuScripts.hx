@@ -46,6 +46,11 @@ class MenuScripts
   public final lua:Array<funkin.modding.lua.LuaScript> = [];
 
   public final hscripts:Array<MenuHScript> = [];
+
+  /**
+   * Scripts that were running before the menu and go on after it.
+   */
+  public final shared:Array<funkin.modding.lua.LuaScript> = [];
   #end
 
   public var cameras:Null<Array<FlxCamera>> = null;
@@ -98,6 +103,9 @@ class MenuScripts
     if (loaded || destroyed || !enabled) return this;
     loaded = true;
     active.set(name, this);
+    #if FEATURE_LUAJ
+    funkin.modding.lua.luaj.LuaJGlobals.enterMenu(this);
+    #end
     #if FEATURE_LUA
     final paths:Array<String> = folders(name);
     for (path in funkin.modding.lua.LuaScriptManager.listScriptPaths(paths))
@@ -138,6 +146,16 @@ class MenuScripts
   }
   #end
 
+  #if FEATURE_LUA
+  function runners(event:String):Array<funkin.modding.lua.LuaScript>
+  {
+    #if FEATURE_LUAJ
+    if (!funkin.modding.lua.luaj.LuaJGlobals.handles(event)) return lua.concat(shared);
+    #end
+    return lua.copy();
+  }
+  #end
+
   static function readText(path:String):Null<String>
   {
     try
@@ -156,7 +174,7 @@ class MenuScripts
     final list:Array<Dynamic> = args ?? [];
     var cancelled:Bool = false;
     #if FEATURE_LUA
-    for (script in lua.copy())
+    for (script in runners(event))
     {
       if (script.closed || !script.exists(event)) continue;
       if (script.call(event, list) == FUNCTION_STOP) cancelled = true;
@@ -184,7 +202,7 @@ class MenuScripts
     final list:Array<Dynamic> = args ?? [];
     var result:Dynamic = null;
     #if FEATURE_LUA
-    for (script in lua.copy())
+    for (script in runners(event))
     {
       if (script.closed || !script.exists(event)) continue;
       final value:Dynamic = script.call(event, list);
@@ -210,7 +228,7 @@ class MenuScripts
   {
     values.set(name, value);
     #if FEATURE_LUA
-    for (script in lua)
+    for (script in lua.concat(shared))
       if (!script.closed) script.set(name, value);
     for (script in hscripts)
       if (!script.closed) script.set(name, value);
@@ -323,7 +341,7 @@ class MenuScripts
 
   public function showMessage(text:String, color:FlxColor = FlxColor.WHITE):Void
   {
-    if (destroyed) return;
+    if (destroyed || state.members == null) return;
     for (message in messages)
       message.y += 22;
     final message:FlxText = new FlxText(10, 10, flixel.FlxG.width - 20, text, 16);
@@ -361,6 +379,9 @@ class MenuScripts
     for (timer in timers)
       timer.cancel();
     timers.clear();
+    #if FEATURE_LUAJ
+    funkin.modding.lua.luaj.LuaJGlobals.leaveMenu(this);
+    #end
     #if FEATURE_LUA
     for (script in lua)
       script.close();

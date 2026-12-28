@@ -20,6 +20,7 @@ class ScriptImports
     buildConvenienceAliases();
     buildCompatAliases();
     buildBlacklist();
+    funkin.modding.security.ScriptAccess.clear();
   }
 
   /**

@@ -53,7 +53,7 @@ class Paths implements ConsoleClass
   public static final SOUND_EXTENSIONS:Array<String> = ['ogg', 'wav', 'mp3'];
   public static final VIDEO_EXTENSIONS:Array<String> = ['mp4', 'webm', 'mov'];
   public static final FONT_EXTENSIONS:Array<String> = ['ttf', 'otf'];
-  public static final SCRIPT_EXTENSIONS:Array<String> = ['hxc', 'hx', 'hxs', 'hscript', 'lua'];
+  public static final SCRIPT_EXTENSIONS:Array<String> = ['hxc', 'hx', 'hxs', 'hscript', 'lua', 'luau', 'luaj', 'luajx', 'luajxx', 'luajg', 'luajgx'];
 
   static final INVALID_SONG_CHARS:EReg = ~/[~&\\;:<>#\/|*]/g;
   static final HIDDEN_SONG_CHARS:EReg = ~/[.,'"%?!]/g;

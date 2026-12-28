@@ -5,6 +5,7 @@ enum abstract ScriptLanguage(String) to String
   var HSCRIPT = 'HScript';
   var LUA = 'Lua';
   var LUAU = 'Luau';
+  var LUAJ = 'LuaJ';
   var MULTISCRIPT = 'MultiScript';
   var PYTHON = 'Python';
   var JAVASCRIPT = 'JavaScript';
@@ -13,6 +14,7 @@ enum abstract ScriptLanguage(String) to String
   {
     final lower:String = path.toLowerCase();
     if (lower.endsWith('.luau')) return LUAU;
+    if (haxe.io.Path.extension(lower).startsWith('luaj')) return LUAJ;
     if (lower.endsWith('.py')) return PYTHON;
     if (lower.endsWith('.js')) return JAVASCRIPT;
     if (lower.endsWith('.ms') || lower.endsWith('.mss')) return MULTISCRIPT;
@@ -26,6 +28,7 @@ enum abstract ScriptLanguage(String) to String
     {
       case LUA: 'lua';
       case LUAU: 'luau';
+      case LUAJ: 'luajx';
       case MULTISCRIPT: 'ms';
       case PYTHON: 'py';
       case JAVASCRIPT: 'js';
@@ -36,7 +39,7 @@ enum abstract ScriptLanguage(String) to String
 
 class ScriptTemplates
 {
-  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.ms', '.py', '.js'];
+  public static final EXTENSIONS:Array<String> = ['.hxc', '.hx', '.hxs', '.hscript', '.lua', '.luau', '.luaj', '.luajx', '.luajxx', '.luajg', '.luajgx', '.ms', '.py', '.js'];
 
   public static final NAMES:Array<String> = [
     'HScript Song',
@@ -46,6 +49,9 @@ class ScriptTemplates
     'Lua Song Script',
     'Lua Stage Script',
     'Luau Song Script',
+    'LuaJ Song Script',
+    'LuaJ Modchart',
+    'LuaJ Global Script',
     'MultiScript Song Script',
     'Python Song Script',
     'JavaScript Song Script'
@@ -137,8 +143,22 @@ class ScriptTemplates
     {name: 'onDestroy', event: 'ScriptEvent'}
   ];
 
+  /**
+   * The file extension of a template, for languages that have more than one.
+   */
+  public static function extensionOf(name:String):String
+  {
+    return switch (name)
+    {
+      case 'LuaJ Modchart': 'luajxx';
+      case 'LuaJ Global Script': 'luajg';
+      default: language(name).extension();
+    };
+  }
+
   public static function language(name:String):ScriptLanguage
   {
+    if (name.startsWith('LuaJ')) return LUAJ;
     if (name.startsWith('Luau')) return LUAU;
     if (name.startsWith('Python')) return PYTHON;
     if (name.startsWith('JavaScript')) return JAVASCRIPT;
@@ -285,6 +305,58 @@ end
 
 function onBeatHit(beat)
 end
+';
+      case 'LuaJ Song Script': '-- runs on song $id
+
+local label
+
+function onCreatePost()
+  label = new FlxText(0, 80, FlxG.width, "$id", 32)
+  label.alignment = "center"
+  label.cameras = [camHUD]
+  add(label)
+
+  untilBeat(8)
+  FlxTween.tween(label, {alpha: 0}, 1, {onComplete: t -> label:kill()})
+end
+
+function onBeatHit(beat)
+  switch beat
+    case 16...32 then camGame.zoom += 0.03
+    case 32 then cameraFlash("game", "FFFFFF", 1)
+  end
+end
+
+function goodNoteHit(id, direction, noteType, isSustain, judgement)
+end
+';
+      case 'LuaJ Modchart': '-- modchart of $id
+
+ease {8, 4, "quadOut", 1, "drunk"}
+ease {16, 2, "expoOut", 1, "reverse", player = 1}
+set {32, 0, "drunk", 0.5, "tipsy"}
+add {32, 1, "cubeOut", 360, "confusion"}
+func {40, () -> cameraFlash("game", "FFFFFF", 1)}
+reset {48, 2, "quadOut"}
+';
+      case 'LuaJ Global Script': '-- runs in every menu and song
+
+local seconds, label = 0, nil
+
+function onStateCreatePost(state)
+  label = new FlxText(0, FlxG.height - 24, FlxG.width - 8, "", 16)
+  label.alignment = "right"
+  label.scrollFactor.set(0, 0)
+  label.cameras = [FlxG.cameras.list[#FlxG.cameras.list]]
+  add(label)
+end
+
+function onStateSwitch() label = nil end
+
+every(1, () -> do
+  seconds++
+  if label then label.text = string.format("%02d:%02d", seconds // 60, seconds % 60) end
+end)
 ';
       case 'Luau Song Script': '--!strict
 -- runs on song $id

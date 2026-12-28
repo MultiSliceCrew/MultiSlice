@@ -94,7 +94,13 @@ class ModLiveReload
           final count:Int = reloadImage(change);
           if (count > 0) live.push(name);
           else if (count < 0) later.push(name);
-        case 'lua' | 'luau':
+        case 'luajg' | 'luajgx':
+          #if FEATURE_LUAJ
+          funkin.modding.lua.luaj.LuaJGlobals.reload();
+          scriptsReloaded++;
+          #end
+          live.push(name);
+        case 'lua' | 'luau' | 'luaj' | 'luajx' | 'luajxx':
           if (reloadLua(change)) live.push(name);
           else
             later.push(name);

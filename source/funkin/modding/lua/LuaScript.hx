@@ -54,6 +54,23 @@ class LuaScript
 
   public final isJavaScript:Bool;
 
+  public final isLuaJ:Bool;
+
+  /**
+   * Whether the script keeps running when the menu or the song changes.
+   */
+  public var isGlobal:Bool = false;
+
+  /**
+   * The song scripts this one belongs to, if it runs in a song.
+   */
+  public var manager:Null<LuaScriptManager> = null;
+
+  /**
+   * The menu this script belongs to, if it runs in a menu.
+   */
+  public var menu:Null<funkin.modding.menu.MenuScripts> = null;
+
   public var ownerMod(get, never):Null<String>;
 
   var ownerResolved:Bool = false;
@@ -100,6 +117,10 @@ class LuaScript
   var luau:Null<hxluau.LuauState> = null;
   #end
 
+  #if FEATURE_LUAJ
+  var luaj:Null<funkin.modding.lua.luaj.LuaJRuntime> = null;
+  #end
+
   public var closed(default, null):Bool = false;
 
   var state:Null<cpp.RawPointer<Lua_State>> = null;
@@ -137,7 +158,14 @@ class LuaScript
     this.isLuau = path.toLowerCase().endsWith('.luau');
     this.isPython = path.toLowerCase().endsWith('.py');
     this.isJavaScript = path.toLowerCase().endsWith('.js');
+    this.isLuaJ = isLuaJFile(path);
     instances.set(id, this);
+
+    if (isLuaJ)
+    {
+      startLuaJ(source, setup);
+      return;
+    }
 
     if (isPython)
     {
@@ -456,6 +484,57 @@ class LuaScript
     #end
   }
 
+  public static function isLuaJFile(path:String):Bool
+  {
+    final extension:String = haxe.io.Path.extension(path).toLowerCase();
+    return extension.startsWith('luaj');
+  }
+
+  function startLuaJ(source:String, ?setup:LuaScript->Void):Void
+  {
+    #if FEATURE_LUAJ
+    final vm = new funkin.modding.lua.luaj.LuaJRuntime(this, path, source);
+    luaj = vm;
+    set('FUNCTION_CONTINUE', FUNCTION_CONTINUE);
+    set('FUNCTION_STOP', FUNCTION_STOP);
+    set('scriptName', path);
+    addBasics();
+    if (setup != null) setup(this);
+    if (closed) return;
+    if (!vm.execute()) close();
+    #else
+    reportError('LuaJ scripts are not supported on this platform', true);
+    close();
+    #end
+  }
+
+  function addBasics():Void
+  {
+    addCallback('debugPrint', args -> reportPrint(args));
+    addCallback('close', function(_):Dynamic
+    {
+      close();
+      return null;
+    });
+  }
+
+  /**
+   * Gives a script that keeps running the functions of the menu or of the song where it is now.
+   */
+  public function rebind(setup:LuaScript->Void):Void
+  {
+    if (closed) return;
+    manager = null;
+    menu = null;
+    callbackNames.clear();
+    callbacks.resize(0);
+    #if FEATURE_LUAJ
+    if (luaj != null) luaj.rebind();
+    #end
+    addBasics();
+    setup(this);
+  }
+
   #if FEATURE_LUAU
   function startLuau(source:String, ?setup:LuaScript->Void):Void
   {
@@ -560,6 +639,21 @@ class LuaScript
       return;
     }
     #end
+    #if FEATURE_LUAJ
+    if (luaj != null)
+    {
+      if (closed) return;
+      final known:Null<Int> = callbackNames.get(name);
+      if (known != null)
+      {
+        callbacks[known] = callback;
+        return;
+      }
+      callbackNames.set(name, callbacks.length);
+      callbacks.push(callback);
+      return;
+    }
+    #end
     if (state == null) return;
     var index:Null<Int> = callbackNames.get(name);
     if (index == null)
@@ -601,6 +695,13 @@ class LuaScript
       return;
     }
     #end
+    #if FEATURE_LUAJ
+    if (luaj != null)
+    {
+      if (!closed) luaj.set(name, value);
+      return;
+    }
+    #end
     if (state == null) return;
     LuaNative.pushValue(pointer(), value, 0);
     Lua.setglobal(state, name);
@@ -617,6 +718,9 @@ class LuaScript
     #if FEATURE_LUAU
     if (luau != null) return closed ? null : luau.get(name);
     #end
+    #if FEATURE_LUAJ
+    if (luaj != null) return closed ? null : luaj.get(name);
+    #end
     if (state == null) return null;
     Lua.getglobal(state, name);
     final result:Dynamic = LuaNative.toHaxe(pointer(), -1, 0);
@@ -627,13 +731,16 @@ class LuaScript
   public function exists(functionName:String):Bool
   {
     #if FEATURE_PYTHON
-    if (python != null) return !closed && python.exists(functionName);
+    if (python != null) return !closed && (listeners.exists(functionName) || python.exists(functionName));
     #end
     #if FEATURE_JAVASCRIPT
-    if (javascript != null) return !closed && javascript.exists(functionName);
+    if (javascript != null) return !closed && (listeners.exists(functionName) || javascript.exists(functionName));
     #end
     #if FEATURE_LUAU
-    if (luau != null) return !closed && luau.exists(functionName);
+    if (luau != null) return !closed && (listeners.exists(functionName) || luau.exists(functionName));
+    #end
+    #if FEATURE_LUAJ
+    if (luaj != null) return !closed && luaj.exists(functionName);
     #end
     if (state == null) return false;
     if (listeners.exists(functionName)) return true;
@@ -655,9 +762,8 @@ class LuaScript
         if (!Math.isNaN(elapsed)) python.update(elapsed);
         if (closed) return FUNCTION_CONTINUE;
       }
-      if (!python.exists(functionName)) return FUNCTION_CONTINUE;
-      final value:Dynamic = python.call(functionName, args ?? []);
-      return value == null ? FUNCTION_CONTINUE : value;
+      final value:Dynamic = python.exists(functionName) ? python.call(functionName, args ?? []) : null;
+      return callListeners(functionName, args ?? [], value ?? FUNCTION_CONTINUE);
     }
     #end
     #if FEATURE_JAVASCRIPT
@@ -670,9 +776,8 @@ class LuaScript
         if (!Math.isNaN(elapsed)) javascript.update(elapsed);
         if (closed) return FUNCTION_CONTINUE;
       }
-      if (!javascript.exists(functionName)) return FUNCTION_CONTINUE;
-      final value:Dynamic = javascript.call(functionName, args ?? []);
-      return value == null ? FUNCTION_CONTINUE : value;
+      final value:Dynamic = javascript.exists(functionName) ? javascript.call(functionName, args ?? []) : null;
+      return callListeners(functionName, args ?? [], value ?? FUNCTION_CONTINUE);
     }
     #end
     #if FEATURE_LUAU
@@ -685,10 +790,12 @@ class LuaScript
         if (!Math.isNaN(elapsed)) luau.update(elapsed);
         if (closed) return FUNCTION_CONTINUE;
       }
-      if (!luau.exists(functionName)) return FUNCTION_CONTINUE;
-      final value:Dynamic = luau.call(functionName, args ?? []);
-      return value == null ? FUNCTION_CONTINUE : value;
+      final value:Dynamic = luau.exists(functionName) ? luau.call(functionName, args ?? []) : null;
+      return callListeners(functionName, args ?? [], value ?? FUNCTION_CONTINUE);
     }
+    #end
+    #if FEATURE_LUAJ
+    if (luaj != null) return closed ? FUNCTION_CONTINUE : luaj.event(functionName, args ?? []);
     #end
     if (state == null || closed) return FUNCTION_CONTINUE;
     final list:Array<Dynamic> = args ?? [];
@@ -744,7 +851,9 @@ class LuaScript
   {
     final text:String = [for (arg in args) Std.string(arg)].join('\t');
     lime.utils.Log.info('[${haxe.io.Path.withoutDirectory(path)}] $text');
-    LuaScriptManager.showMessage(text, 0xFFFFFFFF, false);
+    if (menu != null) menu.showMessage(text);
+    else
+      LuaScriptManager.showMessage(text, 0xFFFFFFFF, false);
     return null;
   }
 
@@ -766,6 +875,13 @@ class LuaScript
 
   public function eval(code:String):String
   {
+    #if FEATURE_LUAJ
+    if (luaj != null && !closed)
+    {
+      final result = luaj.evaluate(code);
+      return result.error != null ? 'error: ${result.error}' : hxluajit.wrapper.LuaInspect.formatAll([result.value]);
+    }
+    #end
     if (state == null || closed) return 'error: this script is not a running Lua script';
     final base:Int = Lua.gettop(state);
     final chunkName:String = '=console';
@@ -809,7 +925,8 @@ class LuaScript
     final text:String = '[${haxe.io.Path.withoutDirectory(path)}] $message';
     lime.utils.Log.warn(text);
     if (!force && !debugMode()) return;
-    if (onError != null) onError(this, text);
+    if (menu != null) menu.showMessage(text, 0xFFFF0000);
+    else if (onError != null) onError(this, text);
   }
 
   function debugMode():Bool
@@ -822,6 +939,9 @@ class LuaScript
     #end
     #if FEATURE_LUAU
     if (luau != null) return !closed && luau.get('luaDebugMode') == true;
+    #end
+    #if FEATURE_LUAJ
+    if (luaj != null) return !closed && luaj.get('luaDebugMode') == true;
     #end
     if (state == null || closed) return false;
     try
@@ -863,6 +983,14 @@ class LuaScript
       luau = null;
       LuauInput.remove(vm);
       vm.close();
+    }
+    #end
+    #if FEATURE_LUAJ
+    if (luaj != null)
+    {
+      final vm = luaj;
+      luaj = null;
+      vm.destroy();
     }
     #end
     if (profiler != null)
@@ -910,6 +1038,16 @@ class LuaScript
       return extension.javascript.JavaScript.checkSyntax(source, path);
       #else
       return 'JavaScript scripts are not supported on this platform';
+      #end
+    }
+    if (isLuaJFile(path))
+    {
+      #if FEATURE_LUAJ
+      funkin.modding.lua.luaj.LuaJRuntime.init();
+      final problem = luaj.LuaJ.check(source, path);
+      return problem == null ? null : '${problem.file}:${problem.line}: ${problem.message}';
+      #else
+      return 'LuaJ scripts are not supported on this platform';
       #end
     }
     #if FEATURE_LUAU
@@ -1196,9 +1334,18 @@ class LuaCallback
     this.ref = ref;
   }
 
-  inline function get_released():Bool
+  function get_released():Bool
   {
     return ref == LuaL.NOREF;
+  }
+
+  /**
+   * The function a script passed as a value, in any of the languages.
+   */
+  public static function from(script:LuaScript, value:Dynamic):Null<LuaCallback>
+  {
+    if (Std.isOfType(value, LuaCallback)) return cast value;
+    return value != null && Reflect.isFunction(value) ? new LuaFunctionCallback(script.id, value) : null;
   }
 
   function get_alive():Bool
@@ -1244,6 +1391,51 @@ class LuaCallback
     final script:Null<LuaScript> = LuaScript.byId(scriptId);
     if (script != null) script.releaseRef(ref);
     ref = LuaL.NOREF;
+    retained = false;
+  }
+}
+
+/**
+ * A function of a script that reaches the game as a function, like the ones of LuaJ, Luau and JavaScript.
+ */
+class LuaFunctionCallback extends LuaCallback
+{
+  public var fn(default, null):Dynamic;
+
+  public function new(scriptId:Int, fn:Dynamic)
+  {
+    super(scriptId, LuaL.NOREF);
+    this.fn = fn;
+  }
+
+  override function get_released():Bool
+  {
+    return fn == null;
+  }
+
+  override public function call(?args:Array<Dynamic>, ?label:String):Dynamic
+  {
+    final script:Null<LuaScript> = LuaScript.byId(scriptId);
+    if (fn == null || script == null || script.closed) return null;
+    try
+    {
+      return Reflect.callMethod(null, fn, args ?? []);
+    }
+    catch (e:Dynamic)
+    {
+      script.reportError('${label ?? 'callback'}: $e');
+      return null;
+    }
+  }
+
+  override public function sameAs(other:LuaCallback):Bool
+  {
+    return Std.isOfType(other, LuaFunctionCallback) && (cast other : LuaFunctionCallback).fn == fn;
+  }
+
+  override public function release():Void
+  {
+    fn = null;
     retained = false;
   }
 }
