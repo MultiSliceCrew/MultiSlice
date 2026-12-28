@@ -135,6 +135,7 @@ class ChartEditorToolboxHandler
       {
         if (Std.isOfType(component, Menu)) Screen.instance.moveComponentToFront(component);
       }
+      if (docked) funkin.util.haxeui.HaxeUIUtil.bringModalsToFront();
 
       if (!docked) state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/window-open'));
 

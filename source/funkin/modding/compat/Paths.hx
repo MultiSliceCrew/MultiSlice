@@ -3600,7 +3600,7 @@ class Paths
     }
 
     // I guess just use the filePath and suffer whatever errors result.
-    if (verbose)
+    if (verbose && !filePath.startsWith('assets/gameplay/') && !filePath.startsWith('assets/ui/'))
     {
       trace(' ERROR '.error() + ' Could not convert legacy asset path "$filePath", expect lots of errors!');
 

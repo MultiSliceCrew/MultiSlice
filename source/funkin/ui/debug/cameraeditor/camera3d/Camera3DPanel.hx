@@ -80,7 +80,7 @@ class Camera3DPanel
     final content:VBox = built.content;
 
     final viewRow:HBox = EditorUI.row();
-    cameraButton = EditorUI.toggle('Camera View', () -> mode.freeView = false);
+    cameraButton = EditorUI.toggle('Camera', () -> mode.freeView = false);
     freeButton = EditorUI.toggle('Free View', () -> mode.freeView = true);
     for (button in [cameraButton, freeButton]) viewRow.addComponent(button);
     EditorUI.shareWidth([cameraButton, freeButton], INNER_WIDTH);
@@ -89,9 +89,9 @@ class Camera3DPanel
     toolRow = EditorUI.row();
     moveButton = EditorUI.toggle('Move', () -> setTool(MOVE));
     rotateButton = EditorUI.toggle('Rotate', () -> setTool(ROTATE));
-    toolRow.addComponent(moveButton);
-    toolRow.addComponent(rotateButton);
-    toolRow.addComponent(EditorUI.button('Center View', mode.resetFreeView));
+    final centerButton:Button = EditorUI.button('Center', mode.resetFreeView);
+    for (button in [moveButton, rotateButton, centerButton]) toolRow.addComponent(button);
+    EditorUI.shareWidth([moveButton, rotateButton, centerButton], INNER_WIDTH);
     content.addComponent(toolRow);
 
     final head:HBox = EditorUI.row();
@@ -115,9 +115,9 @@ class Camera3DPanel
     final editRow:HBox = EditorUI.row();
     addButton = EditorUI.button('Add', mode.addKey);
     deleteButton = EditorUI.button('Delete', mode.deleteKey);
-    editRow.addComponent(addButton);
-    editRow.addComponent(deleteButton);
-    editRow.addComponent(EditorUI.button('End 3D', mode.addReset));
+    final endButton:Button = EditorUI.button('End 3D', mode.addReset);
+    for (button in [addButton, deleteButton, endButton]) editRow.addComponent(button);
+    EditorUI.shareWidth([addButton, deleteButton, endButton], INNER_WIDTH);
     content.addComponent(editRow);
 
     final easeDropDown:DropDown = EditorUI.dropDown(EASE_ORDER);
@@ -145,8 +145,12 @@ class Camera3DPanel
 
     content.addComponent(EditorUI.title('Look at'));
     final whoRow:HBox = EditorUI.row();
-    for (item in [{text: 'Player', who: 0}, {text: 'Opponent', who: 1}, {text: 'GF', who: 2}])
-      whoRow.addComponent(EditorUI.button(item.text, () -> mode.lookAtCharacter(item.who)));
+    final who:Array<Button> = [
+      for (item in [{text: 'Player', who: 0}, {text: 'Rival', who: 1}, {text: 'GF', who: 2}])
+        EditorUI.button(item.text, () -> mode.lookAtCharacter(item.who))
+    ];
+    for (button in who) whoRow.addComponent(button);
+    EditorUI.shareWidth(who, INNER_WIDTH);
     content.addComponent(whoRow);
 
     content.addComponent(EditorUI.title('Angles'));

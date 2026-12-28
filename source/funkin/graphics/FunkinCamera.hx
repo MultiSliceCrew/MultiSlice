@@ -98,6 +98,7 @@ class FunkinCamera extends FlxCamera
     ?blendTarget:Context3DBlendTarget):FlxDrawQuadsItem
   {
     if (shader == null) shader = defaultShader;
+    plainBatches = renderBuffer;
 
     return super.startQuadBatch(graphic, colored, hasColorOffsets, blend, smooth, shader, getBlendTarget(blendTarget, blend));
   }

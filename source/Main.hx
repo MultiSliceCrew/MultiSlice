@@ -89,12 +89,25 @@ class Main extends Sprite
    */
   public static var debugDisplayMargin:flixel.math.FlxPoint = new flixel.math.FlxPoint();
 
+  static var debugDisplayBar:Float = 0;
+
+  /**
+   * Puts the debug display in one line inside a bar of this height at the top of the screen, so it doesn't cover an editor.
+   * It only changes the simple display, and lasts until the next screen.
+   */
+  public static function debugDisplayInBar(height:Float):Void
+  {
+    debugDisplayBar = height;
+  }
+
   /**
    * How much space a bar at the top of the screen has to leave at its left for the debug display, in game pixels.
    * `null` when nothing is in the way.
+   * @param onlyInBar Counts it only when it is inside the bar, see `debugDisplayInBar`.
    */
-  public static function debugDisplayPadding():Null<Float>
+  public static function debugDisplayPadding(onlyInBar:Bool = false):Null<Float>
   {
+    if (onlyInBar && (debugDisplay == null || !debugDisplay.compact)) return null;
     if (Preferences.debugDisplay == DebugDisplayMode.Off || debugDisplay == null || debugDisplayAnchor != TOP_LEFT) return null;
     return (debugDisplay.x + debugDisplay.panelWidth * debugDisplay.scaleX) / Math.max(0.01, FlxG.scaleMode.scale.x) + 12;
   }
@@ -138,6 +151,7 @@ class Main extends Sprite
     FlxG.signals.preStateSwitch.add(() -> {
       debugDisplayMinY = 0;
       debugDisplayAnchor = TOP_LEFT;
+      debugDisplayBar = 0;
       debugDisplayMargin.set();
     });
 
@@ -263,6 +277,15 @@ class Main extends Sprite
 
     if (debugDisplay != null)
     {
+      debugDisplay.compact = debugDisplayBar > 0 && Preferences.debugDisplay == DebugDisplayMode.Simple;
+      if (debugDisplay.compact && FlxG.game != null)
+      {
+        final gameScale:Float = FlxG.scaleMode.scale.y;
+        debugDisplay.scaleX = debugDisplay.scaleY = gameScale;
+        debugDisplay.x = FlxG.game.x + Math.max(FullScreenScaleMode.notchSize.x, 8 * gameScale);
+        debugDisplay.y = FlxG.game.y + (debugDisplayBar - debugDisplay.panelHeight) / 2 * gameScale;
+        return;
+      }
       debugDisplay.scaleX = debugDisplay.scaleY = scale;
 
       if (FlxG.game != null)

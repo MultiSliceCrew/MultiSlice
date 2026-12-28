@@ -43,3 +43,24 @@ Most of this functionality is only available on debug builds of the game!
 - `CTRL-ALT-SHIFT-P`: ***CHARACTER UNLOCK SCREEN***: Forces the Character Select screen to play Pico's unlocking animation. Only available on debug builds.
 - `CTRL-ALT-SHIFT-N`: ***CHARACTER NOT SEEN***: Marks all characters as not seen and enables BF's new character unlocked animation in Freeplay. Only available on debug builds.
 - `CTRL-ALT-SHIFT-E`: ***DUMP SAVE DATA***: Prompts the user to save their save data as a JSON file, so its contents can be viewed. Only available on debug builds.
+
+## **Animation Editor**
+- `W`/`A`/`S`/`D`: Sing up, left, down and right. Hold SHIFT for the misses.
+- `Q`/`E`: Previous and next animation.
+- `ARROW KEYS`: Move the animation. Hold SHIFT to move it 10 times as much.
+- `SPACE`, `ENTER`, `,` and `.`: Play or pause, play from the start, previous and next frame.
+- `L`: Repeat. `O`: Ghost. `B`: Stage. `G`: Guides. `F`: Flip. `R`: Focus. `TAB`: Panels.
+- `1`/`2`: See the character or the whole sheet.
+- `CTRL-C`/`CTRL-V`: Copy and paste the offset. `CTRL-D`: Duplicate the animation. `DELETE`: Delete it.
+- `CTRL-Z`/`CTRL-Y`: Undo and redo. `CTRL-S`: Save the character.
+
+## **Modchart Editor**
+- `A`: Add the chosen effect at the playhead.
+- `SPACE`, `HOME`: Play or pause, go back to the start. `L`: Repeat what is selected.
+- `LEFT`/`RIGHT`: Move one beat. Hold SHIFT to move one measure. `UP`/`DOWN`: Previous and next event.
+- `ALT-LEFT`/`ALT-RIGHT`: Move the selected events one beat.
+- `P`: Play right there with your keys. `ENTER`: Test in the real game.
+- `T`: Send the selected events to the other side. `M`: Mirror the lanes.
+- `G`: Value graph. `SHIFT-G`: Taller timeline. `+`/`-`: Zoom. `F1`/`F2`/`TAB`: Panels.
+- `CTRL-X`/`CTRL-C`/`CTRL-V`/`CTRL-D`/`CTRL-A`: Cut, copy, paste, duplicate and select everything.
+- `CTRL-Z`/`CTRL-Y`: Undo and redo. `CTRL-S`: Save. `CTRL-O`: Open.

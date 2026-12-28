@@ -184,7 +184,7 @@ class InitState extends FlxState
       #end
 
       #if cpp
-      hxcpp.Cpu.setThreadName('MultiSlice');
+      funkin.util.performance.Processor.init();
       #end
 
       funkin.graphics.texture.TextureBudget.init();

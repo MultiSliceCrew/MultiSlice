@@ -2,40 +2,39 @@ package funkin.ui.debug.charting.components;
 
 #if FEATURE_CHART_EDITOR
 import funkin.ui.debug.charting.commands.items.MoveItemsCommand;
-import funkin.ui.debug.charting.commands.notes.FlipNotesCommand;
 import funkin.ui.debug.charting.commands.notes.RemoveStackedNotesCommand;
 import funkin.ui.debug.charting.commands.selection.DeselectAllItemsCommand;
 import funkin.ui.debug.charting.commands.selection.InvertSelectedItemsCommand;
 import funkin.ui.debug.charting.commands.selection.SelectAllItemsCommand;
 import funkin.ui.debug.charting.components.palette.ChartEditorCommandPalette;
 import haxe.ui.components.Button;
-import haxe.ui.components.Label;
 import haxe.ui.containers.Grid;
 import haxe.ui.containers.VBox;
 import haxe.ui.core.Screen;
 
+/**
+ * The tools that a keyboard would do, in a small box at the left of the notes on phones and tablets.
+ */
 @:access(funkin.ui.debug.charting.ChartEditorState)
 class ChartEditorTouchToolbar extends VBox
 {
-  static final BUTTON_WIDTH:Int = 88;
+  static inline final BUTTON_WIDTH:Int = 72;
 
-  static final BUTTON_HEIGHT:Int = 44;
+  static inline final BUTTON_HEIGHT:Int = 54;
 
-  static final COLUMNS:Int = 3;
+  static inline final COLUMNS:Int = 2;
 
   public static var instance:Null<ChartEditorTouchToolbar> = null;
 
   final editor:ChartEditorState;
 
-  var grid:Grid;
+  final grid:Grid = new Grid();
 
-  var toggleButton:Button;
+  final toggleButton:Button;
 
-  var infoLabel:Label;
+  final multiButton:Button;
 
-  var multiButton:Null<Button> = null;
-
-  var boxButton:Null<Button> = null;
+  final boxButton:Button;
 
   var collapsed:Bool = false;
 
@@ -45,43 +44,30 @@ class ChartEditorTouchToolbar extends VBox
     this.editor = state;
 
     customStyle.backgroundColor = 0x20242E;
-    customStyle.backgroundOpacity = 0.9;
-    customStyle.paddingLeft = 6;
-    customStyle.paddingRight = 6;
-    customStyle.paddingTop = 6;
-    customStyle.paddingBottom = 6;
-    customStyle.verticalSpacing = 4;
+    customStyle.backgroundOpacity = 0.94;
+    customStyle.borderRadius = 8;
+    customStyle.padding = 4;
+    customStyle.verticalSpacing = 2;
 
-    toggleButton = new Button();
-    toggleButton.text = 'Tools';
-    toggleButton.width = BUTTON_WIDTH * COLUMNS + 8;
-    toggleButton.height = 36;
-    toggleButton.onClick = _ -> setCollapsed(!collapsed);
+    toggleButton = makeButton('Tools', 'tools', () -> setCollapsed(!collapsed));
+    toggleButton.width = BUTTON_WIDTH * COLUMNS + 2;
+    toggleButton.height = 34;
+    toggleButton.iconPosition = 'left';
     addComponent(toggleButton);
 
-    infoLabel = new Label();
-    infoLabel.customStyle.color = 0xFFFFFF;
-    infoLabel.customStyle.fontSize = 12;
-    addComponent(infoLabel);
-
-    grid = new Grid();
     grid.columns = COLUMNS;
-    grid.customStyle.horizontalSpacing = 4;
-    grid.customStyle.verticalSpacing = 4;
+    grid.customStyle.horizontalSpacing = 2;
+    grid.customStyle.verticalSpacing = 2;
     addComponent(grid);
 
-    multiButton = addButton('Multi: Off', toggleMulti);
-    boxButton = addButton('Box: Off', toggleBox);
-    addButton('Stacked', removeStacked);
-
-    addButton('Select All', () -> editor.performCommand(new SelectAllItemsCommand(true, true)));
-    addButton('Deselect', () -> editor.performCommand(new DeselectAllItemsCommand()));
-    addButton('Invert', () -> editor.performCommand(new InvertSelectedItemsCommand()));
-
-    addButton('Nudge -', () -> nudgeSelection(-1));
-    addButton('Nudge +', () -> nudgeSelection(1));
-    addButton('Flip', flipSelection);
-
+    multiButton = addButton('Several', 'several', () -> editor.touchMultiSelect = !editor.touchMultiSelect);
+    boxButton = addButton('Box', 'box', () -> editor.touchBoxSelect = !editor.touchBoxSelect);
+    addButton('All', 'all', () -> editor.performCommand(new SelectAllItemsCommand(true, true)));
+    addButton('None', 'none', () -> editor.performCommand(new DeselectAllItemsCommand()));
+    addButton('Earlier', 'up', () -> nudgeSelection(-1));
+    addButton('Later', 'down', () -> nudgeSelection(1));
+    addButton('Invert', 'invert', () -> editor.performCommand(new InvertSelectedItemsCommand()));
+    addButton('Stacked', 'stacked', removeStacked);
     refreshInfo();
   }
 
@@ -103,18 +89,29 @@ class ChartEditorTouchToolbar extends VBox
     instance = null;
   }
 
-  function addButton(text:String, callback:Void->Void):Button
+  function makeButton(text:String, icon:String, callback:Void->Void):Button
   {
     final button:Button = new Button();
+    button.allowFocus = false;
+    button.styleNames = 'toolbarButton';
+    button.customStyle.fontSize = 11;
     button.text = text;
+    button.icon = funkin.ui.debug.EditorToolbar.picture(icon);
+    button.iconPosition = 'top';
     button.width = BUTTON_WIDTH;
     button.height = BUTTON_HEIGHT;
-    button.onClick = function(_)
+    button.onClick = _ ->
     {
       if (editor.isHaxeUIDialogOpen && ChartEditorCommandPalette.instance == null) return;
       callback();
       refreshInfo();
     };
+    return button;
+  }
+
+  function addButton(text:String, icon:String, callback:Void->Void):Button
+  {
+    final button:Button = makeButton(text, icon, callback);
     grid.addComponent(button);
     return button;
   }
@@ -123,8 +120,6 @@ class ChartEditorTouchToolbar extends VBox
   {
     collapsed = value;
     grid.hidden = collapsed;
-    infoLabel.hidden = collapsed;
-    toggleButton.text = collapsed ? 'Tools' : 'Tools (Hide)';
     refreshInfo();
   }
 
@@ -136,16 +131,25 @@ class ChartEditorTouchToolbar extends VBox
   public function applySession(collapsedState:Bool):Void
   {
     setCollapsed(collapsedState);
-    if (multiButton != null) multiButton.text = editor.touchMultiSelect ? 'Multi: On' : 'Multi: Off';
-    if (boxButton != null) boxButton.text = editor.touchBoxSelect ? 'Box: On' : 'Box: Off';
   }
 
+  /**
+   * Shows which tools are on, and leaves the place to the panel of the left when it is open.
+   */
   public function refreshInfo():Void
   {
     final covered:Bool = editor.docks?.left.current != null;
     if (hidden != covered) hidden = covered;
-    final selected:Int = editor.currentNoteSelection.length + editor.currentEventSelection.length;
-    infoLabel.text = 'Snap 1/${editor.noteSnapQuant}  Zoom ${editor.zoomLevelIndex + 1}/${ChartEditorState.ZOOM_LEVELS.length}  Selected $selected';
+    light(multiButton, editor.touchMultiSelect);
+    light(boxButton, editor.touchBoxSelect);
+  }
+
+  static function light(button:Null<Button>, on:Bool):Void
+  {
+    if (button == null || button.hasClass('toolbarOn') == on) return;
+    if (on) button.addClass('toolbarOn');
+    else
+      button.removeClass('toolbarOn');
   }
 
   override function onReady():Void
@@ -159,12 +163,6 @@ class ChartEditorTouchToolbar extends VBox
     return editor.currentNoteSelection.length > 0 || editor.currentEventSelection.length > 0;
   }
 
-  function flipSelection():Void
-  {
-    if (editor.currentNoteSelection.length == 0) return;
-    editor.performCommand(new FlipNotesCommand(editor.currentNoteSelection));
-  }
-
   function nudgeSelection(direction:Int):Void
   {
     if (!hasSelection()) return;
@@ -176,18 +174,6 @@ class ChartEditorTouchToolbar extends VBox
     if (editor.currentNoteSelection.length > 0) editor.performCommand(new RemoveStackedNotesCommand(editor.currentNoteSelection));
     else
       editor.performCommand(new RemoveStackedNotesCommand());
-  }
-
-  function toggleMulti():Void
-  {
-    editor.touchMultiSelect = !editor.touchMultiSelect;
-    if (multiButton != null) multiButton.text = editor.touchMultiSelect ? 'Multi: On' : 'Multi: Off';
-  }
-
-  function toggleBox():Void
-  {
-    editor.touchBoxSelect = !editor.touchBoxSelect;
-    if (boxButton != null) boxButton.text = editor.touchBoxSelect ? 'Box: On' : 'Box: Off';
   }
 }
 #end

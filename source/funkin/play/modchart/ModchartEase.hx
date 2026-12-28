@@ -21,6 +21,16 @@ class ModchartEase
     if (!NAMES.contains(name)) custom.set(name, ease);
   }
 
+  /**
+   * The names of every ease, with the ones added by scripts at the end.
+   */
+  public static function list():Array<String>
+  {
+    final added:Array<String> = [for (name in custom.keys()) name];
+    added.sort((a, b) -> a < b ? -1 : 1);
+    return NAMES.concat(added);
+  }
+
   public static function get(name:Null<String>):EaseFunction
   {
     return switch (name)

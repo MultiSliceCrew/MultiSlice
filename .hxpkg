@@ -15,7 +15,7 @@
 			{
 				"name": "extension-admob",
 				"link": "https://github.com/FunkinCrew/extension-admob",
-				"branch": "c3fea546634c0e799195e6c45d1666e1683ee59d"
+				"branch": "049257701e4d59ee033a974bd13a45a19a467249"
 			},
 			{
 				"name": "extension-agesignals",
@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "24813e76d1f992e18b22f6d95f3b38d29d770456"
+				"branch": "7a978f1d787a7cb5c0f65daa387a52fc2793f961"
 			},
 			{
 				"name": "flixel-addons",
@@ -109,7 +109,7 @@
 			{
 				"name": "foxlite",
 				"link": "https://github.com/MultiSliceCrew/foxlite",
-				"branch": "5b1703ca79b5f7c3c699e905d604d13f847fc51b"
+				"branch": "367534c2c92c2c1afa0520df54160275b8dea224"
 			},
 			{
 				"name": "google-drive",
@@ -170,12 +170,12 @@
 			{
 				"name": "haxeui-flixel",
 				"link": "https://github.com/MultiSliceCrew/haxeui-flixel",
-				"branch": "ef8ff8e57fbaa7f949912dfad41347a8da6e2a1a"
+				"branch": "4deb3f9bacac1977e5a0d4eccf6e580618b9afaa"
 			},
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "bbff774c8d687725243417dcd20452e7851f1f31"
+				"branch": "920b9877785bd208cba87e9a5ae6153edb0d55a4"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -239,7 +239,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "00123c282b1e2c695c7f533233f03d54027eb059"
+				"branch": "a7da0bd9f6961dbae89e801976d1da6f1fb2022f"
 			},
 			{
 				"name": "multiscript",
@@ -284,12 +284,12 @@
 			{
 				"name": "openfl",
 				"link": "https://github.com/MultiSliceCrew/openfl",
-				"branch": "ce203a7be3b9f46b09f1f5e373b0df55ff0da923"
+				"branch": "73d8d1397bfbec9b3d5dd2f1f41b876fc3501d5e"
 			},
 			{
 				"name": "polymod",
 				"link": "https://github.com/MultiSliceCrew/polymod",
-				"branch": "c90d4f253dc73e1f382c7c8212dc66308b1dd612"
+				"branch": "2bcda0a7eb91fe4b522e06686c3c30803d4b169b"
 			},
 			{
 				"name": "thx.core",

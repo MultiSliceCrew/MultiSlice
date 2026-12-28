@@ -66,7 +66,7 @@ class ChartEditorDock extends VBox
       button.percentWidth = 100 * (tab.title.length + ICON_LETTERS) / letters;
       button.percentHeight = 100;
       button.text = tab.title;
-      button.icon = ChartEditorToolbar.picture(tab.icon);
+      button.icon = funkin.ui.debug.EditorToolbar.picture(tab.icon);
       button.onClick = _ -> onTab(tab.id);
       buttons.set(tab.id, button);
       header.addComponent(button);

@@ -25,6 +25,8 @@ class FunkinDebugDisplay extends Sprite
   static inline final HEADER_HEIGHT:Int = 46;
   static inline final GAP:Int = 8;
 
+  static inline final COMPACT_WIDTH:Int = 154;
+  static inline final COMPACT_HEIGHT:Int = 24;
   static inline final SIMPLE_WIDTH:Int = 214;
   static inline final ADVANCED_WIDTH:Int = 276;
   static inline final AUDIO_WIDTH:Int = 306;
@@ -59,6 +61,11 @@ class FunkinDebugDisplay extends Sprite
    * Shows the controller and keyboard inputs and which input made the menu actions fire.
    */
   public var showInput(default, set):Bool = false;
+
+  /**
+   * Shows only the framerate and the memory in one line, to fit in the bar of an editor.
+   */
+  public var compact(default, set):Bool = false;
 
   /**
    * The opacity of the panel, from `0` to `1`.
@@ -126,6 +133,11 @@ class FunkinDebugDisplay extends Sprite
     audioGraph = null;
     #end
 
+    if (compact)
+    {
+      buildCompact();
+      return;
+    }
     panelWidth = if (isAdvanced) ADVANCED_WIDTH else if (showInput || showSystem) DETAILS_WIDTH else if (showAudio) AUDIO_WIDTH else SIMPLE_WIDTH;
     addChild(background);
     addChild(accent);
@@ -149,6 +161,35 @@ class FunkinDebugDisplay extends Sprite
     numbersTimer = 0;
     refreshNumbers();
     refreshDetails();
+  }
+
+  function buildCompact():Void
+  {
+    panelWidth = COMPACT_WIDTH;
+    panelHeight = COMPACT_HEIGHT;
+    versionText = null;
+    addChild(background);
+    addChild(accent);
+
+    fpsText = StatStyle.field(14, StatStyle.TEXT, 40, 20);
+    fpsText.x = EDGE + 6;
+    fpsText.y = 2;
+    addChild(fpsText);
+
+    unitText = StatStyle.field(10, StatStyle.DIM, 30, 16);
+    unitText.y = 5;
+    unitText.text = 'FPS';
+    addChild(unitText);
+
+    sideText = StatStyle.field(11, StatStyle.TEXT, 80, 18, RIGHT);
+    sideText.x = panelWidth - 80 - 6;
+    sideText.y = 4;
+    addChild(sideText);
+
+    drawBackground();
+    accentColor = -1;
+    numbersTimer = 0;
+    refreshNumbers();
   }
 
   inline function innerWidth():Int return panelWidth - PADDING * 2 - EDGE;
@@ -240,6 +281,7 @@ class FunkinDebugDisplay extends Sprite
     graphics.beginFill(color);
     graphics.drawRect(1, 6, EDGE, panelHeight - 12);
     graphics.endFill();
+    if (compact) return;
     graphics.beginFill(StatStyle.LINE);
     graphics.drawRect(PADDING + EDGE, HEADER_HEIGHT - 6, innerWidth(), 2);
     graphics.endFill();
@@ -310,6 +352,11 @@ class FunkinDebugDisplay extends Sprite
     StatStyle.setText(fpsText, '$fps');
     unitText.x = fpsText.x + fpsText.textWidth + 7;
     drawAccent(color, AntiLag.load);
+    if (compact)
+    {
+      StatStyle.setText(sideText, StatStyle.bytes(MemoryUtil.supportsTaskMem() ? taskMem : gcMem));
+      return;
+    }
 
     if (isAdvanced)
     {
@@ -492,6 +539,14 @@ class FunkinDebugDisplay extends Sprite
     showSystem = value;
     SystemStats.setGpuTiming(value);
     if (value) SystemStats.prepare();
+    build();
+    return value;
+  }
+
+  function set_compact(value:Bool):Bool
+  {
+    if (value == compact) return value;
+    compact = value;
     build();
     return value;
   }

@@ -977,7 +977,7 @@ class PauseSubState extends MusicBeatSubState
         {
           currentMenuEntries = [
             for (entry in currentMenuEntries)
-              entry.text == 'Return to Chart Editor' ? {text: 'Return to Modchart Editor', callback: entry.callback} : entry
+              entry.text == 'Return to Chart Editor' ? {text: 'Return to Editor', callback: entry.callback} : entry
           ];
         }
         #end

@@ -126,6 +126,9 @@ class FreezeWatchdog
   #if target.threaded
   static function watch():Void
   {
+    #if cpp
+    funkin.util.performance.Processor.quietThread('MS watchdog');
+    #end
     while (true)
     {
       Sys.sleep(0.5);

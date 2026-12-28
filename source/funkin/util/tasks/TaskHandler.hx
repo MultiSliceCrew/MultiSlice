@@ -80,6 +80,7 @@ class TaskHandler
     final boosted:Int = Std.int(Math.max(2, cores - 1));
     #end
     if (boosted > threadsBeforeBoost) FutureWork.maxThreads = boosted;
+    funkin.util.performance.Processor.beginHurry();
     #end
   }
 
@@ -90,6 +91,7 @@ class TaskHandler
     boostDepth--;
     if (boostDepth > 0) return;
     FutureWork.maxThreads = threadsBeforeBoost;
+    funkin.util.performance.Processor.endHurry();
     #end
   }
 

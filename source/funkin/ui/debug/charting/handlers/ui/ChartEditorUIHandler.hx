@@ -348,13 +348,13 @@ class ChartEditorUIHandler
     for (name => button in icons)
     {
       button.text = null;
-      button.icon = ChartEditorToolbar.picture(name);
+      button.icon = funkin.ui.debug.EditorToolbar.picture(name);
     }
   }
 
   public static function showPlaying(state:ChartEditorState, playing:Bool):Void
   {
-    state.playbarPlay.icon = ChartEditorToolbar.picture(playing ? 'pause' : 'play');
+    state.playbarPlay.icon = funkin.ui.debug.EditorToolbar.picture(playing ? 'pause' : 'play');
   }
 
   /**

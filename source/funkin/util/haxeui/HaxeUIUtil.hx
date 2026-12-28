@@ -66,6 +66,22 @@ class HaxeUIUtil
     }
     return false;
   }
+
+  /**
+   * Puts the open modal dialogs over what was added to the screen after them.
+   */
+  public static function bringModalsToFront():Void
+  {
+    for (component in Screen.instance.rootComponents.copy())
+    {
+      if (!Std.isOfType(component, Dialog) || component.hidden) continue;
+      final dialog:Dialog = cast component;
+      if (!dialog.modal) continue;
+      @:privateAccess final overlay = dialog._overlay;
+      if (overlay != null && overlay.parentComponent == null) Screen.instance.moveComponentToFront(overlay);
+      Screen.instance.moveComponentToFront(dialog);
+    }
+  }
 }
 
 /**

@@ -348,7 +348,7 @@ class Stage3D
   #if FEATURE_FOXLITE
   static function createSprite(target:flixel.FlxSprite):foxlite.sprite.FoxSprite
   {
-    final sprite:foxlite.sprite.FoxSprite = new foxlite.sprite.FoxSprite(target, NONE, 1 / PIXELS_PER_UNIT);
+    final sprite:foxlite.sprite.FoxSprite = new StageSprite3D(target, 1 / PIXELS_PER_UNIT);
     sprite.updateTarget = false;
     sprite.ignoreVisible = true;
     sprite.lit = true;
@@ -578,7 +578,7 @@ class Stage3D
     final capture:flixel.addons.display.FlxCaptureSprite = new flixel.addons.display.FlxCaptureSprite(prop);
     capture.autoCapture = false;
     capture.antialiasing = prop.antialiasing;
-    capture.capture();
+    StageSprite3D.capture(capture);
     return capture;
   }
 
@@ -587,14 +587,23 @@ class Stage3D
     for (entry in sprites)
     {
       if (entry.capture == null || entry.source == null || !entry.source.exists) continue;
-      entry.capture.capture();
+      StageSprite3D.capture(entry.capture);
     }
+  }
+
+  static function membersOf(prop:flixel.FlxSprite):Null<Array<flixel.FlxSprite>>
+  {
+    if (Std.isOfType(prop, funkin.graphics.FunkinGroup)) return (cast prop : funkin.graphics.FunkinGroup<flixel.FlxSprite>).children;
+    if (Std.isOfType(prop, flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup)) return (cast prop : flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup<flixel.FlxSprite>).members;
+    return null;
   }
 
   public static function canRender(prop:flixel.FlxSprite):Bool
   {
     if (prop == null) return false;
     if (Std.isOfType(prop, animate.FlxAnimate) && cast(prop, animate.FlxAnimate).isAnimate) return true;
+    final members:Null<Array<flixel.FlxSprite>> = membersOf(prop);
+    if (members != null) return Lambda.exists(members, member -> member != null && member.exists && canRender(member));
     return prop.pixels != null && prop.frame != null && prop.frame.frame != null;
   }
 

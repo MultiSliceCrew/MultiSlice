@@ -1254,7 +1254,7 @@ class AssetEditorState extends UIState
       ChartEditorScaleMode.apply(uiScale * UI_SCALE_FACTOR);
     }
 
-    // Leave room for the debug display.
+    Main.debugDisplayInBar(menubar.height);
     menubar.paddingLeft = Main.debugDisplayPadding();
 
     if (mainView != null && (FlxG.mouse.deltaWheel.x != 0 || FlxG.mouse.deltaWheel.y != 0) && !isCursorOverHaxeUI) mainView.handleTrackpadScroll();

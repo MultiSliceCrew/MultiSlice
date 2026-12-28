@@ -52,6 +52,7 @@ class CameraEditor3DMode
   static inline final FRAME_MARGIN:Float = 14;
   static inline final ICON_SIZE:Float = 28;
 
+  static final FREE_BACKGROUND:FlxColor = 0xFF20242D;
   static final LIVE_COLOR:FlxColor = 0xFF7ED6FF;
   static final KEY_COLOR:FlxColor = 0xFFB9C0CE;
   static final SELECTED_COLOR:FlxColor = 0xFFFFB43B;
@@ -220,6 +221,7 @@ class CameraEditor3DMode
     active = false;
     pointer = NOTHING;
     gizmo.release();
+    state.camRelative.bgColor = FlxColor.BLACK;
     final stage3D:Null<Stage3D> = state.currentStage?.stage3D;
     if (stage3D != null)
     {
@@ -428,6 +430,7 @@ class CameraEditor3DMode
   {
     view.setArea(frameX, frameY, frameWidth, frameHeight);
     view.near = 0.05;
+    state.camRelative.bgColor = freeView ? FREE_BACKGROUND : FlxColor.BLACK;
     if (freeView)
     {
       final eye:Array<Float> = orbit.position();

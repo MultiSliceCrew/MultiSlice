@@ -84,7 +84,7 @@ class EditorUI
    */
   public static function releaseKeys(root:Component):Void
   {
-    if (Std.isOfType(root, Button) || Std.isOfType(root, CheckBox) || (Std.isOfType(root, DropDown) && !(cast root : DropDown).searchable))
+    if (Std.isOfType(root, Button) || Std.isOfType(root, CheckBox) || Std.isOfType(root, haxe.ui.containers.ScrollView) || (Std.isOfType(root, DropDown) && !(cast root : DropDown).searchable))
       (cast root : haxe.ui.core.InteractiveComponent).allowFocus = false;
     for (child in root.childComponents) releaseKeys(child);
   }

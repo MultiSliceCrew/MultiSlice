@@ -847,8 +847,23 @@ class CameraEditorState extends UIState implements ConsoleClass
     root.cameras = [camHUD];
     root.width = FlxG.width;
     root.height = FlxG.height;
+    menubar.parentComponent.customStyle.verticalSpacing = 0;
+    final gripper:Null<haxe.ui.core.Component> = root.findComponent('vertical-splitter-gripper', haxe.ui.core.Component);
+    if (gripper != null) gripper.customStyle.backgroundColor = funkin.ui.debug.EditorUI.PANEL_COLOR;
 
     menubar.height = 35;
+    #if FEATURE_TOUCH_CONTROLS
+    final leave:haxe.ui.components.Button = new haxe.ui.components.Button();
+    leave.allowFocus = false;
+    leave.styleNames = 'toolbarButton';
+    leave.tooltip = 'Leave the editor';
+    leave.icon = funkin.ui.debug.EditorToolbar.picture('back');
+    leave.verticalAlign = 'center';
+    leave.width = 46;
+    leave.height = menubar.height - 4;
+    leave.onClick = _ -> onMenubarExit(null);
+    menubar.addComponentAt(leave, 0);
+    #end
 
     WindowManager.instance.container = root;
     Screen.instance.addComponent(root);
@@ -1027,15 +1042,6 @@ class CameraEditorState extends UIState implements ConsoleClass
         root.removeClass(":down", false, true);
       }
     });
-
-    #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 200, flixel.util.FlxColor.WHITE, function()
-    {
-      onMenubarExit(null);
-      backButton?.animation.play('idle');
-      backButton?.resetCallbacks();
-    }, 0.3);
-    #end
   }
 
   override function onPreHotReload():Void
@@ -1460,7 +1466,9 @@ class CameraEditorState extends UIState implements ConsoleClass
       ChartEditorScaleMode.apply(uiScale);
     }
 
+    Main.debugDisplayInBar(menubar.height);
     Main.debugDisplayMargin.set(mainView.screenLeft, menubar.height);
+    menubar.paddingLeft = Main.debugDisplayPadding(true);
 
     if (seekReplayCooldown > 0) seekReplayCooldown -= elapsed;
 

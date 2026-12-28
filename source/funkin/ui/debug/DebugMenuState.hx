@@ -46,7 +46,7 @@ class DebugMenuState extends MusicBeatState
     createItem('CHART EDITOR', () -> openEditor(() -> new funkin.ui.debug.charting.ChartEditorState(), funkin.ui.debug.charting.ChartEditorState.queryAssets.bind(_, null)));
     #end
     #if FEATURE_ANIMATION_EDITOR
-    createItem('ANIMATION EDITOR', () -> openEditor(() -> new funkin.ui.debug.anim.DebugBoundingState(), queryAnimationEditorAssets));
+    createItem('ANIMATION EDITOR', () -> openEditor(() -> new funkin.ui.debug.anim.AnimationEditorState(), queryAnimationEditorAssets));
     #end
     #if FEATURE_ASSET_EDITOR
     createItem('STAGE EDITOR', () -> openEditor(() -> new funkin.ui.debug.asseteditor.AssetEditorState(), Transition.NO_ASSETS));

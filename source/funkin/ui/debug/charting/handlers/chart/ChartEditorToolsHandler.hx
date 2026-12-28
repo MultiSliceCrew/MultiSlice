@@ -133,6 +133,7 @@ class ChartEditorToolsHandler
 
   public static function reserveDebugArea(state:ChartEditorState):Void
   {
+    Main.debugDisplayInBar(state.menubar.height);
     Main.reserveTopArea(0);
     Main.debugDisplayMargin.y = -6;
   }

@@ -117,6 +117,9 @@ class LogQueue
   #if (sys && target.threaded)
   static function work():Void
   {
+    #if cpp
+    funkin.util.performance.Processor.quietThread('MS log');
+    #end
     while (true)
     {
       final line:Null<String> = queue.pop(true);
