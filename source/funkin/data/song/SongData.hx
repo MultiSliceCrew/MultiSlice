@@ -114,13 +114,16 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     // Update generatedBy and version before writing.
     updateVersionToLatest();
 
+    final previewStartMs:Float = playData.previewStart;
+    final previewEndMs:Float = playData.previewEnd;
+
     // This might not be a very wise hack, but it works.
     #if FEATURE_CHART_EDITOR
     if (Std.isOfType(FlxG.state, ChartEditorState))
     {
       var state:ChartEditorState = cast(FlxG.state, ChartEditorState);
 
-      final songLength:Float = @:privateAccess state.songLengthInMs;
+      final songLength:Float = playData.previewSongLength ?? @:privateAccess state.songLengthInMs;
       if (playData.previewStart > 1) playData.previewStart /= songLength;
       if (playData.previewEnd > 1) playData.previewEnd /= songLength;
     }
@@ -146,6 +149,9 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     // var output = this.clone();
     // output.variation = null; // Not sure how to make a field optional on the reader and ignored on the writer.
     var result:String = writer.write(this, pretty ? ' ' : null);
+
+    playData.previewStart = previewStartMs;
+    playData.previewEnd = previewEndMs;
 
     var restoreOffsets:Null<SongOffsets> = offsets;
     if (restoreOffsets != null) for (id => value in skippedOffsets)
@@ -527,6 +533,12 @@ class SongPlayData implements ICloneable<SongPlayData>
   @:optional
   public var gameOver:Null<SongGameOverData>;
 
+  /**
+   * The length of the song in seconds, used for Freeplay previews.
+   */
+  @:jignored
+  public var previewSongLength:Null<Float> = null;
+
   public function new()
   {
     ratings = new Map<String, Int>();
@@ -554,6 +566,7 @@ class SongPlayData implements ICloneable<SongPlayData>
       loop: this.gameOver.loop,
       end: this.gameOver.end
     };
+    result.previewSongLength = this.previewSongLength;
 
     return result;
   }

@@ -1042,6 +1042,10 @@ class SongDifficulty
     {
       '-$instId';
     }
+    else if (instId == '' && characters.altInstrumentals.contains(instId))
+    {
+      '';
+    }  
     else if (characters != null && (characters.instrumental ?? '') != '')
     {
       '-${characters?.instrumental ?? ''}';

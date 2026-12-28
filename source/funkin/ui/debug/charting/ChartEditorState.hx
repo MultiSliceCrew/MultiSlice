@@ -2672,6 +2672,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     // Don't update if we're already on the variation.
     if (selectedVariation == value) return selectedVariation;
     selectedVariation = value;
+    clearRangeSelection();
 
     // Make sure view is updated when the variation changes.
     noteDisplayDirty = true;
@@ -2716,6 +2717,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     }
 
     selectedDifficulty = value;
+    clearRangeSelection();
 
     // Make sure view is updated when the difficulty changes.
     noteDisplayDirty = true;
@@ -3620,6 +3622,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
           this.moveSongToScrollPosition();
           this.currentScrollEase = this.scrollPositionInPixels;
         }
+        this.saveDataDirty = true;
       }
       catch (e)
       {
@@ -3683,6 +3686,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   public function resetPreviewTimes()
   {
+    currentSongMetadata.playData.previewSongLength = songLengthInMs;
     currentSongFreeplayPreviewStart = (currentSongMetadata?.playData?.previewStart ?? Constants.DEFAULT_PREVIEW_START_TIME);
     currentSongFreeplayPreviewEnd = (currentSongMetadata?.playData?.previewEnd ?? Constants.DEFAULT_PREVIEW_END_TIME);
   }
@@ -4071,6 +4075,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * Whether both ends of the Tab selection are marked.
    */
   var hasRangeSelection(get, never):Bool;
+  function clearRangeSelection():Void
+  {
+    rangeSelectionStartMs = null;
+    rangeSelectionEndMs = null;
+  }
 
   /**
    * Stop haxeui from taking my tab
@@ -4328,6 +4337,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   function performCommand(command:ChartEditorCommand, purgeRedoStack:Bool = true):Void
   {
     command.execute(this);
+    clearRangeSelection();
     chartRevision++;
     if (command.shouldAddToHistory(this))
     {
@@ -4348,6 +4358,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   function undoCommand(command:ChartEditorCommand):Void
   {
     command.undo(this);
+    clearRangeSelection();
     chartRevision++;
     // Note, if we are undoing a command, it should already be in the history,
     // therefore we don't need to check `shouldAddToHistory(state)`

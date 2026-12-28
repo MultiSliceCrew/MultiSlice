@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import flixel.FlxSprite;
 import flixel.util.FlxSignal;
 import funkin.assets.paths.ValidatedPaths as Paths;
@@ -9,7 +10,7 @@ import funkin.play.cutscene.VideoCutscene as NewVideoCutscene;
 import funkin.play.cutscene.CutsceneQueue;
 import funkin.play.cutscene.type.CutsceneType as NewCutsceneType;
 import funkin.graphics.video.platform.IPlatformVideo;
-import funkin.graphics.video.platform.NativeVideo;
+import funkin.graphics.video.platform.VLCVideo;
 import funkin.modding.compat.CutsceneType;
 
 //
@@ -31,7 +32,7 @@ class VideoCutscene
 
   static function get_DEFAULT_LANGUAGE():String
   {
-    return NativeVideo.DEFAULT_LANGUAGE;
+    return VLCVideo.DEFAULT_LANGUAGE;
   }
   #end
 
@@ -250,11 +251,11 @@ class VideoCutscene
   }
 
   #if hxvlc
-  static var native(get, never):Null<NativeVideo>;
+  static var native(get, never):Null<VLCVideo>;
 
-  static function get_native():Null<NativeVideo>
+  static function get_native():Null<VLCVideo>
   {
-    return Std.downcast(cutscene?.video, NativeVideo);
+    return Std.downcast(cutscene?.video, VLCVideo);
   }
   #end
 
@@ -354,3 +355,4 @@ class VideoCutscene
     return null;
   }
 }
+#end
