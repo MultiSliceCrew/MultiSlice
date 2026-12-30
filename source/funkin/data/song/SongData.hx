@@ -531,6 +531,9 @@ class SongPlayData implements ICloneable<SongPlayData>
   public var freeplayIcon:Null<String>;
 
   @:optional
+  public var freeplaySound:Null<String>;
+
+  @:optional
   public var gameOver:Null<SongGameOverData>;
 
   /**
@@ -560,6 +563,7 @@ class SongPlayData implements ICloneable<SongPlayData>
     result.previewStart = this.previewStart;
     result.previewEnd = this.previewEnd;
     result.freeplayIcon = this.freeplayIcon;
+    result.freeplaySound = this.freeplaySound;
     result.gameOver = this.gameOver == null ? null : {
       character: this.gameOver.character,
       sound: this.gameOver.sound,

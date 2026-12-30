@@ -62,26 +62,13 @@ jobs:
         with:
           platform: windows
 
-      - name: Use prebuilt Lime
-        id: prebuilt-lime
-        uses: ./.github/actions/prebuilt-lime
+      - name: Build Lime for Windows
+        timeout-minutes: 60
+        uses: ./.github/actions/build-lime
         with:
           ndll: Windows64
-
-      - name: Restore Lime ndll cache
-        if: steps.prebuilt-lime.outputs.ready != 'true'
-        id: cache-lime
-        uses: actions/cache@v4
-        with:
-          path: .haxelib/lime/git/ndll/Windows64
-          key: lime-ndll-v3-windows-${{ steps.setup.outputs.lime-native }}
-
-      - name: Rebuild Lime for Windows
-        timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild windows -64 -release -nocffi
+          target: windows -64
+          native: ${{ steps.setup.outputs.lime-native }}
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -116,7 +103,7 @@ jobs:
 
       - name: Package pre-release
         if: github.event_name != 'pull_request'
-        run: (cd export/release/windows/bin && 7z a -tzip -mx=7 -mmt=on -bso0 "$GITHUB_WORKSPACE/MultiSlice-Windows.zip" .)
+        run: (cd export/release/windows/bin && 7z a -tzip -mx=5 -mmt=on -bso0 "$GITHUB_WORKSPACE/MultiSlice-Windows.zip" .)
 
       - name: Publish pre-release
         if: github.event_name != 'pull_request'
@@ -157,26 +144,13 @@ jobs:
         with:
           platform: linux
 
-      - name: Use prebuilt Lime
-        id: prebuilt-lime
-        uses: ./.github/actions/prebuilt-lime
+      - name: Build Lime for Linux
+        timeout-minutes: 60
+        uses: ./.github/actions/build-lime
         with:
           ndll: Linux64
-
-      - name: Restore Lime ndll cache
-        if: steps.prebuilt-lime.outputs.ready != 'true'
-        id: cache-lime
-        uses: actions/cache@v4
-        with:
-          path: .haxelib/lime/git/ndll/Linux64
-          key: lime-ndll-v3-linux-${{ steps.setup.outputs.lime-native }}
-
-      - name: Rebuild Lime for Linux
-        timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild linux -64 -release -nocffi
+          target: linux -64
+          native: ${{ steps.setup.outputs.lime-native }}
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -204,7 +178,7 @@ jobs:
         run: node tools/shrink_build.mjs export/release/linux/bin --platform linux
 
       - name: Package build
-        run: tar -cf - -C export/release/linux/bin . | xz -T0 -6 > MultiSlice-Linux.tar.xz
+        run: tar -cf - -C export/release/linux/bin . | xz -T0 -2 > MultiSlice-Linux.tar.xz
 
       - name: Upload build
         uses: actions/upload-artifact@v4
@@ -273,36 +247,14 @@ jobs:
           platform: android
           cache-group: linux
 
-      - name: Use prebuilt Lime
-        id: prebuilt-lime
-        uses: ./.github/actions/prebuilt-lime
-        with:
-          ndll: Linux64 Android
-
-      - name: Restore Lime ndll cache
-        if: steps.prebuilt-lime.outputs.ready != 'true'
-        id: cache-lime
-        uses: actions/cache@v4
-        with:
-          path: |
-            .haxelib/lime/git/ndll/Linux64
-            .haxelib/lime/git/ndll/Android
-            .haxelib/lime/git/ndll/Android64
-          key: lime-ndll-v3-android-${{ steps.setup.outputs.lime-native }}-${{ env.NDK_VERSION }}
-
-      - name: Install native dependencies
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        uses: ./.github/actions/apt-packages
-        with:
-          name: linux
-          packages: ${{ env.LINUX_PACKAGES }}
-
-      - name: Rebuild Lime for Linux
+      - name: Build Lime for the Linux tools
         timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild linux -64 -release -nocffi
+        uses: ./.github/actions/build-lime
+        with:
+          ndll: Linux64
+          target: linux -64
+          native: ${{ steps.setup.outputs.lime-native }}
+          packages: ${{ env.LINUX_PACKAGES }}
 
       - name: Configure Lime
         run: |
@@ -311,12 +263,14 @@ jobs:
           haxelib run lime config JAVA_HOME $JAVA_HOME
           haxelib run lime config ANDROID_SETUP true
 
-      - name: Rebuild Lime for Android
+      - name: Build Lime for Android
         timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild android -release -nocffi -arm64
+        uses: ./.github/actions/build-lime
+        with:
+          ndll: Android
+          target: android -arm64
+          native: ${{ steps.setup.outputs.lime-native }}
+          variant: ${{ env.NDK_VERSION }}
 
       - name: Restore keystore
         id: cache-keystore
@@ -525,28 +479,13 @@ jobs:
         with:
           platform: macos
 
-      - name: Use prebuilt Lime
-        id: prebuilt-lime
-        uses: ./.github/actions/prebuilt-lime
+      - name: Build Lime for macOS
+        timeout-minutes: 60
+        uses: ./.github/actions/build-lime
         with:
           ndll: MacArm64
-
-      - name: Restore Lime ndll cache
-        if: steps.prebuilt-lime.outputs.ready != 'true'
-        id: cache-lime
-        uses: actions/cache@v4
-        with:
-          path: |
-            .haxelib/lime/git/ndll/Mac64
-            .haxelib/lime/git/ndll/MacArm64
-          key: lime-ndll-v3-macos-${{ steps.setup.outputs.lime-native }}
-
-      - name: Rebuild Lime for macOS
-        timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild mac -release -nocffi
+          target: mac -arm64
+          native: ${{ steps.setup.outputs.lime-native }}
 
       - name: Optimize Assets
         uses: ./.github/actions/optimize-assets
@@ -620,7 +559,7 @@ jobs:
           fi
           xcodebuild -version
           major=$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1)
-          if [ "${major:-0}" -lt 26 ]; then
+          if [ "${major:-0}" -lt 27 ]; then
             echo "IOS_EXTRA_FLAGS=-DNO_FEATURE_MOBILE_AGESIGNALS" >> "$GITHUB_ENV"
           fi
 
@@ -631,36 +570,21 @@ jobs:
           platform: ios
           cache-group: macos
 
-      - name: Use prebuilt Lime
-        id: prebuilt-lime
-        uses: ./.github/actions/prebuilt-lime
-        with:
-          ndll: MacArm64 iPhone
-
-      - name: Restore Lime ndll cache
-        if: steps.prebuilt-lime.outputs.ready != 'true'
-        id: cache-lime
-        uses: actions/cache@v4
-        with:
-          path: |
-            .haxelib/lime/git/ndll/Mac64
-            .haxelib/lime/git/ndll/MacArm64
-            .haxelib/lime/git/ndll/iPhone
-          key: lime-ndll-v3-ios-${{ steps.setup.outputs.lime-native }}
-
-      - name: Rebuild Lime for macOS tools
+      - name: Build Lime for the macOS tools
         timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild mac -release -nocffi
+        uses: ./.github/actions/build-lime
+        with:
+          ndll: MacArm64
+          target: mac -arm64
+          native: ${{ steps.setup.outputs.lime-native }}
 
-      - name: Rebuild Lime for iOS
+      - name: Build Lime for iOS
         timeout-minutes: 60
-        if: steps.prebuilt-lime.outputs.ready != 'true' && steps.cache-lime.outputs.cache-hit != 'true'
-        run: |
-          bash .github/scripts/lime-submodules.sh .haxelib/lime/git
-          haxelib run lime rebuild ios -release -nocffi
+        uses: ./.github/actions/build-lime
+        with:
+          ndll: iPhone
+          target: ios
+          native: ${{ steps.setup.outputs.lime-native }}
 
       - name: Read assets commit
         id: assets
@@ -791,6 +715,7 @@ jobs:
 
       - name: Compile game code for Switch
         id: compile
+        shell: bash
         run: |
           set -o pipefail
           haxe switch.hxml -D switch -D static -D HXCPP_SILENT -D HXCPP_ARM64 2>&1 | tee switch-build.log

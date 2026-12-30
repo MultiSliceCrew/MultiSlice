@@ -69,3 +69,50 @@ Actions: `storymode`, `freeplay`, `online`, `upgrade`, `options`, `credits`, `mo
   "patternAlpha": 0.08
 }
 ```
+
+## Song sounds in Freeplay
+
+Each song has a sound of its own while its preview plays in Freeplay: the songs of the haunted mansion echo, the ones of the school sound like an old console, and so on. The volume stays the same and the song itself is not changed when you play it.
+
+A mod picks the sound of a song in its metadata:
+
+```json
+"playData": {
+  "stage": "mainStage",
+  "freeplaySound": "cave"
+}
+```
+
+or in `ui/freeplay/song-sounds.json`, which can go in `_merge` to add to the one of the game:
+
+```json
+{
+  "profiles": {
+    "basement": {"base": "club", "lowPass": 6000, "reverbRoom": 0.3, "reverbWet": 0.2}
+  },
+  "songs": {"my-song": "basement", "my-song-erect": "arena"},
+  "stages": {"myStage": "street"}
+}
+```
+
+Without any of those, the game listens to the preview and picks the sound that suits it, starting from the one of its stage when it has one.
+
+Sounds: `none`, `stage`, `hall`, `club`, `arena`, `haunted`, `street`, `breeze`, `mall`, `pixel`, `glitch`, `battlefield`, `night`, `storm`, `dream`, `vinyl`, `factory`, `radio`, `underwater` and `cave`, and the ones of the game: `bedroom`, `classroom`, `courtyard`, `crypt`, `penthouse`, `highway`, `fireplace`, `alley`, `warehouse` and `bunker`.
+
+Values of a sound (everything is optional, `base` starts from another one):
+
+| Values | What they do |
+| --- | --- |
+| `low`, `mid`, `high` (dB), `lowHz`, `midHz`, `highHz` | Bass, middle and treble |
+| `lowPass`, `highPass` (Hz) | Cut what is above or below |
+| `width` | 0 is mono, 1 the original, 2 wide |
+| `reverbRoom`, `reverbDamping`, `reverbWet` (0 to 1) | Room echo |
+| `echoDelay` (ms), `echoFeedback`, `echoWet` | Repeats |
+| `chorusRate`, `chorusDepth`, `chorusDelay`, `chorusMix` | Several voices at once |
+| `phaserRate`, `phaserDepth`, `phaserFeedback`, `phaserMix` | A sweep that moves |
+| `tremoloRate`, `tremoloDepth`, `panRate`, `panDepth` | Volume and side that move |
+| `drive`, `distortion`, `distortionMix`, `compress` | Harder and louder |
+| `crushBits`, `crushRate` | Old console |
+| `pitch` (semitones) | Higher or lower |
+
+Scripts can use `funkin.audio.effects.SongSounds`: `set('my-song', 'cave')` picks one, with a name or an object, and `enabled = false` turns them off.

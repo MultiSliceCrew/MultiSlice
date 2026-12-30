@@ -1,0 +1,104 @@
+name: Build Lime
+description: Puts the native Lime binaries of one platform in place. Uses the ones that MultiSliceCrew/lime publishes, then the ones an earlier job kept, and rebuilds them when neither exists. Rebuilt binaries are kept right away, so a job that fails later does not build them again.
+
+inputs:
+  ndll:
+    description: Folder of the binaries inside ndll, for example Windows64.
+    required: true
+  target:
+    description: Arguments of lime rebuild, for example "windows -64".
+    required: true
+  native:
+    description: Hash of the Lime native project.
+    required: true
+  variant:
+    description: Extra part of the cache key, such as the NDK version.
+    required: false
+    default: ''
+  packages:
+    description: Ubuntu packages needed only when the binaries are rebuilt.
+    required: false
+    default: ''
+
+outputs:
+  source:
+    description: Where the binaries came from, which is prebuilt, cache or rebuilt.
+    value: ${{ steps.source.outputs.value }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find prebuilt binaries
+      id: prebuilt
+      shell: bash
+      env:
+        NDLL: ${{ inputs.ndll }}
+      run: |
+        lime=.haxelib/lime/git
+        ready=false
+        tree=$(git -C "$lime" rev-parse HEAD:project 2>/dev/null || true)
+        complete() {
+          [ -n "$tree" ] || return 1
+          [ "$(cat "$lime/ndll/$NDLL/.project-tree" 2>/dev/null)" = "$tree" ] || return 1
+          [ -n "$(ls "$lime/ndll/$NDLL" 2>/dev/null)" ]
+        }
+        if complete; then
+          ready=true
+        elif [ -n "$tree" ] && git -C "$lime" fetch -q --depth 1 origin master 2>/dev/null; then
+          if [ "$(git -C "$lime" show "FETCH_HEAD:ndll/$NDLL/.project-tree" 2>/dev/null)" = "$tree" ]; then
+            git -C "$lime" checkout FETCH_HEAD -- "ndll/$NDLL"
+            complete && ready=true
+          fi
+        fi
+        echo "Prebuilt $NDLL: $ready"
+        echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+    - name: Restore binaries
+      if: steps.prebuilt.outputs.ready != 'true'
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .haxelib/lime/git/ndll/${{ inputs.ndll }}
+        key: lime-ndll-v4-${{ inputs.ndll }}-${{ inputs.native }}-${{ inputs.variant }}
+
+    - name: Read the source of the binaries
+      id: source
+      shell: bash
+      run: |
+        if [ "${{ steps.prebuilt.outputs.ready }}" = "true" ]; then
+          echo "value=prebuilt" >> "$GITHUB_OUTPUT"
+        elif [ "${{ steps.cache.outputs.cache-hit }}" = "true" ]; then
+          echo "value=cache" >> "$GITHUB_OUTPUT"
+        else
+          echo "value=rebuilt" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Install native dependencies
+      if: steps.source.outputs.value == 'rebuilt' && inputs.packages != ''
+      uses: ./.github/actions/apt-packages
+      with:
+        name: linux
+        packages: ${{ inputs.packages }}
+
+    - name: Rebuild Lime
+      if: steps.source.outputs.value == 'rebuilt'
+      shell: bash
+      run: |
+        bash .github/scripts/lime-submodules.sh .haxelib/lime/git
+        haxelib run lime rebuild ${{ inputs.target }} -release -nocffi
+
+    - name: Keep binaries
+      if: steps.source.outputs.value == 'rebuilt'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: .haxelib/lime/git/ndll/${{ inputs.ndll }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    - name: Delete older binaries
+      if: steps.source.outputs.value == 'rebuilt'
+      continue-on-error: true
+      uses: ./.github/actions/prune-caches
+      with:
+        prefix: lime-ndll-v4-${{ inputs.ndll }}-
+        keep: ${{ steps.cache.outputs.cache-primary-key }}

@@ -525,6 +525,8 @@ class FreeplayState extends MusicBeatSubState
 
     super.create();
 
+    funkin.audio.effects.SongSounds.reload();
+
     initMenuScripts();
 
     initializeBackingCard();
@@ -2696,6 +2698,7 @@ class FreeplayState extends MusicBeatSubState
 
     // Cancel all song preview timers just in case a preview loads after we exit.
     clearPreviews();
+    funkin.audio.effects.SongSounds.clear();
 
     super.destroy();
   }
@@ -3590,6 +3593,7 @@ class FreeplayState extends MusicBeatSubState
 
     if (curSelected == 0)
     {
+      funkin.audio.effects.SongSounds.clear();
       FunkinSound.playMusicTrack(Paths.music('ui/freeplay/freeplay-random'), {
         volume: 0.0,
         forceRestart: false,
@@ -3633,6 +3637,7 @@ class FreeplayState extends MusicBeatSubState
         onLoad: (previewSound:FunkinSound) ->
         {
           FunkinSound.setMusic(previewSound);
+          funkin.audio.effects.SongSounds.apply(previewSound, previewSong.id, songDifficulty);
 
           if (songDifficulty != null) Conductor.instance.mapTimeChanges(songDifficulty.timeChanges);
 

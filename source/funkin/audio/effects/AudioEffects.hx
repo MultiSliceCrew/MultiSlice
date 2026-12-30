@@ -157,6 +157,9 @@ class AudioEffect
     {
       if (entry.sound != null) entry.sound.removeFilter(entry.filter);
       entry.filter.dispose();
+      #if (FEATURE_MINIAUDIO && cpp)
+      if (entry.processor is ProfileProcessor) cast(entry.processor, ProfileProcessor).dispose();
+      #end
     }
     #end
     entries.resize(0);
@@ -168,7 +171,7 @@ class AudioEffects
 {
   public static final TYPES:Array<String> = [
     'lowpass', 'highpass', 'bandpass', 'notch', 'peak', 'lowshelf', 'highshelf', 'delay', 'echo', 'reverb', 'gain', 'pan', 'width', 'bitcrush',
-    'distortion', 'meter', 'compressor', 'limiter', 'tremolo', 'gate'
+    'distortion', 'meter', 'compressor', 'limiter', 'tremolo', 'gate', 'profile'
   ];
 
   static final effects:Map<String, AudioEffect> = [];
@@ -251,7 +254,8 @@ class AudioEffects
     for (sound in resolve(target, named))
     {
       final processor:Null<BridgeFilterProcessor> = createProcessor(kind, effect.params);
-      final filter:Null<AudioFilter> = processor != null ? new BridgeFilter(processor, 512) : createFilter(kind, effect.params);
+      final filter:Null<AudioFilter> = processor != null ? new BridgeFilter(processor, Std.int(num(effect.params, 'buffer', kind == 'profile' ? 1024 : 512)),
+        effect.params.get('bypass') == true) : createFilter(kind, effect.params);
       if (filter == null) continue;
       if (!sound.addFilter(filter))
       {
@@ -385,7 +389,8 @@ class AudioEffects
     'compressor' => ['threshold', 'ratio', 'attack', 'release', 'makeup'],
     'limiter' => ['ceiling', 'release'],
     'tremolo' => ['rate', 'depth', 'stereoPhase'],
-    'gate' => ['threshold', 'attack', 'release', 'hold']
+    'gate' => ['threshold', 'attack', 'release', 'hold'],
+    'profile' => ['profile', 'amount', 'mix']
   ];
 
   public static function hasField(type:String, field:String):Bool
@@ -404,6 +409,7 @@ class AudioEffects
     {
       case 'bits' | 'downsample': Std.int(Std.parseFloat(Std.string(value)));
       case 'muted': value == true || Std.string(value) == 'true';
+      case 'profile': value;
       default:
         final parsed:Float = Std.parseFloat(Std.string(value));
         Math.isNaN(parsed) ? value : parsed;
@@ -472,11 +478,14 @@ class AudioEffects
           num(params, 'makeup', 0));
       case 'limiter': new LimiterProcessor(num(params, 'ceiling', -1), num(params, 'release', 0.05));
       case 'tremolo': new TremoloProcessor(num(params, 'rate', 5), num(params, 'depth', 0.5), num(params, 'stereoPhase', 0));
+      #if (FEATURE_MINIAUDIO && cpp)
+      case 'profile': new ProfileProcessor(params.exists('profile') ? params.get('profile') : ('hall' : Dynamic), num(params, 'amount', 1), AudioManager.engine.get_sample_rate(), AudioManager.engine.get_channels());
+      #end
       case 'gate': new NoiseGateProcessor(num(params, 'threshold', -45), num(params, 'attack', 0.002), num(params, 'release', 0.08), num(params, 'hold', 0.03));
       default: null;
     }
     if (processor != null) for (field => value in params)
-      if (hasField(type, field) && field != 'decibels') Reflect.setProperty(processor, field, convert(field, value));
+      if (hasField(type, field) && field != 'decibels' && field != 'profile') Reflect.setProperty(processor, field, convert(field, value));
     if (processor is GainProcessor && params.exists('decibels')) cast(processor, GainProcessor).setDecibels(num(params, 'decibels', 0));
     return processor;
   }

@@ -91,6 +91,7 @@ runs:
         keep: ${{ steps.cache-cargo.outputs.cache-primary-key }}
 
     - name: Setup FFmpeg
+      if: runner.os != 'macOS'
       id: setup-ffmpeg
       continue-on-error: true
       uses: FedericoCarboni/setup-ffmpeg@v3

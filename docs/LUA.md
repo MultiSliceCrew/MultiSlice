@@ -92,11 +92,12 @@ addAudioEffect('muffle', 'song', 'lowpass', {cutoff = 600})
 tweenAudioEffect('muffle', 'cutoff', 20000, 2, 'quadOut')
 addAudioEffect('crunch', 'opponent', 'bitcrush', {bits = 6, downsample = 4})
 addAudioEffect('level', 'music', 'meter')
+addAudioEffect('place', 'song', 'profile', {profile = 'cave', amount = 0.8})
 local peak = getAudioLevel('level')
 removeAudioEffect('crunch')
 ```
 
-Types: `lowpass`, `highpass`, `bandpass` (`cutoff`, `order`), `notch` (`frequency`, `q`), `peak` (`frequency`, `gainDB`, `q`), `lowshelf`, `highshelf` (`frequency`, `gainDB`, `slope`), `delay`/`echo` (`delay` in seconds, `decay`), `reverb` (`roomSize`, `damping`, `width`, `wet`, `dry`, `mode`), `gain` (`gain`, `db`, `muted`, `smoothing`), `pan` (`pan`), `width` (`width`, 0 to 2), `bitcrush` (`bits`, `downsample`, `mix`), `distortion` (`drive`, `mix`, `output`), `meter` (`decay`), `compressor` (`threshold`, `ratio`, `attack`, `release`, `makeup`), `limiter` (`ceiling`, `release`), `tremolo` (`rate`, `depth`, `stereoPhase`) and `gate` (`threshold`, `attack`, `release`, `hold`).
+Types: `lowpass`, `highpass`, `bandpass` (`cutoff`, `order`), `notch` (`frequency`, `q`), `peak` (`frequency`, `gainDB`, `q`), `lowshelf`, `highshelf` (`frequency`, `gainDB`, `slope`), `delay`/`echo` (`delay` in seconds, `decay`), `reverb` (`roomSize`, `damping`, `width`, `wet`, `dry`, `mode`), `gain` (`gain`, `db`, `muted`, `smoothing`), `pan` (`pan`), `width` (`width`, 0 to 2), `bitcrush` (`bits`, `downsample`, `mix`), `distortion` (`drive`, `mix`, `output`), `meter` (`decay`), `compressor` (`threshold`, `ratio`, `attack`, `release`, `makeup`), `limiter` (`ceiling`, `release`), `tremolo` (`rate`, `depth`, `stereoPhase`), `gate` (`threshold`, `attack`, `release`, `hold`) and `profile` (`profile`, `amount` 0 to 1, `mix` 0 to 1), a whole sound with one name, such as `hall`, `club` or `radio`. The names are in [MENUS.md](MENUS.md#song-sounds-in-freeplay).
 
 `getAudioGainReduction(tag)` returns the compressor reduction in dB. `syncAudioEffect(tag, ?bpm, ?beatsPerCycle)` locks a tremolo to the song BPM.
 
