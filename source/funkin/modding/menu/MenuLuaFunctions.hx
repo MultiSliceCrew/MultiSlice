@@ -74,7 +74,7 @@ class MenuLuaFunctions
       final image:String = args[1] == null ? '' : Std.string(args[1]);
       if (image.length > 0)
       {
-        sprite.loadTexture(LuaFunctions.imageKey(image));
+        sprite.loadTexture(funkin.modding.psych.PsychImages.key(image));
         if (sprite.graphic == null || sprite.frames == null) sprite.makeGraphic(1, 1, FlxColor.TRANSPARENT);
       }
       else
@@ -85,7 +85,7 @@ class MenuLuaFunctions
     script.addCallback('makeAnimatedLuaSprite', function(args:Array<Dynamic>):Dynamic
     {
       final sprite:FunkinSprite = new FunkinSprite(LuaFunctions.toFloat(args[2]), LuaFunctions.toFloat(args[3]));
-      sprite.loadSparrow(LuaFunctions.imageKey(Std.string(args[1])));
+      sprite.loadSparrow(funkin.modding.psych.PsychImages.key(Std.string(args[1])));
       if (sprite.frames == null || sprite.graphic == null) sprite.makeGraphic(1, 1, FlxColor.TRANSPARENT);
       scripts.setObject(Std.string(args[0]), sprite);
       return true;
@@ -103,7 +103,7 @@ class MenuLuaFunctions
       final sprite:Null<FlxSprite> = spriteOf(scripts, args[0]);
       if (sprite == null) return false;
       final funkinSprite:Null<FunkinSprite> = Std.downcast(sprite, FunkinSprite);
-      if (funkinSprite != null) funkinSprite.loadTexture(LuaFunctions.imageKey(Std.string(args[1])));
+      if (funkinSprite != null) funkinSprite.loadTexture(funkin.modding.psych.PsychImages.key(Std.string(args[1])));
       return true;
     });
     script.addCallback('addAnimationByPrefix', function(args:Array<Dynamic>):Dynamic

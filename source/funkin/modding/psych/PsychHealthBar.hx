@@ -91,9 +91,9 @@ class PsychHealthBar
       case 'valueFunction': () -> bar.value;
       case 'setBounds': (min:Float, max:Float) -> bar.setRange(min, max);
       case 'barOffset': flixel.math.FlxPoint.weak(3, 3);
-      case 'setColors': (left:Dynamic, right:Dynamic) -> game.setHealthBarColors(left == null ? null : funkin.modding.lua.LuaFunctions.parseColor(left,
+      case 'setColors': (left:Dynamic, right:Dynamic) -> game.setHealthBarColors(left == null ? null : FlxColor.parse(left,
           FlxColor.RED),
-          right == null ? null : funkin.modding.lua.LuaFunctions.parseColor(right, FlxColor.LIME));
+          right == null ? null : FlxColor.parse(right, FlxColor.LIME));
       case 'updateBar': () -> bar.updateBar();
       default: NOT_FOUND;
     };

@@ -85,7 +85,7 @@ class LuaScriptManager
     if (!restarting) seenCutscene = false;
     restarting = false;
     current = this;
-    LuaFunctions.imageIndex = null;
+    funkin.modding.psych.PsychImages.forget();
     funkin.modding.psych.PsychNoteFlags.clear();
     LuaScript.onError = (_, text) -> showMessage(text, FlxColor.RED, false);
     extension.language.Language.onChange.add(onLanguageChange);

@@ -254,7 +254,7 @@ class PsychApi
 
   static function loadFramesOf(owner:Null<String>, report:String->Void, manager:LuaScriptManager, sprite:FlxSprite, image:String, type:String):Bool
   {
-    final key:String = LuaFunctions.imageKey(image, owner);
+    final key:String = funkin.modding.psych.PsychImages.key(image, owner);
     final cached:Null<FlxAtlasFrames> = manager.atlasCache.get(key);
     if (cached != null && cached.parent != null && cached.parent.bitmap != null)
     {
@@ -335,7 +335,7 @@ class PsychApi
       final image:String = str(args[1]);
       if (image != '')
       {
-        sprite.loadTexture(LuaFunctions.imageKey(image, script.ownerMod));
+        sprite.loadTexture(funkin.modding.psych.PsychImages.key(image, script.ownerMod));
         if (sprite.graphic == null || sprite.frames == null) sprite.makeGraphic(1, 1, FlxColor.TRANSPARENT);
       }
       else

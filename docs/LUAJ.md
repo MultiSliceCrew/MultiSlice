@@ -142,4 +142,4 @@ Errors show on the screen with the file and the line, in English, Spanish or Por
 mods/MyMod/scripts/thing.luaj:12: a função 'setPropery' não existe (você quis dizer 'setProperty'?)
 ```
 
-The Script Editor has templates for the three kinds, and checks the syntax.
+The Script Editor has templates for the three kinds, suggests the functions with their arguments and checks the syntax while you write.

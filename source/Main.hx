@@ -128,7 +128,7 @@ class Main extends Sprite
 
   function setupGame():Void
   {
-    #if linux
+    #if (linux && !switch)
     try
     {
       if (lime.app.Application.current?.window != null) lime.app.Application.current.window.setIcon(new ApplicationIcon());

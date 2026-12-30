@@ -92,9 +92,11 @@ class SceneReport
     final result:Map<FlxSprite, String> = [];
     final game:Null<funkin.play.PlayState> = funkin.play.PlayState.instance;
     if (game == null) return result;
+    #if FEATURE_LUA
     final manager:Null<funkin.modding.lua.LuaScriptManager> = game.luaScripts;
     if (manager != null) for (tag => sprite in manager.sprites)
       result.set(sprite, 'lua:' + tag);
+    #end
     if (game.currentStage != null)
     {
       if (game.currentStage.getBoyfriend() != null) result.set(game.currentStage.getBoyfriend(), 'boyfriend');

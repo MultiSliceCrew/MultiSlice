@@ -784,35 +784,6 @@ class LuaFunctions
 
   static var splashFallbacks:haxe.ds.ObjectMap<FlxSprite, Bool> = new haxe.ds.ObjectMap();
 
-  public static function imageKey(key:String, ?owner:String):String
-  {
-    final translated:String = funkin.modding.psych.PsychBackend.PsychLanguage.getFileTranslation('images/$key');
-    final resolved:String = caseImageKey(translated.startsWith('images/') ? haxe.io.Path.withoutExtension(translated.substr(7)) : key);
-    return owner == null ? resolved : funkin.modding.core.ModScope.scopeImage(resolved, owner);
-  }
-
-  static function caseImageKey(key:String):String
-  {
-    if (key == null || key.length == 0) return key;
-    final full:String = funkin.assets.Paths.image(key, false).toString();
-    if (funkin.assets.Assets.exists(full)) return key;
-    if (imageIndex == null)
-    {
-      imageIndex = [];
-      for (path in funkin.assets.Assets.list(openfl.utils.AssetType.IMAGE))
-      {
-        final value:String = path.toString();
-        imageIndex.set(value.toLowerCase(), value);
-      }
-    }
-    final actual:Null<String> = imageIndex.get(full.toLowerCase());
-    if (actual == null || actual.length != full.length) return key;
-    final start:Int = full.length - key.length - 4;
-    return start < 0 ? key : actual.substr(start, key.length);
-  }
-
-  public static var imageIndex:Null<Map<String, String>> = null;
-
   static function getPath(manager:LuaScriptManager, path:String):Dynamic
   {
     final parts:Array<String> = splitPath(path);

@@ -232,7 +232,7 @@ class PsychClasses
 
   function graphic(key:String):Null<flixel.graphics.FlxGraphic>
   {
-    final path = funkin.assets.Paths.image(LuaFunctions.imageKey(key, mod), false);
+    final path = funkin.assets.Paths.image(funkin.modding.psych.PsychImages.key(key, mod), false);
     if (path.exists()) return funkin.assets.Assets.getFlxGraphic(path);
     LuaScriptManager.showMessage('Image not found: $key', FlxColor.RED);
     return null;
@@ -316,7 +316,7 @@ class PsychClasses
       .value('loadAnimateAtlas', (sprite:FlxSprite, folder:Dynamic, ?atlasJson:Dynamic, ?animation:Dynamic) ->
       {
         final loader:funkin.graphics.FunkinSprite = Std.downcast(sprite, funkin.graphics.FunkinSprite) ?? new funkin.graphics.FunkinSprite();
-        loader.loadTextureAtlas(LuaFunctions.imageKey(Std.string(folder), mod));
+        loader.loadTextureAtlas(funkin.modding.psych.PsychImages.key(Std.string(folder), mod));
         if (loader != sprite) sprite.frames = loader.frames;
         return null;
       })

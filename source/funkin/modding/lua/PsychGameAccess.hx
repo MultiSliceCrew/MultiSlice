@@ -131,7 +131,7 @@ class PsychGameAccess
         return new funkin.graphics.FunkinSprite(LuaFunctions.toFloat(args[0]), LuaFunctions.toFloat(args[1]));
       case 'FlxAnimate' | 'PsychFlxAnimate' | 'flxanimate.FlxAnimate' | 'flxanimate.PsychFlxAnimate':
         final sprite:funkin.graphics.FunkinSprite = new funkin.graphics.FunkinSprite(LuaFunctions.toFloat(args[0]), LuaFunctions.toFloat(args[1]));
-        if (args[2] != null) sprite.loadTextureAtlas(LuaFunctions.imageKey(Std.string(args[2])));
+        if (args[2] != null) sprite.loadTextureAtlas(funkin.modding.psych.PsychImages.key(Std.string(args[2])));
         return sprite;
       default:
     }

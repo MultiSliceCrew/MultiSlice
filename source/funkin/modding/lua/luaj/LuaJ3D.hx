@@ -249,7 +249,7 @@ class LuaJ3D
     final known:Null<FlxSprite> = scripts == null ? null : LuaFunctions.getCharacter(scripts.game, name) ?? LuaFunctions.getObject(scripts, name);
     if (known != null) return known;
     final created:FunkinSprite = new FunkinSprite();
-    created.loadTexture(LuaFunctions.imageKey(name));
+    created.loadTexture(funkin.modding.psych.PsychImages.key(name));
     return created;
   }
 
@@ -340,7 +340,7 @@ class LuaJ3D
     if (Std.isOfType(object, FoxSprite))
     {
       final target:Dynamic = (cast object : FoxSprite).target;
-      if (Std.isOfType(target, FunkinSprite)) (cast target : FunkinSprite).loadTexture(LuaFunctions.imageKey(name));
+      if (Std.isOfType(target, FunkinSprite)) (cast target : FunkinSprite).loadTexture(funkin.modding.psych.PsychImages.key(name));
       return;
     }
     if (textureOf(name) == null) throw 'image not found: $name';

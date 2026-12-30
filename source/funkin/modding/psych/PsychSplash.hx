@@ -42,7 +42,7 @@ class PsychSplash
     var result:Null<SplashConfig> = null;
     try
     {
-      final path:String = funkin.assets.Paths.image(funkin.modding.lua.LuaFunctions.imageKey(texture), false).toString();
+      final path:String = funkin.assets.Paths.image(funkin.modding.psych.PsychImages.key(texture), false).toString();
       final jsonPath:String = haxe.io.Path.withExtension(path, 'json');
       final txtPath:String = haxe.io.Path.withExtension(path, 'txt');
       if (openfl.utils.Assets.exists(jsonPath)) result = readJson(funkin.util.file.JsonUtil.parseLenient(openfl.utils.Assets.getText(jsonPath)));
@@ -203,7 +203,7 @@ class PsychSplash
     try
     {
       final loader:FunkinSprite = new FunkinSprite();
-      loader.loadSparrow(funkin.modding.lua.LuaFunctions.imageKey(texture));
+      loader.loadSparrow(funkin.modding.psych.PsychImages.key(texture));
       frames = Std.downcast(loader.frames, FlxAtlasFrames);
       if (frames != null && frames.parent != null) frames.parent.destroyOnNoUse = false;
     }
