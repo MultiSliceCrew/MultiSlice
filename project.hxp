@@ -2970,29 +2970,33 @@ class Project extends HXProject
     return Path.addTrailingSlash(url.toLowerCase());
   }
 
+  static function getLibraryFolder(libraryName:String):String
+  {
+    final root:String = Path.join([Path.addTrailingSlash(Sys.getCwd()), '.haxelib']);
+    final folder:String = Path.join([root, libraryName]);
+    if (FileSystem.exists(folder) || !FileSystem.exists(root)) return folder;
+
+    for (name in FileSystem.readDirectory(root))
+    {
+      if (name.toLowerCase() == libraryName.toLowerCase()) return Path.join([root, name]);
+    }
+
+    return folder;
+  }
+
   static function getLibraryCurrentFile(libraryName:String):String
   {
-    return Path.join([
-      Path.addTrailingSlash(Sys.getCwd()),
-      '.haxelib',
-      libraryName,
-      '.current'
-    ]);
+    return Path.join([getLibraryFolder(libraryName), '.current']);
   }
 
   static function getLibraryDevFile(libraryName:String):String
   {
-    return Path.join([
-      Path.addTrailingSlash(Sys.getCwd()),
-      '.haxelib',
-      libraryName,
-      '.dev'
-    ]);
+    return Path.join([getLibraryFolder(libraryName), '.dev']);
   }
 
   static function getLibraryCurrentFolder(libraryName:String):String
   {
-    var libFolder:String = Path.join([Path.addTrailingSlash(Sys.getCwd()), '.haxelib', libraryName]);
+    var libFolder:String = getLibraryFolder(libraryName);
     var currentFile:String = Path.join([libFolder, '.current']);
 
     if (!FileSystem.exists(currentFile)) return libFolder;
@@ -3005,7 +3009,7 @@ class Project extends HXProject
     var currentFolder:String = getLibraryCurrentFolder(libraryName);
     if (FileSystem.exists(Path.join([currentFolder, '.git']))) return currentFolder;
 
-    var libFolder:String = Path.join([Path.addTrailingSlash(Sys.getCwd()), '.haxelib', libraryName]);
+    var libFolder:String = getLibraryFolder(libraryName);
     var gitFolder:String = Path.join([libFolder, 'git']);
     if (FileSystem.exists(Path.join([gitFolder, '.git']))) return gitFolder;
 

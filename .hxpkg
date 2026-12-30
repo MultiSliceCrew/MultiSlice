@@ -175,7 +175,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "ea0e5c817ef964c58731a8f17e377f725aea358f"
+				"branch": "c2c8f5a659ef4f3586bd970c32e6259afd77d2b4"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -239,7 +239,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "fe5ac4dd9c75e3ad76ab9f7942743e0423a09f9d"
+				"branch": "f922fe6485c3c9a3af5ac460e5ee985141c6359d"
 			},
 			{
 				"name": "multiscript",
