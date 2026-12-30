@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "53458c4da772fa2d5f257464ed64577f0c0b60f5"
+				"branch": "527ceb095048e6c096bf402fc57e6a2a48137321"
 			},
 			{
 				"name": "flixel-addons",
@@ -186,7 +186,7 @@
 			{
 				"name": "hxdiscord_rpc",
 				"link": "https://github.com/MultiSliceCrew/hxdiscord_rpc",
-				"branch": "cbd3bd585d7d8eb0d43f5468693e79914b0c1827"
+				"branch": "c233e025bbedc47f21c7e3e2c580b4fc1561f964"
 			},
 			{
 				"name": "hxjsonast",
@@ -220,7 +220,7 @@
 			{
 				"name": "hxvlc",
 				"link": "https://github.com/MultiSliceCrew/hxvlc",
-				"branch": "e01a8c5e34b80cc6a8ea6d7bf85d8039479f8b73"
+				"branch": "3c13c92470ae7fa63d8a7f5604166897666b3ef3"
 			},
 			{
 				"name": "json2object",
@@ -264,7 +264,7 @@
 			{
 				"name": "miniaudio",
 				"link": "https://github.com/MultiSliceCrew/miniaudio",
-				"branch": "1b79bafc96e45c968ab35b46a63a31151800a62b"
+				"branch": "360fa08ab8a05beea01111009dae74faa5ff17cf"
 			},
 			{
 				"name": "moonchart",
@@ -284,12 +284,12 @@
 			{
 				"name": "openfl",
 				"link": "https://github.com/MultiSliceCrew/openfl",
-				"branch": "de9575a851a1fc6a31f50268d18c635d048778cf"
+				"branch": "dc1bd82491677d186033944dbe4816491047ca4c"
 			},
 			{
 				"name": "polymod",
 				"link": "https://github.com/MultiSliceCrew/polymod",
-				"branch": "5fb3b79b227e792678be971016a59832c172bd79"
+				"branch": "26f61a8bf3bc0a055b41e641d586760af4d69c6a"
 			},
 			{
 				"name": "thx.core",

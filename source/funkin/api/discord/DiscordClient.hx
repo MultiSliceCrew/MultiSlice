@@ -138,10 +138,10 @@ class DiscordClient
     if (!active) return;
 
     final presence:DiscordPresence = new DiscordPresence();
-    presence.type = 0;
+    presence.type = hxdiscord_rpc.DiscordActivityKind.Playing;
     presence.state = params.state;
     presence.details = params.details;
-    presence.statusDisplayType = 2;
+    presence.statusDisplayType = hxdiscord_rpc.DiscordStatusText.Details;
     presence.setLargeImage(imageFor(params.largeImageKey) ?? ICON_URL, 'MultiSlice ${Constants.VERSION}', PROJECT_URL);
     final small:Null<String> = imageFor(params.smallImageKey);
     if (small != null) presence.setSmallImage(small, params.smallImageText);

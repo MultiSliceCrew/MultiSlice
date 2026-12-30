@@ -1,5 +1,6 @@
 package funkin.modding.psych;
 
+#if FEATURE_LUA
 import flixel.FlxSprite;
 import flixel.group.FlxSpriteGroup;
 import flixel.math.FlxMath;
@@ -358,3 +359,4 @@ class PsychHud
     }
   }
 }
+#end

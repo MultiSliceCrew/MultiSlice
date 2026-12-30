@@ -3,6 +3,7 @@ package funkin.modding.core;
 import funkin.modding.compat.MovedModules;
 import funkin.util.macro.ClassMacro;
 import polymod.Polymod;
+import polymod.hscript._internal.ScriptReflection;
 
 /**
  * Which classes mod scripts can use, and under which names.
@@ -312,6 +313,8 @@ class ScriptImports
     // `Type`
     // Type.createInstance(Type.resolveClass()) can access blacklisted packages, but some functions are whitelisted
     Polymod.addImportAlias('Type', funkin.util.ReflectUtil);
+
+    if (!ScriptReflection.classes.contains(funkin.util.ReflectUtil)) ScriptReflection.classes.push(funkin.util.ReflectUtil);
 
     // `cpp.Lib`
     // Lib.load() can load malicious DLLs

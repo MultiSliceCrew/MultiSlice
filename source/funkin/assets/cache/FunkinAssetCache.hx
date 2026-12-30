@@ -1187,9 +1187,11 @@ class FunkinAssetCache implements OpenFLIAssetCache
     }
     else
     {
-      return Font.loadFromFile(assetPath.toString()).then((font:Font) ->
+      return Font.loadFromFile(assetPath.toString()).then((loaded:Null<Font>) ->
       {
-        if (font == null) return cast Future.withError('Font did not load: ${assetPath.toString()}');
+        final found:Null<Font> = loaded ?? embeddedFont(assetPath.toString());
+        if (found == null) return cast Future.withError('Font did not load: ${assetPath.toString()}');
+        final font:Font = found;
 
         try
         {
@@ -1206,6 +1208,11 @@ class FunkinAssetCache implements OpenFLIAssetCache
         return Future.withValue(font);
       });
     }
+  }
+
+  static function embeddedFont(path:String):Null<Font>
+  {
+    return openfl.utils.Assets.exists(path, openfl.utils.AssetType.FONT) ? openfl.utils.Assets.getFont(path, false) : null;
   }
 
   /**
