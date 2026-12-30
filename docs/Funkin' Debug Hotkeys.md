@@ -64,3 +64,42 @@ Most of this functionality is only available on debug builds of the game!
 - `G`: Value graph. `SHIFT-G`: Taller timeline. `+`/`-`: Zoom. `F1`/`F2`/`TAB`: Panels.
 - `CTRL-X`/`CTRL-C`/`CTRL-V`/`CTRL-D`/`CTRL-A`: Cut, copy, paste, duplicate and select everything.
 - `CTRL-Z`/`CTRL-Y`: Undo and redo. `CTRL-S`: Save. `CTRL-O`: Open.
+
+## **Script Editor**
+
+- `CTRL+SPACE`: Suggest functions, properties, files and names. `UP` and `DOWN` choose, `ENTER` or `TAB` accept.
+- `CTRL+P`: Open a script by its name.
+- `CTRL+TAB`, `CTRL+W`: Next script, close the script.
+- `CTRL+S`, `CTRL+SHIFT+S`: Save, save as.
+- `CTRL+F`, `CTRL+H`, `CTRL+SHIFT+F`: Find, replace, find in every script.
+- `CTRL+G`, `CTRL+SHIFT+O`: Go to a line, go to a function.
+- `CTRL+/`, `CTRL+D`, `CTRL+SHIFT+K`: Comment, duplicate and delete the lines.
+- `ALT+UP`, `ALT+DOWN`: Move the lines.
+- `TAB`, `SHIFT+TAB`: More or less space before the lines.
+- `F1`: Look up the function in the reference.
+- `F5`: Run the script here, without the game. HScript classes only run in the game.
+- `CTRL+F5`: Save the scripts that have a place and reload the mods.
+- `F7`, `F8`: Check the script, go to the next problem.
+- `CTRL+J`: Problems and console.
+
+Scripts that were not saved stay open after leaving the editor. If the game closes, they come back from `backups/scripts.json`.
+
+## **Music Editor**
+
+- `SPACE`: Play or pause.
+- `LEFT`, `RIGHT`: One beat back or forward. With `SHIFT`, one bar.
+- `A`, `DELETE`: Add a tempo change at the playhead, delete the selected one.
+- `B`: A beat is here. Changes the BPM so the closest beat lands on the playhead.
+- `T`: Tap the tempo.
+- `M`, `F`: Metronome, hear the voices better.
+- `L`, `[`, `]`: Repeat a part, and where it starts and ends.
+- `I`, `O`, `P`: Where the Freeplay preview starts and ends, and listen to it.
+- `V`: Drag the voices to change their delay.
+- `G`: Show how close the beats are to the hits of the music.
+- `1`, `2`, `3`: Only the instrumental, the player or the opponent.
+- `UP`, `DOWN`, `W`: Zoom in, zoom out, the whole song. `CTRL` and the wheel zoom too.
+- `CTRL+Z`, `CTRL+Y`: Undo, redo.
+- `CTRL+S`: Save.
+- `Q`, `E`: Show or hide the panels.
+
+Things stick to the hits or the beats when they are dragged. Hold `ALT` to place them freely.

@@ -9,6 +9,15 @@ class AIHaxeLike
     return '"' + StringTools.replace(StringTools.replace(value, '\\', '\\\\'), '"', '\\"') + '"';
   }
 
+  public static function usedOnly(lines:Array<String>):String
+  {
+    final imports:EReg = ~/^import [\w.]*?(\w+);?$/;
+    final code:String = [for (line in lines) if (!imports.match(line)) line].join('\n');
+    return [
+      for (line in lines) if (!imports.match(line) || new EReg('\\b' + imports.matched(1) + '\\b', '').match(code)) line
+    ].join('\n');
+  }
+
   public static function number(value:Float):String
   {
     final text:String = Std.string(Math.round(value * 10000) / 10000);

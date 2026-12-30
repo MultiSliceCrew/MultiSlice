@@ -660,6 +660,7 @@ class FileUtil
     {
       case Force:
         sys.io.File.saveContent(path, data);
+        funkin.modding.files.ModLiveReload.wrote(path);
       case Skip:
         if (!pathExists(path))
         {

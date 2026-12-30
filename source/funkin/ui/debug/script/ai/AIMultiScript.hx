@@ -61,6 +61,6 @@ class AIMultiScript
       out.push('}');
       out.push('');
     }
-    return out.join('\n');
+    return AIHaxeLike.usedOnly(out);
   }
 }

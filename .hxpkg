@@ -25,7 +25,7 @@
 			{
 				"name": "android-manager",
 				"link": "https://github.com/MultiSliceCrew/android-manager",
-				"branch": "10880e933b646393413646800b4c544becfd90fa"
+				"branch": "0dde62999f8769000c8e1b240980ffce894b3706"
 			},
 			{
 				"name": "extension-bluetooth",
@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "527ceb095048e6c096bf402fc57e6a2a48137321"
+				"branch": "ae9405836175c26d6b950c2d7c9795e187425a77"
 			},
 			{
 				"name": "flixel-addons",
@@ -165,17 +165,17 @@
 			{
 				"name": "haxeui-core",
 				"link": "https://github.com/MultiSliceCrew/haxeui-core",
-				"branch": "8e03507eae52721936fb98673bf85ab2cd3a1711"
+				"branch": "59660d35ce2bca0c2f99b12c2244f8820da91af3"
 			},
 			{
 				"name": "haxeui-flixel",
 				"link": "https://github.com/MultiSliceCrew/haxeui-flixel",
-				"branch": "4deb3f9bacac1977e5a0d4eccf6e580618b9afaa"
+				"branch": "23fdaa5e8bbb73f035b6efeb42a7ad78f7b15109"
 			},
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "c2c8f5a659ef4f3586bd970c32e6259afd77d2b4"
+				"branch": "fc3635191ca5cb504b3064348db3cda88dbe0b22"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -239,7 +239,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "f922fe6485c3c9a3af5ac460e5ee985141c6359d"
+				"branch": "0d3b2640d0dbc4cb1253b3e6560e25923f074cf3"
 			},
 			{
 				"name": "multiscript",

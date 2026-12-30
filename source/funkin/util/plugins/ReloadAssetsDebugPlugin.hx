@@ -20,9 +20,25 @@ class ReloadAssetsDebugPlugin extends FlxBasic
 {
   public static var hotReloadInProgress:Bool = false;
 
+  static var instance:Null<ReloadAssetsDebugPlugin> = null;
+
+  static var keptBy:Null<FlxState> = null;
+
+  public static function keepKeys(state:FlxState):Void
+  {
+    keptBy = state;
+  }
+
+  public static function reloadNow():Void
+  {
+    if (instance != null && !hotReloadInProgress) instance.reload(false, #if html5 false #else true #end);
+  }
+
   public static function initialize():Void
   {
-    FlxG.plugins.addPlugin(new ReloadAssetsDebugPlugin());
+    final plugin:ReloadAssetsDebugPlugin = new ReloadAssetsDebugPlugin();
+    instance = plugin;
+    FlxG.plugins.addPlugin(plugin);
 
     funkin.ui.transition.preload.hotreload.HotReloadTracker.captureBaseline();
   }
@@ -31,7 +47,9 @@ class ReloadAssetsDebugPlugin extends FlxBasic
   {
     super.update(elapsed);
 
-    if (!hotReloadInProgress)
+    if (keptBy != null && keptBy != FlxG.state) keptBy = null;
+
+    if (!hotReloadInProgress && keptBy == null)
     {
       #if html5
       if (FlxG.keys.justPressed.FIVE && FlxG.keys.pressed.SHIFT)

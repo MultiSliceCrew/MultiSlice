@@ -1,901 +1,1388 @@
 package funkin.ui.debug.script;
 
 #if FEATURE_HAXEUI
+import flixel.input.FlxPointer;
+import flixel.math.FlxPoint;
 import flixel.text.FlxInputText;
-import flixel.util.FlxColor;
 import funkin.graphics.FunkinCamera;
 import funkin.input.Cursor;
-import funkin.ui.debug.EditorUI;
+import funkin.ui.debug.EditorUI.EditorMenuItem;
+import funkin.ui.debug.script.ScriptChecker.ScriptProblem;
+import funkin.ui.debug.script.ScriptCompletion.ScriptSuggestion;
+import funkin.ui.debug.script.ScriptCompletion.SuggestionList;
+import funkin.ui.debug.script.ScriptFiles.ScriptModTarget;
+import funkin.ui.debug.script.ScriptOutputPanel.OutputPage;
+import funkin.ui.debug.script.ScriptOutputPanel.SearchHit;
+import funkin.ui.debug.script.ScriptPrompt.PromptItem;
 import funkin.ui.debug.script.ScriptTemplates.ScriptLanguage;
+import funkin.ui.haxeui.HaxeUITouch;
 import funkin.ui.haxeui.components.editors.code.CodeArea;
-import funkin.ui.transition.Transition;
+import funkin.ui.haxeui.components.editors.code.CodeLanguage;
 import funkin.util.file.FileUtil;
+import funkin.util.mobile.DeviceSupport;
+import haxe.io.Path;
 import haxe.ui.backend.flixel.UIState;
-import haxe.ui.components.DropDown;
 import haxe.ui.components.Label;
-import haxe.ui.components.TextArea;
-import haxe.ui.components.TextField;
-import haxe.ui.containers.ListView;
+import haxe.ui.containers.HBox;
 import haxe.ui.containers.VBox;
+import haxe.ui.containers.dialogs.Dialogs;
+import haxe.ui.containers.dialogs.MessageBox.MessageBoxType;
+import haxe.ui.containers.menus.MenuBar;
+import haxe.ui.core.Component;
 import haxe.ui.focus.FocusManager;
 import openfl.net.FileFilter;
 
+typedef ScriptBackup =
+{
+  var name:String;
+  var ?assetId:String;
+  var ?path:String;
+  var ?suggestedPath:String;
+  var text:String;
+}
+
 class ScriptEditorState extends UIState
 {
-  static final PANEL_WIDTH:Int = 330;
+  static inline final MENU_HEIGHT:Int = 34;
 
-  static final CONSOLE_HEIGHT:Int = 140;
+  static inline final LEFT_WIDTH:Int = 280;
 
-  static final MAX_CONSOLE_LINES:Int = 200;
+  static inline final RIGHT_WIDTH:Int = 280;
 
-  static final DIRTY_CHECK_INTERVAL:Float = 0.4;
+  static inline final OUTPUT_HEIGHT:Float = 170;
 
-  static final FILTERS:Array<String> = ['All', 'HScript', 'Lua', 'Luau', 'LuaJ', 'MultiScript'];
+  static inline final STATUS_HEIGHT:Int = 26;
 
-  static final FILE_FILTER_SCRIPTS:FileFilter = new FileFilter('Scripts', '*.hxc;*.hx;*.hxs;*.hscript;*.lua;*.luau;*.luaj;*.luajx;*.luajxx;*.luajg;*.luajgx;*.ms');
+  static inline final CHECK_DELAY:Float = 0.7;
 
-  static final AI_LANGUAGES:Array<String> = ['Current', 'HScript', 'Lua', 'Luau', 'LuaJ', 'MultiScript'];
+  static inline final BACKUP_DELAY:Float = 8;
 
-  var aiPrompt:TextArea;
+  static inline final SEARCH_BATCH:Int = 12;
 
-  var aiLanguage:DropDown;
+  static inline final MAX_HITS:Int = 400;
 
-  var aiExamples:DropDown;
+  static final BACKUP_PATH:String = 'backups/scripts.json';
+
+  static final SCRIPTS:FileFilter = new FileFilter('Scripts', '*.hxc;*.hx;*.hxs;*.hscript;*.lua;*.luau;*.luaj;*.luajx;*.luajxx;*.luajg;*.luajgx;*.ms;*.py;*.js');
+
+  static final WELCOME:String = 'Open a file from the left, or make one in New. Ctrl+Space suggests, Ctrl+P opens a file by its name.';
+
+  static var documents:Array<ScriptDocument> = [];
+
+  static var openIndex:Int = 0;
+
+  static var codeSize:Int = 0;
+
+  static var leftOpen:Bool = true;
+
+  static var rightOpen:Bool = true;
+
+  static var outputOpen:Bool = true;
+
+  static var liveCheck:Bool = true;
+
+  static var suggestions:Bool = true;
+
+  static var pairs:Bool = true;
+
+  public var current(get, never):ScriptDocument;
 
   var camUI:FunkinCamera;
 
-  var allScripts:Array<String> = [];
+  var menuBar:MenuBar;
 
-  var visibleScripts:Array<String> = [];
+  var toolbar:EditorToolbar;
 
-  var searchField:TextField;
+  var tabs:ScriptTabs;
 
-  var filterDropDown:DropDown;
+  var findBar:ScriptFindBar;
 
-  var fileList:ListView;
+  var side:ScriptSidePanel;
 
-  var templateDropDown:DropDown;
+  var info:ScriptInfoPanel;
 
-  var templateIdField:TextField;
+  var output:ScriptOutputPanel;
 
-  var titleLabel:Label;
+  var codeBox:VBox;
 
-  var editor:TextArea;
+  var code:CodeArea;
 
-  var consoleArea:TextArea;
+  var keyRow:ScriptKeyRow;
 
-  var findField:TextField;
-
-  var replaceField:TextField;
-
-  var lineField:TextField;
-
-  var snippetDropDown:DropDown;
+  var statusBar:HBox;
 
   var statusLabel:Label;
 
-  var cursorLabel:Label;
+  var positionLabel:Label;
 
-  var consoleLines:Array<String> = [];
+  var languageLabel:Label;
 
-  var fileName:String = 'script.hxc';
+  var prompt:ScriptPrompt;
 
-  var assetId:Null<String> = null;
+  var popup:ScriptSuggestionBox;
 
-  var diskPath:Null<String> = null;
+  final point:FlxPoint = FlxPoint.get();
 
-  var language:ScriptLanguage = HSCRIPT;
+  var layoutWidth:Int = -1;
 
-  var savedText:String = '';
+  var layoutHeight:Int = -1;
 
-  var dirty:Bool = false;
+  var keyboardTop:Float = 0;
 
-  var dirtyTimer:Float = 0;
+  var checkTimer:Float = -1;
 
-  var searchIndex:Int = 0;
+  var backupTimer:Float = -1;
 
-  var lastSearch:String = '';
+  var lastCaret:Int = -1;
+
+  var lastChange:Float = -10;
+
+  var editing:Bool = false;
+
+  var searchQueue:Array<String> = [];
+
+  var searchText:String = '';
+
+  var hits:Array<SearchHit> = [];
+
+  var shownPosition:String = '';
+
+  function get_current():ScriptDocument
+  {
+    return documents[openIndex];
+  }
 
   override public function create():Void
   {
     camUI = new FunkinCamera('scriptUI');
-    camUI.bgColor = 0xFF15151D;
+    camUI.bgColor = 0xFF1B1F29;
     FlxG.cameras.reset(camUI);
 
     super.create();
+    funkin.util.plugins.ReloadAssetsDebugPlugin.keepKeys(this);
     root.cameras = [camUI];
+    root.scrollFactor.set();
 
-    buildBrowser();
-    buildEditor();
+    if (codeSize == 0) codeSize = HaxeUITouch.touchSized ? 17 : 15;
 
-    #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 160, FlxColor.WHITE, exitEditor, 0.5);
+    popup = new ScriptSuggestionBox(camUI);
+    popup.onPick = accept;
+
+    buildMenuBar();
+    buildToolbar();
+    tabs = new ScriptTabs(this);
+    findBar = new ScriptFindBar(this);
+    side = new ScriptSidePanel(this, LEFT_WIDTH);
+    info = new ScriptInfoPanel(this, RIGHT_WIDTH);
+    output = new ScriptOutputPanel(this);
+    keyRow = new ScriptKeyRow(this);
+    buildCode();
+    buildStatusBar();
+    prompt = new ScriptPrompt(this);
+
+    for (component in [codeBox, tabs, findBar, side.dock, info.dock, output, keyRow, statusBar, toolbar, menuBar]) place(component);
+    add(popup);
+    place(prompt);
+
+    side.refreshFiles();
+    if (documents.length == 0) restoreBackup();
+    if (documents.length == 0) addDocument(new ScriptDocument('script.lua', ScriptTemplates.get('Lua Song Script', 'my-song')));
+    layout();
+    showDocument(Std.int(Math.min(openIndex, documents.length - 1)), true);
+
+    #if mobile
+    DeviceSupport.onKeyboardChange.add(onKeyboard);
     #end
-
     Cursor.show();
-    refreshScripts();
-    newFromTemplate();
-    log('Ready. Open a script from the list, open one from disk or start from a template.');
+    setStatus(WELCOME);
   }
 
-  function buildBrowser():Void
+  function place(component:Component):Void
   {
-    final built = EditorUI.panel(PANEL_WIDTH, FlxG.height);
-    built.scroll.cameras = [camUI];
-    add(built.scroll);
-    final panel:VBox = built.content;
-
-    panel.addComponent(EditorUI.title('Script Editor'));
-
-    panel.addComponent(EditorUI.title('Scripts in the game and mods'));
-    searchField = EditorUI.textField('', 'Search...');
-    searchField.onChange = _ -> applyFilter();
-    panel.addComponent(searchField);
-    filterDropDown = EditorUI.dropDown(FILTERS);
-    filterDropDown.onChange = _ -> applyFilter();
-    panel.addComponent(EditorUI.labeled('Type', filterDropDown, 60));
-
-    fileList = new ListView();
-    fileList.percentWidth = 100;
-    fileList.height = 300;
-    fileList.onChange = _ ->
-    {
-      final index:Int = fileList.selectedIndex;
-      if (index < 0 || index >= visibleScripts.length) return;
-      final id:String = visibleScripts[index];
-      if (id == assetId) return;
-      haxe.ui.Toolkit.callLater(() -> openAsset(id));
-    };
-    panel.addComponent(fileList);
-
-    final listButtons = EditorUI.row();
-    listButtons.addComponent(EditorUI.button('Refresh', refreshScripts));
-    listButtons.addComponent(EditorUI.button('Open from Disk', openFromDisk));
-    panel.addComponent(listButtons);
-
-    panel.addComponent(EditorUI.title('New Script'));
-    templateDropDown = EditorUI.dropDown(ScriptTemplates.NAMES);
-    panel.addComponent(templateDropDown);
-    templateIdField = EditorUI.textField('my-song', 'Song, stage or character id');
-    panel.addComponent(EditorUI.labeled('Id', templateIdField, 60));
-    panel.addComponent(EditorUI.button('Create from Template', newFromTemplate));
-
-    panel.addComponent(EditorUI.title(funkin.ui.debug.script.ai.SliceAI.NAME));
-    panel.addComponent(EditorUI.wrapLabel('Describe what the script should do, in English or Portuguese. Quote image, sound, text and character names.'));
-    aiPrompt = new TextArea();
-    aiPrompt.percentWidth = 100;
-    aiPrompt.height = 90;
-    aiPrompt.placeholder = 'Every 2 beats zoom the camera...';
-    panel.addComponent(aiPrompt);
-    aiLanguage = EditorUI.dropDown(AI_LANGUAGES);
-    panel.addComponent(EditorUI.labeled('Language', aiLanguage, 80));
-    aiExamples = EditorUI.dropDown(['Examples...'].concat(funkin.ui.debug.script.ai.SliceAI.EXAMPLES));
-    aiExamples.onChange = _ ->
-    {
-      final index:Int = aiExamples.selectedIndex;
-      if (index > 0) aiPrompt.text = funkin.ui.debug.script.ai.SliceAI.EXAMPLES[index - 1];
-    };
-    panel.addComponent(aiExamples);
-    panel.addComponent(EditorUI.button('Generate Script', generateWithAI));
-
-    panel.addComponent(EditorUI.title('Shortcuts'));
-    panel.addComponent(EditorUI.wrapLabel('Ctrl+S save, Ctrl+Shift+S save as, F7 check, F8 run Lua or MultiScript, Ctrl+F find next, Ctrl+G go to line, Esc leave the editor (when not typing).'));
+    component.cameras = [camUI];
+    component.scrollFactor.set();
+    EditorUI.releaseKeys(component);
+    EditorUI.withoutFocus(() -> add(component));
   }
 
-  function buildEditor():Void
+  function buildMenuBar():Void
   {
-    final area:VBox = new VBox();
-    area.width = FlxG.width - PANEL_WIDTH;
-    area.height = FlxG.height;
-    area.customStyle.paddingLeft = 8;
-    area.customStyle.paddingRight = 8;
-    area.customStyle.paddingTop = 8;
-    area.cameras = [camUI];
-    add(area);
-    area.x = PANEL_WIDTH;
-    area.y = 0;
+    menuBar = new MenuBar();
+    menuBar.addClass('chartMenubar');
+    menuBar.height = MENU_HEIGHT;
+    final mods:Array<Null<EditorMenuItem>> = [for (mod in ScriptFiles.mods()) {text: mod.title, action: () -> saveInMod(mod)}];
+    if (mods.length == 0) mods.push({text: 'No mods are enabled'});
+    menuBar.addComponent(EditorUI.menu('File', [
+      {text: 'New from Template', shortcut: 'Ctrl+N', action: openTemplates},
+      {text: 'Open by Name...', shortcut: 'Ctrl+P', action: openByName},
+      {text: 'Open from Disk...', shortcut: 'Ctrl+O', action: openFromDisk},
+      null,
+      {text: 'Save', shortcut: 'Ctrl+S', action: () -> save()},
+      {text: 'Save As...', shortcut: 'Ctrl+Shift+S', action: () -> saveAs()},
+      {text: 'Save All', action: saveAll},
+      {text: 'Save a Copy in a Mod', items: mods},
+      null,
+      {text: 'Close', shortcut: 'Ctrl+W', action: () -> closeDocument(openIndex)},
+      {text: 'Close All Saved', action: closeSaved},
+      {text: 'Exit', shortcut: 'Esc', action: exitEditor}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Edit', [
+      {text: 'Undo', shortcut: 'Ctrl+Z', action: undo},
+      {text: 'Redo', shortcut: 'Ctrl+Y', action: () -> code.redo()},
+      null,
+      {text: 'Copy', shortcut: 'Ctrl+C', action: copy},
+      {text: 'Cut', shortcut: 'Ctrl+X', action: cut},
+      {text: 'Paste', shortcut: 'Ctrl+V', action: paste},
+      {text: 'Select All', shortcut: 'Ctrl+A', action: () -> code.selectRange(0, code.code.length)},
+      null,
+      {text: 'Comment Lines', shortcut: 'Ctrl+/', action: () -> code.toggleComment()},
+      {text: 'Duplicate Lines', shortcut: 'Ctrl+D', action: () -> code.duplicateLines()},
+      {text: 'Delete Lines', shortcut: 'Ctrl+Shift+K', action: () -> code.deleteLines()},
+      {text: 'Move Lines Up', shortcut: 'Alt+Up', action: () -> code.moveLines(-1)},
+      {text: 'Move Lines Down', shortcut: 'Alt+Down', action: () -> code.moveLines(1)},
+      {text: 'Indent', shortcut: 'Tab', action: () -> code.indentLines(1)},
+      {text: 'Unindent', shortcut: 'Shift+Tab', action: () -> code.indentLines(-1)},
+      null,
+      {text: 'Suggest', shortcut: 'Ctrl+Space', action: () -> suggest(true)},
+      {text: 'Close Brackets and Quotes', action: () -> setPairs(!pairs)}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Search', [
+      {text: 'Find', shortcut: 'Ctrl+F', action: () -> findBar.open(code.selectedText())},
+      {text: 'Replace', shortcut: 'Ctrl+H', action: () -> findBar.open(code.selectedText(), true)},
+      {text: 'Find in All Files', shortcut: 'Ctrl+Shift+F', action: findInFiles},
+      null,
+      {text: 'Go to Line...', shortcut: 'Ctrl+G', action: askLine},
+      {text: 'Go to Function...', shortcut: 'Ctrl+Shift+O', action: askFunction},
+      {text: 'Look Up in the Reference', shortcut: 'F1', action: lookUp},
+      {text: 'Next Problem', shortcut: 'F8', action: nextProblem}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Run', [
+      {text: 'Check', shortcut: 'F7', action: () -> check(true)},
+      {text: 'Run Here', shortcut: 'F5', action: run},
+      {text: 'Save and Reload the Mods', shortcut: 'Ctrl+F5', action: reloadMods},
+      {text: 'Check While Typing', action: () -> setLiveCheck(!liveCheck)}
+    ]));
+    menuBar.addComponent(EditorUI.menu('View', [
+      {text: 'Bigger Text', shortcut: 'Ctrl++', action: () -> setCodeSize(codeSize + 1)},
+      {text: 'Smaller Text', shortcut: 'Ctrl+-', action: () -> setCodeSize(codeSize - 1)},
+      null,
+      {text: 'Files', action: () -> togglePanel(true)},
+      {text: 'Outline and Reference', action: () -> togglePanel(false)},
+      {text: 'Problems and Console', shortcut: 'Ctrl+J', action: () -> showOutput(!outputOpen)},
+      {text: 'Suggestions While Typing', action: () -> setSuggestions(!suggestions)}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Help', [{text: 'Shortcuts', action: showHelp}]));
+  }
 
-    final toolbar = EditorUI.row();
-    titleLabel = EditorUI.label('');
-    titleLabel.customStyle.fontBold = true;
-    titleLabel.customStyle.fontSize = 15;
-    toolbar.addComponent(titleLabel);
-    toolbar.addComponent(EditorUI.button('Save', save));
-    toolbar.addComponent(EditorUI.button('Save As', saveAs));
-    toolbar.addComponent(EditorUI.button('Check', checkSyntax));
-    toolbar.addComponent(EditorUI.button('Run', runLua));
-    toolbar.addComponent(EditorUI.button('Copy', () -> lime.system.Clipboard.text = editor.text ?? ''));
-    toolbar.addComponent(EditorUI.button('Exit', exitEditor));
-    area.addComponent(toolbar);
+  function buildToolbar():Void
+  {
+    toolbar = new EditorToolbar();
+    #if FEATURE_TOUCH_CONTROLS
+    toolbar.addButton('back', 'Leave the editor', exitEditor);
+    #end
+    toolbar.addButton('new', 'New from a template (Ctrl+N)', openTemplates);
+    toolbar.addButton('open', 'Open by name (Ctrl+P)', openByName);
+    toolbar.addButton('save', 'Save (Ctrl+S)', () -> save(), () -> current.dirty);
+    toolbar.addRule();
+    toolbar.addButton('undo', 'Undo (Ctrl+Z)', undo, () -> code.canUndo);
+    toolbar.addButton('redo', 'Redo (Ctrl+Y)', () -> code.redo(), () -> code.canRedo);
+    toolbar.addRule();
+    toolbar.addButton('cut', 'Cut (Ctrl+X)', cut);
+    toolbar.addButton('copy', 'Copy (Ctrl+C)', copy);
+    toolbar.addButton('paste', 'Paste (Ctrl+V)', paste);
+    toolbar.addButton('duplicate', 'Duplicate the lines (Ctrl+D)', () -> code.duplicateLines());
+    toolbar.addRule();
+    toolbar.addToggle('search', 'Find and replace (Ctrl+F)', () -> !findBar.hidden, value -> value ? findBar.open(code.selectedText()) : findBar.close());
+    toolbar.addButton('list', 'Go to a function (Ctrl+Shift+O)', askFunction);
+    toolbar.addRule();
+    toolbar.addButton('tools', 'Check (F7)', () -> check(true));
+    toolbar.addButton('play', 'Run here (F5)', run, () -> ScriptRunner.canRun(current.language));
+    toolbar.addRule();
+    toolbar.addStepper('sheet', 'Size of the text. Click to go back.', () -> '$codeSize', () -> setCodeSize(codeSize - 1), () -> setCodeSize(codeSize + 1),
+      () -> setCodeSize(HaxeUITouch.touchSized ? 17 : 15));
+    toolbar.addSpace();
+    toolbar.addToggle('panel-left', 'Files', () -> leftOpen, _ -> togglePanel(true));
+    toolbar.addToggle('down', 'Problems and console (Ctrl+J)', () -> outputOpen, _ -> showOutput(!outputOpen));
+    toolbar.addToggle('panel-right', 'Outline and reference', () -> rightOpen, _ -> togglePanel(false));
+  }
 
-    final tools = EditorUI.row();
-    findField = new TextField();
-    findField.width = 170;
-    findField.placeholder = 'Find';
-    tools.addComponent(findField);
-    tools.addComponent(EditorUI.button('Next', findNext));
-    replaceField = new TextField();
-    replaceField.width = 150;
-    replaceField.placeholder = 'Replace with';
-    tools.addComponent(replaceField);
-    tools.addComponent(EditorUI.button('Replace', replaceCurrent));
-    tools.addComponent(EditorUI.button('All', replaceAll));
-    lineField = new TextField();
-    lineField.width = 60;
-    lineField.placeholder = 'Line';
-    tools.addComponent(lineField);
-    tools.addComponent(EditorUI.button('Go', goToLine));
-    snippetDropDown = new DropDown();
-    snippetDropDown.width = 170;
-    tools.addComponent(snippetDropDown);
-    tools.addComponent(EditorUI.button('Insert', insertSnippet));
-    area.addComponent(tools);
+  function buildCode():Void
+  {
+    codeBox = new VBox();
+    codeBox.customStyle.padding = 0;
+    code = new CodeArea();
+    code.percentWidth = 100;
+    code.percentHeight = 100;
+    code.fontSize = codeSize;
+    code.autoPairs = pairs;
+    code.onCodeChange = onCodeChange;
+    code.onKey = onCodeKey;
+    codeBox.addComponent(code);
+  }
 
-    editor = new TextArea();
-    editor.percentWidth = 100;
-    editor.height = FlxG.height - CONSOLE_HEIGHT - 120;
-    editor.wrap = false;
-    editor.customStyle.fontName = CodeArea.FONT;
-    editor.customStyle.fontSize = 15;
-    area.addComponent(editor);
-
-    final statusRow = EditorUI.row();
-    cursorLabel = EditorUI.label('', 190);
-    statusRow.addComponent(cursorLabel);
+  function buildStatusBar():Void
+  {
+    statusBar = new HBox();
+    statusBar.styleNames = 'chartPlaybar';
+    statusBar.height = STATUS_HEIGHT;
+    statusBar.customStyle.paddingLeft = 10;
+    statusBar.customStyle.paddingRight = 10;
+    statusBar.customStyle.horizontalSpacing = 16;
     statusLabel = EditorUI.label('');
-    statusRow.addComponent(statusLabel);
-    area.addComponent(statusRow);
-
-    consoleArea = new TextArea();
-    consoleArea.percentWidth = 100;
-    consoleArea.height = CONSOLE_HEIGHT;
-    consoleArea.customStyle.fontName = CodeArea.FONT;
-    consoleArea.customStyle.fontSize = 13;
-    consoleArea.autoScrollToBottom = true;
-    area.addComponent(consoleArea);
-  }
-
-  function refreshScripts():Void
-  {
-    final found:Map<String, Bool> = [];
-    for (id in openfl.utils.Assets.list())
+    statusLabel.percentWidth = 100;
+    positionLabel = EditorUI.label('', 210);
+    languageLabel = EditorUI.label('', 90);
+    for (label in [statusLabel, positionLabel, languageLabel])
     {
-      final lower:String = id.toLowerCase();
-      var matches:Bool = false;
-      for (extension in ScriptTemplates.EXTENSIONS)
-      {
-        if (lower.endsWith(extension)) matches = true;
-      }
-      if (matches) found.set(id, true);
+      label.verticalAlign = 'center';
+      label.customStyle.fontSize = 13;
+      label.customStyle.color = EditorUI.DIM_TEXT_COLOR;
+      statusBar.addComponent(label);
     }
-    allScripts = EditorUI.sorted([for (id in found.keys()) id]);
-    applyFilter();
-    setStatus('${allScripts.length} scripts found.');
   }
 
-  function applyFilter():Void
+  public function layout():Void
   {
-    final search:String = (searchField.text ?? '').toLowerCase();
-    final filter:String = EditorUI.selectedId(filterDropDown, 'All');
-    visibleScripts = [];
-    for (id in allScripts)
+    layoutWidth = FlxG.width;
+    layoutHeight = FlxG.height;
+    final typing:Bool = keyboardTop > 0;
+    var top:Float = MENU_HEIGHT;
+    menuBar.width = toolbar.width = statusBar.width = FlxG.width;
+    toolbar.top = top;
+    top += EditorToolbar.HEIGHT;
+
+    final showLeft:Bool = leftOpen && !typing;
+    final showRight:Bool = rightOpen && !typing;
+    final left:Float = showLeft ? LEFT_WIDTH : 0;
+    final width:Float = FlxG.width - left - (showRight ? RIGHT_WIDTH : 0);
+    final bottom:Float = typing ? keyboardTop : FlxG.height - STATUS_HEIGHT;
+    side.dock.hidden = !showLeft;
+    info.dock.hidden = !showRight;
+    side.dock.top = info.dock.top = top;
+    side.dock.height = info.dock.height = bottom - top;
+    info.dock.left = FlxG.width - RIGHT_WIDTH;
+    statusBar.hidden = typing;
+    statusBar.top = FlxG.height - STATUS_HEIGHT;
+
+    tabs.left = findBar.left = output.left = codeBox.left = keyRow.left = left;
+    tabs.top = top;
+    tabs.width = findBar.width = output.width = codeBox.width = width;
+    top += ScriptTabs.HEIGHT;
+    if (!findBar.hidden)
     {
-      if (search.length > 0 && !id.toLowerCase().contains(search)) continue;
-      if (filter != 'All' && (ScriptLanguage.fromPath(id) : String) != filter) continue;
-      visibleScripts.push(id);
+      findBar.top = top;
+      top += EditorToolbar.HEIGHT;
     }
-    fileList.dataSource.clear();
-    for (id in visibleScripts) fileList.dataSource.add({text: shortName(id)});
+    var end:Float = bottom;
+    keyRow.hidden = !typing;
+    if (typing)
+    {
+      keyRow.fit(width);
+      end -= ScriptKeyRow.HEIGHT;
+      keyRow.top = end;
+    }
+    output.hidden = !outputOpen || typing;
+    if (!output.hidden)
+    {
+      end -= OUTPUT_HEIGHT;
+      output.top = end;
+      output.height = OUTPUT_HEIGHT;
+    }
+    codeBox.top = top;
+    codeBox.height = Math.max(60, end - top);
   }
 
-  function shortName(id:String):String
+  #if mobile
+  function onKeyboard(visible:Bool, height:Int):Void
   {
-    final colon:Int = id.indexOf(':');
-    final clean:String = colon >= 0 ? id.substr(colon + 1) : id;
-    return clean.startsWith('assets/') ? clean.substr(7) : clean;
+    final covered:Float = height * FlxG.height / Math.max(1, FlxG.stage.stageHeight);
+    keyboardTop = visible && height > 0 && code.hasFocus() ? FlxG.height - covered : 0;
+    layout();
+  }
+  #end
+
+  function keepsFocus(pointer:FlxPointer):Bool
+  {
+    pointer.getViewPosition(camUI, point);
+    if (popup.covers(point.x, point.y) || EditorUI.popupOpen) return true;
+    if (point.y < MENU_HEIGHT + EditorToolbar.HEIGHT) return true;
+    return !keyRow.hidden && point.y >= keyRow.top;
   }
 
-  function openAsset(id:String):Void
+  function addDocument(document:ScriptDocument):Int
   {
-    if (!confirmDiscard()) return;
+    documents.push(document);
+    return documents.length - 1;
+  }
+
+  function keepState():Void
+  {
+    if (editing && documents[openIndex] != null) current.state = code.saveState();
+  }
+
+  public function showDocument(index:Int, force:Bool = false):Void
+  {
+    if (documents[index] == null || (index == openIndex && editing && !force)) return;
+    keepState();
+    popup.close();
+    openIndex = index;
+    final document:ScriptDocument = current;
+    final syntax:CodeLanguage = document.syntax;
+    code.tokenizer = syntax.tokenize;
+    code.lineComment = syntax.lineComment;
+    code.opensBlock = syntax.opensBlock;
+    code.closesBlock = syntax.closesBlock;
+    code.loadState(document.state);
+    editing = true;
+    lastCaret = -1;
+    lastChange = -10;
+    showProblems(document.problems);
+    info.refresh(code.code, document.language);
+    checkTimer = CHECK_DELAY;
+    languageLabel.text = document.language;
+    tabs.sync(documents, openIndex);
+    findBar.searchAgain();
+    focusCode();
+  }
+
+  public function focusCode():Void
+  {
+    if (HaxeUITouch.enabled && keyboardTop <= 0) return;
+    haxe.ui.Toolkit.callLater(() ->
+    {
+      if (prompt.hidden && !findBar.typing) FocusManager.instance.focus = code.area;
+    });
+  }
+
+  function documentIndex(document:ScriptDocument):Int
+  {
+    return documents.indexOf(document);
+  }
+
+  static function isFromGame(document:ScriptDocument):Bool
+  {
+    final path:Null<String> = document.path;
+    return document.assetId != null && path != null && !ScriptFiles.isInMod(path);
+  }
+
+  public function openFile(id:String):Bool
+  {
+    for (index => document in documents)
+    {
+      if (document.assetId != id) continue;
+      showDocument(index);
+      return true;
+    }
     try
     {
-      final text:String = openfl.utils.Assets.getText(id);
-      assetId = id;
-      diskPath = resolveDiskPath(id);
-      setDocument(haxe.io.Path.withoutDirectory(shortName(id)), text);
-      log('Opened ${shortName(id)}' + (diskPath != null ? ' ($diskPath)' : ' (read-only asset, use Save As)'));
+      final document:ScriptDocument = new ScriptDocument(Path.withoutDirectory(ScriptFiles.relative(id)), openfl.utils.Assets.getText(id) ?? '');
+      document.assetId = id;
+      document.path = ScriptFiles.pathOf(id);
+      document.fromGame = isFromGame(document);
+      final blank:Bool = documents.length == 1 && !current.dirty && current.assetId == null && current.path == null;
+      if (blank)
+      {
+        documents[0] = document;
+        editing = false;
+        showDocument(0, true);
+      }
+      else
+        showDocument(addDocument(document));
+      setStatus(ScriptFiles.relative(id) + (document.path == null ? ', which can not be changed. Saving asks where to put a copy.' : ''));
+      return true;
     }
     catch (e:Dynamic)
     {
-      log('Could not open $id: $e');
+      log('Could not open $id: $e', true);
+      return false;
     }
-  }
-
-  function resolveDiskPath(id:String):Null<String>
-  {
-    #if sys
-    try
-    {
-      final path:Null<String> = openfl.utils.Assets.getPath(id);
-      if (path != null && sys.FileSystem.exists(path) && !sys.FileSystem.isDirectory(path)) return path;
-    }
-    catch (e:Dynamic) {}
-    #end
-    return null;
   }
 
   function openFromDisk():Void
   {
-    if (!confirmDiscard()) return;
-    FileUtil.browseForFile('Open Script', [FILE_FILTER_SCRIPTS], function(file:funkin.util.file.FileUtil.SelectedFileData):Void
+    FileUtil.browseForFile('Open Script', [SCRIPTS], function(file:funkin.util.file.FileUtil.SelectedFileData):Void
     {
       final text:Null<String> = file?.bytes?.toString();
       if (text == null)
       {
-        log('Could not read that file.');
+        setStatus('Could not read that file.');
         return;
       }
-      assetId = null;
-      diskPath = file.fullPath;
-      setDocument(file.name, text);
-      log('Opened ${file.name}');
+      for (index => document in documents)
+      {
+        if (file.fullPath == null || document.path != file.fullPath) continue;
+        showDocument(index);
+        return;
+      }
+      final document:ScriptDocument = new ScriptDocument(file.name, text);
+      document.path = file.fullPath;
+      showDocument(addDocument(document));
+      setStatus('Opened ${file.name}.');
     });
   }
 
-  function newFromTemplate():Void
+  public function newDocument(name:String, text:String, path:Null<String>, suggestedPath:Null<String>):Void
   {
-    if (!confirmDiscard()) return;
-    final name:String = EditorUI.selectedId(templateDropDown, ScriptTemplates.NAMES[0]);
-    final id:String = (templateIdField.text ?? '').trim();
-    final safeId:String = id.length > 0 ? id : 'my-song';
-    final templateLanguage:ScriptLanguage = ScriptTemplates.language(name);
-    assetId = null;
-    diskPath = null;
-    final prefix:String = templateLanguage == HSCRIPT ? ScriptTemplates.toClassName(safeId) : safeId;
-    setDocument('$prefix.${ScriptTemplates.extensionOf(name)}', ScriptTemplates.get(name, safeId));
-    savedText = '';
-    dirty = true;
-    refreshTitle();
-  }
-
-  function generateWithAI():Void
-  {
-    final prompt:String = (aiPrompt.text ?? '').trim();
-    if (prompt.length == 0)
+    #if sys
+    if (path != null && sys.FileSystem.exists(path))
     {
-      log('Write what the script should do first.');
+      for (index => document in documents) if (document.path == path) return showDocument(index);
+      Dialogs.confirm('$name already exists in that mod.\n\nOpen it instead of making a new one?', 'New Script', () ->
+      {
+        final document:ScriptDocument = new ScriptDocument(name, sys.io.File.getContent(path));
+        document.path = path;
+        showDocument(addDocument(document));
+      });
       return;
     }
-    final choice:String = EditorUI.selectedId(aiLanguage, 'Current');
-    final target:ScriptLanguage = switch (choice)
+    #end
+    final document:ScriptDocument = new ScriptDocument(name, text);
+    document.path = path;
+    document.suggestedPath = suggestedPath;
+    document.neverSaved = true;
+    showDocument(addDocument(document));
+    startBackup();
+    setStatus(path == null ? 'New script. Save asks where to put it.' : 'New script. Save puts it in the mod.');
+  }
+
+  function openTemplates():Void
+  {
+    if (!leftOpen) togglePanel(true);
+    side.dock.open(1);
+  }
+
+  public function closeDocument(index:Int):Void
+  {
+    final document:Null<ScriptDocument> = documents[index];
+    if (document == null) return;
+    keepState();
+    if (document.dirty)
     {
-      case 'HScript': HSCRIPT;
-      case 'Lua': LUA;
-      case 'Luau': LUAU;
-      case 'LuaJ': LUAJ;
-      case 'MultiScript': MULTISCRIPT;
-      default: language;
-    }
-    final id:String = (templateIdField.text ?? '').trim();
-    final result = funkin.ui.debug.script.ai.SliceAI.generate(prompt, target, id.length > 0 ? id : 'ai-script');
-    if (!result.understood)
-    {
-      log('${funkin.ui.debug.script.ai.SliceAI.NAME} could not find anything to do in that request. Try words like zoom, shake, flash, sprite, text, move, fade, health, sound, wave or spin, with a moment like every beat, on note hit or when the song starts.');
+      openCloseMenu(document);
       return;
     }
-    if (!confirmDiscard())
-    {
-      log('Press Generate Script again to replace the unsaved document.');
-      return;
-    }
-    assetId = null;
-    diskPath = null;
-    setDocument(result.fileName, result.code);
-    savedText = '';
-    dirty = true;
-    refreshTitle();
-    log('${funkin.ui.debug.script.ai.SliceAI.NAME} generated ${result.fileName}:');
-    for (line in result.summary) log('  - $line');
+    removeDocument(document);
   }
 
-  var pendingDiscard:Bool = false;
-
-  function confirmDiscard():Bool
+  function openCloseMenu(document:ScriptDocument):Void
   {
-    if (!dirty || pendingDiscard)
-    {
-      pendingDiscard = false;
-      return true;
-    }
-    pendingDiscard = true;
-    setStatus('Unsaved changes! Repeat the action to discard them.');
-    haxe.Timer.delay(() -> pendingDiscard = false, 3000);
-    return false;
+    final index:Int = documentIndex(document);
+    showDocument(index);
+    EditorUI.popup([
+      {text: 'Save ${document.name} and Close', action: () -> save(() -> removeDocument(document))},
+      {text: 'Close Without Saving', action: () -> removeDocument(document)},
+      {text: 'Keep It Open', action: () -> {}}
+    ], tabs.left + 60, tabs.top + ScriptTabs.HEIGHT);
   }
 
-  function setDocument(name:String, text:String):Void
+  public function openTabMenu(index:Int, x:Float, y:Float):Void
   {
-    fileName = name;
-    language = ScriptLanguage.fromPath(name);
-    editor.text = text;
-    savedText = text;
-    dirty = false;
-    searchIndex = 0;
-    EditorUI.setItems(snippetDropDown, ScriptTemplates.snippetNames(language));
-    refreshTitle();
-    setStatus('${countLines(text)} lines, ${language}.');
+    final document:Null<ScriptDocument> = documents[index];
+    if (document == null) return;
+    EditorUI.popup([
+      {text: 'Close', action: () -> closeDocument(index)},
+      {text: 'Close the Others That Are Saved', action: () -> {
+        keepState();
+        for (other in documents.copy()) if (other != document && !other.dirty) removeDocument(other);
+      }},
+      null,
+      {text: 'Copy the Path', action: () -> lime.system.Clipboard.text = document.path ?? document.suggestedPath ?? document.name}
+    ], x, y);
   }
 
-  function refreshTitle():Void
+  function removeDocument(document:ScriptDocument):Void
   {
-    titleLabel.text = '${dirty ? '* ' : ''}$fileName  [$language]';
+    final index:Int = documentIndex(document);
+    if (index < 0) return;
+    final shown:ScriptDocument = current;
+    keepState();
+    documents.splice(index, 1);
+    editing = false;
+    if (documents.length == 0) addDocument(new ScriptDocument('script.lua', ''));
+    final next:Int = shown == document ? Std.int(Math.min(index, documents.length - 1)) : documentIndex(shown);
+    showDocument(next, true);
+    startBackup();
   }
 
-  function currentText():String
+  function closeSaved():Void
   {
-    return editor.text ?? '';
+    keepState();
+    for (document in documents.copy()) if (!document.dirty) removeDocument(document);
   }
 
-  function inputText():Null<FlxInputText>
+  function contentOf(document:ScriptDocument):String
+  {
+    if (document == current && editing) keepState();
+    final state:CodeState = document.state;
+    if (!state.usesTabs) return document.text;
+    final standard:String = code.indentation;
+    code.indentation = state.indentation;
+    final result:String = code.savedText(document.text, true);
+    code.indentation = standard;
+    return result;
+  }
+
+  function markSaved(document:ScriptDocument):Void
+  {
+    document.savedText = document.text;
+    document.neverSaved = false;
+    startBackup();
+    tabs.sync(documents, openIndex);
+  }
+
+  function writeDocument(document:ScriptDocument, path:String):Bool
   {
     try
     {
-      @:privateAccess
-      return editor.getTextInput().tf;
+      ScriptFiles.write(path, contentOf(document));
+      document.path = path;
+      document.fromGame = false;
+      if (document.name != Path.withoutDirectory(path))
+      {
+        document.rename(Path.withoutDirectory(path));
+        if (document == current) showDocument(openIndex, true);
+      }
+      markSaved(document);
+      setStatus('Saved $path' + (path.indexOf('mods/') >= 0 ? '. Ctrl+F5 reloads the mods.' : ''));
+      return true;
     }
     catch (e:Dynamic)
     {
-      return null;
+      log('Could not write $path: $e', true);
+      return false;
     }
   }
 
-  function save():Void
+  public function save(?done:Void->Void):Void
   {
-    final path:Null<String> = diskPath;
+    final document:ScriptDocument = current;
+    final path:Null<String> = document.path;
+    #if sys
+    if (path != null && !document.fromGame)
+    {
+      if (writeDocument(document, path))
+      {
+        if (liveCheck) check(false);
+        if (done != null) done();
+      }
+      return;
+    }
+    #end
+    final mods:Array<ScriptModTarget> = ScriptFiles.mods();
+    if (mods.length == 0 && !document.fromGame)
+    {
+      saveAs(done);
+      return;
+    }
+    final items:Array<Null<EditorMenuItem>> = [
+      for (mod in mods)
+        {text: 'Save in ${mod.title}', action: () -> {
+          saveInMod(mod);
+          if (done != null && !document.dirty) done();
+        }}
+    ];
+    if (mods.length > 0) items.push(null);
     #if sys
     if (path != null)
-    {
-      try
-      {
-        FileUtil.writeStringToPath(path, currentText(), Force);
-        markSaved();
-        log('Saved $path');
-        return;
-      }
-      catch (e:Dynamic)
-      {
-        log('Could not write $path: $e');
-      }
-    }
+      items.push({text: 'Replace the One of the Game', action: () -> {
+        if (writeDocument(document, path) && done != null) done();
+      }});
     #end
-    saveAs();
+    items.push({text: 'Choose a File...', action: () -> saveAs(done)});
+    EditorUI.popup(items, 90, MENU_HEIGHT + EditorToolbar.HEIGHT);
   }
 
-  function saveAs():Void
+  function saveInMod(mod:ScriptModTarget):Void
   {
-    final text:String = currentText();
-    final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(text);
-    FileUtil.saveFile('Save Script', bytes, [FILE_FILTER_SCRIPTS], function(path:String):Void
+    final document:ScriptDocument = current;
+    final relative:String = document.assetId != null ? ScriptFiles.relative(document.assetId) : document.suggestedPath ?? (document.language == HSCRIPT ? 'scripts/songs/${document.name}' : 'scripts/${document.name}');
+    final path:String = Path.join([mod.path, relative]);
+    #if sys
+    if (path != document.path && sys.FileSystem.exists(path))
     {
-      diskPath = path;
-      fileName = haxe.io.Path.withoutDirectory(path);
-      language = ScriptLanguage.fromPath(fileName);
-      savedText = text;
-      markSaved();
-      log('Saved $path');
-    }, null, fileName);
-  }
-
-  function markSaved():Void
-  {
-    savedText = currentText();
-    dirty = false;
-    refreshTitle();
-  }
-
-  function checkSyntax():Bool
-  {
-    final text:String = currentText();
-    if (language == MULTISCRIPT)
-    {
-      #if FEATURE_MULTISCRIPT
-      try
-      {
-        multiscript.MultiScript.parse(text, fileName);
-        final messages = funkin.modding.multiscript.MultiScriptManager.lint(text, fileName);
-        for (message in messages)
-          log('line ${message.line}: ${message.severity}: ${message.message}');
-        if (messages.length == 0) log('No problems found in $fileName.');
-        return !Lambda.exists(messages, message -> message.severity == 'error');
-      }
-      catch (e:multiscript.MSError)
-      {
-        reportError(e.reason, e.line);
-        return false;
-      }
-      #else
-      log('MultiScript is not enabled on this platform.');
-      return false;
-      #end
-    }
-
-    if (language == HSCRIPT)
-    {
-      try
-      {
-        final parser = new polymod.hscript._internal.Parser();
-        parser.allowTypes = true;
-        parser.allowMetadata = true;
-        parser.allowJSON = true;
-        parser.parseModule(text, fileName);
-        final issues = polymod.hscript.ScriptLinter.lintModule(text, fileName);
-        for (issue in issues)
-          log('line ${issue.line}: ${issue.severity}: ${issue.message}' + (issue.hint != null ? ' (${issue.hint})' : ''));
-        if (issues.length == 0) log('No problems found in $fileName.');
-        return !Lambda.exists(issues, issue -> issue.severity == ERROR);
-      }
-      catch (e:polymod.hscript._internal.Expr.Error)
-      {
-        reportError(Std.string(e), #if hscriptPos e.line #else -1 #end);
-        return false;
-      }
-      catch (e:Dynamic)
-      {
-        log('Error: $e');
-        return false;
-      }
-    }
-
-    #if FEATURE_LUA
-    final error:Null<String> = funkin.modding.lua.LuaScript.checkSyntax(fileName, text);
-    if (error == null)
-    {
-      log('No syntax errors found in $fileName.');
-      return true;
-    }
-    reportError(error, extractLuaLine(error));
-    return false;
-    #else
-    log('Lua support is not enabled on this platform.');
-    return false;
-    #end
-  }
-
-  function extractLuaLine(message:String):Int
-  {
-    final pattern:EReg = ~/:(\d+):/;
-    if (pattern.match(message)) return Std.parseInt(pattern.matched(1)) ?? -1;
-    final python:EReg = ~/line (\d+)/;
-    return python.match(message) ? Std.parseInt(python.matched(1)) ?? -1 : -1;
-  }
-
-  function reportError(message:String, line:Int):Void
-  {
-    log('ERROR: $message');
-    if (line <= 0) return;
-    final lines:Array<String> = currentText().split('\n');
-    if (line - 1 < lines.length) log('  $line | ${lines[line - 1].trim()}');
-    moveToLine(line);
-  }
-
-  function runLua():Void
-  {
-    if (language == MULTISCRIPT)
-    {
-      runMultiScript();
+      Dialogs.confirm('$relative already exists in ${mod.title}.\n\nReplace it?', 'Save in a Mod', () -> writeDocument(document, path));
       return;
     }
-    #if FEATURE_LUA
-    if (language == HSCRIPT)
-    {
-      log('Only Lua, Luau, LuaJ, Python and JavaScript scripts can run inside the editor. HScript can be checked with Check.');
-      return;
-    }
-    if (!checkSyntax()) return;
-    final previousHandler = funkin.modding.lua.LuaScript.onError;
-    funkin.modding.lua.LuaScript.onError = (_, text) -> log('ERROR: $text');
-    log('--- running $fileName ---');
-    final script = new funkin.modding.lua.LuaScript(fileName, currentText(), function(target):Void
-    {
-      target.set('version', Constants.VERSION);
-      target.set('engine', funkin.modding.MultiSlice.ENGINE_NAME);
-      target.set('platform', funkin.modding.MultiSlice.getPlatform());
-      target.set('mobile', funkin.modding.MultiSlice.isMobile());
-      target.set('luau', language == LUAU);
-      target.set('songId', 'editor');
-      target.set('songName', 'Editor');
-      target.set('screenWidth', FlxG.width);
-      target.set('screenHeight', FlxG.height);
-      target.set('curBeat', 0);
-      target.set('curStep', 0);
-      target.addCallback('print', args -> printArgs(args));
-      target.addCallback('debugPrint', args -> printArgs(args));
-      for (name in ScriptTemplates.API_FUNCTION_NAMES)
-      {
-        target.addCallback(name, function(args:Array<Dynamic>):Dynamic
-        {
-          log('  > $name(${[for (arg in args) formatValue(arg)].join(', ')})');
-          return null;
-        });
-      }
-    });
-    if (!script.closed)
-    {
-      for (callback in ['onCreate', 'onCreatePost', 'onSongStart'])
-      {
-        if (script.exists(callback))
-        {
-          log('calling $callback()');
-          script.call(callback, []);
-        }
-      }
-      if (script.exists('onBeatHit'))
-      {
-        log('calling onBeatHit(0)');
-        script.call('onBeatHit', [0]);
-      }
-      if (script.exists('onUpdate'))
-      {
-        log('calling onUpdate(0.016)');
-        script.call('onUpdate', [1 / 60]);
-      }
-    }
-    script.close();
-    funkin.modding.lua.LuaScript.onError = previousHandler;
-    log('--- finished ---');
-    #else
-    log('Lua support is not enabled on this platform.');
     #end
+    writeDocument(document, path);
   }
 
-  function runMultiScript():Void
+  function saveAs(?done:Void->Void):Void
   {
-    #if FEATURE_MULTISCRIPT
-    if (!checkSyntax()) return;
-    log('--- running $fileName ---');
+    final document:ScriptDocument = current;
+    FileUtil.saveFile('Save Script', haxe.io.Bytes.ofString(contentOf(document)), [SCRIPTS], function(path:String):Void
+    {
+      if (path != null && path.length > 0)
+      {
+        document.path = path;
+        document.fromGame = false;
+        document.rename(Path.withoutDirectory(path));
+        if (document == current) showDocument(openIndex, true);
+      }
+      markSaved(document);
+      setStatus('Saved $path');
+      if (done != null) done();
+    }, null, document.name);
+  }
+
+  function saveAll():Void
+  {
+    keepState();
+    var saved:Int = 0;
+    var left:Int = 0;
+    for (document in documents)
+    {
+      if (!document.dirty) continue;
+      final path:Null<String> = document.path;
+      if (path != null && !document.fromGame && writeDocument(document, path)) saved++;
+      else
+        left++;
+    }
+    setStatus('$saved saved.' + (left > 0 ? ' $left still need a place: open each one and save it.' : ''));
+  }
+
+  function reloadMods():Void
+  {
+    saveAll();
+    writeBackup();
+    funkin.util.plugins.ReloadAssetsDebugPlugin.reloadNow();
+  }
+
+  function startBackup():Void
+  {
+    if (backupTimer < 0) backupTimer = BACKUP_DELAY;
+  }
+
+  function writeBackup():Void
+  {
+    backupTimer = -1;
+    #if sys
+    keepState();
+    final pending:Array<ScriptBackup> = [];
+    for (document in documents)
+    {
+      if (!document.dirty) continue;
+      final entry:ScriptBackup = {name: document.name, text: contentOf(document)};
+      if (document.assetId != null) entry.assetId = document.assetId;
+      if (document.path != null) entry.path = document.path;
+      if (document.suggestedPath != null) entry.suggestedPath = document.suggestedPath;
+      pending.push(entry);
+    }
     try
     {
-      final script:multiscript.MultiScript = multiscript.MultiScript.fromSource(currentText(), fileName);
-      script.onPrint = text -> log(text);
-      script.blockedTypes = funkin.modding.multiscript.MultiScriptManager.BLOCKED_TYPES;
-      script.set('game', null);
-      script.execute();
-      for (callback in ['main', 'onCreate'])
-      {
-        if (script.exists(callback))
-        {
-          log('calling $callback()');
-          final result:Dynamic = script.call(callback);
-          if (result != null) log('= ' + script.runtime.stringify(result));
-        }
-      }
+      if (pending.length > 0) ScriptFiles.write(BACKUP_PATH, haxe.Json.stringify(pending));
+      else if (sys.FileSystem.exists(BACKUP_PATH)) sys.FileSystem.deleteFile(BACKUP_PATH);
     }
-    catch (e:multiscript.MSError)
+    catch (e:Dynamic)
     {
-      reportError(e.reason, e.line);
+      lime.utils.Log.warn('Could not keep the unsaved scripts: $e');
     }
-    catch (e:haxe.Exception)
-    {
-      log('ERROR: ${e.message}');
-    }
-    log('--- finished ---');
-    #else
-    log('MultiScript is not enabled on this platform.');
     #end
   }
 
-  function printArgs(args:Array<Dynamic>):Dynamic
+  function restoreBackup():Void
   {
-    log([for (arg in args) Std.string(arg)].join('\t'));
-    return null;
-  }
-
-  function formatValue(value:Dynamic):String
-  {
-    if (value == null) return 'nil';
-    if (Std.isOfType(value, String)) return '"$value"';
-    return Std.string(value);
-  }
-
-  function findNext():Void
-  {
-    final query:String = findField.text ?? '';
-    if (query.length == 0) return;
-    final text:String = currentText();
-    if (query != lastSearch)
-    {
-      lastSearch = query;
-      searchIndex = 0;
-    }
-    var index:Int = text.indexOf(query, searchIndex);
-    if (index < 0) index = text.indexOf(query);
-    if (index < 0)
-    {
-      setStatus('"$query" was not found.');
-      return;
-    }
-    searchIndex = index + query.length;
-    selectRange(index, index + query.length);
-    setStatus('Found at line ${lineOf(text, index)} (${countOccurrences(text, query)} matches).');
-  }
-
-  function replaceCurrent():Void
-  {
-    final query:String = findField.text ?? '';
-    if (query.length == 0) return;
-    final input:Null<FlxInputText> = inputText();
-    final text:String = currentText();
-    if (input != null && input.selectionEndIndex > input.selectionBeginIndex
-      && text.substring(input.selectionBeginIndex, input.selectionEndIndex) == query)
-    {
-      final begin:Int = input.selectionBeginIndex;
-      final replacement:String = replaceField.text ?? '';
-      editor.text = text.substr(0, begin) + replacement + text.substr(begin + query.length);
-      searchIndex = begin + replacement.length;
-    }
-    findNext();
-  }
-
-  function replaceAll():Void
-  {
-    final query:String = findField.text ?? '';
-    if (query.length == 0) return;
-    final text:String = currentText();
-    final count:Int = countOccurrences(text, query);
-    if (count == 0)
-    {
-      setStatus('"$query" was not found.');
-      return;
-    }
-    editor.text = text.split(query).join(replaceField.text ?? '');
-    setStatus('Replaced $count matches.');
-  }
-
-  function goToLine():Void
-  {
-    final line:Null<Int> = Std.parseInt((lineField.text ?? '').trim());
-    if (line == null) return;
-    moveToLine(line);
-  }
-
-  function moveToLine(line:Int):Void
-  {
-    final text:String = currentText();
-    final lines:Array<String> = text.split('\n');
-    final target:Int = Std.int(Math.max(1, Math.min(lines.length, line)));
-    var index:Int = 0;
-    for (i in 0...target - 1) index += lines[i].length + 1;
-    selectRange(index, index + lines[target - 1].length);
-    setStatus('Line $target');
-  }
-
-  function selectRange(begin:Int, end:Int):Void
-  {
-    final input:Null<FlxInputText> = inputText();
-    if (input == null) return;
+    #if sys
     try
     {
-      FocusManager.instance.focus = editor;
-      input.setSelection(begin, end);
-      input.caretIndex = end;
-      final line:Int = lineOf(currentText(), begin);
-      input.scrollV = Std.int(Math.max(1, line - 5));
-      editor.getTextInput().vscrollPos = Math.max(0, line - 6);
+      if (!sys.FileSystem.exists(BACKUP_PATH)) return;
+      final pending:Array<ScriptBackup> = haxe.Json.parse(sys.io.File.getContent(BACKUP_PATH));
+      for (entry in pending)
+      {
+        final document:ScriptDocument = new ScriptDocument(entry.name, entry.text);
+        document.assetId = entry.assetId;
+        document.path = entry.path;
+        document.fromGame = isFromGame(document);
+        document.suggestedPath = entry.suggestedPath;
+        document.neverSaved = true;
+        addDocument(document);
+      }
+      if (documents.length > 0) log('${documents.length} scripts that were not saved are open again.', true);
     }
     catch (e:Dynamic) {}
+    #end
   }
 
-  function insertSnippet():Void
+  function onCodeChange():Void
   {
-    final name:String = EditorUI.selectedId(snippetDropDown, '');
-    if (name.length == 0) return;
-    final code:String = ScriptTemplates.snippet(language, name);
-    if (code.length == 0) return;
-    final text:String = currentText();
-    if (language == HSCRIPT)
+    final document:ScriptDocument = current;
+    document.state.historyIndex = code.saveState().historyIndex;
+    checkTimer = CHECK_DELAY;
+    lastChange = haxe.Timer.stamp();
+    startBackup();
+    findBar.searchAgain();
+    if (suggestions && code.hasFocus()) suggest(false);
+    else
+      popup.close();
+    lastCaret = code.getCaret();
+  }
+
+  function onCodeKey(key:CodeKey):Bool
+  {
+    if (!popup.opened)
     {
-      final closing:Int = text.lastIndexOf('}');
-      if (closing < 0) editor.text = text + code;
-      else
+      return false;
+    }
+    switch (key)
+    {
+      case UP: popup.move(-1);
+      case DOWN: popup.move(1);
+      case ACCEPT: accept(popup.current());
+      case MOVE:
+        popup.close();
+        return false;
+    }
+    return true;
+  }
+
+  public function suggest(forced:Bool):Void
+  {
+    final text:String = code.code;
+    final caret:Int = code.getCaret();
+    final inside:Bool = code.getTokens() != null && caret > 0 && code.insideText(caret - 1) && !(caret < text.length && !code.insideText(caret));
+    final list:Null<SuggestionList> = try ScriptCompletion.suggest(text, caret, current.language, current.syntax, inside, forced) catch (e:Dynamic) null;
+    if (list == null)
+    {
+      popup.close();
+      if (forced) setStatus('Nothing to suggest here.');
+      return;
+    }
+    code.pointOf(list.from, point);
+    final height:Float = code.getLineHeight();
+    popup.open(list, point.x - 26, point.y + height, point.y, keyRow.hidden ? FlxG.height : keyRow.top);
+  }
+
+  function accept(suggestion:Null<ScriptSuggestion>):Void
+  {
+    final list:Null<SuggestionList> = popup.list;
+    popup.close();
+    if (suggestion == null || list == null) return;
+    final text:String = code.code;
+    final to:Int = Std.int(Math.max(code.getCaret(), Math.min(list.to, text.length)));
+    var insert:String = suggestion.insert;
+    var back:Int = suggestion.back;
+    if (suggestion.kind == CALLBACK && insert.contains('\n'))
+    {
+      final start:Int = list.from == 0 ? 0 : text.lastIndexOf('\n', list.from - 1) + 1;
+      if (StringTools.trim(text.substring(start, list.from)).length > 0)
       {
-        final before:String = text.substr(0, closing).rtrim();
-        editor.text = before + '\n' + code + text.substr(closing);
+        final line:String = text.substring(start, list.from);
+        final indent:Int = line.length - StringTools.ltrim(line).length;
+        if (current.language != HSCRIPT && indent > 0) insert = StringTools.replace(insert, '\n', '\n' + StringTools.rpad('', ' ', indent));
       }
     }
-    else
+    if (suggestion.kind == VALUE && to < text.length && '"\''.indexOf(text.charAt(to)) >= 0) back = -1;
+    final caret:Int = list.from + insert.length - back;
+    code.edit(list.from, to, insert, caret, caret);
+    popup.close();
+    if (suggestion.kind == FUNCTION && back > 0) suggestValue();
+  }
+
+  function suggestValue():Void
+  {
+    updateHint();
+  }
+
+  function updateHint():Void
+  {
+    if (!code.hasFocus())
     {
-      final input:Null<FlxInputText> = inputText();
-      final caret:Int = input != null && FocusManager.instance.focus == editor ? input.caretIndex : text.length;
-      final position:Int = Std.int(Math.max(0, Math.min(text.length, caret)));
-      editor.text = text.substr(0, position) + code + text.substr(position);
+      popup.showHint(null, 0, 0);
+      return;
     }
-    setStatus('Inserted $name.');
-  }
-
-  function lineOf(text:String, index:Int):Int
-  {
-    var line:Int = 1;
-    for (i in 0...Std.int(Math.min(index, text.length)))
+    final caret:Int = code.getCaret();
+    final hint = ScriptCompletion.hint(code.code, caret, current.language);
+    if (hint == null)
     {
-      if (StringTools.fastCodeAt(text, i) == '\n'.code) line++;
+      popup.showHint(null, 0, 0);
+      return;
     }
-    return line;
+    code.pointOf(caret, point);
+    popup.showHint(hint, point.x, point.y);
   }
 
-  function countLines(text:String):Int
+  function showProblems(problems:Array<ScriptProblem>):Void
   {
-    return text.length == 0 ? 0 : text.split('\n').length;
+    code.setErrors([for (problem in problems) if (!problem.warning) problem.line], [for (problem in problems) if (problem.warning) problem.line]);
+    output.setProblems(problems);
   }
 
-  function countOccurrences(text:String, query:String):Int
+  function check(asked:Bool):Bool
   {
-    return query.length == 0 ? 0 : text.split(query).length - 1;
-  }
-
-  function log(text:String):Void
-  {
-    for (line in text.split('\n')) consoleLines.push(line);
-    while (consoleLines.length > MAX_CONSOLE_LINES) consoleLines.shift();
-    if (consoleArea != null)
+    final document:ScriptDocument = current;
+    checkTimer = -1;
+    final text:String = code.code;
+    info.refresh(text, document.language);
+    final missing:Null<String> = ScriptChecker.unsupported(document.language);
+    if (missing != null)
     {
-      consoleArea.text = consoleLines.join('\n');
-      consoleArea.scrollToBottom();
+      if (asked) setStatus(missing);
+      return false;
     }
+    document.problems = ScriptChecker.check(document.name, text, document.language);
+    showProblems(document.problems);
+    var errors:Int = 0;
+    for (problem in document.problems) if (!problem.warning) errors++;
+    final warnings:Int = document.problems.length - errors;
+    if (asked)
+    {
+      if (document.problems.length > 0) output.open(PROBLEMS);
+      setStatus(document.problems.length == 0 ? 'No problems found in ${document.name}.' : '${amountOf(errors, 'error')}, ${amountOf(warnings, 'warning')}.');
+    }
+    return errors == 0;
   }
 
-  function setStatus(text:String):Void
+  static function amountOf(amount:Int, name:String):String
+  {
+    return amount == 1 ? '1 $name' : '$amount ${name}s';
+  }
+
+  function nextProblem():Void
+  {
+    final problems:Array<ScriptProblem> = current.problems;
+    if (problems.length == 0)
+    {
+      setStatus('There are no problems.');
+      return;
+    }
+    var target:ScriptProblem = problems[0];
+    for (problem in problems)
+    {
+      if (problem.line <= code.caretLine) continue;
+      target = problem;
+      break;
+    }
+    goToLine(target.line);
+    setStatus(target.message);
+  }
+
+  function run():Void
+  {
+    final document:ScriptDocument = current;
+    if (!ScriptRunner.canRun(document.language))
+    {
+      setStatus(document.language == HSCRIPT ? 'HScript classes only run in the game. Check finds what is wrong in them.' : '${document.language} scripts do not run on this platform.');
+      return;
+    }
+    if (!check(false))
+    {
+      output.open(PROBLEMS);
+      setStatus('Fix the errors before running it.');
+      return;
+    }
+    output.open(CONSOLE);
+    ScriptRunner.run(document.name, code.code, document.language, text -> log(text));
+  }
+
+  public function log(text:String, show:Bool = false):Void
+  {
+    output.log(text);
+    if (show) output.open(CONSOLE);
+  }
+
+  public function setStatus(text:String):Void
   {
     if (statusLabel != null) statusLabel.text = text;
   }
 
+  public function goToLine(line:Int):Void
+  {
+    if (line <= 0) return;
+    popup.close();
+    code.goToLine(line);
+    FocusManager.instance.focus = code.area;
+  }
+
+  public function setMarks(marks:Array<CodeMark>, index:Int):Void
+  {
+    code.marks = marks;
+    code.currentMark = index;
+  }
+
+  public function codeText():String
+  {
+    return code.code;
+  }
+
+  public function codeSelection():CodeMark
+  {
+    return code.selection();
+  }
+
+  public function revealRange(range:CodeMark):Void
+  {
+    code.selectRange(range.start, range.end, false);
+  }
+
+  public function editCode(from:Int, to:Int, text:String, caret:Int):Void
+  {
+    code.edit(from, to, text, caret, caret);
+  }
+
+  public function replaceAllCode(text:String):Void
+  {
+    code.replaceCode(text);
+    onCodeChange();
+  }
+
+  public function insertCode(text:String):Void
+  {
+    if (current.language == HSCRIPT && text.startsWith('import '))
+    {
+      final all:String = code.code;
+      if (all.contains(text))
+      {
+        setStatus('It is imported already.');
+        return;
+      }
+      final from:Int = code.getCaret() + text.length + 1;
+      code.edit(0, 0, text + '\n', from, from);
+      return;
+    }
+    if (current.language == HSCRIPT && text.contains('override function'))
+    {
+      final all:String = code.code;
+      final closing:Int = all.lastIndexOf('}');
+      if (closing > 0)
+      {
+        final piece:String = '\n' + text;
+        code.edit(closing, closing, piece, closing + piece.length, closing + piece.length);
+        goToLine(code.caretLine - 2);
+        return;
+      }
+    }
+    code.insertText(text);
+    FocusManager.instance.focus = code.area;
+  }
+
+  public function typeSymbol(text:String):Void
+  {
+    final field:Null<FlxInputText> = code.getField();
+    if (field == null) return;
+    if (text == '\t')
+    {
+      if (popup.opened) accept(popup.current());
+      else
+        code.insertText(code.indentation);
+      return;
+    }
+    field.dispatchTypingAction(ADD_TEXT(text));
+  }
+
+  public function moveCaret(direction:Int):Void
+  {
+    code.getField()?.dispatchTypingAction(MOVE_CURSOR(direction < 0 ? LEFT : RIGHT, false));
+  }
+
+  public function hideKeyboard():Void
+  {
+    code.getField()?.endFocus();
+    FocusManager.instance.focus = null;
+  }
+
+  public function undo():Void
+  {
+    popup.close();
+    code.undo();
+  }
+
+  function copy():Void
+  {
+    final text:String = code.selectedText();
+    lime.system.Clipboard.text = text.length > 0 ? text : code.code;
+    setStatus(text.length > 0 ? 'Copied.' : 'Copied the whole script.');
+  }
+
+  function cut():Void
+  {
+    final range:CodeMark = code.selection();
+    if (range.start == range.end) return;
+    lime.system.Clipboard.text = code.selectedText();
+    code.edit(range.start, range.end, '', range.start, range.start);
+  }
+
+  function paste():Void
+  {
+    final text:Null<String> = lime.system.Clipboard.text;
+    if (text != null && text.length > 0) code.insertText(text);
+  }
+
+  function setCodeSize(size:Int):Void
+  {
+    code.fontSize = size;
+    codeSize = code.fontSize;
+  }
+
+  function setPairs(value:Bool):Void
+  {
+    pairs = code.autoPairs = value;
+    setStatus(value ? 'Brackets and quotes close on their own.' : 'Brackets and quotes stay as you type them.');
+  }
+
+  function setLiveCheck(value:Bool):Void
+  {
+    liveCheck = value;
+    if (value) checkTimer = 0;
+    setStatus(value ? 'It checks while you type.' : 'It only checks with F7.');
+  }
+
+  function setSuggestions(value:Bool):Void
+  {
+    suggestions = value;
+    if (!value) popup.close();
+    setStatus(value ? 'It suggests while you type.' : 'It only suggests with Ctrl+Space.');
+  }
+
+  function togglePanel(left:Bool):Void
+  {
+    if (left) leftOpen = !leftOpen;
+    else
+      rightOpen = !rightOpen;
+    layout();
+  }
+
+  public function showOutput(value:Bool):Void
+  {
+    if (outputOpen == value) return;
+    outputOpen = value;
+    layout();
+  }
+
+  function openByName():Void
+  {
+    prompt.open('Name of the file', query ->
+    {
+      final result:Array<PromptItem> = [];
+      for (index => document in documents)
+        if (query.length == 0 || document.name.toLowerCase().contains(query)) result.push({text: '${document.name}   (open)', action: () -> showDocument(index)});
+      for (file in side.files)
+      {
+        if (query.length > 0 && !'${file.folder}/${file.name}'.toLowerCase().contains(query)) continue;
+        result.push({text: '${file.name}   ${file.folder}', action: () -> openFile(file.id)});
+        if (result.length > 80) break;
+      }
+      return result;
+    });
+  }
+
+  function askLine():Void
+  {
+    prompt.open('Line, from 1 to ${code.code.split('\n').length}', null, text ->
+    {
+      final line:Null<Int> = Std.parseInt(StringTools.trim(text));
+      if (line != null) goToLine(line);
+    });
+  }
+
+  function askFunction():Void
+  {
+    final entries = ScriptOutline.read(code.code, current.language);
+    prompt.open('Name of the function', query -> [
+      for (entry in entries)
+        if (query.length == 0 || entry.name.toLowerCase().contains(query))
+          {text: (entry.isClass ? '${entry.kind} ${entry.name}' : '${entry.name}(${entry.args})') + '   line ${entry.line}', action: () -> goToLine(entry.line)}
+    ]);
+  }
+
+  function lookUp():Void
+  {
+    final caret:Int = code.getCaret();
+    final text:String = code.code;
+    var end:Int = caret;
+    while (end < text.length && ~/\w/.match(text.charAt(end))) end++;
+    final start:Int = code.wordBefore(end).start;
+    if (!rightOpen) togglePanel(false);
+    if (!info.find(text.substring(start, end))) setStatus('The reference has nothing with that name.');
+  }
+
+  function findInFiles():Void
+  {
+    prompt.open('Text to find in every script', null, text ->
+    {
+      if (text.length == 0) return;
+      searchText = text.toLowerCase();
+      searchQueue = [for (file in side.files) file.id];
+      hits = [];
+      output.open(SEARCH);
+      output.setHits(hits, false);
+    });
+  }
+
+  function searchSome():Void
+  {
+    if (searchQueue.length == 0) return;
+    for (_ in 0...SEARCH_BATCH)
+    {
+      final id:Null<String> = searchQueue.shift();
+      if (id == null || hits.length >= MAX_HITS) break;
+      final text:Null<String> = try openfl.utils.Assets.getText(id) catch (e:Dynamic) null;
+      if (text == null || text.toLowerCase().indexOf(searchText) < 0) continue;
+      for (index => line in text.split('\n'))
+      {
+        if (line.toLowerCase().indexOf(searchText) < 0) continue;
+        hits.push({
+          id: id,
+          name: Path.withoutDirectory(ScriptFiles.relative(id)),
+          line: index + 1,
+          text: StringTools.trim(line).substr(0, 160)
+        });
+        if (hits.length >= MAX_HITS) break;
+      }
+    }
+    if (hits.length >= MAX_HITS) searchQueue = [];
+    output.setHits(hits, searchQueue.length == 0);
+  }
+
+  function showHelp():Void
+  {
+    Dialogs.messageBox([
+      'Ctrl+Space suggests functions, properties, files and names. Up and Down choose, Enter or Tab accept.',
+      'Ctrl+P opens a file by its name, Ctrl+Tab goes to the next one, Ctrl+W closes it.',
+      'Ctrl+F finds, Ctrl+H replaces, Ctrl+Shift+F looks in every script, Ctrl+G goes to a line.',
+      'Ctrl+/ comments, Ctrl+D duplicates, Ctrl+Shift+K deletes, Alt+Up and Alt+Down move the lines.',
+      'F1 looks up a function, F5 runs the script here, Ctrl+F5 saves everything and reloads the mods, F7 checks it, F8 goes to the next problem.',
+      '',
+      'Scripts that were not saved stay open when you leave the editor, and are kept in $BACKUP_PATH if the game closes.'
+    ].join('\n'), 'Script Editor', MessageBoxType.TYPE_INFO);
+  }
+
+  override public function onResize(width:Int, height:Int):Void
+  {
+    super.onResize(width, height);
+    if (codeBox != null) layout();
+  }
+
   override public function update(elapsed:Float):Void
   {
+    Main.debugDisplayInBar(MENU_HEIGHT);
+    menuBar.paddingLeft = Main.debugDisplayPadding(true);
+    if (layoutWidth != FlxG.width || layoutHeight != FlxG.height) layout();
+
     super.update(elapsed);
 
-    dirtyTimer += elapsed;
-    if (dirtyTimer >= DIRTY_CHECK_INTERVAL)
-    {
-      dirtyTimer = 0;
-      final text:String = currentText();
-      final nowDirty:Bool = text != savedText;
-      if (nowDirty != dirty)
-      {
-        dirty = nowDirty;
-        refreshTitle();
-      }
-      final input:Null<FlxInputText> = inputText();
-      if (input != null)
-      {
-        final caret:Int = Std.int(Math.min(input.caretIndex, text.length));
-        final line:Int = lineOf(text, caret);
-        final lineStart:Int = text.lastIndexOf('\n', caret - 1) + 1;
-        cursorLabel.text = 'Ln $line, Col ${caret - lineStart + 1} / ${countLines(text)}';
-      }
-    }
+    code.tick(elapsed);
+    final field:Null<FlxInputText> = code.getField();
+    if (field != null && field.keepsFocus == null) field.keepsFocus = keepsFocus;
 
-    final typing:Bool = FocusManager.instance.focus != null;
-    final control:Bool = FlxG.keys.pressed.CONTROL;
-    if (control && FlxG.keys.justPressed.S)
+    final caret:Int = code.getCaret();
+    if (caret != lastCaret)
     {
-      if (FlxG.keys.pressed.SHIFT) saveAs();
-      else
-        save();
+      lastCaret = caret;
+      if (popup.opened && popup.list != null && (caret < popup.list.from || haxe.Timer.stamp() - lastChange > 0.1)) popup.close();
     }
-    if (control && FlxG.keys.justPressed.F) findNext();
-    if (control && FlxG.keys.justPressed.G) goToLine();
-    if (FlxG.keys.justPressed.F7) checkSyntax();
-    if (FlxG.keys.justPressed.F8) runLua();
-    if (!typing && FlxG.keys.justPressed.ESCAPE) exitEditor();
+    updateHint();
+
+    if (checkTimer >= 0)
+    {
+      checkTimer -= elapsed;
+      if (checkTimer < 0)
+      {
+        if (liveCheck) check(false);
+        else
+          info.refresh(code.code, current.language);
+      }
+    }
+    if (backupTimer >= 0)
+    {
+      backupTimer -= elapsed;
+      if (backupTimer < 0) writeBackup();
+    }
+    searchSome();
+    output.tick();
+    tabs.sync(documents, openIndex);
+    toolbar.sync();
+    showPosition();
+    handleShortcuts();
+  }
+
+  function showPosition():Void
+  {
+    final range:CodeMark = code.selection();
+    final chosen:Int = range.end - range.start;
+    final text:String = 'Line ${code.caretLine}, column ${code.caretColumn}' + (chosen > 0 ? ' ($chosen)' : '');
+    if (text == shownPosition) return;
+    shownPosition = text;
+    positionLabel.text = text;
+  }
+
+  function handleShortcuts():Void
+  {
+    if (funkin.util.haxeui.HaxeUIUtil.isModalDialogOpen()) return;
     #if android
-    if (FlxG.android.justReleased.BACK) exitEditor();
+    if (FlxG.android.justReleased.BACK)
+    {
+      goBack();
+      return;
+    }
     #end
+    if (FlxG.keys.justPressed.ESCAPE)
+    {
+      goBack();
+      return;
+    }
+    if (prompt.handleKeys() || findBar.handleKeys()) return;
+
+    final control:Bool = FlxG.keys.pressed.CONTROL #if mac || FlxG.keys.pressed.WINDOWS #end;
+    final shift:Bool = FlxG.keys.pressed.SHIFT;
+    final alt:Bool = FlxG.keys.pressed.ALT;
+    final keys = FlxG.keys.justPressed;
+    if (control && !alt)
+    {
+      if (keys.S) shift ? saveAs() : save();
+      else if (keys.O) shift ? askFunction() : openFromDisk();
+      else if (keys.N) openTemplates();
+      else if (keys.P) openByName();
+      else if (keys.W) closeDocument(openIndex);
+      else if (keys.F) shift ? findInFiles() : findBar.open(code.selectedText());
+      else if (keys.H) findBar.open(code.selectedText(), true);
+      else if (keys.G) askLine();
+      else if (keys.J) showOutput(!outputOpen);
+      else if (keys.TAB) showDocument((openIndex + (shift ? documents.length - 1 : 1)) % documents.length);
+      else if (keys.PLUS || keys.NUMPADPLUS) setCodeSize(codeSize + 1);
+      else if (keys.MINUS || keys.NUMPADMINUS) setCodeSize(codeSize - 1);
+      else if (code.hasFocus())
+      {
+        if (keys.D) code.duplicateLines();
+        else if (keys.K && shift) code.deleteLines();
+        else if (keys.SPACE) suggest(true);
+      }
+    }
+    else if (alt && code.hasFocus())
+    {
+      if (keys.UP) code.moveLines(-1);
+      else if (keys.DOWN) code.moveLines(1);
+    }
+    if (keys.F1) lookUp();
+    if (keys.F5) control ? reloadMods() : run();
+    if (keys.F7) check(true);
+    if (keys.F8) nextProblem();
+  }
+
+  function goBack():Void
+  {
+    if (popup.opened) popup.close();
+    else if (EditorUI.popupOpen) EditorUI.closePopup();
+    else if (!prompt.hidden) prompt.close();
+    else if (!findBar.hidden) findBar.close();
+    else if (FocusManager.instance.focus != null) hideKeyboard();
+    else
+      exitEditor();
   }
 
   function exitEditor():Void
   {
-    if (!confirmDiscard()) return;
+    writeBackup();
     funkin.ui.debug.DebugMenuState.leaveEditor();
+  }
+
+  override public function destroy():Void
+  {
+    keepState();
+    #if mobile
+    DeviceSupport.onKeyboardChange.remove(onKeyboard);
+    #end
+    point.put();
+    super.destroy();
   }
 }
 #end

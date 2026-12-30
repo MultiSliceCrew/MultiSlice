@@ -28,6 +28,12 @@ class ModLiveReload
 
   static var watcher:Null<ModWatcher> = null;
 
+  static inline final OWN_TIME:Float = 8;
+
+  static final written:Map<String, Float> = [];
+
+  static final writtenLock:sys.thread.Mutex = new sys.thread.Mutex();
+
   static var hooked:Bool = false;
 
   public static function restart():Void
@@ -52,6 +58,30 @@ class ModLiveReload
   {
     if (watcher != null) watcher.stop();
     watcher = null;
+  }
+
+  public static function wrote(path:String):Void
+  {
+    if (watcher == null || path == null) return;
+    final key:String = fullPath(path);
+    writtenLock.acquire();
+    written.set(key, haxe.Timer.stamp());
+    writtenLock.release();
+  }
+
+  static function isOurs(change:ModChange):Bool
+  {
+    final key:String = fullPath(change.modDir + '/' + change.path);
+    writtenLock.acquire();
+    final time:Null<Float> = written.get(key);
+    if (time != null) written.remove(key);
+    writtenLock.release();
+    return time != null && haxe.Timer.stamp() - time < interval + OWN_TIME;
+  }
+
+  static function fullPath(path:String):String
+  {
+    return haxe.io.Path.normalize(sys.FileSystem.absolutePath(path)).toLowerCase();
   }
 
   public static function report():String
@@ -79,7 +109,7 @@ class ModLiveReload
       if (change.kind != CHANGED) structural = true;
     if (structural)
     {
-      funkin.modding.lua.LuaFunctions.imageIndex = null;
+      funkin.modding.psych.PsychImages.forget();
       funkin.assets.paths.AssetVariants.forget();
     }
 
@@ -102,10 +132,9 @@ class ModLiveReload
           live.push(name);
         case 'lua' | 'luau' | 'luaj' | 'luajx' | 'luajxx':
           if (reloadLua(change)) live.push(name);
-          else
-            later.push(name);
+          else if (!isOurs(change)) later.push(name);
         case 'json' | 'xml' | 'txt' | 'hxc' | 'hx' | 'ms' | 'mss' | 'py' | 'js' | 'ogg' | 'mp3' | 'wav':
-          later.push(name);
+          if (!isOurs(change)) later.push(name);
         default:
       }
     }
@@ -179,6 +208,7 @@ class ModLiveReload
 
   static function reloadLua(change:ModChange):Bool
   {
+    #if FEATURE_LUA
     final manager = funkin.play.PlayState.instance?.luaScripts;
     if (manager == null) return false;
     final existing = manager.findScript(change.assetId);
@@ -194,6 +224,9 @@ class ModLiveReload
     final added:Bool = manager.addScript(change.assetId);
     if (added) scriptsReloaded++;
     return added;
+    #else
+    return false;
+    #end
   }
 
   static function set_enabled(value:Bool):Bool

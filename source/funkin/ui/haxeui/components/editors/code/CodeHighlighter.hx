@@ -144,18 +144,18 @@ class CodeHighlighter
     return tokens;
   }
 
-  static inline function lineEnd(text:String, from:Int):Int
+  public static inline function lineEnd(text:String, from:Int):Int
   {
     final end:Int = text.indexOf('\n', from);
     return end < 0 ? text.length : end;
   }
 
-  static inline function isDigit(code:Int):Bool
+  public static inline function isDigit(code:Int):Bool
   {
     return code >= '0'.code && code <= '9'.code;
   }
 
-  static inline function isWord(code:Int):Bool
+  public static inline function isWord(code:Int):Bool
   {
     return isDigit(code) || (code >= 'a'.code && code <= 'z'.code) || (code >= 'A'.code && code <= 'Z'.code) || code == '_'.code;
   }

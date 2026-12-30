@@ -88,6 +88,11 @@ class MusicLane
     this.stats = stats;
   }
 
+  public function clear():Void
+  {
+    reset();
+  }
+
   @:allow(funkin.ui.debug.music.MusicEditorAudio)
   function reset():Void
   {
@@ -237,6 +242,43 @@ class MusicEditorAudio
     #end
   }
 
+  public function loadBytes(lane:MusicLane, bytes:haxe.io.Bytes):Bool
+  {
+    stop();
+    lane.reset();
+    #if FEATURE_MINIAUDIO
+    if (!available || !addSound(lane, bytes)) return false;
+    applyMix();
+    return true;
+    #else
+    return false;
+    #end
+  }
+
+  #if FEATURE_MINIAUDIO
+  function addSound(lane:MusicLane, bytes:haxe.io.Bytes):Bool
+  {
+    final sound:Null<MiniAudioSound> = MiniAudioSound.decoded(bytes, lane.group);
+    if (sound == null || !sound.valid) return false;
+    lane.sounds.push(sound);
+    lane.addFile();
+    if (lane.files > 1) return true;
+    final duration:Float = sound.length;
+    final points:Int = Std.int(Math.max(2048, Math.min(400000, duration / POINT_MILLISECONDS)));
+    final analysis:Null<MiniAudioAnalysis> = MiniAudioAnalysis.encoded(bytes, points);
+    if (analysis == null)
+    {
+      lane.setAnalysis([], [], duration, -120, -120, false, '');
+      return true;
+    }
+    lane.setAnalysis(analysis.min.copy(), analysis.max.copy(), duration, analysis.peakDb, analysis.loudnessDb, analysis.clipping,
+      'Peak ${format(analysis.peakDb)} dB, loudness ${format(analysis.loudnessDb)} dB, RMS ${format(analysis.rmsDb)} dB, crest ${format(analysis.crestDb)} dB.'
+      + (analysis.clipping ? ' It clips.' : '')
+      + ' ${format(analysis.gainTo(-14))} dB to reach -14.');
+    return true;
+  }
+  #end
+
   public function load(lane:MusicLane, paths:Array<String>):Int
   {
     stop();
@@ -247,25 +289,7 @@ class MusicEditorAudio
     {
       final bytes:Null<haxe.io.Bytes> = readBytes(path);
       if (bytes == null) continue;
-      final sound:Null<MiniAudioSound> = MiniAudioSound.decoded(bytes, lane.group);
-      if (sound == null || !sound.valid) continue;
-      lane.sounds.push(sound);
-      lane.addFile();
-      if (lane.files == 1)
-      {
-        final duration:Float = sound.length;
-        final points:Int = Std.int(Math.max(2048, Math.min(400000, duration / POINT_MILLISECONDS)));
-        final analysis:Null<MiniAudioAnalysis> = MiniAudioAnalysis.encoded(bytes, points);
-        if (analysis != null)
-        {
-          lane.setAnalysis(analysis.min.copy(), analysis.max.copy(), duration, analysis.peakDb, analysis.loudnessDb, analysis.clipping,
-            'Peak ${format(analysis.peakDb)} dB  RMS ${format(analysis.rmsDb)} dB  Loudness ${format(analysis.loudnessDb)} dB  Crest ${format(analysis.crestDb)} dB'
-            + (analysis.clipping ? '  CLIPPING' : '')
-            + '  Gain to -14: ${format(analysis.gainTo(-14))} dB');
-        }
-        else
-          lane.setAnalysis([], [], duration, -120, -120, false, '');
-      }
+      addSound(lane, bytes);
     }
     applyMix();
     return lane.files;
