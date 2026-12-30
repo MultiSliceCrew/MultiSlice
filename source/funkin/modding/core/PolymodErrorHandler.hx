@@ -71,6 +71,8 @@ class PolymodErrorHandler
     {
       case METADATA | DUPLICATE:
         tell('Mod "${problem.modId}" was left out. ${problem.message}');
+      case MANIFEST | GAME_VERSION:
+        if (problem.serious) tell('Mod "${problem.modId}": ${problem.message}');
       default:
     }
   }

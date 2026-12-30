@@ -94,5 +94,6 @@ Pictures are centered and made at least 2400 pixels wide. A `beach.json` next to
 
 ## What next
 
+- [MODS.md](MODS.md) is the whole structure of a mod, with a file that says its name, version and authors.
 - [RULES.md](RULES.md) makes things happen in the song without code.
 - [ADVANCED_MODS.md](ADVANCED_MODS.md) is for mods that work together, change with settings or add their own kinds of content.

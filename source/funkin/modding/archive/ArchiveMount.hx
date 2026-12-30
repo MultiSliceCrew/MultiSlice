@@ -188,7 +188,7 @@ class ArchiveMount implements ModStorage
   }
 
   static final ROOT_MARKERS:Array<String> = [
-    '_polymod_meta.json', 'pack.json', 'weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes', 'data', 'songs', 'images', 'music',
+    'mod.json', '_polymod_meta.json', 'pack.json', 'weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes', 'data', 'songs', 'images', 'music',
     'sounds', 'scripts', 'shared', 'gameplay', 'ui'
   ];
 
@@ -214,7 +214,7 @@ class ArchiveMount implements ModStorage
       for (dir in level)
       {
         final list:Array<String> = dirChildren.get(dir) ?? [];
-        if (list.contains('_polymod_meta.json') || list.contains('pack.json')) return dir;
+        if (list.contains('mod.json') || list.contains('_polymod_meta.json') || list.contains('pack.json')) return dir;
       }
       for (dir in level)
       {

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/MultiSliceCrew/MultiSlice/dev/docs/schemas/mod.schema.json",
+  "id": "my-mod",
+  "name": "My Mod",
+  "version": "1.0.0",
+  "description": "What the mod is about.",
+  "authors": [
+    "Your name"
+  ],
+  "license": "CC BY 4.0",
+  "game": ">=0.0.1"
+}

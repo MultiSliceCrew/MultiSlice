@@ -139,7 +139,7 @@ class MenuData
           items: [
             {id: 'storymode', image: 'ui/main-menu/items/story-mode', action: 'storymode', value: ''},
             {id: 'freeplay', image: 'ui/main-menu/items/freeplay', action: 'freeplay', value: ''},
-            {id: 'online', image: 'multi/images/mainmenu/online', action: 'online', value: ''},
+            {id: 'online', image: 'ui/main-menu/items/online', action: 'online', value: ''},
             {id: 'upgrade', image: 'ui/main-menu/items/upgrade', action: 'upgrade', value: ''},
             {id: 'options', image: 'ui/main-menu/items/options', action: 'options', value: ''},
             {id: 'credits', image: 'ui/main-menu/items/credits', action: 'credits', value: ''}

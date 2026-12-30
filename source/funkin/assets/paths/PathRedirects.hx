@@ -147,9 +147,11 @@ class PathRedirects
    */
   public static function aliasOf(filePath:String):Null<String>
   {
-    if (!enabled || (folders.length == 0 && !aliases.keys().hasNext())) return null;
-    var current:String = filePath;
-    var found:Null<String> = null;
+    if (!enabled) return null;
+    final moved:Null<String> = MovedAssets.findAsset(filePath);
+    if (folders.length == 0 && !aliases.keys().hasNext()) return moved;
+    var current:String = moved ?? filePath;
+    var found:Null<String> = moved;
     for (_ in 0...MAX_DEPTH)
     {
       var next:Null<String> = aliases.get(current);
@@ -269,6 +271,12 @@ class PathRedirects
       pattern: ~/^assets\/(?:gameplay|ui)\/(?:.+\/)?([^\/]+)\.(ogg|wav|mp3)$/i,
       templates: ['assets/sounds/$1.$2', 'assets/music/$1.$2'],
       engine: 'both'
+    });
+
+    rules.push({
+      pattern: ~/^assets\/(?:shared\/)?(images|sounds)\/(.+)$/i,
+      templates: ['assets/compat/psych/$1/$2'],
+      engine: 'psych'
     });
 
     // Shaders: Psych and Codename both use a shaders folder at the root.

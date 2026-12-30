@@ -41,7 +41,7 @@ class EditorPanelEntries
     final data:PanelData = {
       version: '1.0.0',
       text: 'Versus',
-      icon: 'multi:versus',
+      icon: 'versus',
       description: 'Turn the local P1 vs P2 mode on or off, then pick a song in Freeplay.',
       action: 'versus',
       panel: DEFAULT_PANEL,
@@ -60,63 +60,63 @@ class EditorPanelEntries
     result.push({
       id: 'toolModchartEditor',
       text: 'Modchart Editor',
-      icon: 'multi:modchart-editor',
+      icon: 'modchart-editor',
       description: 'Create modcharts that move and transform the notes.',
       open: () -> openEditor(() -> new funkin.ui.debug.modchart.ModchartEditorState(), Transition.NO_ASSETS)
     });
     result.push({
       id: 'toolScriptEditor',
       text: 'Script Editor',
-      icon: 'multi:script-editor',
+      icon: 'script-editor',
       description: 'Write and test HScript and Lua scripts.',
       open: () -> openEditor(() -> new funkin.ui.debug.script.ScriptEditorState(), Transition.NO_ASSETS)
     });
     result.push({
       id: 'toolShaderEditor',
       text: 'Shader Editor',
-      icon: 'multi:shader-editor',
+      icon: 'shader-editor',
       description: 'Write shaders and preview them live.',
       open: () -> openEditor(() -> new funkin.ui.debug.shader.ShaderEditorState(), funkin.ui.debug.shader.ShaderEditorState.queryAssets)
     });
     result.push({
       id: 'toolMusicEditor',
       text: 'Music Editor',
-      icon: 'multi:music-editor',
+      icon: 'music-editor',
       description: 'Edit song audio, timing and metadata.',
       open: () -> openEditor(() -> new funkin.ui.debug.music.MusicEditorState(), funkin.ui.debug.music.MusicEditorState.queryAssets)
     });
     result.push({
       id: 'toolCutsceneEditor',
       text: 'Cutscene Editor',
-      icon: 'multi:cutscene-editor',
+      icon: 'cutscene-editor',
       description: 'Build cutscenes with characters, cameras and dialogue.',
       open: () -> openEditor(() -> new funkin.ui.debug.cutscene.CutsceneEditorState(), Transition.NO_ASSETS)
     });
     result.push({
       id: 'toolNoteSkinEditor',
       text: 'Note Skin Editor',
-      icon: 'multi:note-skin-editor',
+      icon: 'note-skin-editor',
       description: 'Edit note styles with a live preview of notes, strums and splashes.',
       open: () -> openEditor(() -> new funkin.ui.debug.noteskin.NoteSkinEditorState(), Transition.NO_ASSETS)
     });
     result.push({
       id: 'toolPlayerEditor',
       text: 'Player Editor',
-      icon: 'multi:player-editor',
+      icon: 'player-editor',
       description: 'Edit playable characters and where they sit in Character Select.',
       open: () -> openEditor(() -> new funkin.ui.debug.player.PlayerEditorState(), funkin.ui.PixelatedIcon.queryAssets)
     });
     result.push({
       id: 'toolMenuEditor',
       text: 'Menu Editor',
-      icon: 'multi:menu-editor',
+      icon: 'menu-editor',
       description: 'Edit the title screen, main menu and story mode menus as JSON with a live preview.',
       open: () -> openEditor(() -> new funkin.ui.debug.menu.MenuEditorState(), Transition.NO_ASSETS)
     });
     result.push({
       id: 'toolEngineEditor',
       text: 'Engine Editor',
-      icon: 'multi:engine-editor',
+      icon: 'engine-editor',
       description: 'Change the engine itself: name, gameplay rules, HUD and options, then export it as code or a mod.',
       open: () -> openEditor(() -> new funkin.ui.debug.engine.EngineEditorState(), Transition.NO_ASSETS)
     });
@@ -124,7 +124,7 @@ class EditorPanelEntries
     result.push({
       id: 'tool3DEditor',
       text: '3D Editor',
-      icon: 'multi:3d-editor',
+      icon: '3d-editor',
       description: 'Build 3D scenes for stages, characters or your own game.',
       open: () -> openEditor(() -> new funkin.ui.debug.scene3d.Scene3DEditorState(), Transition.NO_ASSETS)
     });

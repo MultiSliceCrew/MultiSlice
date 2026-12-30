@@ -134,7 +134,7 @@ class CLIUtil
 
   static function printUsage():Void
   {
-    trace('Usage: Funkin.exe [--chart <chart>] [--camera <chart>] [--song <song>] [--help] [--version]');
+    trace('Usage: Funkin.exe [--chart <chart>] [--camera <chart>] [--song <song>] [--help] [--version] [--mod help]');
   }
 
   static function buildDefaultParams():CLIParams

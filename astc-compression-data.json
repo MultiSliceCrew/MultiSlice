@@ -264,9 +264,10 @@
     "assets/ui/story-mode/levels/",
     "assets/ui/title/title-screen-text-mobile/spritemap1.png",
     "assets/ui/title/title-screen-text/spritemap1.png",
-    "assets/multi/images/mobile/",
-    "assets/multi/images/bluetooth/",
-    "assets/multi/images/modchart/",
-    "assets/multi/images/quickpanel/"
+    "assets/ui/main-menu/editor-button.png",
+    "assets/ui/main-menu/editors-button.png",
+    "assets/ui/screenshot-button.png",
+    "assets/ui/controllers/",
+    "assets/ui/quick-panel/icons/"
   ]
 }

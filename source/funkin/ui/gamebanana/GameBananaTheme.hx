@@ -47,7 +47,7 @@ class GameBananaTheme
 
   public static function iconAsset(name:String):FlxGraphicAsset
   {
-    return Paths.file('multi/images/icons/$name', 'png').toFlxGraphicAsset();
+    return Paths.file('ui/icons/$name', 'png').toFlxGraphicAsset();
   }
 
   public static function icon(name:String, x:Float, y:Float, size:Int, color:FlxColor = FlxColor.WHITE):FlxSprite
@@ -72,7 +72,7 @@ class GameBananaTheme
 
   public static function image(name:String):FlxGraphicAsset
   {
-    return Paths.file('multi/images/gamebanana/$name', 'png').toFlxGraphicAsset();
+    return Paths.file('ui/gamebanana/$name', 'png').toFlxGraphicAsset();
   }
 
   public static function playMove():Void

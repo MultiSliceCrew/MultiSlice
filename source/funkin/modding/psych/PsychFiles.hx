@@ -56,8 +56,13 @@ class PsychFiles
     if (target != null) return sys.FileSystem.exists(target) && sys.FileSystem.isDirectory(target);
     #end
     final prefix:String = folderPrefix(path);
-    for (entry in openfl.utils.Assets.list()) if (entry.startsWith(prefix)) return true;
+    for (entry in openfl.utils.Assets.list()) if (isInside(entry, prefix)) return true;
     return false;
+  }
+
+  static function isInside(entry:String, prefix:String):Bool
+  {
+    return entry.length > prefix.length && (entry.startsWith(prefix) || entry.substr(0, prefix.length).toLowerCase() == prefix.toLowerCase());
   }
 
   static function folderPrefix(path:String):String
@@ -96,7 +101,7 @@ class PsychFiles
     final names:Array<String> = [];
     for (entry in openfl.utils.Assets.list())
     {
-      if (!entry.startsWith(prefix)) continue;
+      if (!isInside(entry, prefix)) continue;
       final name:String = entry.substr(prefix.length).split('/')[0];
       if (name.length > 0 && !names.contains(name)) names.push(name);
     }

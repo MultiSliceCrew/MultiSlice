@@ -57,8 +57,8 @@ class PsychStageEvents
 
   public static function image(name:String):Null<flixel.graphics.FlxGraphic>
   {
-    final path:String = 'assets/images/$name.png';
-    return openfl.utils.Assets.exists(path) ? FlxG.bitmap.add(path) : null;
+    final path:Null<String> = PsychAssets.find('images/$name.png');
+    return path != null ? FlxG.bitmap.add(path) : null;
   }
 
   static function flash(game:PlayState):Void
@@ -147,10 +147,10 @@ class PsychStageEvents
       case 'Trigger BG Ghouls':
         if (ghouls == null)
         {
-          final graphic = image('weeb/bgGhouls');
-          if (graphic == null) return true;
+          final atlas:Null<String> = PsychAssets.findAtlas(['weeb/bgGhouls']);
+          if (atlas == null) return true;
           ghouls = new FlxSprite(-100, 190);
-          ghouls.frames = flixel.graphics.frames.FlxAtlasFrames.fromSparrow(graphic, openfl.utils.Assets.getText('assets/images/weeb/bgGhouls.xml'));
+          ghouls.frames = flixel.graphics.frames.FlxAtlasFrames.fromSparrow('$atlas.png', openfl.utils.Assets.getText('$atlas.xml'));
           ghouls.animation.addByPrefix('glitch', 'BG freaks glitch instance', 24, false);
           ghouls.scrollFactor.set(0.9, 0.9);
           ghouls.setGraphicSize(Std.int(ghouls.width * Constants.PIXEL_ART_SCALE));

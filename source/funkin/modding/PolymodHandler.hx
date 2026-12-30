@@ -323,6 +323,8 @@ class PolymodHandler
   static function reportLoadOrder(ids:Array<String>):Void
   {
     lastLoadReport = analyzeLoadOrder(ids);
+    polymod.mods.ModProblems.check(Polymod.getLoadedMods(), getAllMods());
+    funkin.modding.tools.ContentWatch.start();
     if (lastLoadReport == null || !polymod.mods.ModLoadOrder.hasProblems(lastLoadReport)) return;
     final text:String = polymod.mods.ModLoadOrder.summary(lastLoadReport);
     trace('Mod load order problems:\n$text');
@@ -602,6 +604,7 @@ class PolymodHandler
   {
     polymod.Polymod.onError = PolymodErrorHandler.onPolymodError;
     polymod.mods.ModProblems.onProblem = PolymodErrorHandler.onModProblem;
+    polymod.mods.ModProblems.gameVersion = Constants.ENGINE_VERSION;
     return new ModFileSystem({
       modRoot: MOD_FOLDER,
       autoScan: true
@@ -809,9 +812,10 @@ class PolymodHandler
         var part:String = '${entry}:${stat.mtime.getTime()}:${stat.size}';
         if (sys.FileSystem.isDirectory(path))
         {
-          final metaPath:String = haxe.io.Path.join([path, polymod.PolymodConfig.modMetadataFile]);
-          if (sys.FileSystem.exists(metaPath))
+          for (file in [polymod.PolymodConfig.modMetadataFile, polymod.mods.ModManifest.file])
           {
+            final metaPath:String = haxe.io.Path.join([path, file]);
+            if (!sys.FileSystem.exists(metaPath)) continue;
             final metaStat = sys.FileSystem.stat(metaPath);
             part += ':${metaStat.mtime.getTime()}:${metaStat.size}';
           }

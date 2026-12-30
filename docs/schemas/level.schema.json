@@ -1,0 +1,386 @@
+{
+  "title": "LevelData",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allOf": [
+    {
+      "$ref": "#/definitions/LevelData"
+    }
+  ],
+  "definitions": {
+    "LevelPropData": {
+      "description": "Data for a single prop for a story mode level.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the prop. May optionally be a sprite sheet.",
+          "type": "string"
+        },
+        "flipX": {
+          "description": "Flips the sprite on X axis.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "scale": {
+          "description": "The scale to render the prop at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the prop is a pixel sprite, and will be rendered without smoothing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "The offset on the position to render the prop at.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "description": "The opacity to render the prop at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "startingAnimation": {
+          "description": "If animations are used, this is the name of the animation to play first.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": ""
+        },
+        "flipY": {
+          "description": "Flips the sprite on Y axis.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "animations": {
+          "description": "A set of animations to play on the prop. If default/empty, the prop will be static.",
+          "items": {
+            "$ref": "#/definitions/AnimationData"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "danceEvery": {
+          "description": "The frequency to bop at, in beats. 1 = every beat, 2 = every other beat, etc. Supports up to 0.25 precision.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LevelCapsuleData": {
+      "description": "Data for a level capsule text.",
+      "properties": {
+        "name": {
+          "description": "The label for the capsule text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offsets": {
+          "description": "The offset on the position to render the capsule text at.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TextureAtlasData": {
+      "properties": {
+        "filterQuality": {
+          "description": "The filter quality. Available values are: HIGH, MEDIUM, LOW, and RUDY. If you're making an atlas sprite in HScript, you pass an Int instead: HIGH - 0 MEDIUM - 1 LOW - 2 RUDY - 3",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "applyStageMatrix": {
+          "description": "Whether to apply the stage matrix, if it was exported from a symbol instance. Also positions the Texture Atlas as it displays in Animate. Turning this on is only recommended if you prepositioned the character in Animate. For other cases, it should be turned off to act similarly to a normal FlxSprite.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "swfMode": {
+          "description": "If true, the texture atlas will behave as if it was exported as an SWF file. Notably, this allows MovieClip symbols to play.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "postStageMatrixApply": {
+          "description": "Whether to apply the stage matrix of the Texture Atlas before or after FlxSprite calculations. Changes the behaviour of a sprite in relation to the position, scale and rotation of the matrix. When set to ``false`` the stage matrix will apply before other FlxSprite matrix calculations, as if the symbol was contained inside of the sprite. When set to ``true`` the stage matrix will apply after FlxSprite matrix calculations, as if the sprite was contained inside of the symbol.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "cacheOnLoad": {
+          "description": "If true, filters and masks will be cached when the atlas is loaded, instead of during runtime.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "symbolOrigin": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "uniqueInCache": {
+          "description": "If true, the texture atlas will use a new slot in the cache.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "useRenderTexture": {
+          "description": "If enabled, the sprite will render as one texture instead of rendering multiple limbs. This is useful for stuff like changing alpha, and shaders that require the whole sprite. Only enable this if your sprite either: - Changes alpha to something other than 1.0 - Has a shader or blend mode",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AnimationData": {
+      "description": "A data structure representing an animation in a spritesheet. This is a generic data structure used by characters, stage props, and more! BE CAREFUL when changing it.",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "Optionally specify an asset path to use for this specific animation. ONLY for use by MultiSparrow and MultiAnimateAtlas characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flipX": {
+          "description": "Whether the animation's sprites should be flipped horizontally.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "prefix": {
+          "description": "The prefix for the frames of the animation as defined by the XML file. This will may or may not differ from the `name` of the animation, depending on how your animator organized their FLA or whatever. NOTE: For Sparrow animations, this is not optional, but for Packer animations it is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The name for the animation. This should match the animation name queried by the game; for example, characters need animations with names `idle`, `singDOWN`, `singUPmiss`, etc.",
+          "type": "string"
+        },
+        "offsets": {
+          "description": "Offset the character's position by this amount when playing this animation.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "looped": {
+          "description": "Whether the animation should loop when it finishes.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "atlasSettings": {
+          "description": "Various settings for the sprite. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the animation. Only available for multi-sparrow and multi-animateatlas characters. Options: \"sparrow\", \"animateatlas\"",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": ""
+        },
+        "frameIndices": {
+          "description": "If you want this animation to use only certain frames of an animation with a given prefix, select them here.",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "flipY": {
+          "description": "Whether the animation's sprites should be flipped vertically.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "animType": {
+          "description": "The type of animation to use. Only available for texture atlases. Options: \"framelabel\", \"symbol\"",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "framelabel"
+        },
+        "frameRate": {
+          "description": "The frame rate of the animation.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": 24
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LevelData": {
+      "description": "A type definition for the data in a story mode level JSON file.",
+      "required": [
+        "name",
+        "titleAsset"
+      ],
+      "properties": {
+        "name": {
+          "description": "The title of the level, as seen in the top corner.",
+          "type": "string"
+        },
+        "songs": {
+          "description": "The list of song IDs included in this level.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sortKey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freeplay": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "background": {
+          "description": "The background for the level behind the props.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "#F9CF51"
+        },
+        "unlockAfter": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "titleAsset": {
+          "description": "The graphic for the level, as seen in the scrolling list."
+        },
+        "hiddenUntilUnlocked": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "visible": {
+          "description": "Whether this week is visible in the story menu.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "version": {
+          "description": "The version number of the level data schema. When making changes to the level data format, this should be incremented, and a migration function should be added to LevelDataParser to handle old versions.",
+          "type": "string"
+        },
+        "props": {
+          "description": "The props to display over the colored background. In the base game this is usually Boyfriend and the opponent.",
+          "items": {
+            "$ref": "#/definitions/LevelPropData"
+          },
+          "type": "array"
+        },
+        "capsule": {
+          "description": "Optional data for how a level title is labeled on a capsule. Used when displaying songs in Freeplay.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LevelCapsuleData"
+            }
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

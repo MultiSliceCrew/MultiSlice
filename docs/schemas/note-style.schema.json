@@ -1,0 +1,1376 @@
+{
+  "title": "NoteStyleData",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allOf": [
+    {
+      "$ref": "#/definitions/NoteStyleData"
+    }
+  ],
+  "definitions": {
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Judgement": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_Judgement"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_HoldNote": {
+      "properties": {
+        "downOffsets": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "left": {
+          "description": "Sparrow animation prefixes for the left hold, when the asset is a spritesheet instead of a hold strip.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_HoldNoteFrames"
+            }
+          ]
+        },
+        "up": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteFrames"
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "leftOffsets": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "upOffsets": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "down": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteFrames"
+        },
+        "right": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteFrames"
+        },
+        "rightOffsets": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_ComboNum": {
+      "properties": {
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetsData": {
+      "properties": {
+        "countdownTwo": {
+          "description": "The TWO sound and READY graphic.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Countdown"
+            }
+          ]
+        },
+        "judgementGood": {
+          "description": "The GOOD! judgement.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Judgement"
+            }
+          ]
+        },
+        "comboNumber0": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "comboNumber1": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "judgementShit": {
+          "description": "The SHIT! judgement.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Judgement"
+            }
+          ]
+        },
+        "countdownGo": {
+          "description": "The GO sound and GO! graphic.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Countdown"
+            }
+          ]
+        },
+        "holdNoteCover": {
+          "description": "The sprites for the hold note covers.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_HoldNoteCover"
+            }
+          ]
+        },
+        "holdNote": {
+          "description": "The sprites for the hold notes.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_HoldNote"
+            }
+          ]
+        },
+        "comboNumber2": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "noteStrumline": {
+          "description": "The sprites for the strumline.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_NoteStrumline"
+            }
+          ]
+        },
+        "noteSplash": {
+          "description": "The sprites for the note splashes.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_NoteSplash"
+            }
+          ]
+        },
+        "comboNumber7": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "comboNumber4": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "judgementBad": {
+          "description": "The BAD! judgement.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Judgement"
+            }
+          ]
+        },
+        "judgementSick": {
+          "description": "The SICK! judgement.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Judgement"
+            }
+          ]
+        },
+        "countdownThree": {
+          "description": "The THREE sound (and an optional pre-READY graphic).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Countdown"
+            }
+          ]
+        },
+        "note": {
+          "description": "The sprites for the notes.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Note"
+            }
+          ]
+        },
+        "comboNumber5": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "comboNumber3": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "comboNumber8": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "countdownOne": {
+          "description": "The ONE sound and SET graphic.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Countdown"
+            }
+          ]
+        },
+        "comboNumber9": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "comboNumber6": {
+          "$ref": "#/definitions/NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_Judgement": {
+      "properties": {
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_ComboNum": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_ComboNum"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_HoldNoteCover": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_HoldNoteCover"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_NoteStrumline": {
+      "description": "Data on animations for each direction of the strumline.",
+      "required": [
+        "downConfirm",
+        "downConfirmHold",
+        "downPress",
+        "downStatic",
+        "leftConfirm",
+        "leftConfirmHold",
+        "leftPress",
+        "leftStatic",
+        "rightConfirm",
+        "rightConfirmHold",
+        "rightPress",
+        "rightStatic",
+        "upConfirm",
+        "upConfirmHold",
+        "upPress",
+        "upStatic"
+      ],
+      "properties": {
+        "leftStatic": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "rightStatic": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "downConfirm": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "rightConfirmHold": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "downPress": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "downStatic": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "rightPress": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "leftPress": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "upPress": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "upConfirm": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "rightConfirm": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "leftConfirmHold": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "downConfirmHold": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "leftConfirm": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "upConfirmHold": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "upStatic": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_HoldNoteCoverDirectionData": {
+      "properties": {
+        "assetPath": {
+          "description": "Optionally specify an asset path to use for this specific animation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "end": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "hold": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TextureAtlasData": {
+      "properties": {
+        "filterQuality": {
+          "description": "The filter quality. Available values are: HIGH, MEDIUM, LOW, and RUDY. If you're making an atlas sprite in HScript, you pass an Int instead: HIGH - 0 MEDIUM - 1 LOW - 2 RUDY - 3",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "applyStageMatrix": {
+          "description": "Whether to apply the stage matrix, if it was exported from a symbol instance. Also positions the Texture Atlas as it displays in Animate. Turning this on is only recommended if you prepositioned the character in Animate. For other cases, it should be turned off to act similarly to a normal FlxSprite.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "swfMode": {
+          "description": "If true, the texture atlas will behave as if it was exported as an SWF file. Notably, this allows MovieClip symbols to play.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "postStageMatrixApply": {
+          "description": "Whether to apply the stage matrix of the Texture Atlas before or after FlxSprite calculations. Changes the behaviour of a sprite in relation to the position, scale and rotation of the matrix. When set to ``false`` the stage matrix will apply before other FlxSprite matrix calculations, as if the symbol was contained inside of the sprite. When set to ``true`` the stage matrix will apply after FlxSprite matrix calculations, as if the sprite was contained inside of the symbol.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "cacheOnLoad": {
+          "description": "If true, filters and masks will be cached when the atlas is loaded, instead of during runtime.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "symbolOrigin": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "uniqueInCache": {
+          "description": "If true, the texture atlas will use a new slot in the cache.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "useRenderTexture": {
+          "description": "If enabled, the sprite will render as one texture instead of rendering multiple limbs. This is useful for stuff like changing alpha, and shaders that require the whole sprite. Only enable this if your sprite either: - Changes alpha to something other than 1.0 - Has a shader or blend mode",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_HoldNoteCover": {
+      "properties": {
+        "left": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteCoverDirectionData"
+        },
+        "up": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteCoverDirectionData"
+        },
+        "down": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteCoverDirectionData"
+        },
+        "right": {
+          "$ref": "#/definitions/NoteStyleData_HoldNoteCoverDirectionData"
+        },
+        "enabled": {
+          "description": "If false, hold note covers are entirely hidden on this note style.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_Note": {
+      "required": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "properties": {
+        "left": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "up": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "down": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "right": {
+          "$ref": "#/definitions/UnnamedAnimationData"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_NoteSplash": {
+      "properties": {
+        "downSplashes": {
+          "items": {
+            "$ref": "#/definitions/UnnamedAnimationData"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "leftSplashes": {
+          "items": {
+            "$ref": "#/definitions/UnnamedAnimationData"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "framerateVariance": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": 2
+        },
+        "blendMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "normal"
+        },
+        "framerateDefault": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": 24
+        },
+        "upSplashes": {
+          "items": {
+            "$ref": "#/definitions/UnnamedAnimationData"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "enabled": {
+          "description": "If false, note splashes are entirely hidden on this note style.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": true
+        },
+        "rightSplashes": {
+          "items": {
+            "$ref": "#/definitions/UnnamedAnimationData"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "placement": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "default"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_Countdown": {
+      "required": [
+        "audioPath"
+      ],
+      "properties": {
+        "audioPath": {
+          "type": "string"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_HoldNote": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_HoldNote"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Countdown": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_Countdown"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData": {
+      "description": "A type definition for the data in a note style JSON file.",
+      "required": [
+        "assets",
+        "author",
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "The readable title of the note style.",
+          "type": "string"
+        },
+        "psychSplashRGB": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "psychRGB": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "assets": {
+          "description": "Data for each of the assets in the note style.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleAssetsData"
+            }
+          ]
+        },
+        "version": {
+          "description": "The version number of the note style data schema. When making changes to the note style data format, this should be incremented, and a migration function should be added to NoteStyleDataParser to handle old versions.",
+          "type": "string"
+        },
+        "author": {
+          "description": "The author of the note style.",
+          "type": "string"
+        },
+        "disableNoteColors": {
+          "description": "When true, the player's custom note colors are not applied to this style. Use it for skins that already have their own colors.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "fallback": {
+          "description": "The note style to use as a fallback/parent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_Note": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_Note"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_NoteSplash": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_NoteSplash"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleAssetData_funkin_data_notestyle_NoteStyleData_NoteStrumline": {
+      "description": "Data shared by all note style assets.",
+      "required": [
+        "assetPath"
+      ],
+      "properties": {
+        "assetPath": {
+          "description": "The image to use for the asset. May be a Sparrow sprite sheet.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "The scale to render the note at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "isPixel": {
+          "description": "If true, the note is a pixel sprite, and will be rendered without anti-aliasing.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "offsets": {
+          "description": "Offset the sprite's position by this amount.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": 1
+        },
+        "atlasSettings": {
+          "description": "Various settings for the note. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "sparrow"
+        },
+        "data": {
+          "description": "The structure of this data depends on the asset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NoteStyleData_NoteStrumline"
+            }
+          ]
+        },
+        "animated": {
+          "description": "If true, animations will be played on the graphic.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "NoteStyleData_HoldNoteFrames": {
+      "required": [
+        "end",
+        "piece"
+      ],
+      "properties": {
+        "end": {
+          "description": "The prefix of the frame at the end of the hold.",
+          "type": "string"
+        },
+        "piece": {
+          "description": "The prefix of the frame repeated along the hold.",
+          "type": "string"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "UnnamedAnimationData": {
+      "description": "A data structure representing an animation in a spritesheet. This animation doesn't specify a name, that's presumably specified by the parent data structure.",
+      "properties": {
+        "assetPath": {
+          "description": "Optionally specify an asset path to use for this specific animation. ONLY for use by MultiSparrow and MultiAnimateAtlas characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flipX": {
+          "description": "Whether the animation's sprites should be flipped horizontally.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "prefix": {
+          "description": "The prefix for the frames of the animation as defined by the XML file. This will may or may not differ from the `name` of the animation, depending on how your animator organized their FLA or whatever. NOTE: For Sparrow animations, this is not optional, but for Packer animations it is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offsets": {
+          "description": "Offset the character's position by this amount when playing this animation.",
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "looped": {
+          "description": "Whether the animation should loop when it finishes.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "atlasSettings": {
+          "description": "Various settings for the sprite. Only available for texture atlases.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextureAtlasData"
+            }
+          ]
+        },
+        "renderType": {
+          "description": "The render type of the animation. Only available for multi-sparrow and multi-animateatlas characters. Options: \"sparrow\", \"animateatlas\"",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": ""
+        },
+        "frameIndices": {
+          "description": "If you want this animation to use only certain frames of an animation with a given prefix, select them here.",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "flipY": {
+          "description": "Whether the animation's sprites should be flipped vertically.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": false
+        },
+        "animType": {
+          "description": "The type of animation to use. Only available for texture atlases. Options: \"framelabel\", \"symbol\"",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "framelabel"
+        },
+        "frameRate": {
+          "description": "The frame rate of the animation.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": 24
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

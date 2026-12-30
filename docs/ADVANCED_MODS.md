@@ -2,6 +2,8 @@
 
 For mods that work with other mods, change with settings, or add their own kinds of content.
 
+In a mod with a [`mod.json`](MODS.md), `conditions` and `registries` go inside it, `_compat/<id>/` is `addons/<id>/` and `_replace/` is `patches/replace/`. The names below work in every mod.
+
 ## Conditions
 
 The same conditions work in rules (`needs`), in folders and in scripts (`ModConditions.check`).

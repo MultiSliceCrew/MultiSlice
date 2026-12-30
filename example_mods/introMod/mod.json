@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/MultiSliceCrew/MultiSlice/dev/docs/schemas/mod.schema.json",
+  "id": "introMod",
+  "name": "Intro Mod",
+  "version": "1.0.0",
+  "description": "An introductory mod.",
+  "authors": [
+    "EliteMasterEric"
+  ],
+  "license": "Apache-2.0",
+  "api": "0.9.0"
+}

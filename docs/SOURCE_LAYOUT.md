@@ -28,6 +28,15 @@ Where things live in `source/funkin`.
 | `util` | Constants and small general helpers |
 | `util/animation`, `debug`, `file`, `haxeui`, `image`, `input`, `logging`, `math`, `state`, `system` | Helpers by subject |
 
+`modding` has one folder for each kind of mod (`psych`, `codename`, `nightmarevision`, `legacy`, `easy`) and for each language (`lua`, `multiscript`), plus:
+
+| Folder | What goes there |
+| --- | --- |
+| `core` | Conditions, options, imports and errors |
+| `files` | How the files of mods are found: `ModDiskFileSystem` reads folders and archives, `ModFileSystem` puts the layers of each kind of mod on top |
+| `tools` | Checking, making, upgrading and packing mods, and the JSON schemas |
+| `security`, `install`, `store` | Permissions, installing and downloading |
+
 ## Moving a file
 
 Mods import classes by their path. After changing a file's package, add the old one to

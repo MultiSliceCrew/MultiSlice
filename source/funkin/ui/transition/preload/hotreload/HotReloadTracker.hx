@@ -284,7 +284,9 @@ class HotReloadTracker
 
       if (isMod)
       {
-        if (relativePath == polymod.PolymodConfig.modMetadataFile || funkin.modding.easy.EasyLayout.isCandidate(relativePath)) critical = true;
+        final fileSystem:Null<funkin.modding.files.ModFileSystem> = Std.downcast(cast polymod.Polymod.getFileSystem(), funkin.modding.files.ModFileSystem);
+        if (fileSystem != null) id = fileSystem.assetPathOf(haxe.io.Path.withoutDirectory(root), relativePath);
+        if (relativePath == polymod.PolymodConfig.modMetadataFile || relativePath == polymod.mods.ModManifest.file || funkin.modding.easy.EasyLayout.isCandidate(relativePath)) critical = true;
 
         // A patch changes the asset it applies to.
         for (folder in [polymod.PolymodConfig.mergeFolder, polymod.PolymodConfig.appendFolder])

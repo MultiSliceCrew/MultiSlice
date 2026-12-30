@@ -37,7 +37,7 @@ class Translations
 
   static final EXTRA_FALLBACK_CHARS:String = 'ğĞıİşŞ';
 
-  static final FOLDERS:Array<String> = ['assets/multi/languages', 'assets/languages'];
+  static final FOLDERS:Array<String> = ['assets/languages'];
 
   static var ready:Bool = false;
 

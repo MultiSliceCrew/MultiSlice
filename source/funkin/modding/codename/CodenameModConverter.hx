@@ -77,6 +77,7 @@ class CodenameModConverter
 
   public static function isCodenameStorage(storage:ModStorage):Bool
   {
+    if (storage.exists(polymod.mods.ModManifest.file)) return false;
     if (funkin.modding.nightmarevision.NightmareVisionMod.isStorage(storage)) return false;
     if (storage.exists(MARKER_FILE)) return true;
     if (storage.exists(polymod.PolymodConfig.modMetadataFile)) return false;

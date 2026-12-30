@@ -1,5 +1,8 @@
 package funkin.modding.legacy;
 
+import polymod.mods.ModLayer;
+import polymod.mods.ModLayerSource;
+
 using StringTools;
 
 /**
@@ -8,6 +11,8 @@ using StringTools;
  */
 class LegacyLayout
 {
+  public static inline final LAYER:String = 'legacy';
+
   static final LEGACY_FOLDERS:Array<String> = [
     'images', 'data', 'sounds', 'music', 'songs', 'shaders', 'fonts', 'videos', 'shared', 'preload', 'tutorial', 'week1', 'week2', 'week3', 'week4',
     'week5', 'week6', 'week7', 'weekend1'
@@ -30,34 +35,21 @@ class LegacyLayout
     {from: 'data/songs/', to: 'gameplay/songs/', nested: false}
   ];
 
-  /**
-   * Maps each current path to the legacy file of the mod that provides it.
-   */
-  public final files:Map<String, String> = [];
-
-  final lowerFiles:Map<String, String> = [];
-  final folders:Map<String, Array<String>> = [];
-  final lowerFolders:Map<String, String> = [];
-
-  public var isLegacy(default, null):Bool = false;
-
-  public function new(realFiles:Array<String>)
+  public static function layerOf(source:ModLayerSource):Null<ModLayer>
   {
-    isLegacy = detect(realFiles);
-    if (!isLegacy) return;
+    final top:Array<String> = source.list();
+    if (!top.contains(polymod.PolymodConfig.modMetadataFile) || top.contains(polymod.mods.ModManifest.file)) return null;
+    final realFiles:Array<String> = source.files();
+    if (!detect(realFiles)) return null;
 
-    final existing:Map<String, Bool> = [];
-    for (file in realFiles)
-      existing.set(file.toLowerCase(), true);
-
+    final layer:ModLayer = new ModLayer(LAYER);
+    final existing:Map<String, Bool> = [for (file in realFiles) file.toLowerCase() => true];
     for (file in realFiles)
     {
       final target:Null<String> = mapFile(file);
-      if (target == null || target == file || existing.exists(target.toLowerCase()) || lowerFiles.exists(target.toLowerCase())) continue;
-      files.set(target, file);
-      lowerFiles.set(target.toLowerCase(), file);
-      addFolders(target);
+      if (target != null && target != file && !existing.exists(target.toLowerCase())) layer.link(target, file);
     }
+    return layer;
   }
 
   public static function detect(realFiles:Array<String>):Bool
@@ -72,37 +64,6 @@ class LegacyLayout
       if (LEGACY_FOLDERS.contains(top)) legacy = true;
     }
     return legacy;
-  }
-
-  public function resolve(relative:String):Null<String>
-  {
-    return files.get(relative) ?? lowerFiles.get(relative.toLowerCase());
-  }
-
-  public function isFolder(relative:String):Bool
-  {
-    return folders.exists(relative) || lowerFolders.exists(relative.toLowerCase());
-  }
-
-  public function children(relative:String):Array<String>
-  {
-    final key:Null<String> = folders.exists(relative) ? relative : lowerFolders.get(relative.toLowerCase());
-    return key == null ? [] : folders.get(key) ?? [];
-  }
-
-  function addFolders(path:String):Void
-  {
-    final parts:Array<String> = path.split('/');
-    var parent:String = '';
-    for (i in 0...parts.length)
-    {
-      final name:String = parts[i];
-      final list:Array<String> = folders.get(parent) ?? [];
-      if (!list.contains(name)) list.push(name);
-      folders.set(parent, list);
-      lowerFolders.set(parent.toLowerCase(), parent);
-      if (i < parts.length - 1) parent = parent == '' ? name : '$parent/$name';
-    }
   }
 
   /**

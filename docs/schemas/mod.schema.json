@@ -1,0 +1,160 @@
+{
+  "required": [
+    "id",
+    "name",
+    "version"
+  ],
+  "additionalProperties": false,
+  "title": "MultiSlice mod",
+  "type": "object",
+  "properties": {
+    "optional": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object",
+      "description": "Mods that load first when they are there."
+    },
+    "license": {
+      "type": "string",
+      "description": "What other people can do with it, such as CC BY 4.0."
+    },
+    "game": {
+      "type": "string",
+      "description": "The versions of the game it works with, such as >=0.1.0."
+    },
+    "settings": {
+      "type": [
+        "array",
+        "object"
+      ],
+      "description": "The options that players can change."
+    },
+    "global": {
+      "type": "boolean",
+      "description": "Whether its scripts run in the songs of every mod."
+    },
+    "permissions": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "description": "What its scripts need to use."
+    },
+    "loadBefore": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "description": "Mods that load after this one."
+    },
+    "$schema": {
+      "type": "string"
+    },
+    "loadAfter": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "description": "Mods that load before this one."
+    },
+    "redirects": {
+      "type": "object",
+      "description": "Files that are somewhere else."
+    },
+    "conditions": {
+      "type": "object",
+      "description": "Folders that are only used when something is true."
+    },
+    "version": {
+      "pattern": "^v?[0-9]+(\\.[0-9]+)*",
+      "type": "string",
+      "description": "The version of the mod, such as 1.2.0."
+    },
+    "authors": {
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "$schema": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "type": "array",
+      "description": "Who made it: names, or objects with name, role, url and email."
+    },
+    "update": {
+      "type": "string",
+      "description": "Where new versions are announced."
+    },
+    "dependencies": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object",
+      "description": "The mods it needs, with the versions that work."
+    },
+    "incompatible": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "description": "Mods that can't be on at the same time."
+    },
+    "api": {
+      "pattern": "^v?[0-9]+(\\.[0-9]+)*",
+      "type": "string",
+      "description": "The version of the mod API it was made for."
+    },
+    "registries": {
+      "type": "object",
+      "description": "Kinds of content of its own, that other mods can add to."
+    },
+    "name": {
+      "type": "string",
+      "description": "The name that players see."
+    },
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string",
+      "description": "A name for other mods and saves, without spaces, better in lower case. It never changes."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the mod is about."
+    },
+    "homepage": {
+      "format": "uri",
+      "type": "string",
+      "description": "The page of the mod."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Anything else that the game or a script reads."
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

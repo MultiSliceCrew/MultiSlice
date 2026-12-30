@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "566c0dcffb9395e07e72354b194f14fd4d7dbdbe"
+				"branch": "53458c4da772fa2d5f257464ed64577f0c0b60f5"
 			},
 			{
 				"name": "flixel-addons",
@@ -99,7 +99,7 @@
 			{
 				"name": "flixel-animate",
 				"link": "https://github.com/MultiSliceCrew/flixel-animate",
-				"branch": "dc615d8f67a77e88d1a058faffd83a41d6029284"
+				"branch": "e2c47e30decf0c2fb02184d7d0dc28832f192bb5"
 			},
 			{
 				"name": "flixel-retrotools",
@@ -175,7 +175,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "7bb9dd2d7a931205d16d1bd55f276360cde1e847"
+				"branch": "ea0e5c817ef964c58731a8f17e377f725aea358f"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -264,7 +264,7 @@
 			{
 				"name": "miniaudio",
 				"link": "https://github.com/MultiSliceCrew/miniaudio",
-				"branch": "2c433c703e1dcf38abbfbb659bcf913ef4e2d57b"
+				"branch": "1b79bafc96e45c968ab35b46a63a31151800a62b"
 			},
 			{
 				"name": "moonchart",
@@ -289,7 +289,7 @@
 			{
 				"name": "polymod",
 				"link": "https://github.com/MultiSliceCrew/polymod",
-				"branch": "2bcda0a7eb91fe4b522e06686c3c30803d4b169b"
+				"branch": "5fb3b79b227e792678be971016a59832c172bd79"
 			},
 			{
 				"name": "thx.core",

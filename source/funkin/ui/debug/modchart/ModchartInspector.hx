@@ -61,7 +61,7 @@ class ModchartInspector
   static function laneIconPath(lane:Int):String
   {
     final index:Int = lane < 0 || lane >= LANE_NAMES.length - 1 ? 0 : lane + 1;
-    return 'assets/multi/images/modchart/lane-${LANE_NAMES[index]}-small.png';
+    return 'assets/ui/editors/modchart-editor/lane-${LANE_NAMES[index]}-small.png';
   }
 
   public function new(editor:ModchartEditorState, width:Float)

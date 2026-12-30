@@ -93,7 +93,7 @@ class VersusMatch
 
   public static function image(name:String):Null<FlxSprite>
   {
-    final path = funkin.assets.Paths.file('multi/images/versus/' + name, 'png');
+    final path = funkin.assets.Paths.file('ui/versus/' + name, 'png');
     if (!Assets.exists(path.toString())) return null;
     final sprite:FlxSprite = new FlxSprite();
     sprite.loadGraphic(path.toFlxGraphicAsset());

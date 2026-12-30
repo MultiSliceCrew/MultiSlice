@@ -11,7 +11,7 @@ import funkin.util.input.TouchUtil;
 
 class ChessMenuButton extends FlxSprite
 {
-  public static final ATLAS:String = 'multi/images/mobile/chessMobile';
+  public static final ATLAS:String = 'ui/freeplay/chess-button';
 
   static final ART_X:Float = 110;
 

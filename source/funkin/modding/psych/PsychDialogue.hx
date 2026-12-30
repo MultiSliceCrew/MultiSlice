@@ -173,23 +173,14 @@ class PsychDialogue extends FlxSpriteGroup
   static function atlas(key:String):Null<FlxAtlasFrames>
   {
     final wanted:String = PsychBackend.PsychLanguage.getFileTranslation(key);
-    for (base in ['assets/images/$wanted', 'assets/images/$key'])
-    {
-      if (!openfl.utils.Assets.exists('$base.png') || !openfl.utils.Assets.exists('$base.xml')) continue;
-      final frames:Null<FlxAtlasFrames> = FlxAtlasFrames.fromSparrow('$base.png', openfl.utils.Assets.getText('$base.xml'));
-      if (frames != null) return frames;
-    }
-    return null;
+    final base:Null<String> = PsychAssets.findAtlas([wanted, key]);
+    return base == null ? null : FlxAtlasFrames.fromSparrow('$base.png', openfl.utils.Assets.getText('$base.xml'));
   }
 
   public static function sound(name:String, volume:Float = 1):Void
   {
-    for (path in ['assets/sounds/$name.${Constants.EXT_SOUND}', funkin.assets.Paths.sound(name, false).toString()])
-    {
-      if (!openfl.utils.Assets.exists(path)) continue;
-      FunkinSound.playOnce(path, volume);
-      return;
-    }
+    final path:String = PsychAssets.find('sounds/$name.${Constants.EXT_SOUND}') ?? funkin.assets.Paths.sound(name, false).toString();
+    if (openfl.utils.Assets.exists(path)) FunkinSound.playOnce(path, volume);
   }
 
   function loadBox():Void
@@ -442,8 +433,8 @@ class PsychPortrait extends FlxSprite
 
   static function read(id:String):Dynamic
   {
-    final path:String = 'assets/images/dialogue/$id.json';
-    return openfl.utils.Assets.exists(path) ? funkin.util.file.JsonUtil.parseLenient(openfl.utils.Assets.getText(path)) : null;
+    final path:Null<String> = PsychAssets.find('images/dialogue/$id.json');
+    return path != null ? funkin.util.file.JsonUtil.parseLenient(openfl.utils.Assets.getText(path)) : null;
   }
 
   public function place(offscreen:Float):Void

@@ -89,6 +89,7 @@ class PsychModConverter
 
   public static function isPsychStorage(storage:ModStorage):Bool
   {
+    if (storage.exists(polymod.mods.ModManifest.file)) return false;
     if (storage.exists(MARKER_FILE)) return true;
     if (storage.exists('pack.json')) return true;
     if (storage.exists(polymod.PolymodConfig.modMetadataFile)) return false;

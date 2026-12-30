@@ -419,7 +419,7 @@ class ModMenuState extends MusicBeatState
     doneButtonAnimator = buttonDone.createPressAnimator(0.65, 0.72);
 
     #if (FEATURE_ONE_CLICK_INSTALL && sys)
-    final gameBanana:FlxSprite = new FlxSprite().loadGraphic(funkin.assets.Paths.file('multi/images/gamebanana/button', 'png').toFlxGraphicAsset());
+    final gameBanana:FlxSprite = new FlxSprite().loadGraphic(funkin.assets.Paths.file('ui/gamebanana/button', 'png').toFlxGraphicAsset());
     gameBanana.scale.set(0.75, 0.75);
     gameBanana.updateHitbox();
     final rowLeft:Float = buttonOpenFolder.x + buttonOpenFolder.width;
@@ -1952,7 +1952,7 @@ class ModMenuState extends MusicBeatState
     if (button == null || gameBananaSelected == value) return;
     gameBananaSelected = value;
     final graphic:String = value ? 'button-highlighted' : 'button';
-    button.loadGraphic(funkin.assets.Paths.file('multi/images/gamebanana/$graphic', 'png').toFlxGraphicAsset());
+    button.loadGraphic(funkin.assets.Paths.file('ui/gamebanana/$graphic', 'png').toFlxGraphicAsset());
     final scale:Float = value ? 0.82 : 0.75;
     final centerX:Float = button.x + button.width / 2;
     final centerY:Float = button.y + button.height / 2;

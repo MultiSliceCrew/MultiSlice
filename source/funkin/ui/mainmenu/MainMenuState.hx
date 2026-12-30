@@ -941,9 +941,9 @@ class MainMenuState extends MusicBeatState
   }
 
   #if (mobile && (FEATURE_CHART_EDITOR || FEATURE_ANIMATION_EDITOR || FEATURE_ASSET_EDITOR || FEATURE_CAMERA_EDITOR))
-  static final EDITOR_BUTTON:String = 'assets/multi/images/mobile/editorButton.png';
+  static final EDITOR_BUTTON:String = 'assets/ui/main-menu/editor-button.png';
 
-  static final EDITOR_ATLAS:String = 'multi/images/mobile/editorsButton';
+  static final EDITOR_ATLAS:String = 'ui/main-menu/editors-button';
 
   static final EDITOR_BUTTON_WIDTH:Float = 210;
 
@@ -1238,7 +1238,7 @@ class MainMenuState extends MusicBeatState
         {
           results.appendUnique([Paths.image('ui/main-menu/items/$item')]);
         }
-        results.appendUnique([Paths.image('multi/images/mainmenu/online')]);
+        results.appendUnique([Paths.image('ui/main-menu/items/online')]);
         for (image in customMenuImages()) results.appendUnique([Paths.image(image)]);
 
       case XML:
@@ -1246,7 +1246,7 @@ class MainMenuState extends MusicBeatState
         {
           results.appendUnique([Paths.xml('ui/main-menu/items/$item')]);
         }
-        results.appendUnique([Paths.xml('multi/images/mainmenu/online')]);
+        results.appendUnique([Paths.xml('ui/main-menu/items/online')]);
         for (image in customMenuImages())
           if (Assets.exists(NewPaths.xml(image, false).toString())) results.appendUnique([Paths.xml(image)]);
 

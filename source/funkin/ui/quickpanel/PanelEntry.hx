@@ -49,8 +49,8 @@ class PanelEntry implements IRegistryEntry<PanelData>
 
   public static function iconPath(icon:String):AssetPath
   {
-    if (StringTools.startsWith(icon, 'multi:')) return Paths.file('multi/images/quickpanel/' + icon.substr(6), 'png');
-    return Paths.image('ui/quick-panel/icons/$icon');
+    final name:String = StringTools.startsWith(icon, 'multi:') ? icon.substr(6) : icon;
+    return Paths.image('ui/quick-panel/icons/$name');
   }
 
   public function getText():String

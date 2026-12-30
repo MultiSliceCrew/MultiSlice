@@ -29,7 +29,7 @@ class ControllerPopup extends Sprite
 {
   static inline final BASE_WIDTH:Float = 560;
   static inline final BASE_HEIGHT:Float = 128;
-  static inline final IMAGE_PATH:String = 'assets/multi/images/bluetooth/controller-';
+  static inline final IMAGE_PATH:String = 'assets/ui/controllers/';
 
   public static var instance(default, null):Null<ControllerPopup> = null;
 

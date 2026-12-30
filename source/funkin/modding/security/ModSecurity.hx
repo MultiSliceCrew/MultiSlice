@@ -239,7 +239,7 @@ class ModSecurity
       }
       report.signature = mount.signature;
       final files:Array<String> = mount.listFiles();
-      if (!files.contains('_polymod_meta.json')) addIssue(report, CAUTION, '_polymod_meta.json', 'has no metadata file');
+      if (!files.contains('mod.json') && !files.contains('_polymod_meta.json')) addIssue(report, CAUTION, 'mod.json', 'has no metadata file');
       for (file in files)
       {
         report.scannedFiles++;
@@ -268,7 +268,7 @@ class ModSecurity
         return previous;
       }
       report.signature = signature;
-      if (!files.contains('_polymod_meta.json')) addIssue(report, CAUTION, '_polymod_meta.json', 'has no metadata file');
+      if (!files.contains('mod.json') && !files.contains('_polymod_meta.json')) addIssue(report, CAUTION, 'mod.json', 'has no metadata file');
       for (file in files)
       {
         report.scannedFiles++;

@@ -84,12 +84,14 @@ For installation instructions, see:
 
 - [Installing Mods](docs/INSTALLING_MODS.md)
 
-To make a mod, from the simplest to the most complete way:
+To make a mod:
 
+- [Making a mod](docs/MODS.md): the folders, `mod.json`, and how to check and share it
 - [Easy mods](docs/EASY_MODS.md): drop pictures, music and charts in a folder
 - [Rules](docs/RULES.md): make things happen in a song without code
 - [Scripts](docs/HSCRIPT.md): HScript, and also [Lua](docs/LUA.md), [LuaJ](docs/LUAJ.md), [Python](docs/PYTHON.md), [MultiScript](docs/MULTISCRIPT.md) and [compiled scripts (cppia)](docs/CPPIA.md)
 - [Advanced mods](docs/ADVANCED_MODS.md): conditions, compatibility with other mods and your own kinds of content
+- [Assets](docs/ASSETS.md): how the files of the game are organized
 
 The available modding features can depend on the platform and build configuration.
 

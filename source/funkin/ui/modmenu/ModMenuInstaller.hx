@@ -433,7 +433,7 @@ class ModMenuInstaller
   {
     for (folder in PolymodConfig.metadataContentFolders)
       if (FileUtil.directoryExists(Path.join([path, folder]))) return true;
-    for (marker in ['pack.json', 'pack.png', '_multislice_psych.json', '_multislice_codename.json'])
+    for (marker in ['mod.json', 'pack.json', 'pack.png', '_multislice_psych.json', '_multislice_codename.json'])
       if (FileUtil.pathExists(Path.join([path, marker]))) return true;
     return false;
   }

@@ -1131,7 +1131,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       callback: showNextPage,
       callbackSelect: null,
       callbackUnselect: null,
-      icon: 'multi:more-editors',
+      icon: 'more-editors',
       disabled: false,
       description: 'Page ${editorPage + 1} of $pages. Go to page $nextPage.',
       transitioning: false

@@ -1269,7 +1269,7 @@ class ModInstaller
       final handle:sys.io.FileInput = sys.io.File.read(archivePath, true);
       input = handle;
 
-      final suffix:String = '/${PolymodConfig.modMetadataFile}';
+      final manifests:Array<String> = [polymod.mods.ModManifest.file, PolymodConfig.modMetadataFile];
       final found:Array<String> = [];
       final names:Array<String> = [];
 
@@ -1277,13 +1277,17 @@ class ModInstaller
       {
         final name:String = entry.name.replace('\\', '/');
 
-        if (name == PolymodConfig.modMetadataFile)
+        if (manifests.contains(name))
         {
           handle.close();
           return [''];
         }
 
-        if (name.endsWith(suffix)) found.push(name.substr(0, name.length - suffix.length));
+        for (file in manifests)
+        {
+          final root:String = name.substr(0, name.length - file.length - 1);
+          if (name.endsWith('/$file') && !found.contains(root)) found.push(root);
+        }
         names.push(name);
       }
 

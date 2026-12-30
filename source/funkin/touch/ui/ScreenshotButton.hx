@@ -11,7 +11,7 @@ import openfl.events.TouchEvent;
 
 class ScreenshotButton extends Sprite
 {
-  public static final ICON:String = 'assets/multi/images/mobile/screenshotButton.png';
+  public static final ICON:String = 'assets/ui/screenshot-button.png';
 
   public static var buttonSize:Float = 0.12;
   public static var margin:Float = 0.025;

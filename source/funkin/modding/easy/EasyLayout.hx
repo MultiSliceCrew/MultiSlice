@@ -7,21 +7,10 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import lime.vfs.ZipLayer;
 import polymod.format.JsonTolerant;
+import polymod.mods.ModLayer;
+import polymod.mods.ModLayerSource;
 
 using StringTools;
-
-typedef EasySource =
-{
-  function read(path:String):Null<Bytes>;
-  function openZip(path:String):Null<ZipLayer>;
-}
-
-typedef EasyEntry =
-{
-  var path:String;
-  @:optional var file:String;
-  @:optional var make:Void->Null<Bytes>;
-}
 
 @:nullSafety
 class EasyLayout
@@ -34,7 +23,9 @@ class EasyLayout
 
   static final DIFFICULTY_ORDER:Array<String> = ['normal', 'hard', 'easy'];
 
-  public final entries:Map<String, EasyEntry> = [];
+  public static inline final LAYER:String = 'easy';
+
+  public final layer:ModLayer = new ModLayer(LAYER);
 
   public final songs:Array<String> = [];
 
@@ -43,11 +34,9 @@ class EasyLayout
   public final stages:Array<String> = [];
 
   final modName:String;
-  final source:EasySource;
+  final source:ModLayerSource;
   final files:Array<String>;
   final existing:Map<String, Bool> = [];
-  final folders:Map<String, Array<String>> = [];
-  final made:Map<String, Null<Bytes>> = [];
 
   public static function isCandidate(file:String):Bool
   {
@@ -58,13 +47,29 @@ class EasyLayout
     return folder == '' || folder == 'songs';
   }
 
-  public function new(modName:String, files:Array<String>, source:EasySource)
+  public static function layerOf(source:ModLayerSource):Null<ModLayer>
+  {
+    if (!hasContent(source)) return null;
+    final title:String = source.dir == funkin.modding.core.RootMod.DIR ? funkin.modding.core.RootMod.TITLE : source.dir;
+    return new EasyLayout(title, source).layer;
+  }
+
+  static function hasContent(source:ModLayerSource):Bool
+  {
+    if (source.isFolder(FOLDER)) return true;
+    for (folder in ['', 'songs'])
+      for (name in source.list(folder))
+        if (name.toLowerCase().endsWith('.fnfc')) return true;
+    return false;
+  }
+
+  public function new(modName:String, source:ModLayerSource)
   {
     this.modName = modName;
     this.source = source;
-    this.files = files.filter(isCandidate);
-    if (this.files.length == 0) return;
-    for (file in files) existing.set(file.toLowerCase(), true);
+    files = source.files().filter(isCandidate);
+    if (files.length == 0) return;
+    for (file in source.files()) existing.set(file.toLowerCase(), true);
 
     addSongs();
     addCharacters();
@@ -72,45 +77,12 @@ class EasyLayout
     addLevel();
   }
 
-  public function isEmpty():Bool
+  function openZip(file:String):Null<ZipLayer>
   {
-    return folders.iterator().hasNext() == false;
-  }
-
-  public function resolve(path:String):Null<EasyEntry>
-  {
-    return entries.get(path.toLowerCase());
-  }
-
-  public function isFolder(path:String):Bool
-  {
-    return folders.exists(path.toLowerCase());
-  }
-
-  public function children(path:String):Array<String>
-  {
-    return folders.get(path.toLowerCase()) ?? [];
-  }
-
-  public function getBytes(entry:EasyEntry):Null<Bytes>
-  {
-    final file:Null<String> = entry.file;
-    if (file != null) return source.read(file);
-    final key:String = entry.path.toLowerCase();
-    if (made.exists(key)) return made.get(key);
-    final make:Null<Void->Null<Bytes>> = entry.make;
-    if (make == null) return null;
-    var result:Null<Bytes> = null;
-    try
-    {
-      result = make();
-    }
-    catch (e:Dynamic)
-    {
-      problem('Could not make ${entry.path}: $e');
-    }
-    if (result == null || result.length < 1024 * 1024) made.set(key, result);
-    return result;
+    final path:Null<String> = source.fileSystem.diskPath(source.full(file));
+    if (path != null) return ZipLayer.fromFile(path);
+    final bytes:Null<Bytes> = source.read(file);
+    return bytes == null ? null : ZipLayer.fromBytes(bytes);
   }
 
   static function problem(text:String):Void
@@ -118,27 +90,9 @@ class EasyLayout
     lime.utils.Log.warn('[Easy mods] $text');
   }
 
-  function add(entry:EasyEntry):Void
+  function add(entry:ModLayerEntry):Void
   {
-    final key:String = entry.path.toLowerCase();
-    if (existing.exists(key) || entries.exists(key)) return;
-    entries.set(key, entry);
-
-    var child:String = entry.path;
-    while (child.length > 0)
-    {
-      final folder:String = Path.directory(child);
-      final folderKey:String = folder.toLowerCase();
-      final name:String = Path.withoutDirectory(child);
-      var list:Null<Array<String>> = folders.get(folderKey);
-      if (list == null)
-      {
-        list = [];
-        folders.set(folderKey, list);
-      }
-      if (!list.contains(name)) list.push(name);
-      child = folder;
-    }
+    if (!existing.exists(entry.path.toLowerCase())) layer.add(entry);
   }
 
   function addText(path:String, make:Void->Null<String>):Void
@@ -244,7 +198,7 @@ class EasyLayout
   {
     try
     {
-      final zip:Null<ZipLayer> = source.openZip(file);
+      final zip:Null<ZipLayer> = openZip(file);
       if (zip == null) return;
       final names:Array<String> = zip.files();
       final manifest:Null<String> = find(names, name -> name.toLowerCase() == 'manifest.json');
@@ -274,7 +228,7 @@ class EasyLayout
           path: 'gameplay/songs/$id/${Path.withoutDirectory(name)}',
           make: () ->
           {
-            final layer:Null<ZipLayer> = source.openZip(file);
+            final layer:Null<ZipLayer> = openZip(file);
             final bytes:Null<Bytes> = layer == null ? null : layer.getBytes(entryName);
             if (layer != null) layer.close();
             return bytes;
@@ -309,7 +263,7 @@ class EasyLayout
       return;
     }
 
-    final track = (file:String, name:String) -> add({path: 'gameplay/songs/$id/$name.${Constants.EXT_SOUND}', file: file});
+    final track = (file:String, name:String) -> add({path: 'gameplay/songs/$id/$name.${Constants.EXT_SOUND}', source: file});
     track(inst, 'Inst');
     for (file in audio)
     {
@@ -335,7 +289,7 @@ class EasyLayout
         final target:String = 'gameplay/songs/$id/$id${nameOf(file).substr(prefix)}.json';
         if (file == metadata && optionsFile != null) addText(target, () -> EasyContent.songMetadata(readText(file) ?? '{}', readOptions(optionsFile)));
         else
-          add({path: target, file: file});
+          add({path: target, source: file});
       }
       return true;
     }
@@ -462,7 +416,7 @@ class EasyLayout
       final owner:Null<String> = iconOwner(nameOf(file));
       if (owner != null)
       {
-        add({path: 'gameplay/characters/$owner/icon-$owner.${extensionOf(file)}', file: file});
+        add({path: 'gameplay/characters/$owner/icon-$owner.${extensionOf(file)}', source: file});
         continue;
       }
       addSparrowCharacter(file, list);
@@ -486,8 +440,8 @@ class EasyLayout
     final xml:Null<String> = sibling(list, file, 'xml');
     final options:Null<String> = sibling(list, file, 'json');
 
-    add({path: '$base.${extensionOf(file)}', file: file});
-    if (xml != null) add({path: '$base.xml', file: xml});
+    add({path: '$base.${extensionOf(file)}', source: file});
+    if (xml != null) add({path: '$base.xml', source: xml});
     else
       addText('$base.xml', () ->
       {
@@ -513,7 +467,7 @@ class EasyLayout
     final options:Null<String> = find(list, other -> other.toLowerCase() == '$folder.json'.toLowerCase());
     final prefix:String = '$folder/'.toLowerCase();
     for (other in list)
-      if (other.toLowerCase().startsWith(prefix)) add({path: 'gameplay/characters/$id/$id/${other.substr(prefix.length)}', file: other});
+      if (other.toLowerCase().startsWith(prefix)) add({path: 'gameplay/characters/$id/$id/${other.substr(prefix.length)}', source: other});
     addText('gameplay/characters/$id/$id.json', () ->
     {
       final labels:Array<String> = EasyContent.labelsOfAnimate(readText(file) ?? '');
@@ -555,9 +509,9 @@ class EasyLayout
       for (file in images)
       {
         final layer:String = EasyContent.formatId(nameOf(file));
-        add({path: 'gameplay/stages/$id/$layer.${extensionOf(file)}', file: file});
+        add({path: 'gameplay/stages/$id/$layer.${extensionOf(file)}', source: file});
         final xml:Null<String> = sibling(list, file, 'xml');
-        if (xml != null) add({path: 'gameplay/stages/$id/$layer.xml', file: xml});
+        if (xml != null) add({path: 'gameplay/stages/$id/$layer.xml', source: xml});
       }
       addText('gameplay/stages/$id/$id.json', () -> EasyContent.stage(EasyContent.formatTitle(name), [
         for (file in images)

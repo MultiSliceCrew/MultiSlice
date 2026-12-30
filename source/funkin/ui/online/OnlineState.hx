@@ -56,7 +56,7 @@ typedef OnlineEntry =
 
 class OnlineState extends MusicBeatState
 {
-  static final ICON_PATH:String = 'multi/images/online/';
+  static final ICON_PATH:String = 'ui/online/';
 
   static final FONT:String = 'ui/fonts/VCR OSD Mono';
 

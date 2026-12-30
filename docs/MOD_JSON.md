@@ -1,7 +1,7 @@
 # Mod JSON Merging
 
 Mods can change JSON files from the base game or from other mods without copying the whole file.
-Put the change in `_append/` or `_merge/` inside your mod, using the same path as the original file.
+Put the change in `patches/append/` or `patches/merge/` inside your mod, using the same path as the original file. In mods without a [`mod.json`](MODS.md) the folders are `_append/` and `_merge/`, as in the examples below.
 
 Both folders accept comments (`//` and `/* */`) and trailing commas, and in both a field set to `null` is removed.
 

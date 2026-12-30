@@ -18,9 +18,14 @@ class ApplicationMain
     #end
 
     #if (sys && !mobile)
+    var launchFolder:String = Sys.getCwd();
+    var toolCall:Bool = funkin.modding.tools.ModTool.isCall(Sys.args());
+    if (toolCall) haxe.Log.trace = (_, ?_) -> {};
+
     // The shell launches us with its own working directory when a file is dropped on the exe or a
     // `funkin:` link is opened, which would put the mods folder somewhere random.
     funkin.util.system.CLIUtil.resetWorkingDir();
+    if (toolCall) Sys.exit(funkin.modding.tools.ModTool.run(Sys.args(), launchFolder));
     #end
 
     funkin.util.logging.CrashHandler.installNativeHandler();

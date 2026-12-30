@@ -23,6 +23,19 @@ env:
   LINUX_PACKAGES: g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libgl-dev libgl1-mesa-dev libasound2-dev libpulse-dev libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev libxcursor-dev libxss-dev libxxf86vm-dev libudev-dev libdbus-1-dev libvlc-dev libvlccore-dev mold
 
 jobs:
+  assets:
+    name: Assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check the assets
+        run: |
+          git submodule update --init --depth 1 assets
+          python3 tools/check_assets.py assets
+
   windows:
     name: Windows
     runs-on: windows-latest
@@ -718,7 +731,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          haxe switch.hxml -D switch -D static -D HXCPP_SILENT -D HXCPP_ARM64 2>&1 | tee switch-build.log
+          haxe switch.hxml -D switch -D static_link -D HXCPP_SILENT -D HXCPP_ARM64 2>&1 | tee switch-build.log
           mkdir -p switch-out
           find export -name "*.a" -newer switch.hxml -print | tee switch-libs.txt | while read -r lib; do cp "$lib" switch-out/; done
 

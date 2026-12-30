@@ -1,0 +1,193 @@
+{
+  "title": "SongChartData",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allOf": [
+    {
+      "$ref": "#/definitions/SongChartData"
+    }
+  ],
+  "definitions": {
+    "CommentData": {
+      "required": [
+        "color",
+        "text",
+        "time"
+      ],
+      "properties": {
+        "text": {
+          "description": "The text of the comment.",
+          "type": "string"
+        },
+        "color": {
+          "description": "The color associated with the comment.",
+          "type": "string"
+        },
+        "time": {
+          "description": "The timestamp of the comment. The timestamp is in the format of the song's time format.",
+          "type": "number"
+        },
+        "snap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EventLayerData": {
+      "description": "Provides the data for a layer in the Camera Editor.",
+      "required": [
+        "color",
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "The name of the layer.",
+          "type": "string"
+        },
+        "color": {
+          "description": "The color associated with the layer.",
+          "type": "string"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SongChartData": {
+      "required": [
+        "events",
+        "generatedBy",
+        "notes",
+        "scrollSpeed",
+        "version"
+      ],
+      "properties": {
+        "_editor": {
+          "description": "Data used by the ingame editors, not necessary for gameplay.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SongChartEditorData"
+            }
+          ]
+        },
+        "notes": {},
+        "events": {
+          "items": {
+            "$ref": "#/definitions/SongEventDataRaw"
+          },
+          "type": "array"
+        },
+        "version": {},
+        "generatedBy": {
+          "description": "Provides info about the song that output this chart. When exporting, this should always be re-updated to `SongRegistry.DEFAULT_GENERATEDBY`, so we know the last version that modified it.",
+          "type": "string"
+        },
+        "scrollSpeed": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SongChartEditorData": {
+      "description": "The chart data used by the Chart Editor and other debug editors. Located in `_editor`; the `_` prefix indicates optional debug data that isn't needed",
+      "required": [
+        "comments",
+        "eventLayers"
+      ],
+      "properties": {
+        "eventLayers": {
+          "description": "A list of data for each layer in the Camera Editor.",
+          "items": {
+            "$ref": "#/definitions/EventLayerData"
+          },
+          "type": "array"
+        },
+        "comments": {
+          "description": "Global comments for the chart, not tied to any specific difficulty.",
+          "items": {
+            "$ref": "#/definitions/CommentData"
+          },
+          "type": "array"
+        },
+        "difficultyComments": {
+          "description": "The comments of each difficulty, by difficulty ID.",
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/definitions/CommentData"
+            },
+            "type": "array"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "subBeats": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "subBeatSnaps": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SongEventDataRaw": {
+      "description": "The raw underlying data for a song event. This value gets wrapped in an `abstract` to allow operators to be overloaded.",
+      "required": [
+        "e",
+        "t"
+      ],
+      "properties": {
+        "v": {
+          "description": "The data for the event. This can allow the event to include information used for custom behavior. This is usually a struct containing multiple fields as defined in the event schema."
+        },
+        "t": {
+          "description": "The timestamp of the event. The timestamp is in the format of the song's time format.",
+          "type": "number"
+        },
+        "e": {
+          "description": "The kind of the event. Examples include \"FocusCamera\" and \"PlayAnimation\" Custom events can be added by scripts with the `ScriptedSongEvent` class.",
+          "type": "string"
+        },
+        "_layer": {
+          "description": "The name of the layer this event appears on in the Camera Editor.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "$schema": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  }
+}
