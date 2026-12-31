@@ -106,37 +106,37 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
         case CharacterRenderType.AnimateAtlas:
           if (AnimateAtlasCharacter.scriptStaticHas(charScriptClass, 'queryAssets'))
           {
-            var result:Null<Array<funkin.assets.AssetPath>> = AnimateAtlasCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId]);
+            var result:Null<Array<funkin.assets.AssetPath>> = AnimateAtlasCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId, params]);
             if (result != null) return result;
           }
         case CharacterRenderType.MultiSparrow:
           if (MultiSparrowCharacter.scriptStaticHas(charScriptClass, 'queryAssets'))
           {
-            var result:Null<Array<funkin.assets.AssetPath>> = MultiSparrowCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId]);
+            var result:Null<Array<funkin.assets.AssetPath>> = MultiSparrowCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId, params]);
             if (result != null) return result;
           }
         case CharacterRenderType.Sparrow:
           if (SparrowCharacter.scriptStaticHas(charScriptClass, 'queryAssets'))
           {
-            var result:Null<Array<funkin.assets.AssetPath>> = SparrowCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId]);
+            var result:Null<Array<funkin.assets.AssetPath>> = SparrowCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId, params]);
             if (result != null) return result;
           }
         case CharacterRenderType.Packer:
           if (PackerCharacter.scriptStaticHas(charScriptClass, 'queryAssets'))
           {
-            var result:Null<Array<funkin.assets.AssetPath>> = PackerCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId]);
+            var result:Null<Array<funkin.assets.AssetPath>> = PackerCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId, params]);
             if (result != null) return result;
           }
         case CharacterRenderType.MultiAnimateAtlas:
           if (MultiAnimateAtlasCharacter.scriptStaticHas(charScriptClass, 'queryAssets'))
           {
-            var result:Null<Array<funkin.assets.AssetPath>> = MultiAnimateAtlasCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId]);
+            var result:Null<Array<funkin.assets.AssetPath>> = MultiAnimateAtlasCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId, params]);
             if (result != null) return result;
           }
         default:
           if (BaseCharacter.scriptStaticHas(charScriptClass, 'queryAssets'))
           {
-            var result:Null<Array<funkin.assets.AssetPath>> = BaseCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId]);
+            var result:Null<Array<funkin.assets.AssetPath>> = BaseCharacter.scriptStaticCall(charScriptClass, 'queryAssets', [type, entryId, params]);
             if (result != null) return result;
           }
       }
@@ -147,17 +147,17 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
     switch (renderType)
     {
       case CharacterRenderType.AnimateAtlas:
-        return AnimateAtlasCharacter.queryAssets(type, entryId);
+        return AnimateAtlasCharacter.queryAssets(type, entryId, params);
       case CharacterRenderType.MultiSparrow:
-        return MultiSparrowCharacter.queryAssets(type, entryId);
+        return MultiSparrowCharacter.queryAssets(type, entryId, params);
       case CharacterRenderType.Sparrow:
-        return SparrowCharacter.queryAssets(type, entryId);
+        return SparrowCharacter.queryAssets(type, entryId, params);
       case CharacterRenderType.Packer:
-        return PackerCharacter.queryAssets(type, entryId);
+        return PackerCharacter.queryAssets(type, entryId, params);
       case CharacterRenderType.MultiAnimateAtlas:
-        return MultiAnimateAtlasCharacter.queryAssets(type, entryId);
+        return MultiAnimateAtlasCharacter.queryAssets(type, entryId, params);
       default:
-        return BaseCharacter.queryAssets(type, entryId);
+        return BaseCharacter.queryAssets(type, entryId, params);
     }
   }
 

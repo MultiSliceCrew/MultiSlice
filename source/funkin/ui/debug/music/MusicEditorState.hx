@@ -738,14 +738,14 @@ class MusicEditorState extends UIState
   {
     if (metadata == null) return;
     final relative:String = assetPath != null ? ScriptFiles.relative(assetPath) : 'gameplay/songs/$songId/${fileName()}';
-    final path:String = Path.join([mod.path, relative]);
+    final path:String = ScriptFiles.pathIn(mod, relative);
     final finish = () ->
     {
       if (!write(path)) return;
       final sound = openedSound;
       #if sys
       if (sound == null || !sound.name.toLowerCase().endsWith('.ogg')) return;
-      final target:String = Path.join([mod.path, 'gameplay/songs/$songId/Inst.ogg']);
+      final target:String = ScriptFiles.pathIn(mod, 'gameplay/songs/$songId/Inst.ogg');
       if (sys.FileSystem.exists(target)) return;
       sys.io.File.saveBytes(target, sound.bytes);
       setStatus('Saved $path and its Inst.ogg.');

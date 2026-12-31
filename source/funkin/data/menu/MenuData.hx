@@ -7,7 +7,7 @@ class MenuData
 {
   public static final MENUS:Array<String> = ['title', 'main-menu', 'story-menu'];
 
-  public static final MENU_NAMES:Map<String, String> = ['title' => 'Title State', 'main-menu' => 'Main Menu', 'story-menu' => 'Story Mode'];
+  public static final MENU_NAMES:Map<String, String> = ['title' => 'Title Screen', 'main-menu' => 'Main Menu', 'story-menu' => 'Story Mode'];
 
   public static final MAIN_MENU_ACTIONS:Array<String> = ['storymode', 'freeplay', 'online', 'upgrade', 'options', 'credits', 'mods', 'url', 'state', 'none'];
 

@@ -1,1119 +1,1034 @@
 package funkin.ui.debug.cutscene;
 
 #if FEATURE_HAXEUI
-import flixel.FlxObject;
-import flixel.FlxSprite;
-import flixel.math.FlxPoint;
-import flixel.util.FlxColor;
-import funkin.data.character.CharacterRegistry;
+import flixel.FlxCamera;
 import funkin.data.song.SongRegistry;
-import funkin.data.stage.StageRegistry;
 import funkin.graphics.FunkinCamera;
 import funkin.input.Cursor;
-import funkin.modding.events.ScriptEvent;
-import funkin.modding.events.ScriptEventDispatcher;
-import funkin.play.character.BaseCharacter;
-import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.play.cutscene.custom.CutsceneData;
 import funkin.play.cutscene.custom.CutsceneData.CutsceneEventData;
 import funkin.play.cutscene.custom.CutsceneData.CutsceneFileData;
-import funkin.play.cutscene.custom.CutscenePlayer;
-import funkin.play.modchart.ModchartEase;
 import funkin.play.song.Song;
-import funkin.play.stage.Stage;
-import funkin.ui.transition.Transition;
+import funkin.ui.debug.EditorUI.EditorMenuItem;
+import funkin.ui.debug.script.ScriptFiles;
 import funkin.util.file.FileUtil;
 import haxe.ui.backend.flixel.UIState;
-import haxe.ui.components.Button;
-import haxe.ui.components.CheckBox;
-import haxe.ui.components.DropDown;
-import haxe.ui.components.HorizontalSlider;
 import haxe.ui.components.Label;
-import haxe.ui.components.NumberStepper;
-import haxe.ui.components.TextField;
 import haxe.ui.containers.HBox;
-import haxe.ui.containers.ListView;
-import haxe.ui.containers.ScrollView;
-import haxe.ui.containers.VBox;
+import haxe.ui.containers.dialogs.Dialogs;
+import haxe.ui.containers.dialogs.MessageBox.MessageBoxType;
+import haxe.ui.containers.menus.MenuBar;
 import haxe.ui.core.Component;
-import haxe.ui.events.MouseEvent;
-import haxe.ui.events.UIEvent;
+import haxe.ui.core.Screen;
 import haxe.ui.focus.FocusManager;
+
+using StringTools;
 
 class CutsceneEditorState extends UIState
 {
-  static final PANEL_WIDTH:Int = 440;
+  static inline final MENU_HEIGHT:Int = 34;
 
-  static final TIMELINE_HEIGHT:Int = 110;
+  static inline final LEFT_WIDTH:Int = 250;
 
-  static final BEAT_INTERVAL:Float = 0.6;
+  static inline final RIGHT_WIDTH:Int = 290;
 
-  var data:CutsceneFileData;
+  static inline final MIN_TIMELINE:Float = 120;
 
-  var camPreview:FunkinCamera;
+  static final SNAPS:Array<Float> = [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1];
 
-  var camOverlay:FunkinCamera;
+  static final HELP:String = #if FEATURE_TOUCH_CONTROLS 'Choose an event at the left to add it. Hold an event of the timeline for more.' #else 'Choose an event at the left to add it. Right click the timeline for more.' #end;
+
+  static var clipboard:Array<CutsceneEventData> = [];
+
+  public var data(default, null):CutsceneFileData;
+
+  public var version(get, never):Int;
+
+  inline function get_version():Int return document.version;
+
+  public final selection:Array<CutsceneEventData> = [];
+
+  public var current(default, null):Null<CutsceneEventData> = null;
+
+  public var chosenTrack(default, null):String = 'bf';
+
+  public var playing(get, never):Bool;
+
+  inline function get_playing():Bool return preview?.playing == true;
+
+  final document:EditorDocument;
+
+  var preview:Null<CutscenePreview> = null;
+
+  var timeline:Null<CutsceneTimelineView> = null;
 
   var camUI:FunkinCamera;
 
-  var previewZoom:Float = 1;
+  var menuBar:MenuBar;
 
-  var stage:Null<Stage> = null;
+  var toolbar:EditorToolbar;
 
-  var stageZoom:Float = 1;
+  var transport:HBox;
 
-  var focusObject:FlxObject;
-
-  var cutscene:Null<CutscenePlayer> = null;
-
-  var context:CutsceneContext;
-
-  var selectedEventIndex:Int = -1;
-
-  var syncing:Bool = false;
-
-  var draggingSlider:Bool = false;
-
-  var beatTimer:Float = 0;
-
-  var lastSavedName:String = 'cutscene';
-
-  var songDropDown:DropDown;
-
-  var variationDropDown:DropDown;
-
-  var triggerDropDown:DropDown;
-
-  var nameField:TextField;
-
-  var lengthStepper:NumberStepper;
-
-  var storyOnlyCheck:CheckBox;
-
-  var skippableCheck:CheckBox;
-
-  var hideHudCheck:CheckBox;
-
-  var stageDropDown:DropDown;
-
-  var playerDropDown:DropDown;
-
-  var opponentDropDown:DropDown;
-
-  var girlfriendDropDown:DropDown;
-
-  var eventList:ListView;
-
-  var timeStepper:NumberStepper;
-
-  var typeDropDown:DropDown;
-
-  var targetDropDown:DropDown;
-
-  var animField:TextField;
-
-  var xStepper:NumberStepper;
-
-  var yStepper:NumberStepper;
-
-  var valueStepper:NumberStepper;
-
-  var durationStepper:NumberStepper;
-
-  var easeDropDown:DropDown;
-
-  var textField:TextField;
-
-  var pathField:TextField;
-
-  var colorField:TextField;
-
-  var flagCheck:CheckBox;
-
-  var typeHint:Label;
-
-  var statusLabel:Label;
-
-  var playButton:Button;
+  var transportBar:EditorToolbar;
 
   var timeLabel:Label;
 
-  var positionSlider:HorizontalSlider;
+  var statusLabel:Label;
+
+  var side:CutsceneScenePanel;
+
+  var inspector:CutsceneInspector;
+
+  var prompt:EditorPrompt;
+
+  var leftOpen:Bool = true;
+
+  var rightOpen:Bool = true;
+
+  var layoutWidth:Int = -1;
+
+  var layoutHeight:Int = -1;
+
+  var snapIndex:Int = 3;
+
+  var loop:Bool = false;
+
+  var needsRebuild:Bool = false;
+
+  var assetNames:Map<String, Array<String>> = [];
 
   public function new(?initialData:CutsceneFileData)
   {
     super();
     data = initialData ?? CutsceneData.createEmpty();
+    document = new EditorDocument({
+      name: 'cutscene',
+      location: location,
+      serialize: () -> CutsceneData.serialize(data),
+      restore: restore,
+      status: setStatus
+    });
   }
 
   override public function create():Void
   {
+    funkin.util.plugins.ReloadAssetsDebugPlugin.keepKeys(this);
     FlxG.sound.music?.stop();
 
-    final areaWidth:Float = FlxG.width - PANEL_WIDTH;
-    final areaHeight:Float = FlxG.height - TIMELINE_HEIGHT;
-    previewZoom = Math.min(areaWidth / FlxG.width, areaHeight / FlxG.height);
-    final viewWidth:Int = Std.int(FlxG.width * previewZoom);
-    final viewHeight:Int = Std.int(FlxG.height * previewZoom);
-    final viewX:Int = Std.int(PANEL_WIDTH + (areaWidth - viewWidth) / 2);
-    final viewY:Int = Std.int((areaHeight - viewHeight) / 2);
-
     final camBackground:FunkinCamera = new FunkinCamera('cutsceneBackground');
-    camBackground.bgColor = 0xFF101018;
-    camPreview = new FunkinCamera('cutscenePreview', viewX, viewY, viewWidth, viewHeight);
-    camPreview.bgColor = FlxColor.BLACK;
-    camOverlay = new FunkinCamera('cutsceneOverlay');
+    camBackground.bgColor = 0xFF0E1015;
+    final camScene:FunkinCamera = new FunkinCamera('cutsceneScene');
+    camScene.bgColor = 0xFF000000;
+    final camOverlay:FunkinCamera = new FunkinCamera('cutsceneOverlay');
     camOverlay.bgColor.alpha = 0;
-    camOverlay.zoom = previewZoom;
-    camOverlay.scroll.x = -(viewX) / previewZoom - (FlxG.width / 2 - FlxG.width / (2 * previewZoom));
-    camOverlay.scroll.y = -(viewY) / previewZoom - (FlxG.height / 2 - FlxG.height / (2 * previewZoom));
+    final camCanvas:FlxCamera = new FlxCamera();
+    camCanvas.bgColor = 0x00000000;
     camUI = new FunkinCamera('cutsceneUI');
     camUI.bgColor.alpha = 0;
-
     FlxG.cameras.reset(camBackground);
-    FlxG.cameras.add(camPreview, true);
+    FlxG.cameras.add(camScene, true);
     FlxG.cameras.add(camOverlay, false);
+    FlxG.cameras.add(camCanvas, false);
     FlxG.cameras.add(camUI, false);
     FlxG.cameras.setDefaultDrawTarget(camBackground, false);
-    FlxG.cameras.setDefaultDrawTarget(camPreview, true);
-
-    focusObject = new FlxObject(0, 0, 1, 1);
-    add(focusObject);
+    FlxG.cameras.setDefaultDrawTarget(camScene, true);
 
     super.create();
-
     root.cameras = [camUI];
     root.scrollFactor.set();
 
-    context = buildContext();
+    final scene:CutscenePreview = new CutscenePreview(this, camScene, camOverlay, camCanvas);
+    preview = scene;
+    add(scene);
+    final line:CutsceneTimelineView = new CutsceneTimelineView(this, camCanvas);
+    timeline = line;
+    add(line);
 
-    buildPanel();
-    buildTimeline();
-
-    rebuildPreview();
-    refreshFileFields();
-    refreshEventList();
-    selectEvent(data.events.length > 0 ? 0 : -1);
-
-    #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - TIMELINE_HEIGHT - 160, FlxColor.WHITE, exitEditor, 0.5);
-    #end
+    buildMenuBar();
+    buildToolbar();
+    buildTransport();
+    side = new CutsceneScenePanel(this, LEFT_WIDTH);
+    inspector = new CutsceneInspector(this, RIGHT_WIDTH);
+    for (component in [(side.dock : Component), inspector.dock, transport, toolbar, menuBar]) place(component);
+    prompt = new EditorPrompt();
+    place(prompt);
+    layout();
 
     Cursor.show();
-    setStatus('Ready. Pick a song and press Use Song Setup, or build the scene by hand.');
+    document.opened();
+    scene.rebuild(data);
+    select(data.events[0]);
+    line.showAll();
+    setStatus(HELP);
   }
 
-  function buildContext():CutsceneContext
+  function place(component:Component):Void
   {
-    final ctx:CutsceneContext = new CutsceneContext();
-    ctx.getTarget = getTarget;
-    ctx.getFocus = () -> FlxPoint.get(focusObject.x, focusObject.y);
-    ctx.setFocus = (x, y) -> focusObject.setPosition(x, y);
-    ctx.getZoom = () -> stageZoom;
-    ctx.setZoom = value -> stageZoom = value;
-    ctx.gameCamera = camPreview;
-    ctx.overlayCamera = camOverlay;
-    ctx.overlayScrollFactor = 1;
-    ctx.addOverlay = basic -> add(basic);
-    ctx.removeOverlay = basic -> remove(basic, true);
-    return ctx;
+    component.cameras = [camUI];
+    component.scrollFactor.set();
+    EditorUI.releaseKeys(component);
+    EditorUI.withoutFocus(() -> add(component));
   }
 
-  function getTarget(name:String):Null<FlxSprite>
+  function layout():Void
   {
-    if (stage == null) return null;
-    return switch (name)
-    {
-      case 'bf' | 'boyfriend' | 'player': stage.getBoyfriend();
-      case 'dad' | 'opponent': stage.getDad();
-      case 'gf' | 'girlfriend': stage.getGirlfriend();
-      default: stage.getNamedProp(name);
-    };
+    layoutWidth = FlxG.width;
+    layoutHeight = FlxG.height;
+    final top:Float = MENU_HEIGHT + EditorToolbar.HEIGHT;
+    menuBar.width = toolbar.width = FlxG.width;
+    toolbar.top = MENU_HEIGHT;
+    side.dock.hidden = !leftOpen;
+    inspector.dock.hidden = !rightOpen;
+
+    final left:Float = leftOpen ? LEFT_WIDTH : 0;
+    final right:Float = rightOpen ? RIGHT_WIDTH : 0;
+    final room:Float = FlxG.width - left - right;
+    final free:Float = FlxG.height - top - EditorToolbar.HEIGHT;
+    final sceneHeight:Float = Math.floor(Math.min(room * FlxG.height / FlxG.width, free - MIN_TIMELINE));
+    preview?.setArea(left, top, room, sceneHeight);
+    transport.left = left;
+    transport.width = room;
+    transport.top = top + sceneHeight;
+    final timelineTop:Float = transport.top + EditorToolbar.HEIGHT;
+    timeline?.setArea(left, timelineTop, room, FlxG.height - timelineTop);
+
+    side.dock.top = inspector.dock.top = top;
+    side.dock.height = inspector.dock.height = FlxG.height - top;
+    inspector.dock.left = FlxG.width - RIGHT_WIDTH;
   }
 
-  function buildPanel():Void
+  function buildMenuBar():Void
   {
-    final scroll:ScrollView = new ScrollView();
-    scroll.width = PANEL_WIDTH;
-    scroll.height = FlxG.height;
-    scroll.percentContentWidth = 100;
-    scroll.cameras = [camUI];
-    scroll.scrollFactor.set();
-    add(scroll);
-    scroll.x = 0;
-    scroll.y = 0;
+    menuBar = new MenuBar();
+    menuBar.addClass('chartMenubar');
+    menuBar.height = MENU_HEIGHT;
+    menuBar.addComponent(EditorUI.menu('File', [
+      {text: 'New', shortcut: 'Ctrl+N', action: createNew},
+      {text: 'Open...', shortcut: 'Ctrl+O', action: open},
+      {text: 'Open the Cutscene of the Song', action: openFromSong},
+      null,
+      {text: 'Save', shortcut: 'Ctrl+S', action: save},
+      {text: 'Save As...', shortcut: 'Ctrl+Shift+S', action: document.saveAs},
+      {text: 'Save a Copy in a Mod', items: document.modItems()},
+      {text: 'Go Back to the Saved One', action: document.revert},
+      null,
+      {text: 'Exit', shortcut: 'Esc', action: exitEditor}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Edit', [
+      {text: 'Undo', shortcut: 'Ctrl+Z', action: document.undo},
+      {text: 'Redo', shortcut: 'Ctrl+Y', action: document.redo},
+      null,
+      {text: 'Cut', shortcut: 'Ctrl+X', action: cut},
+      {text: 'Copy', shortcut: 'Ctrl+C', action: copy},
+      {text: 'Paste', shortcut: 'Ctrl+V', action: paste},
+      {text: 'Double', shortcut: 'Ctrl+D', action: duplicate},
+      {text: 'Delete', shortcut: 'Delete', action: deleteSelected},
+      null,
+      {text: 'Select All', shortcut: 'Ctrl+A', action: () -> selectMany(data.events.copy())},
+      {text: 'Select All From Here', action: () -> selectMany(data.events.filter(event -> event.time >= currentTime() - 0.001))},
+      {text: 'Start Here', shortcut: 'M', action: moveHere},
+      {text: 'End Here', shortcut: 'E', action: stretchHere},
+      null,
+      {text: 'End the Cutscene Here', action: () -> setLength(currentTime())},
+      {text: 'End It After the Last Event', action: () -> setLength(endOfEvents())}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Add', [
+      for (group in CutsceneEvents.GROUPS)
+        {text: group.name, items: [for (type in group.types) ({text: CutsceneEvents.view(type).name, action: () -> addEvent(type)} : Null<EditorMenuItem>)]}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Playback', [
+      {text: 'Play / Pause', shortcut: 'Space', action: togglePlayback},
+      {text: 'Go to the Start', shortcut: 'Home', action: () -> goTo(0)},
+      {text: 'Go to the End', shortcut: 'End', action: () -> goTo(data.length)},
+      {text: 'Previous Event', shortcut: ',', action: () -> stepEvent(-1)},
+      {text: 'Next Event', shortcut: '.', action: () -> stepEvent(1)},
+      {text: 'Repeat', shortcut: 'L', action: () -> loop = !loop}
+    ]));
+    menuBar.addComponent(EditorUI.menu('View', [
+      {text: 'Zoom In', shortcut: 'Up', action: () -> timeline?.zoom(0.7)},
+      {text: 'Zoom Out', shortcut: 'Down', action: () -> timeline?.zoom(1 / 0.7)},
+      {text: 'The Whole Cutscene', shortcut: 'W', action: () -> timeline?.showAll()},
+      {text: 'Guides Over the Scene', shortcut: 'G', action: toggleGuides},
+      {text: 'Load the Scene Again', shortcut: 'F5', action: () -> preview?.rebuild(data)},
+      null,
+      {text: 'Left Panel', shortcut: 'Q', action: () -> togglePanel(true)},
+      {text: 'Right Panel', shortcut: 'R', action: () -> togglePanel(false)}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Help', [{text: 'How It Works', action: showHelp}]));
+  }
 
-    final panel:VBox = new VBox();
-    panel.percentWidth = 100;
-    panel.customStyle.paddingLeft = 8;
-    panel.customStyle.paddingRight = 8;
-    panel.customStyle.paddingTop = 8;
-    panel.customStyle.paddingBottom = 8;
-    scroll.addComponent(panel);
+  function buildToolbar():Void
+  {
+    toolbar = new EditorToolbar();
+    #if FEATURE_TOUCH_CONTROLS
+    toolbar.addButton('back', 'Leave the editor', exitEditor);
+    #end
+    toolbar.addButton('new', 'New cutscene (Ctrl+N)', createNew);
+    toolbar.addButton('open', 'Open a file (Ctrl+O)', open);
+    toolbar.addButton('save', 'Save (Ctrl+S)', save, () -> document.unsaved);
+    toolbar.addRule();
+    toolbar.addButton('undo', 'Undo (Ctrl+Z)', document.undo, () -> document.canUndo);
+    toolbar.addButton('redo', 'Redo (Ctrl+Y)', document.redo, () -> document.canRedo);
+    toolbar.addRule();
+    toolbar.addButton('cut', 'Cut (Ctrl+X)', cut, () -> selection.length > 0);
+    toolbar.addButton('copy', 'Copy (Ctrl+C)', copy, () -> selection.length > 0);
+    toolbar.addButton('paste', 'Paste at the yellow line (Ctrl+V)', paste, () -> clipboard.length > 0);
+    toolbar.addButton('duplicate', 'Double (Ctrl+D)', duplicate, () -> selection.length > 0);
+    toolbar.addButton('trash', 'Delete (Delete)', deleteSelected, () -> selection.length > 0);
+    toolbar.addRule();
+    toolbar.addStepper('magnet', 'What the events stick to. Hold Alt to place them freely.', () -> SNAPS[snapIndex] == 0 ? 'Free' : '${SNAPS[snapIndex]} s',
+      () -> snapIndex = Std.int(Math.max(0, snapIndex - 1)), () -> snapIndex = Std.int(Math.min(SNAPS.length - 1, snapIndex + 1)), () -> snapIndex = 3);
+    toolbar.addToggle('stage', 'Guides over the scene (G)', () -> preview?.showGuides == true, _ -> toggleGuides());
+    toolbar.addButton('fit', 'See the whole cutscene (W)', () -> timeline?.showAll());
+    toolbar.addSpace();
+    toolbar.addToggle('panel-left', 'Events to add and the scene (Q)', () -> leftOpen, _ -> togglePanel(true));
+    toolbar.addToggle('panel-right', 'The selected event (R)', () -> rightOpen, _ -> togglePanel(false));
+  }
 
-    panel.addComponent(makeTitle('Cutscene Editor'));
-
-    final fileRow:HBox = makeRow();
-    fileRow.addComponent(makeButton('New', newCutscene));
-    fileRow.addComponent(makeButton('Open', openCutscene));
-    fileRow.addComponent(makeButton('Save', saveCutscene));
-    fileRow.addComponent(makeButton('Load From Song', loadFromSong));
-    panel.addComponent(fileRow);
-
-    panel.addComponent(makeTitle('Song'));
-    songDropDown = makeDropDown([for (id in listSorted(SongRegistry.instance.listEntryIds())) {id: id, text: id}]);
-    songDropDown.searchable = true;
-    songDropDown.onChange = _ ->
-    {
-      if (syncing) return;
-      populateVariations();
-      applyFileFields();
-    };
-    panel.addComponent(songDropDown);
-
-    panel.addComponent(makeLabel('Variation'));
-    variationDropDown = makeDropDown([]);
-    variationDropDown.onChange = _ -> applyFileFields();
-    panel.addComponent(variationDropDown);
-
-    panel.addComponent(makeLabel('Trigger'));
-    triggerDropDown = makeDropDown([for (trigger in CutsceneData.TRIGGERS) {id: trigger, text: trigger == 'start' ? 'Before the song' : 'After the song'}]);
-    triggerDropDown.onChange = _ -> applyFileFields();
-    panel.addComponent(triggerDropDown);
-
-    panel.addComponent(makeLabel('Name'));
-    nameField = makeTextField('');
-    nameField.onChange = _ -> applyFileFields();
-    panel.addComponent(nameField);
-
-    panel.addComponent(makeLabel('Length (seconds)'));
-    lengthStepper = makeStepper(4, 0.5, 600, 0.5, 2);
-    lengthStepper.onChange = _ -> applyFileFields();
-    panel.addComponent(lengthStepper);
-
-    storyOnlyCheck = makeCheck('Story Mode only');
-    storyOnlyCheck.onChange = _ -> applyFileFields();
-    panel.addComponent(storyOnlyCheck);
-    skippableCheck = makeCheck('Skippable');
-    skippableCheck.onChange = _ -> applyFileFields();
-    panel.addComponent(skippableCheck);
-    hideHudCheck = makeCheck('Hide HUD');
-    hideHudCheck.onChange = _ -> applyFileFields();
-    panel.addComponent(hideHudCheck);
-
-    panel.addComponent(makeTitle('Scene'));
-    panel.addComponent(makeButton('Use Song Setup', useSongSetup));
-    panel.addComponent(makeLabel('Stage'));
-    stageDropDown = makeDropDown([for (id in listSorted(StageRegistry.instance.listEntryIds())) {id: id, text: id}]);
-    stageDropDown.searchable = true;
-    panel.addComponent(stageDropDown);
-
-    final characterIds:Array<Dynamic> = [for (id in listSorted(CharacterRegistry.instance.listEntryIds())) {id: id, text: id}];
-    characterIds.insert(0, {id: 'none', text: 'none'});
-    panel.addComponent(makeLabel('Player'));
-    playerDropDown = makeDropDown(characterIds);
-    playerDropDown.searchable = true;
-    panel.addComponent(playerDropDown);
-    panel.addComponent(makeLabel('Opponent'));
-    opponentDropDown = makeDropDown(characterIds);
-    opponentDropDown.searchable = true;
-    panel.addComponent(opponentDropDown);
-    panel.addComponent(makeLabel('Girlfriend'));
-    girlfriendDropDown = makeDropDown(characterIds);
-    girlfriendDropDown.searchable = true;
-    panel.addComponent(girlfriendDropDown);
-    panel.addComponent(makeButton('Rebuild Scene', () ->
-    {
-      applySceneFields();
-      rebuildPreview();
-    }));
-
-    panel.addComponent(makeTitle('Events'));
-    eventList = new ListView();
-    eventList.percentWidth = 100;
-    eventList.height = 180;
-    eventList.onChange = _ ->
-    {
-      if (syncing) return;
-      final index:Int = eventList.selectedIndex;
-      if (index == selectedEventIndex) return;
-      haxe.ui.Toolkit.callLater(() ->
-      {
-        selectEvent(index);
-        goToSelectedEvent();
-      });
-    };
-    panel.addComponent(eventList);
-
-    final eventRow:HBox = makeRow();
-    eventRow.addComponent(makeButton('Add', addEvent));
-    eventRow.addComponent(makeButton('Duplicate', duplicateEvent));
-    eventRow.addComponent(makeButton('Delete', deleteEvent));
-    eventRow.addComponent(makeButton('Go To', goToSelectedEvent));
-    panel.addComponent(eventRow);
-
-    panel.addComponent(makeLabel('Time (seconds)'));
-    timeStepper = makeStepper(0, 0, 600, 0.1, 2);
-    timeStepper.onChange = _ -> applyEventFields(true);
-    panel.addComponent(timeStepper);
-
-    panel.addComponent(makeLabel('Type'));
-    typeDropDown = makeDropDown([for (type in CutsceneData.TYPES) {id: type, text: type}]);
-    typeDropDown.onChange = _ -> applyEventFields();
-    panel.addComponent(typeDropDown);
-
-    typeHint = makeLabel('');
-    typeHint.percentWidth = 100;
-    typeHint.customStyle.color = 0xA0A0B0;
-    panel.addComponent(typeHint);
-
-    panel.addComponent(makeLabel('Target'));
-    targetDropDown = makeDropDown([]);
-    targetDropDown.searchable = true;
-    targetDropDown.onChange = _ -> applyEventFields();
-    panel.addComponent(targetDropDown);
-
-    panel.addComponent(makeLabel('Anim / Function'));
-    animField = makeTextField('');
-    animField.onChange = _ -> applyEventFields();
-    panel.addComponent(animField);
-
-    final xyRow:HBox = makeRow();
-    final xBox:VBox = new VBox();
-    xBox.percentWidth = 50;
-    xBox.addComponent(makeLabel('X'));
-    xStepper = makeStepper(0, -10000, 10000, 10, 1);
-    xStepper.onChange = _ -> applyEventFields();
-    xBox.addComponent(xStepper);
-    final yBox:VBox = new VBox();
-    yBox.percentWidth = 50;
-    yBox.addComponent(makeLabel('Y'));
-    yStepper = makeStepper(0, -10000, 10000, 10, 1);
-    yStepper.onChange = _ -> applyEventFields();
-    yBox.addComponent(yStepper);
-    xyRow.addComponent(xBox);
-    xyRow.addComponent(yBox);
-    panel.addComponent(xyRow);
-
-    final valueRow:HBox = makeRow();
-    final valueBox:VBox = new VBox();
-    valueBox.percentWidth = 50;
-    valueBox.addComponent(makeLabel('Value'));
-    valueStepper = makeStepper(1, -100, 100, 0.05, 3);
-    valueStepper.onChange = _ -> applyEventFields();
-    valueBox.addComponent(valueStepper);
-    final durationBox:VBox = new VBox();
-    durationBox.percentWidth = 50;
-    durationBox.addComponent(makeLabel('Duration'));
-    durationStepper = makeStepper(1, 0, 120, 0.1, 2);
-    durationStepper.onChange = _ -> applyEventFields();
-    durationBox.addComponent(durationStepper);
-    valueRow.addComponent(valueBox);
-    valueRow.addComponent(durationBox);
-    panel.addComponent(valueRow);
-
-    panel.addComponent(makeLabel('Ease'));
-    easeDropDown = makeDropDown([for (ease in ModchartEase.NAMES) {id: ease, text: ease}]);
-    easeDropDown.onChange = _ -> applyEventFields();
-    panel.addComponent(easeDropDown);
-
-    panel.addComponent(makeLabel('Text'));
-    textField = makeTextField('');
-    textField.onChange = _ -> applyEventFields();
-    panel.addComponent(textField);
-
-    panel.addComponent(makeLabel('Path (sound / music)'));
-    pathField = makeTextField('');
-    pathField.onChange = _ -> applyEventFields();
-    panel.addComponent(pathField);
-
-    panel.addComponent(makeLabel('Color'));
-    colorField = makeTextField('#000000');
-    colorField.onChange = _ -> applyEventFields();
-    panel.addComponent(colorField);
-
-    flagCheck = makeCheck('Flag (force / relative / visible)');
-    flagCheck.onChange = _ -> applyEventFields();
-    panel.addComponent(flagCheck);
-
-    statusLabel = makeLabel('');
+  function buildTransport():Void
+  {
+    transport = new HBox();
+    transport.styleNames = 'chartPlaybar';
+    transport.height = EditorToolbar.HEIGHT;
+    transport.customStyle.paddingLeft = 8;
+    transport.customStyle.paddingRight = 8;
+    transport.customStyle.horizontalSpacing = 8;
+    transportBar = new EditorToolbar(false);
+    transportBar.verticalAlign = 'center';
+    transportBar.addButton('restart', 'Go to the start (Home)', () -> goTo(0));
+    transportBar.addButton('left', 'Previous event (,)', () -> stepEvent(-1));
+    transportBar.addChanging(() -> playing ? 'pause' : 'play', 'Play or pause (Space)', togglePlayback);
+    transportBar.addButton('right', 'Next event (.)', () -> stepEvent(1));
+    transportBar.addToggle('loop', 'Repeat (L)', () -> loop, value -> loop = value);
+    transport.addComponent(transportBar);
+    timeLabel = EditorUI.label('', 120);
+    timeLabel.verticalAlign = 'center';
+    transport.addComponent(timeLabel);
+    statusLabel = EditorUI.label('');
     statusLabel.percentWidth = 100;
-    statusLabel.customStyle.marginTop = 8;
-    panel.addComponent(statusLabel);
+    statusLabel.verticalAlign = 'center';
+    statusLabel.customStyle.color = EditorUI.DIM_TEXT_COLOR;
+    transport.addComponent(statusLabel);
   }
 
-  function buildTimeline():Void
+  public function canUseTimeline(x:Float, y:Float):Bool
   {
-    final bar:VBox = new VBox();
-    bar.width = FlxG.width - PANEL_WIDTH;
-    bar.height = TIMELINE_HEIGHT;
-    bar.customStyle.backgroundColor = 0x1B1B26;
-    bar.customStyle.paddingLeft = 12;
-    bar.customStyle.paddingRight = 12;
-    bar.customStyle.paddingTop = 10;
-    bar.cameras = [camUI];
-    bar.scrollFactor.set();
-    add(bar);
-    bar.x = PANEL_WIDTH;
-    bar.y = FlxG.height - TIMELINE_HEIGHT;
-
-    final controls:HBox = makeRow();
-    playButton = makeButton('Play', togglePlayback);
-    controls.addComponent(playButton);
-    controls.addComponent(makeButton('Stop', stopPlayback));
-    controls.addComponent(makeButton('-1s', () -> seek(currentTime() - 1)));
-    controls.addComponent(makeButton('+1s', () -> seek(currentTime() + 1)));
-    timeLabel = makeLabel('0.00 / 0.00');
-    timeLabel.customStyle.marginLeft = 12;
-    controls.addComponent(timeLabel);
-    bar.addComponent(controls);
-
-    positionSlider = new HorizontalSlider();
-    positionSlider.percentWidth = 100;
-    positionSlider.min = 0;
-    positionSlider.max = 1000;
-    positionSlider.pos = 0;
-    positionSlider.onChange = _ ->
-    {
-      if (syncing) return;
-      seek(positionSlider.pos / 1000 * data.length);
-    };
-    bar.addComponent(positionSlider);
+    return !EditorUI.popupOpen && prompt?.opened != true && !funkin.util.haxeui.HaxeUIUtil.isModalDialogOpen()
+      && !Screen.instance.hasSolidComponentUnderPoint(x, y);
   }
 
-  function rebuildPreview():Void
+  public function uses(event:CutsceneEventData, field:String):Bool
   {
-    pausePlayback();
-
-    if (cutscene != null)
-    {
-      remove(cutscene, true);
-      cutscene.destroy();
-      cutscene = null;
-    }
-
-    if (stage != null)
-    {
-      try
-      {
-        ScriptEventDispatcher.callEvent(stage, new ScriptEvent(DESTROY, false));
-      }
-      catch (e:Dynamic) {}
-      remove(stage, true);
-      stage.kill();
-      stage = null;
-    }
-
-    try
-    {
-      stage = StageRegistry.instance.fetchEntry(data.stage);
-    }
-    catch (e:Dynamic)
-    {
-      stage = null;
-    }
-
-    if (stage == null)
-    {
-      setStatus('Could not load stage "${data.stage}".');
-    }
-    else
-    {
-      stage.revive();
-      stage.cameras = [camPreview];
-      add(stage);
-      try
-      {
-        stage.onCreate(null);
-      }
-      catch (e:Dynamic)
-      {
-        setStatus('The stage script failed: $e');
-      }
-
-      buildCharacter(data.characters.girlfriend, GF);
-      buildCharacter(data.characters.player, BF);
-      buildCharacter(data.characters.opponent, DAD);
-
-      try
-      {
-        stage.resetStage();
-      }
-      catch (e:Dynamic) {}
-      stage.refresh();
-
-      stageZoom = stage.camZoom;
-    }
-
-    resetFocus();
-    populateTargets();
-
-    cutscene = new CutscenePlayer(data, context);
-    add(cutscene);
-    cutscene.onComplete = () -> updatePlayButton();
-    seek(0);
+    return CutsceneData.fieldsOf(event.type).contains(field);
   }
 
-  function buildCharacter(id:String, type:CharacterType):Void
+  public function targets():Array<String>
   {
-    if (stage == null || id == null || id == '' || id == 'none') return;
-    var character:Null<BaseCharacter> = null;
-    try
-    {
-      character = CharacterRegistry.instance.fetchEntry(id);
-    }
-    catch (e:Dynamic)
-    {
-      character = null;
-    }
-    if (character == null) return;
-    character.currentStage = stage;
-    try
-    {
-      character.onCreate(null);
-    }
-    catch (e:Dynamic) {}
-    stage.addCharacter(character, type);
-    character.cameras = [camPreview];
-    character.dance(true);
+    return preview?.targets() ?? CutsceneData.TARGETS.copy();
   }
 
-  function resetFocus():Void
+  public function animationsOf(target:String):Array<String>
   {
-    final dad:Null<BaseCharacter> = stage?.getDad();
-    final bf:Null<BaseCharacter> = stage?.getBoyfriend();
-    if (dad != null && bf != null) focusObject.setPosition((dad.cameraFocusPoint.x + bf.cameraFocusPoint.x) / 2, (dad.cameraFocusPoint.y + bf.cameraFocusPoint.y) / 2);
-    else if (bf != null) focusObject.setPosition(bf.cameraFocusPoint.x, bf.cameraFocusPoint.y);
-    else
-      focusObject.setPosition(FlxG.width / 2, FlxG.height / 2);
-    if (cutscene != null) cutscene.recapture();
+    return preview?.animationsOf(target) ?? [];
   }
 
-  function populateTargets():Void
+  public function trackOrder():Array<String>
   {
-    syncing = true;
-    final previous:Null<String> = targetDropDown.selectedItem?.id;
-    targetDropDown.dataSource.clear();
-    for (target in CutsceneData.TARGETS) targetDropDown.dataSource.add({id: target, text: target});
-    if (stage != null)
+    final result:Array<String> = [CutsceneEvents.CAMERA, 'bf', 'dad', 'gf'];
+    if (!result.contains(chosenTrack) && targets().contains(chosenTrack)) result.push(chosenTrack);
+    for (event in data.events)
     {
-      @:privateAccess
-      final names:Array<String> = [for (name in stage.namedProps.keys()) name];
-      names.sort(Reflect.compare);
-      for (name in names) targetDropDown.dataSource.add({id: name, text: name});
+      final track:String = CutsceneEvents.trackOf(event);
+      if (!result.contains(track) && CutsceneEvents.view(event.type).track == '') result.push(track);
     }
-    selectById(targetDropDown, previous ?? 'bf');
-    syncing = false;
+    result.push(CutsceneEvents.SCREEN);
+    result.push(CutsceneEvents.SOUND);
+    if (data.events.exists(event -> CutsceneEvents.trackOf(event) == CutsceneEvents.SCRIPTS)) result.push(CutsceneEvents.SCRIPTS);
+    return result;
   }
 
-  override public function update(elapsed:Float):Void
+  public function currentTime():Float
   {
-    super.update(elapsed);
-
-    stageZoom = Math.max(0.05, stageZoom);
-    camPreview.zoom = stageZoom * previewZoom;
-    camPreview.focusOn(FlxPoint.weak(focusObject.x, focusObject.y));
-
-    beatTimer += elapsed;
-    if (beatTimer >= BEAT_INTERVAL)
-    {
-      beatTimer -= BEAT_INTERVAL;
-      danceCharacters();
-    }
-
-    updatePlaybackLabels();
-    handleShortcuts();
+    return preview?.time ?? 0;
   }
 
-  function danceCharacters():Void
+  public function endOfEvents():Float
   {
-    if (stage == null) return;
-    for (character in [stage.getBoyfriend(), stage.getDad(), stage.getGirlfriend()])
-    {
-      if (character == null) continue;
-      final current:String = character.getCurrentAnimation() ?? '';
-      if (current == '' || current.startsWith('idle') || current.startsWith('dance') || character.isAnimationFinished()) character.dance();
-    }
+    var last:Float = 0;
+    for (event in data.events) last = Math.max(last, event.time + CutsceneData.durationOf(event));
+    return last;
   }
 
-  function handleShortcuts():Void
+  public function endTime():Float
   {
-    if (FocusManager.instance.focus != null) return;
-    if (FlxG.keys.justPressed.SPACE) togglePlayback();
-    if (FlxG.keys.justPressed.ESCAPE) exitEditor();
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S) saveCutscene();
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.O) openCutscene();
-    if (FlxG.keys.justPressed.DELETE) deleteEvent();
+    return Math.max(data.length, endOfEvents());
   }
 
-  function currentTime():Float
+  public function snap(time:Float):Float
   {
-    return cutscene?.time ?? 0;
+    final step:Float = FlxG.keys.pressed.ALT ? 0 : SNAPS[snapIndex];
+    final result:Float = step <= 0 ? Math.round(time * 1000) / 1000 : Math.round(Math.round(time / step) * step * 1000) / 1000;
+    return Math.max(0, result);
+  }
+
+  public function scrub(time:Float):Void
+  {
+    preview?.seek(Math.max(0, time));
+  }
+
+  function goTo(time:Float):Void
+  {
+    scrub(time);
+    timeline?.reveal(time);
   }
 
   function togglePlayback():Void
   {
-    if (cutscene == null) return;
-    if (cutscene.playing) pausePlayback();
+    if (preview == null) return;
+    if (playing)
+    {
+      preview.pause();
+      return;
+    }
+    if (currentTime() >= data.length - 0.01) scrub(0);
+    preview.play();
+  }
+
+  function stepEvent(direction:Int):Void
+  {
+    final now:Float = currentTime();
+    var target:Float = direction > 0 ? data.length : 0;
+    for (event in data.events)
+    {
+      if (direction > 0 && event.time > now + 0.001)
+      {
+        target = event.time;
+        break;
+      }
+      if (direction < 0 && event.time < now - 0.001) target = event.time;
+    }
+    goTo(target);
+  }
+
+  public function goToCurrent():Void
+  {
+    final event:Null<CutsceneEventData> = current;
+    if (event != null) goTo(event.time + (event.type == 'text' || event.type == 'image' ? 0 : CutsceneData.durationOf(event)));
+  }
+
+  public function chooseTrack(track:String):Void
+  {
+    chosenTrack = track;
+    document.touch();
+    if (track == CutsceneEvents.CAMERA || track == CutsceneEvents.SCREEN || track == CutsceneEvents.SOUND || track == CutsceneEvents.SCRIPTS) return;
+    setStatus('New events are for ${CutsceneEvents.targetName(track)}.');
+  }
+
+  function chosenTarget():String
+  {
+    return targets().contains(chosenTrack) ? chosenTrack : 'bf';
+  }
+
+  public function select(event:Null<CutsceneEventData>):Void
+  {
+    selection.resize(0);
+    if (event != null) selection.push(event);
+    setCurrent(event);
+  }
+
+  public function setCurrent(event:Null<CutsceneEventData>):Void
+  {
+    current = event;
+    if (event == null) return;
+    final track:String = CutsceneEvents.trackOf(event);
+    if (track == chosenTrack) return;
+    chosenTrack = track;
+    document.touch();
+  }
+
+  public function toggleSelected(event:CutsceneEventData):Void
+  {
+    if (selection.remove(event)) setCurrent(selection[selection.length - 1]);
     else
     {
-      if (cutscene.finished || cutscene.time >= data.length) seek(0);
-      cutscene.start();
+      selection.push(event);
+      setCurrent(event);
     }
-    updatePlayButton();
   }
 
-  function pausePlayback():Void
+  public function selectMany(events:Array<CutsceneEventData>):Void
   {
-    cutscene?.pause();
-    updatePlayButton();
+    selection.resize(0);
+    for (event in events) selection.push(event);
+    setCurrent(selection[0]);
+    if (events.length > 1) setStatus('${events.length} events selected.');
   }
 
-  function stopPlayback():Void
+  public function change(key:String, action:Void->Void, dragging:Bool = false):Void
   {
-    if (cutscene == null) return;
-    cutscene.stop();
-    FlxG.sound.music?.stop();
-    updatePlayButton();
+    final changed:Bool = document.edit(key, () ->
+    {
+      action();
+      CutsceneData.sortEvents(data);
+    }, dragging);
+    if (changed) preview?.showChanges(data);
   }
 
-  function seek(time:Float):Void
+  public function finishDrag():Void
   {
-    if (cutscene == null) return;
-    final wasPlaying:Bool = cutscene.playing;
-    cutscene.pause();
-    cutscene.seek(Math.max(0, Math.min(data.length, time)));
-    if (wasPlaying) cutscene.start();
-    updatePlayButton();
+    document.finishEdit();
   }
 
-  function updatePlayButton():Void
+  public function changeFile(key:String, action:Void->Void, rebuild:Bool = false):Void
   {
-    if (playButton != null) playButton.text = (cutscene != null && cutscene.playing) ? 'Pause' : 'Play';
+    if (document.edit(key, action) && rebuild) needsRebuild = true;
   }
 
-  function updatePlaybackLabels():Void
+  public function changeField(field:String, value:Dynamic):Void
   {
-    final time:Float = currentTime();
-    timeLabel.text = '${formatNumber(time, 2)} / ${formatNumber(data.length, 2)}';
-    syncing = true;
-    positionSlider.pos = data.length <= 0 ? 0 : Math.min(1000, time / data.length * 1000);
-    syncing = false;
+    final events:Array<CutsceneEventData> = selection.filter(event -> uses(event, field));
+    if (events.length == 0) return;
+    change('$field${data.events.indexOf(events[0])}', () -> for (event in events) Reflect.setField(event, field, value));
   }
 
-  function goToSelectedEvent():Void
+  public function changeTime(time:Float):Void
   {
-    final event:Null<CutsceneEventData> = getSelectedEvent();
+    final event:Null<CutsceneEventData> = current;
+    if (event == null || Math.abs(event.time - time) < 0.0001) return;
+    final delta:Float = time - event.time;
+    change('time', () -> for (item in selection) item.time = Math.max(0, Math.round((item.time + delta) * 1000) / 1000));
+  }
+
+  public function changeType(type:String):Void
+  {
+    if (current == null || current.type == type) return;
+    change('', () -> for (event in selection)
+    {
+      final fresh:CutsceneEventData = CutsceneData.createEvent(event.time, type);
+      if (CutsceneEvents.view(event.type).track == '' && CutsceneEvents.view(type).track == '') fresh.target = event.target;
+      if (uses(event, 'duration')) fresh.duration = event.duration;
+      if (uses(event, 'ease')) fresh.ease = event.ease;
+      for (field in Reflect.fields(fresh)) Reflect.setField(event, field, Reflect.field(fresh, field));
+    });
+    setCurrent(current);
+  }
+
+  public function nudgeValue(direction:Int):Void
+  {
+    final event:Null<CutsceneEventData> = current;
     if (event == null) return;
-    seek(event.time + Math.max(0, event.duration ?? 0));
+    final view = CutsceneEvents.view(event.type);
+    final step:Float = view.step ?? 0.1;
+    final value:Float = Math.round(((event.value ?? 0) + step * direction) * 10000) / 10000;
+    changeField('value', Math.max(view.min ?? -100000, Math.min(view.max ?? 100000, value)));
   }
 
-  function listSorted(ids:Array<String>):Array<String>
+  public function setLength(length:Float, dragging:Bool = false):Void
   {
-    final result:Array<String> = ids.copy();
-    result.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+    final value:Float = Math.max(0.1, Math.round(length * 1000) / 1000);
+    if (value == data.length) return;
+    change('length', () -> data.length = value, dragging);
+  }
+
+  public function addEvent(type:String):Void
+  {
+    addAt(type, snap(currentTime()));
+  }
+
+  public function addAt(type:String, time:Float, ?target:String):Void
+  {
+    final event:CutsceneEventData = CutsceneData.createEvent(time, type);
+    prepare(event, target ?? chosenTarget());
+    change('', () ->
+    {
+      data.events.push(event);
+      final end:Float = time + CutsceneData.durationOf(event);
+      if (end > data.length) data.length = Math.round(end * 1000) / 1000;
+    });
+    select(event);
+    inspector.openEvent();
+    timeline?.show(event);
+    if (type == 'image' || type == 'sound' || type == 'music') choosePath();
+    else
+      setStatus('Added ${CutsceneEvents.view(type).name} at ${EditorUI.formatNumber(time, 2)} s.');
+  }
+
+  function prepare(event:CutsceneEventData, target:String):Void
+  {
+    event.target = target;
+    final sprite = preview?.findTarget(target);
+    switch (event.type)
+    {
+      case 'camera_focus':
+        event.ease = 'cubeOut';
+      case 'camera_zoom':
+        event.ease = 'cubeOut';
+        event.value = Math.round((preview?.stage?.camZoom ?? 1) * 110) / 100;
+      case 'camera_shake' | 'flash':
+        event.duration = 0.5;
+      case 'play_anim':
+        final names:Array<String> = animationsOf(target);
+        event.anim = names.contains('hey') ? 'hey' : (names.find(name -> !name.startsWith('idle') && !name.startsWith('dance')) ?? names[0] ?? 'idle');
+        event.flag = true;
+      case 'move':
+        event.flag = true;
+        event.x = 100;
+        event.ease = 'cubeInOut';
+      case 'scale' | 'angle':
+        event.ease = 'cubeInOut';
+        if (event.type == 'angle') event.value = 15;
+        else
+          event.value = 1.2;
+      case 'alpha':
+        event.value = sprite != null && sprite.alpha < 0.5 ? 1 : 0;
+      case 'visible':
+        event.flag = sprite != null && !sprite.visible;
+      case 'text':
+        event.text = 'Hello!';
+        event.duration = 2;
+        event.color = '#FFFFFF';
+      case 'image':
+        event.duration = 2;
+      case 'script':
+        event.target = '';
+        event.anim = '';
+      default:
+    }
+  }
+
+  public function openAddMenu(track:String, time:Float, x:Float, y:Float):Void
+  {
+    final items:Array<Null<EditorMenuItem>> = [];
+    for (group in CutsceneEvents.GROUPS)
+    {
+      final own:Bool = group.types.exists(type -> CutsceneEvents.view(type).track == track || (CutsceneEvents.view(type).track == '' && targets().contains(track)));
+      final target:Null<String> = targets().contains(track) ? track : null;
+      final lines:Array<Null<EditorMenuItem>> = [for (type in group.types) {text: CutsceneEvents.view(type).name, action: () -> addAt(type, time, target)}];
+      if (own) for (index => line in lines) items.insert(index, line);
+      else
+        items.push({text: group.name, items: lines});
+    }
+    if (clipboard.length > 0)
+    {
+      items.push(null);
+      items.push({text: 'Paste Here', action: () -> pasteAt(time)});
+    }
+    EditorUI.popup(items, x, y);
+  }
+
+  public function openEventMenu(x:Float, y:Float):Void
+  {
+    EditorUI.popup([
+      {text: 'Go To', action: goToCurrent},
+      {text: 'Start Here', action: moveHere},
+      {text: 'End Here', action: stretchHere},
+      null,
+      {text: 'Cut', action: cut},
+      {text: 'Copy', action: copy},
+      {text: 'Double', action: duplicate},
+      {text: 'Delete', action: deleteSelected}
+    ], x, y);
+  }
+
+  function cloned(events:Array<CutsceneEventData>):Array<CutsceneEventData>
+  {
+    return [for (event in events) Reflect.copy(event)];
+  }
+
+  function copy():Void
+  {
+    if (selection.length == 0) return;
+    clipboard = cloned(selection);
+    CutsceneData.sortEvents(cast {events: clipboard});
+    setStatus(clipboard.length == 1 ? 'Copied the event.' : 'Copied ${clipboard.length} events.');
+  }
+
+  function cut():Void
+  {
+    copy();
+    deleteSelected();
+  }
+
+  function paste():Void
+  {
+    pasteAt(snap(currentTime()));
+  }
+
+  function pasteAt(time:Float):Void
+  {
+    if (clipboard.length == 0) return;
+    final created:Array<CutsceneEventData> = cloned(clipboard);
+    final delta:Float = time - created[0].time;
+    insertEvents(created, delta);
+    setStatus(created.length == 1 ? 'Pasted the event.' : 'Pasted ${created.length} events.');
+  }
+
+  function insertEvents(created:Array<CutsceneEventData>, delta:Float):Void
+  {
+    change('', () ->
+    {
+      for (event in created)
+      {
+        event.time = Math.max(0, Math.round((event.time + delta) * 1000) / 1000);
+        data.events.push(event);
+      }
+      data.length = Math.max(data.length, Math.round(endOfEvents() * 1000) / 1000);
+    });
+    selectMany(created);
+    if (created.length > 0) timeline?.show(created[0]);
+  }
+
+  public function duplicate():Void
+  {
+    if (selection.length == 0) return;
+    var first:Float = Math.POSITIVE_INFINITY;
+    var last:Float = 0;
+    for (event in selection)
+    {
+      first = Math.min(first, event.time);
+      last = Math.max(last, event.time + Math.max(0.1, CutsceneData.durationOf(event)));
+    }
+    insertEvents(cloned(selection), last - first);
+  }
+
+  public function deleteSelected():Void
+  {
+    if (selection.length == 0) return;
+    final gone:Array<CutsceneEventData> = selection.copy();
+    change('', () -> for (event in gone) data.events.remove(event));
+    select(null);
+    setStatus(gone.length == 1 ? 'Deleted the event.' : 'Deleted ${gone.length} events.');
+  }
+
+  function moveHere():Void
+  {
+    if (current != null) changeTime(snap(currentTime()));
+  }
+
+  function stretchHere():Void
+  {
+    final event:Null<CutsceneEventData> = current;
+    if (event == null || !uses(event, 'duration')) return;
+    if (currentTime() <= event.time)
+    {
+      setStatus('Go to a moment after the start of the event first.');
+      return;
+    }
+    changeField('duration', Math.round((snap(currentTime()) - event.time) * 1000) / 1000);
+  }
+
+  public function choosePath():Void
+  {
+    final event:Null<CutsceneEventData> = current;
+    if (event == null) return;
+    final what:String = event.type == 'image' ? 'image' : (event.type == 'music' ? 'music' : 'sound');
+    prompt.choose(switch (what)
+    {
+      case 'image': 'Search a picture...';
+      case 'music': 'Search music...';
+      default: 'Search a sound...';
+    }, assetsOf(what), name -> changeField('path', name));
+  }
+
+  function assetsOf(what:String):Array<String>
+  {
+    final known:Null<Array<String>> = assetNames.get(what);
+    if (known != null) return known;
+    final extension:String = what == 'image' ? 'png' : Constants.EXT_SOUND;
+    final result:Array<String> = [];
+    for (id in openfl.utils.Assets.list())
+    {
+      if (!id.endsWith('.$extension')) continue;
+      var name:String = haxe.io.Path.withoutExtension(ScriptFiles.relative(id));
+      if (what == 'music')
+      {
+        final parts:Array<String> = name.split('/');
+        if (parts.length < 2 || parts[parts.length - 1] != parts[parts.length - 2]) continue;
+        parts.pop();
+        name = parts.join('/');
+      }
+      if (!result.contains(name)) result.push(name);
+    }
+    result.sort(Reflect.compare);
+    assetNames.set(what, result);
     return result;
   }
 
-  function populateVariations():Void
+  public function location():String
   {
-    final previous:Null<String> = variationDropDown.selectedItem?.id;
-    variationDropDown.dataSource.clear();
-    final song:Null<Song> = getSelectedSong();
-    if (song != null)
+    return '${CutsceneData.getAssetKey(data.song == '' ? 'my-song' : data.song, data.trigger, data.variation)}.json';
+  }
+
+  function restore(text:String):Void
+  {
+    final parsed:Null<CutsceneFileData> = CutsceneData.parse(text);
+    if (parsed == null) return;
+    final chosen:Array<Int> = [for (event in selection) data.events.indexOf(event)];
+    final main:Int = current == null ? -1 : data.events.indexOf(current);
+    if (parsed.stage != data.stage || haxe.Json.stringify(parsed.characters) != haxe.Json.stringify(data.characters)) needsRebuild = true;
+    data = parsed;
+    selection.resize(0);
+    for (index in chosen) if (data.events[index] != null) selection.push(data.events[index]);
+    current = data.events[main] ?? selection[0];
+    if (current != null && !selection.contains(current)) selection.push(current);
+    preview?.showChanges(data);
+  }
+
+  function setData(value:CutsceneFileData, ?file:String):Void
+  {
+    data = value;
+    select(null);
+    document.opened(file);
+    needsRebuild = false;
+    preview?.seek(0);
+    preview?.rebuild(data);
+    if (data.events.length > 0) select(data.events[0]);
+    timeline?.showAll();
+  }
+
+  function createNew():Void
+  {
+    document.unlessUnsaved(() ->
     {
-      for (variation in song.variations) variationDropDown.dataSource.add({id: variation, text: variation});
-    }
-    if (variationDropDown.dataSource.size == 0) variationDropDown.dataSource.add({id: Constants.DEFAULT_VARIATION, text: Constants.DEFAULT_VARIATION});
-    selectById(variationDropDown, previous ?? data.variation);
-  }
-
-  function getSelectedSong():Null<Song>
-  {
-    final item:Dynamic = songDropDown.selectedItem;
-    if (item == null) return null;
-    return SongRegistry.instance.fetchEntry(item.id);
-  }
-
-  function useSongSetup():Void
-  {
-    final song:Null<Song> = getSelectedSong();
-    if (song == null)
-    {
-      setStatus('Pick a song first.');
-      return;
-    }
-    final variation:String = variationDropDown.selectedItem?.id ?? Constants.DEFAULT_VARIATION;
-    final difficulties:Array<String> = song.listDifficulties(variation, null, true, true);
-    final difficulty = song.getDifficulty(difficulties.length > 0 ? difficulties[0] : null, variation);
-    if (difficulty == null)
-    {
-      setStatus('That song has no chart for "$variation".');
-      return;
-    }
-    data.stage = difficulty.stage;
-    if (difficulty.characters != null)
-    {
-      data.characters.player = difficulty.characters.player;
-      data.characters.opponent = difficulty.characters.opponent;
-      data.characters.girlfriend = difficulty.characters.girlfriend;
-    }
-    refreshFileFields();
-    rebuildPreview();
-    setStatus('Loaded the stage and characters of ${song.id}.');
-  }
-
-  function loadFromSong():Void
-  {
-    final song:Null<Song> = getSelectedSong();
-    if (song == null)
-    {
-      setStatus('Pick a song first.');
-      return;
-    }
-    final trigger:String = triggerDropDown.selectedItem?.id ?? 'start';
-    final variation:String = variationDropDown.selectedItem?.id ?? Constants.DEFAULT_VARIATION;
-    final loaded:Null<CutsceneFileData> = CutsceneData.load(song.id, trigger, variation);
-    if (loaded == null)
-    {
-      setStatus('No ${trigger} cutscene found for ${song.id}. It goes in data/${CutsceneData.getAssetKey(song.id, trigger, variation)}.json');
-      return;
-    }
-    setData(loaded);
-    setStatus('Loaded the ${trigger} cutscene of ${song.id}.');
-  }
-
-  function refreshFileFields():Void
-  {
-    syncing = true;
-    selectById(songDropDown, data.song);
-    populateVariations();
-    selectById(variationDropDown, data.variation);
-    selectById(triggerDropDown, data.trigger);
-    nameField.text = data.name;
-    lengthStepper.pos = data.length;
-    storyOnlyCheck.selected = data.storyOnly;
-    skippableCheck.selected = data.skippable;
-    hideHudCheck.selected = data.hideHUD;
-    selectById(stageDropDown, data.stage);
-    selectById(playerDropDown, data.characters.player);
-    selectById(opponentDropDown, data.characters.opponent);
-    selectById(girlfriendDropDown, data.characters.girlfriend);
-    syncing = false;
-  }
-
-  function applyFileFields():Void
-  {
-    if (syncing) return;
-    data.song = songDropDown.selectedItem?.id ?? '';
-    data.variation = variationDropDown.selectedItem?.id ?? Constants.DEFAULT_VARIATION;
-    data.trigger = triggerDropDown.selectedItem?.id ?? 'start';
-    data.name = nameField.text ?? '';
-    data.length = stepperValue(lengthStepper, data.length);
-    data.storyOnly = storyOnlyCheck.selected;
-    data.skippable = skippableCheck.selected;
-    data.hideHUD = hideHudCheck.selected;
-    if (data.song != '') lastSavedName = '${data.song}${data.variation == Constants.DEFAULT_VARIATION ? '' : '-' + data.variation}-${data.trigger}';
-  }
-
-  function applySceneFields():Void
-  {
-    data.stage = stageDropDown.selectedItem?.id ?? data.stage;
-    data.characters.player = playerDropDown.selectedItem?.id ?? data.characters.player;
-    data.characters.opponent = opponentDropDown.selectedItem?.id ?? data.characters.opponent;
-    data.characters.girlfriend = girlfriendDropDown.selectedItem?.id ?? data.characters.girlfriend;
-  }
-
-  function getSelectedEvent():Null<CutsceneEventData>
-  {
-    if (selectedEventIndex < 0 || selectedEventIndex >= data.events.length) return null;
-    return data.events[selectedEventIndex];
-  }
-
-  function describeEvent(event:CutsceneEventData):String
-  {
-    final detail:String = switch (event.type)
-    {
-      case 'camera_focus': event.target != null && event.target != '' ? event.target : '${event.x}, ${event.y}';
-      case 'camera_zoom' | 'camera_shake' | 'alpha' | 'fade': formatNumber(event.value ?? 0, 2);
-      case 'play_anim': '${event.target} ${event.anim}';
-      case 'move' | 'visible': event.target ?? '';
-      case 'text': event.text ?? '';
-      case 'sound' | 'music': event.path ?? '';
-      case 'script': '${event.target}.${event.anim}';
-      default: '';
-    };
-    return '${formatNumber(event.time, 2)}s  ${event.type}  $detail';
-  }
-
-  function refreshEventList():Void
-  {
-    syncing = true;
-    eventList.dataSource.clear();
-    for (event in data.events) eventList.dataSource.add({text: describeEvent(event)});
-    eventList.selectedIndex = selectedEventIndex;
-    syncing = false;
-  }
-
-  function selectEvent(index:Int):Void
-  {
-    selectedEventIndex = index;
-    final event:Null<CutsceneEventData> = getSelectedEvent();
-    syncing = true;
-    if (eventList.selectedIndex != index) eventList.selectedIndex = index;
-    if (event != null)
-    {
-      timeStepper.pos = event.time;
-      selectById(typeDropDown, event.type);
-      if (!hasItem(targetDropDown, event.target)) targetDropDown.dataSource.add({id: event.target, text: event.target});
-      selectById(targetDropDown, event.target);
-      animField.text = event.anim ?? '';
-      xStepper.pos = event.x ?? 0;
-      yStepper.pos = event.y ?? 0;
-      valueStepper.pos = event.value ?? 0;
-      durationStepper.pos = event.duration ?? 0;
-      selectById(easeDropDown, event.ease);
-      textField.text = event.text ?? '';
-      pathField.text = event.path ?? '';
-      colorField.text = event.color ?? '#000000';
-      flagCheck.selected = event.flag == true;
-      typeHint.text = CutsceneData.describeType(event.type);
-    }
-    else
-    {
-      typeHint.text = 'Press Add to create an event at the current time.';
-    }
-    syncing = false;
-  }
-
-  function hasItem(dropDown:DropDown, id:Dynamic):Bool
-  {
-    if (id == null) return true;
-    for (i in 0...dropDown.dataSource.size)
-    {
-      if (dropDown.dataSource.get(i).id == id) return true;
-    }
-    return false;
-  }
-
-  function selectById(dropDown:DropDown, id:Dynamic):Void
-  {
-    for (i in 0...dropDown.dataSource.size)
-    {
-      if (dropDown.dataSource.get(i).id == id)
-      {
-        dropDown.selectedIndex = i;
-        return;
-      }
-    }
-    if (dropDown.dataSource.size > 0) dropDown.selectedIndex = 0;
-  }
-
-  function applyEventFields(resort:Bool = false):Void
-  {
-    if (syncing) return;
-    final event:Null<CutsceneEventData> = getSelectedEvent();
-    if (event == null) return;
-    event.time = stepperValue(timeStepper, event.time);
-    event.type = typeDropDown.selectedItem?.id ?? event.type;
-    event.target = targetDropDown.selectedItem?.id ?? event.target;
-    event.anim = animField.text ?? '';
-    event.x = stepperValue(xStepper, 0);
-    event.y = stepperValue(yStepper, 0);
-    event.value = stepperValue(valueStepper, 0);
-    event.duration = stepperValue(durationStepper, 0);
-    event.ease = easeDropDown.selectedItem?.id ?? 'linear';
-    event.text = textField.text ?? '';
-    event.path = pathField.text ?? '';
-    event.color = colorField.text ?? '#000000';
-    event.flag = flagCheck.selected;
-    typeHint.text = CutsceneData.describeType(event.type);
-    commitEvents(event);
-  }
-
-  function stepperValue(stepper:NumberStepper, fallback:Float):Float
-  {
-    final value:Null<Float> = stepper.pos;
-    return (value == null || Math.isNaN(value)) ? fallback : value;
-  }
-
-  function commitEvents(?keepSelected:CutsceneEventData):Void
-  {
-    CutsceneData.sortEvents(data);
-    if (keepSelected != null) selectedEventIndex = data.events.indexOf(keepSelected);
-    if (data.events.length > 0 && data.length < data.events[data.events.length - 1].time) data.length = data.events[data.events.length - 1].time;
-    refreshEventList();
-    cutscene?.setData(data);
-    seek(currentTime());
-  }
-
-  function addEvent():Void
-  {
-    final type:String = typeDropDown.selectedItem?.id ?? 'camera_focus';
-    final event:CutsceneEventData = CutsceneData.createEvent(Math.round(currentTime() * 100) / 100, type);
-    event.target = targetDropDown.selectedItem?.id ?? 'bf';
-    data.events.push(event);
-    commitEvents(event);
-    selectEvent(selectedEventIndex);
-    setStatus('Added a $type event.');
-  }
-
-  function duplicateEvent():Void
-  {
-    final event:Null<CutsceneEventData> = getSelectedEvent();
-    if (event == null) return;
-    final copy:CutsceneEventData = Reflect.copy(event);
-    copy.time = event.time + Math.max(0.1, event.duration ?? 0);
-    data.events.push(copy);
-    commitEvents(copy);
-    selectEvent(selectedEventIndex);
-  }
-
-  function deleteEvent():Void
-  {
-    final event:Null<CutsceneEventData> = getSelectedEvent();
-    if (event == null) return;
-    data.events.remove(event);
-    selectedEventIndex = Std.int(Math.min(selectedEventIndex, data.events.length - 1));
-    commitEvents();
-    selectEvent(selectedEventIndex);
-  }
-
-  function setData(newData:CutsceneFileData):Void
-  {
-    data = newData;
-    selectedEventIndex = data.events.length > 0 ? 0 : -1;
-    refreshFileFields();
-    rebuildPreview();
-    refreshEventList();
-    selectEvent(selectedEventIndex);
-  }
-
-  function newCutscene():Void
-  {
-    final fresh:CutsceneFileData = CutsceneData.createEmpty(data.song);
-    fresh.stage = data.stage;
-    fresh.characters = Reflect.copy(data.characters);
-    setData(fresh);
-    setStatus('New cutscene.');
-  }
-
-  function openCutscene():Void
-  {
-    FileUtil.browseForFile('Open Cutscene', [FileUtil.FILE_FILTER_JSON], function(file:funkin.util.file.FileUtil.SelectedFileData):Void
-    {
-      final loaded:Null<CutsceneFileData> = CutsceneData.parse(file?.bytes?.toString());
-      if (loaded == null)
-      {
-        setStatus('That file is not a valid cutscene.');
-        return;
-      }
-      lastSavedName = haxe.io.Path.withoutExtension(file.name);
-      setData(loaded);
-      setStatus('Opened ${file.name}.');
+      final fresh:CutsceneFileData = CutsceneData.createEmpty(data.song);
+      fresh.variation = data.variation;
+      fresh.stage = data.stage;
+      fresh.characters = Reflect.copy(data.characters);
+      setData(fresh);
+      setStatus('New cutscene, with the same scene.');
     });
   }
 
-  function saveCutscene():Void
+  function open():Void
   {
-    applyFileFields();
-    final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(CutsceneData.serialize(data));
-    FileUtil.saveFile('Save Cutscene', bytes, [FileUtil.FILE_FILTER_JSON], function(path:String):Void
+    document.unlessUnsaved(() ->
     {
-      setStatus('Saved to $path. Put it in data/cutscenes/ of your mod.');
-    }, null, '$lastSavedName.json');
+      FileUtil.browseForFile('Open a Cutscene', [FileUtil.FILE_FILTER_JSON], function(file:funkin.util.file.FileUtil.SelectedFileData):Void
+      {
+        final loaded:Null<CutsceneFileData> = CutsceneData.parse(file?.bytes?.toString());
+        if (loaded == null)
+        {
+          setStatus('That file is not a cutscene.');
+          return;
+        }
+        setData(loaded, file.fullPath);
+        setStatus('Opened ${file.name}.');
+      });
+    });
   }
 
-  function exitEditor():Void
+  public function openFromSong():Void
   {
-    pausePlayback();
-    FlxG.sound.music?.stop();
-    funkin.ui.debug.DebugMenuState.leaveEditor();
+    if (data.song == '')
+    {
+      side.openScene();
+      setStatus('Choose the song first.');
+      return;
+    }
+    final song:String = data.song;
+    final trigger:String = data.trigger;
+    final loaded:Null<CutsceneFileData> = CutsceneData.load(song, trigger, data.variation);
+    if (loaded == null)
+    {
+      setStatus('$song has no cutscene ${trigger == 'start' ? 'before' : 'after'} it yet. This one can be it.');
+      return;
+    }
+    document.unlessUnsaved(() ->
+    {
+      loaded.song = song;
+      setData(loaded, findFile(loaded));
+      setStatus('Opened the cutscene of $song.');
+    });
   }
 
-  function setStatus(text:String):Void
+  function findFile(value:CutsceneFileData):Null<String>
+  {
+    final key:String = CutsceneData.getAssetKey(value.song, value.trigger, value.variation);
+    for (id in ['assets/$key.json', 'assets/data/$key.json'])
+    {
+      final path:Null<String> = ScriptFiles.pathOf(id);
+      if (path != null) return path;
+    }
+    return null;
+  }
+
+  public function useSongSetup():Void
+  {
+    final song:Null<Song> = data.song == '' ? null : SongRegistry.instance.fetchEntry(data.song);
+    if (song == null)
+    {
+      setStatus('Choose the song first.');
+      return;
+    }
+    final difficulties:Array<String> = song.listDifficulties(data.variation, null, true, true);
+    final difficulty = song.getDifficulty(difficulties.length > 0 ? difficulties[0] : null, data.variation);
+    if (difficulty == null)
+    {
+      setStatus('That song has no chart for ${data.variation}.');
+      return;
+    }
+    changeFile('', () ->
+    {
+      data.stage = difficulty.stage;
+      if (difficulty.characters == null) return;
+      data.characters.player = difficulty.characters.player;
+      data.characters.opponent = difficulty.characters.opponent;
+      data.characters.girlfriend = difficulty.characters.girlfriend;
+    }, true);
+    setStatus('The scene has the stage and the characters of ${song.songName}.');
+  }
+
+  function save():Void
+  {
+    if (data.song == '')
+    {
+      side.openScene();
+      setStatus('Choose the song that plays it, so the game can find it.');
+      return;
+    }
+    document.save(60, MENU_HEIGHT + EditorToolbar.HEIGHT);
+  }
+
+  function toggleGuides():Void
+  {
+    if (preview != null) preview.showGuides = !preview.showGuides;
+  }
+
+  function togglePanel(left:Bool):Void
+  {
+    if (left) leftOpen = !leftOpen;
+    else
+      rightOpen = !rightOpen;
+    layout();
+  }
+
+  function showHelp():Void
+  {
+    Dialogs.messageBox([
+      'The events play from left to right. Each row of the timeline is the camera, a character, a prop of the stage, the screen or the sounds.',
+      '',
+      'Click a character in the scene, or the name of a row, and the next events are for it. Drag an event to move it and its right side to change how long it takes.',
+      '',
+      'Drag over the scene to move what the event moves: the camera, a character or a picture. The wheel over it changes the zoom, the size and other values.',
+      '',
+      'The red line is the end of the cutscene and can be dragged. The game looks for the file in the cutscenes folder of a mod, with the name of the song.'
+    ].join('\n'), 'Cutscene Editor', MessageBoxType.TYPE_INFO);
+  }
+
+  public function setStatus(text:String):Void
   {
     if (statusLabel != null) statusLabel.text = text;
   }
 
-  function makeTitle(text:String):Label
+  override public function onResize(width:Int, height:Int):Void
   {
-    final label:Label = new Label();
-    label.text = text;
-    label.customStyle.fontBold = true;
-    label.customStyle.fontSize = 16;
-    label.customStyle.marginTop = 6;
-    return label;
+    super.onResize(width, height);
+    if (transport != null) layout();
   }
 
-  function makeLabel(text:String):Label
+  override public function update(elapsed:Float):Void
   {
-    final label:Label = new Label();
-    label.text = text;
-    return label;
+    Main.debugDisplayInBar(MENU_HEIGHT);
+    menuBar.paddingLeft = Main.debugDisplayPadding(true);
+    if (layoutWidth != FlxG.width || layoutHeight != FlxG.height) layout();
+    if (needsRebuild)
+    {
+      needsRebuild = false;
+      preview?.rebuild(data);
+      document.touch();
+    }
+    super.update(elapsed);
+
+    if (loop && preview?.player?.finished == true)
+    {
+      scrub(0);
+      preview?.play();
+    }
+    side.refresh();
+    inspector.refresh();
+    toolbar.sync();
+    transportBar.sync();
+    final text:String = '${EditorUI.formatNumber(currentTime(), 2)} / ${EditorUI.formatNumber(data.length, 2)} s';
+    if (timeLabel.text != text) timeLabel.text = text;
+    handleShortcuts();
   }
 
-  function makeRow():HBox
+  function handleShortcuts():Void
   {
-    final row:HBox = new HBox();
-    row.percentWidth = 100;
-    return row;
+    if (funkin.util.haxeui.HaxeUIUtil.isModalDialogOpen()) return;
+    #if android
+    if (FlxG.android.justReleased.BACK)
+    {
+      goBack();
+      return;
+    }
+    #end
+    final keys = FlxG.keys.justPressed;
+    if (keys.ESCAPE)
+    {
+      goBack();
+      return;
+    }
+    if (prompt.handleKeys()) return;
+    final typing:Bool = FocusManager.instance.focus != null;
+    final control:Bool = FlxG.keys.pressed.CONTROL #if mac || FlxG.keys.pressed.WINDOWS #end;
+    final shift:Bool = FlxG.keys.pressed.SHIFT;
+    if (control)
+    {
+      if (keys.S) shift ? document.saveAs() : save();
+      else if (keys.O) open();
+      else if (keys.N) createNew();
+      else if (!typing)
+      {
+        if (keys.Z) shift ? document.redo() : document.undo();
+        else if (keys.Y) document.redo();
+        else if (keys.X) cut();
+        else if (keys.C) copy();
+        else if (keys.V) paste();
+        else if (keys.D) duplicate();
+        else if (keys.A) selectMany(data.events.copy());
+      }
+      return;
+    }
+    if (typing) return;
+
+    if (keys.SPACE) togglePlayback();
+    if (keys.HOME) goTo(0);
+    if (keys.END) goTo(data.length);
+    if (keys.COMMA) stepEvent(-1);
+    if (keys.PERIOD) stepEvent(1);
+    if (keys.LEFT) goTo(currentTime() - (shift ? 1 : 1 / 24));
+    if (keys.RIGHT) goTo(currentTime() + (shift ? 1 : 1 / 24));
+    if (keys.UP) timeline?.zoom(0.7);
+    if (keys.DOWN) timeline?.zoom(1 / 0.7);
+    if (keys.W) timeline?.showAll();
+    if (keys.L) loop = !loop;
+    if (keys.G) toggleGuides();
+    if (keys.M) moveHere();
+    if (keys.E) stretchHere();
+    if (keys.Q) togglePanel(true);
+    if (keys.R) togglePanel(false);
+    if (keys.F5) preview?.rebuild(data);
+    if (keys.DELETE || keys.BACKSPACE) deleteSelected();
   }
 
-  function makeButton(text:String, callback:Void->Void):Button
+  function goBack():Void
   {
-    final button:Button = new Button();
-    button.text = text;
-    button.onClick = (_:MouseEvent) -> callback();
-    return button;
+    if (EditorUI.popupOpen) EditorUI.closePopup();
+    else if (prompt.opened) prompt.close();
+    else if (FocusManager.instance.focus != null) FocusManager.instance.focus = null;
+    else
+      exitEditor();
   }
 
-  function makeCheck(text:String):CheckBox
+  function exitEditor():Void
   {
-    final check:CheckBox = new CheckBox();
-    check.text = text;
-    return check;
-  }
-
-  function makeTextField(text:String):TextField
-  {
-    final field:TextField = new TextField();
-    field.percentWidth = 100;
-    field.text = text;
-    return field;
-  }
-
-  function makeStepper(value:Float, min:Float, max:Float, step:Float, precision:Int):NumberStepper
-  {
-    final stepper:NumberStepper = new NumberStepper();
-    stepper.percentWidth = 100;
-    stepper.min = min;
-    stepper.max = max;
-    stepper.step = step;
-    stepper.precision = precision;
-    stepper.pos = value;
-    return stepper;
-  }
-
-  function makeDropDown(items:Array<Dynamic>):DropDown
-  {
-    final dropDown:DropDown = new DropDown();
-    dropDown.percentWidth = 100;
-    for (item in items) dropDown.dataSource.add(item);
-    if (items.length > 0) dropDown.selectedIndex = 0;
-    return dropDown;
-  }
-
-  static function formatNumber(value:Float, decimals:Int):String
-  {
-    final factor:Float = Math.pow(10, decimals);
-    return Std.string(Math.round(value * factor) / factor);
-  }
-
-  override public function destroy():Void
-  {
-    cutscene = null;
-    super.destroy();
+    document.unlessUnsaved(() ->
+    {
+      preview?.pause();
+      funkin.ui.debug.DebugMenuState.leaveEditor();
+    });
   }
 }
 #end

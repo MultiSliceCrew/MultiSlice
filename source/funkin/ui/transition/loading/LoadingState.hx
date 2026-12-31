@@ -269,10 +269,21 @@ class LoadingState extends MusicBeatSubState
     if (params.assetQuery == null) return result;
     for (type in types)
     {
-      final found:Null<Array<AssetPath>> = params.assetQuery(type);
-      if (found != null) for (path in found) result.push(path);
+      collect(params.assetQuery(type), result);
     }
     return Assets.uniquePaths(result);
+  }
+
+  static function collect(found:Dynamic, result:Array<AssetPath>):Void
+  {
+    if (Std.isOfType(found, AssetPath)) result.push(cast found);
+    else if (Std.isOfType(found, String))
+    {
+      final parts:Array<String> = (found : String).split(':');
+      final path:String = parts.pop() ?? '';
+      if (path.length > 0) result.push(funkin.assets.Paths.file(haxe.io.Path.withoutExtension(path), haxe.io.Path.extension(path), false, parts[0]));
+    }
+    else if (Std.isOfType(found, Array)) for (item in (found : Array<Dynamic>)) collect(item, result);
   }
 
   function loadMainAssets():Void

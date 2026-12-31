@@ -59,6 +59,7 @@ With the first line, code editors such as VS Code complete the fields and mark m
 | `optional` | Mods that load before it when they are there. |
 | `incompatible` | Mods that can't be on at the same time. |
 | `loadAfter`, `loadBefore` | Order with other mods, without needing them. |
+| `ignore` | Files and folders of the mod that the game doesn't use, such as `"assets/ui/old"`. |
 | `global` | `true` runs its scripts in the songs of every mod. |
 | `permissions` | What its scripts need: `files`, `network`, `process`, `clipboard` or `save`. |
 | `settings` | Options for the player, see below. |

@@ -15,6 +15,7 @@ import haxe.ui.containers.menus.MenuItem;
 import haxe.ui.containers.menus.MenuSeparator;
 import haxe.ui.core.Component;
 import haxe.ui.core.Screen;
+import haxe.ui.events.MenuEvent;
 import haxe.ui.events.MouseEvent;
 import haxe.ui.events.UIEvent;
 
@@ -38,6 +39,8 @@ class EditorUI
   public static inline final ACCENT_COLOR:Int = 0x2F6FED;
 
   public static inline final DIM_TEXT_COLOR:Int = 0x9AA3B2;
+
+  static var barMenu:Null<Menu> = null;
 
   static var openPopup:Null<Menu> = null;
 
@@ -132,6 +135,8 @@ class EditorUI
     final result:Menu = new Menu();
     result.text = title;
     fillMenu(result, items);
+    result.registerEvent(MenuEvent.MENU_OPENED, _ -> if (result.menuBar != null) barMenu = result);
+    result.registerEvent(MenuEvent.MENU_CLOSED, _ -> if (barMenu == result) barMenu = null);
     return result;
   }
 
@@ -180,6 +185,9 @@ class EditorUI
 
   public static function closePopup():Void
   {
+    final fromBar:Null<Menu> = barMenu;
+    barMenu = null;
+    if (fromBar != null && Screen.instance.rootComponents.contains(fromBar)) fromBar.dispatch(new UIEvent(UIEvent.CLOSE));
     final current:Null<Menu> = openPopup;
     openPopup = null;
     if (current != null) Screen.instance.removeComponent(current);
@@ -187,7 +195,7 @@ class EditorUI
 
   public static var popupOpen(get, never):Bool;
 
-  static function get_popupOpen():Bool return openPopup != null;
+  static function get_popupOpen():Bool return openPopup != null || (barMenu != null && Screen.instance.rootComponents.contains(barMenu));
 
   /**
    * A text field for a color like `#FF8800`, with a button that shows it and opens the color wheel.
@@ -318,12 +326,17 @@ class EditorUI
     return value == null || Math.isNaN(value) ? fallback : value;
   }
 
-  public static function dropDown(ids:Array<String>, searchable:Bool = false):DropDown
+  public static function dropDown(ids:Array<String>, searchable:Bool = false, ?selected:String):DropDown
   {
     final result:DropDown = new DropDown();
     result.percentWidth = 100;
     result.searchable = searchable;
-    setItems(result, ids);
+    if (selected == null) setItems(result, ids);
+    else
+    {
+      for (id in ids) result.dataSource.add({id: id, text: id});
+      select(result, selected);
+    }
     funkin.ui.haxeui.HaxeUITouch.applyTouchSize(result);
     return result;
   }

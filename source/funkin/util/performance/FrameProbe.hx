@@ -275,7 +275,7 @@ class FrameProbe
   {
     final fps:Int = FlxG.drawFramerate;
     if (fps > 0 && fps < 1000) return 1000 / fps;
-    final refresh:Int = Application.current?.window?.refreshRate ?? 0;
+    final refresh:Int = Math.round(Application.current?.window?.refreshRate ?? 0);
     return 1000 / (refresh > 0 ? refresh : 60);
   }
 

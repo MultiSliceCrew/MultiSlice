@@ -1,4 +1,4 @@
-package funkin.ui.debug.script;
+package funkin.ui.debug;
 
 #if FEATURE_HAXEUI
 import funkin.ui.haxeui.HaxeUITouch;
@@ -13,28 +13,26 @@ typedef PromptItem =
   var action:Void->Void;
 }
 
-class ScriptPrompt extends VBox
+class EditorPrompt extends VBox
 {
   static inline final MAX_ITEMS:Int = 60;
 
-  final editor:ScriptEditorState;
+  public var opened(get, never):Bool;
+
+  inline function get_opened():Bool return !hidden;
 
   final field:TextField;
-
   final list:ListView;
-
+  final onClose:Null<Void->Void>;
   var provide:Null<String->Array<PromptItem>> = null;
-
   var accept:Null<String->Void> = null;
-
   var items:Array<PromptItem> = [];
-
   var chosen:Int = -1;
 
-  public function new(editor:ScriptEditorState)
+  public function new(?onClose:Void->Void)
   {
     super();
-    this.editor = editor;
+    this.onClose = onClose;
     styleNames = 'dock';
     width = 460;
     hidden = true;
@@ -73,12 +71,28 @@ class ScriptPrompt extends VBox
     haxe.ui.Toolkit.callLater(() -> FocusManager.instance.focus = field);
   }
 
+  public function choose(placeholder:String, names:Array<String>, onPick:String->Void):Void
+  {
+    open(placeholder, search ->
+    {
+      final words:Array<String> = [for (word in search.split(' ')) if (word.length > 0) word];
+      final found:Array<PromptItem> = [];
+      for (name in names)
+      {
+        final lower:String = name.toLowerCase();
+        if (words.foreach(word -> lower.indexOf(word) >= 0)) found.push({text: name, action: () -> onPick(name)});
+        if (found.length >= MAX_ITEMS) break;
+      }
+      return found;
+    });
+  }
+
   public function close():Void
   {
     if (hidden) return;
     hidden = true;
     FocusManager.instance.focus = null;
-    editor.focusCode();
+    if (onClose != null) onClose();
   }
 
   function run(item:PromptItem):Void

@@ -49,10 +49,44 @@ class CutsceneData
   public static final TRIGGERS:Array<String> = ['start', 'end'];
 
   public static final TYPES:Array<String> = [
-    'camera_focus', 'camera_zoom', 'camera_shake', 'play_anim', 'move', 'alpha', 'visible', 'fade', 'flash', 'text', 'sound', 'music', 'script'
+    'camera_focus', 'camera_zoom', 'camera_shake', 'play_anim', 'move', 'scale', 'angle', 'alpha', 'visible', 'fade', 'flash', 'bars', 'image', 'text', 'sound',
+    'music', 'stop_music', 'script'
   ];
 
   public static final TARGETS:Array<String> = ['bf', 'dad', 'gf'];
+
+  static final FIELDS:Map<String, Array<String>> = [
+    'camera_focus' => ['target', 'x', 'y', 'duration', 'ease'],
+    'camera_zoom' => ['value', 'duration', 'ease'],
+    'camera_shake' => ['value', 'duration'],
+    'play_anim' => ['target', 'anim', 'flag'],
+    'move' => ['target', 'x', 'y', 'flag', 'duration', 'ease'],
+    'scale' => ['target', 'value', 'duration', 'ease'],
+    'angle' => ['target', 'value', 'duration', 'ease'],
+    'alpha' => ['target', 'value', 'duration', 'ease'],
+    'visible' => ['target', 'flag'],
+    'fade' => ['value', 'color', 'duration', 'ease'],
+    'flash' => ['color', 'duration'],
+    'bars' => ['value', 'color', 'duration', 'ease'],
+    'image' => ['path', 'x', 'y', 'value', 'flag', 'duration'],
+    'text' => ['text', 'color', 'duration'],
+    'sound' => ['path', 'value'],
+    'music' => ['path', 'value'],
+    'stop_music' => ['duration'],
+    'script' => ['target', 'anim']
+  ];
+
+  public static function fieldsOf(type:String):Array<String>
+  {
+    return FIELDS.get(type) ?? [
+      'target', 'anim', 'x', 'y', 'value', 'duration', 'ease', 'text', 'path', 'color', 'flag'
+    ];
+  }
+
+  public static function durationOf(event:CutsceneEventData):Float
+  {
+    return fieldsOf(event.type).contains('duration') ? Math.max(0, event.duration ?? 0) : 0;
+  }
 
   public static function describeType(type:String):String
   {
@@ -63,13 +97,18 @@ class CutsceneData
       case 'camera_shake': 'Shakes the camera with intensity Value for Duration.';
       case 'play_anim': 'Plays animation Anim on Target. Flag forces a restart.';
       case 'move': 'Moves Target to X/Y over Duration. Flag makes X/Y relative.';
+      case 'scale': 'Resizes Target to Value times its size over Duration.';
+      case 'angle': 'Turns Target to Value degrees over Duration.';
       case 'alpha': 'Fades Target to alpha Value over Duration.';
       case 'visible': 'Shows Target when Flag is on, hides it when off.';
       case 'fade': 'Fades a Color overlay to alpha Value over Duration.';
       case 'flash': 'Flashes the screen with Color for Duration.';
+      case 'bars': 'Covers Value of the screen, from 0 to 1, with bars above and below.';
+      case 'image': 'Shows the image Path over the scene for Duration, at X/Y and Value times its size. Flag centers it.';
       case 'text': 'Shows Text as a subtitle for Duration seconds.';
       case 'sound': 'Plays sound Path with volume Value.';
       case 'music': 'Plays music Path with volume Value.';
+      case 'stop_music': 'Stops the music, fading it out for Duration.';
       case 'script': 'Calls function Anim on scripted class Target.';
       default: '';
     };
@@ -106,15 +145,16 @@ class CutsceneData
       {
         case 'camera_zoom': 1.0;
         case 'camera_shake': 0.01;
-        case 'fade': 1.0;
+        case 'angle': 0;
+        case 'bars': 0.2;
         default: 1.0;
       },
       duration: 1,
       ease: 'linear',
       text: '',
       path: '',
-      color: '#000000',
-      flag: type == 'visible'
+      color: type == 'flash' ? '#FFFFFF' : '#000000',
+      flag: type == 'visible' || type == 'image'
     };
   }
 
@@ -160,7 +200,7 @@ class CutsceneData
         event.ease = Std.string(JsonUtil.getPath(item, 'ease', 'linear'));
         event.text = Std.string(JsonUtil.getPath(item, 'text', ''));
         event.path = Std.string(JsonUtil.getPath(item, 'path', ''));
-        event.color = Std.string(JsonUtil.getPath(item, 'color', '#000000'));
+        event.color = Std.string(JsonUtil.getPath(item, 'color', event.color));
         event.flag = JsonUtil.getPath(item, 'flag', event.flag) == true;
         result.events.push(event);
       }
@@ -185,7 +225,20 @@ class CutsceneData
   public static function serialize(data:CutsceneFileData):String
   {
     sortEvents(data);
-    return JsonUtil.stringify(data, true);
+    final result:Dynamic = Reflect.copy(data);
+    result.events = [for (event in data.events) withoutUnused(event)];
+    return JsonUtil.stringify(result, true);
+  }
+
+  static function withoutUnused(event:CutsceneEventData):Dynamic
+  {
+    final result:Dynamic = {time: event.time, type: event.type};
+    for (field in fieldsOf(event.type))
+    {
+      final value:Dynamic = Reflect.field(event, field);
+      if (value != null) Reflect.setField(result, field, value);
+    }
+    return result;
   }
 
   public static function getAssetKey(song:String, trigger:String, ?variation:String):String

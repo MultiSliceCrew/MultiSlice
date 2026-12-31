@@ -43,7 +43,7 @@ class Preferences
     #elseif mobile
     var saved:Null<Int> = Save?.instance?.options?.framerate;
     if (saved != null && saved >= 30) return saved;
-    var refreshRate:Int = FlxG.stage.window.displayMode.refreshRate;
+    var refreshRate:Int = Math.round(FlxG.stage.window.displayMode.refreshRate);
     return refreshRate < 60 ? 60 : refreshRate;
     #else
     return Save?.instance?.options?.framerate ?? 60;

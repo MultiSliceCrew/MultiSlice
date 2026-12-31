@@ -91,6 +91,7 @@ To make a mod:
 - [Rules](docs/RULES.md): make things happen in a song without code
 - [Scripts](docs/HSCRIPT.md): HScript, and also [Lua](docs/LUA.md), [LuaJ](docs/LUAJ.md), [Python](docs/PYTHON.md), [MultiScript](docs/MULTISCRIPT.md) and [compiled scripts (cppia)](docs/CPPIA.md)
 - [Advanced mods](docs/ADVANCED_MODS.md): conditions, compatibility with other mods and your own kinds of content
+- [Menus](docs/MENUS.md) and [cutscenes](docs/CUTSCENES.md): what the Menu Editor and the Cutscene Editor make
 - [Assets](docs/ASSETS.md): how the files of the game are organized
 
 The available modding features can depend on the platform and build configuration.

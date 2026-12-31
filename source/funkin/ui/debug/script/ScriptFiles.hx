@@ -56,6 +56,14 @@ class ScriptFiles
     return null;
   }
 
+  public static function pathIn(mod:ScriptModTarget, relative:String):String
+  {
+    #if sys
+    if (sys.FileSystem.exists(Path.join([mod.path, polymod.mods.ModManifest.file]))) return Path.join([mod.path, polymod.mods.ModProject.sourceOf(relative)]);
+    #end
+    return Path.join([mod.path, relative]);
+  }
+
   public static function isInMod(path:String):Bool
   {
     final real:String = normalize(path);

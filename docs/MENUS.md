@@ -2,18 +2,30 @@
 
 The title screen, main menu and story mode menu read their layout from JSON files. Any field you leave out keeps its default value.
 
-| Menu | File |
+| Menu | File in a mod |
 | --- | --- |
-| Title screen | `data/ui/menus/title.json` |
-| Main menu | `data/ui/menus/main-menu.json` |
-| Story mode | `data/ui/menus/story-menu.json` |
+| Title screen | `ui/menus/title.json` |
+| Main menu | `ui/menus/main-menu.json` |
+| Story mode | `ui/menus/story-menu.json` |
 
-Use the **Menu Editor** in the debug menu to edit them with a live preview. Pick the menu at the top, drag things around in the preview, press **Test** to try the menu in game (press back to return), then **Save**.
+In a mod with a `mod.json` they go inside `assets/`, like the other files of the game.
+
+## Menu Editor
+
+It is in the debug menu, and draws the menus like the game does.
+
+- Choose the menu and one of its parts at the left, or click the part in the preview. Its values are at the right, and `...` searches pictures, animations and music in the game and in the mods.
+- Drag a part to move it and its corner to resize it. It sticks to the middle and the sides of the screen and of the other parts. Hold Alt to place it freely, or Shift for steps of 10. The arrow keys move it one pixel at a time.
+- In the main menu, dragging a button sideways moves them all, and up or down changes the space between them. The buttons under the list add, double, move and delete them.
+- The intro of the title has a strip with its beats. Click a beat to see it, double click to add a text, drag a step to another beat, and press Space to play it with the music.
+- **Ctrl+T** tries the menu in the game. Press Back there to return to the editor, with everything as it was.
+- **Ctrl+S** saves it in a mod, or in the file that is open.
 
 ## title.json
 
 ```json
 {
+  "galaxy": true,
   "backgroundColor": "#000000",
   "backgroundImage": "",
   "music": "ui/main-menu/freaky-menu/freaky-menu",
@@ -36,18 +48,24 @@ Intro actions: `create` (replace the text), `add` (add lines), `clear`, `newgrou
   "background": "ui/main-menu/menu-bg",
   "flashBackground": "ui/main-menu/menu-bg-magenta",
   "flashing": true,
+  "galaxy": true,
+  "backgroundAlpha": 0.4,
+  "modern": true,
+  "gridAlpha": 0.5,
+  "accentColor": "#FD719B",
+  "warpTransition": true,
   "music": "ui/main-menu/freaky-menu/freaky-menu",
   "x": 640,
   "spacing": 160,
   "scale": 1,
   "scrollY": 0.4,
   "items": [
-    {"id": "storymode", "image": "ui/main-menu/items/story-mode", "action": "storymode", "value": ""}
+    {"id": "storymode", "image": "ui/main-menu/items/story-mode", "action": "storymode", "value": "", "description": "Play through the weeks"}
   ]
 }
 ```
 
-`id` is the animation prefix in the item's atlas (`<id> idle` and `<id> selected`).
+`id` is the animation prefix in the item's atlas (`<id> idle` and `<id> selected`). `description` is the text at the bottom while the button is chosen. `modern` draws the grid, the shadows and that text, and `backgroundAlpha` is how much of the picture is seen over the galaxy.
 
 Actions: `storymode`, `freeplay`, `online`, `upgrade`, `options`, `credits`, `mods`, `url` (opens `value`), `state` (opens the scripted state named in `value`) and `none`.
 
@@ -56,7 +74,12 @@ Actions: `storymode`, `freeplay`, `online`, `upgrade`, `options`, `credits`, `mo
 ```json
 {
   "music": "ui/main-menu/freaky-menu/freaky-menu",
+  "galaxy": true,
+  "backgroundAlpha": 0.32,
+  "warpTransition": true,
   "consoleColor": "#2A2840",
+  "consoleAlpha": 0.78,
+  "glowColor": "#C77DFF",
   "edgeColor": "#4B4870",
   "plateColor": "#3D3A5C",
   "screenColor": "#15141F",

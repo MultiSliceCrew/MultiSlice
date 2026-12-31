@@ -26,8 +26,6 @@ import funkin.ui.transition.Transition;
 import funkin.util.input.SwipeUtil;
 import funkin.util.input.TouchUtil;
 import funkin.ui.scaling.FullScreenScaleMode;
-import flixel.math.FlxPoint;
-import flixel.util.FlxSpriteUtil;
 import flixel.addons.display.FlxBackdrop;
 import openfl.display.BitmapData;
 import openfl.filters.ShaderFilter;
@@ -121,21 +119,14 @@ class StoryMenuState extends MusicBeatState
 
   var levelTitleBaseY:Float = 10;
 
-  static final TOP_HEIGHT:Int = 46;
-  static final NOTCH_DEPTH:Int = 96;
-  static final NOTCH_HALF:Int = 300;
-  static final CONSOLE_TOP:Int = 470;
-  static final SCREEN_HALF:Int = 280;
-  static var COLOR_CONSOLE:FlxColor = 0xFF2A2840;
-  static var COLOR_EDGE:FlxColor = 0xFF4B4870;
-  static var COLOR_PLATE:FlxColor = 0xFF3D3A5C;
-  static var COLOR_SCREEN:FlxColor = 0xFF15141F;
+  static inline final TOP_HEIGHT:Int = StoryConsole.TOP_HEIGHT;
+  static inline final NOTCH_HALF:Int = StoryConsole.NOTCH_HALF;
+  static inline final CONSOLE_TOP:Int = StoryConsole.CONSOLE_TOP;
+  static inline final SCREEN_HALF:Int = StoryConsole.SCREEN_HALF;
   static var COLOR_TRACKS:FlxColor = 0xFFE55777;
   static var COLOR_LABEL:FlxColor = 0xFFB8B5D6;
   static var COLOR_COUNTER:FlxColor = 0xFF8A87AD;
   static var TRACKS_LABEL:String = 'TRACKS:';
-  static var COLOR_GLOW:FlxColor = 0xFFC77DFF;
-  static var CONSOLE_ALPHA:Float = 0.78;
   static var SIMPLE_BACKGROUND_ALPHA:Float = 0.32;
   static var USE_GALAXY:Bool = true;
   static var USE_WARP:Bool = true;
@@ -143,17 +134,11 @@ class StoryMenuState extends MusicBeatState
   static function loadMenuData():Void
   {
     final menu:Dynamic = funkin.data.menu.MenuData.get('story-menu');
-    COLOR_CONSOLE = funkin.data.menu.MenuData.color(menu, 'consoleColor', 0xFF2A2840);
-    COLOR_EDGE = funkin.data.menu.MenuData.color(menu, 'edgeColor', 0xFF4B4870);
-    COLOR_PLATE = funkin.data.menu.MenuData.color(menu, 'plateColor', 0xFF3D3A5C);
-    COLOR_SCREEN = funkin.data.menu.MenuData.color(menu, 'screenColor', 0xFF15141F);
     COLOR_TRACKS = funkin.data.menu.MenuData.color(menu, 'tracksColor', 0xFFE55777);
     COLOR_LABEL = funkin.data.menu.MenuData.color(menu, 'labelColor', 0xFFB8B5D6);
     COLOR_COUNTER = funkin.data.menu.MenuData.color(menu, 'counterColor', 0xFF8A87AD);
     TRACKS_LABEL = funkin.data.menu.MenuData.string(menu, 'tracksLabel', 'TRACKS:');
-    COLOR_GLOW = funkin.data.menu.MenuData.color(menu, 'glowColor', 0xFFC77DFF);
     USE_GALAXY = funkin.data.menu.MenuData.galaxy(menu);
-    CONSOLE_ALPHA = USE_GALAXY ? funkin.data.menu.MenuData.float(menu, 'consoleAlpha', 0.78) : 1;
     SIMPLE_BACKGROUND_ALPHA = USE_GALAXY ? funkin.data.menu.MenuData.float(menu, 'backgroundAlpha', 0.32) : 1;
     USE_WARP = funkin.data.menu.MenuData.bool(menu, 'warpTransition', true);
   }
@@ -279,7 +264,8 @@ class StoryMenuState extends MusicBeatState
     buildGalaxy();
     updateBackground();
     buildPattern();
-    buildConsole();
+    neonSprites = new StoryConsole(funkin.data.menu.MenuData.get('story-menu'), sprite -> add(sprite)).build(FlxG.width, FlxG.height,
+      Math.max(FullScreenScaleMode.gameNotchSize.x, 24));
 
     levelProps.zIndex = 1000;
     add(levelProps);
@@ -452,33 +438,7 @@ class StoryMenuState extends MusicBeatState
     difficultySprite = difficultySprites.get(diff);
     if (difficultySprite == null)
     {
-      difficultySprite = new FunkinSprite();
-
-      final storyPath = Paths.image('ui/story-mode/difficulties/${diff}', false);
-      final found = storyPath.exists() ? storyPath : funkin.ui.freeplay.components.DifficultySprite.findAsset(diff);
-      if (found != null && found.withAssetType(XML).exists())
-      {
-        difficultySprite.frames = Assets.getSparrowAtlas(found);
-        difficultySprite.animation.addByPrefix('idle', 'idle0', 24, true);
-        if (Preferences.flashingLights && difficultySprite.animation.getByName('idle') != null) difficultySprite.animation.play('idle');
-      }
-      else if (found != null)
-      {
-        difficultySprite.loadGraphic(found.toFlxGraphicAsset());
-      }
-      else
-      {
-        final label:flixel.text.FlxText = new flixel.text.FlxText(0, 0, 0, diff.toUpperCase(), 64);
-        label.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 64, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
-        label.borderSize = 4;
-        label.drawFrame(true);
-        difficultySprite.loadGraphic(label.pixels.clone());
-        label.destroy();
-      }
-
-      final fit:Float = Math.min(1, Math.min(190 / Math.max(1, difficultySprite.frameWidth), 76 / Math.max(1, difficultySprite.frameHeight)));
-      difficultySprite.scale.set(fit, fit);
-      difficultySprite.updateHitbox();
+      difficultySprite = StoryConsole.makeDifficulty(diff);
       difficultySprite.zIndex = 1300;
       difficultySprites.set(diff, difficultySprite);
       difficultyBaseX.set(diff, difficultyCenterX - difficultySprite.width / 2);
@@ -499,92 +459,6 @@ class StoryMenuState extends MusicBeatState
     refresh();
   }
 
-  function panel(x:Float, y:Float, width:Float, height:Float, fill:FlxColor, edge:FlxColor, radius:Float, zIndex:Int):FunkinSprite
-  {
-    final sprite:FunkinSprite = new FunkinSprite(x - 4, y - 4);
-    sprite.makeGraphic(Std.int(width + 8), Std.int(height + 8), FlxColor.TRANSPARENT, true);
-    var body:FlxColor = fill;
-    if (USE_GALAXY) body.alphaFloat = Math.min(1, CONSOLE_ALPHA + 0.1);
-    FlxSpriteUtil.drawRoundRect(sprite, 4, 4, width, height, radius, radius, body, {thickness: 6, color: edge});
-    sprite.zIndex = zIndex;
-    add(sprite);
-    if (USE_GALAXY) neonRoundRect(x, y, width, height, radius, zIndex + 1);
-    return sprite;
-  }
-
-  function buildConsole():Void
-  {
-    final width:Float = FlxG.width;
-    final height:Float = FlxG.height;
-    final centerX:Float = width / 2;
-    final edge:Float = Math.max(FullScreenScaleMode.gameNotchSize.x, 24);
-
-    final top:FunkinSprite = new FunkinSprite();
-    top.makeGraphic(Std.int(width), NOTCH_DEPTH + 8, FlxColor.TRANSPARENT, true);
-    FlxSpriteUtil.drawPolygon(top, [
-      FlxPoint.get(0, 0),
-      FlxPoint.get(width, 0),
-      FlxPoint.get(width, TOP_HEIGHT),
-      FlxPoint.get(centerX + NOTCH_HALF, TOP_HEIGHT),
-      FlxPoint.get(centerX + NOTCH_HALF - 48, NOTCH_DEPTH),
-      FlxPoint.get(centerX - NOTCH_HALF + 48, NOTCH_DEPTH),
-      FlxPoint.get(centerX - NOTCH_HALF, TOP_HEIGHT),
-      FlxPoint.get(0, TOP_HEIGHT)
-    ], USE_GALAXY ? FlxColor.fromRGBFloat(0.04, 0.015, 0.09, Math.min(1, CONSOLE_ALPHA + 0.12)) : FlxColor.BLACK);
-    top.zIndex = 1250;
-    add(top);
-    if (USE_GALAXY)
-    {
-      neonPolyline([
-        FlxPoint.get(0, TOP_HEIGHT),
-        FlxPoint.get(centerX - NOTCH_HALF, TOP_HEIGHT),
-        FlxPoint.get(centerX - NOTCH_HALF + 48, NOTCH_DEPTH),
-        FlxPoint.get(centerX + NOTCH_HALF - 48, NOTCH_DEPTH),
-        FlxPoint.get(centerX + NOTCH_HALF, TOP_HEIGHT),
-        FlxPoint.get(width, TOP_HEIGHT)
-      ], 0, 0, Std.int(width), NOTCH_DEPTH + 12, 1260);
-    }
-
-    final console:FunkinSprite = new FunkinSprite(0, CONSOLE_TOP - 40);
-    console.makeGraphic(Std.int(width), Std.int(height - CONSOLE_TOP + 40), FlxColor.TRANSPARENT, true);
-    final rise:Float = 40;
-    FlxSpriteUtil.drawPolygon(console, [
-      FlxPoint.get(0, rise + 40),
-      FlxPoint.get(centerX - SCREEN_HALF - 80, rise + 20),
-      FlxPoint.get(centerX - SCREEN_HALF - 20, 6),
-      FlxPoint.get(centerX + SCREEN_HALF + 20, 6),
-      FlxPoint.get(centerX + SCREEN_HALF + 80, rise + 20),
-      FlxPoint.get(width, rise + 40),
-      FlxPoint.get(width, height),
-      FlxPoint.get(0, height)
-    ], consoleFill(), {thickness: 8, color: COLOR_EDGE});
-    console.zIndex = 1100;
-    add(console);
-    if (USE_GALAXY)
-    {
-      neonPolyline([
-        FlxPoint.get(0, rise + 40),
-        FlxPoint.get(centerX - SCREEN_HALF - 80, rise + 20),
-        FlxPoint.get(centerX - SCREEN_HALF - 20, 6),
-        FlxPoint.get(centerX + SCREEN_HALF + 20, 6),
-        FlxPoint.get(centerX + SCREEN_HALF + 80, rise + 20),
-        FlxPoint.get(width, rise + 40)
-      ], 0, CONSOLE_TOP - 40, Std.int(width), Std.int(rise + 60), 1101);
-    }
-
-    panel(edge + 14, 534, 310, 168, COLOR_PLATE, COLOR_EDGE, 26, 1150);
-    panel(centerX - SCREEN_HALF, 500, SCREEN_HALF * 2, 206, COLOR_SCREEN, COLOR_EDGE, 34, 1150);
-    panel(FlxG.width - edge - 340, 488, 340, 98, COLOR_SCREEN, COLOR_EDGE, 22, 1150);
-    panel(FlxG.width - edge - 340, 606, 340, 104, COLOR_PLATE, COLOR_EDGE, 26, 1150);
-  }
-
-  function consoleFill():FlxColor
-  {
-    var fill:FlxColor = COLOR_CONSOLE;
-    if (USE_GALAXY) fill.alphaFloat = CONSOLE_ALPHA;
-    return fill;
-  }
-
   function buildGalaxy():Void
   {
     if (!USE_GALAXY) return;
@@ -596,43 +470,6 @@ class StoryMenuState extends MusicBeatState
     space.zIndex = 50;
     galaxySprite = space;
     add(space);
-  }
-
-  function neonPolyline(points:Array<FlxPoint>, x:Float, y:Float, width:Int, height:Int, zIndex:Int):Void
-  {
-    final glow:FunkinSprite = new FunkinSprite(x, y);
-    glow.makeGraphic(width, height, FlxColor.TRANSPARENT, true);
-    final local:Array<FlxPoint> = [for (p in points) FlxPoint.get(p.x - x, p.y - y)];
-    for (layer in [{t: 18.0, a: 0.12}, {t: 10.0, a: 0.25}, {t: 4.0, a: 0.9}])
-    {
-      var color:FlxColor = layer.t < 5 ? FlxColor.interpolate(COLOR_GLOW, FlxColor.WHITE, 0.35) : COLOR_GLOW;
-      color.alphaFloat = layer.a;
-      for (i in 0...local.length - 1)
-        FlxSpriteUtil.drawLine(glow, local[i].x, local[i].y, local[i + 1].x, local[i + 1].y, {thickness: layer.t, color: color});
-    }
-    for (p in points) p.put();
-    for (p in local) p.put();
-    glow.zIndex = zIndex;
-    glow.blend = openfl.display.BlendMode.ADD;
-    neonSprites.push(glow);
-    add(glow);
-  }
-
-  function neonRoundRect(x:Float, y:Float, width:Float, height:Float, radius:Float, zIndex:Int):Void
-  {
-    final pad:Int = 12;
-    final glow:FunkinSprite = new FunkinSprite(x - pad, y - pad);
-    glow.makeGraphic(Std.int(width + pad * 2), Std.int(height + pad * 2), FlxColor.TRANSPARENT, true);
-    for (layer in [{t: 14.0, a: 0.12}, {t: 8.0, a: 0.22}, {t: 3.0, a: 0.85}])
-    {
-      var color:FlxColor = layer.t < 5 ? FlxColor.interpolate(COLOR_GLOW, FlxColor.WHITE, 0.35) : COLOR_GLOW;
-      color.alphaFloat = layer.a;
-      FlxSpriteUtil.drawRoundRect(glow, pad, pad, width, height, radius, radius, FlxColor.TRANSPARENT, {thickness: layer.t, color: color});
-    }
-    glow.zIndex = zIndex;
-    glow.blend = openfl.display.BlendMode.ADD;
-    neonSprites.push(glow);
-    add(glow);
   }
 
   function backgroundAlphaFor(level:Null<Level>):Float

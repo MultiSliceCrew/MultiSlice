@@ -255,18 +255,15 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     var _data:Null<CharacterData> = CharacterRegistry.instance.fetchCharacterData(entryId);
     if (_data == null) return results;
 
-    // Get the character's health icon path.
-    var healthIconId:String = _data?.healthIcon?.id ?? Constants.DEFAULT_HEALTH_ICON;
-    var healthIconPath:AssetPath = Paths.image(funkin.play.components.IconPaths.pathOr(healthIconId));
-
-    var results:Array<AssetPath> = [];
+    final icon:Null<String> = funkin.play.components.IconPaths.resolve(_data?.healthIcon?.id ?? Constants.DEFAULT_HEALTH_ICON);
+    if (icon == null) return results;
 
     switch (type)
     {
       case IMAGE:
-        results.push(healthIconPath);
+        results.push(Paths.image(icon));
       case XML:
-        results.push(healthIconPath.withAssetType(XML).orNull());
+        results.push(Paths.xml(icon, false).orNull());
       default:
         // Nothing
     }

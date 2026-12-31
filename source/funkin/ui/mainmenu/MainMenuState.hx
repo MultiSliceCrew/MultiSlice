@@ -100,7 +100,7 @@ class MainMenuState extends MusicBeatState
   var introDone:Bool = false;
   var itemBump:Float = 0;
   var cameraBump:Float = 0;
-  static final DEFAULT_DESCRIPTIONS:Map<String, String> = [
+  public static final DEFAULT_DESCRIPTIONS:Map<String, String> = [
     'storymode' => 'Play through the weeks and follow the story',
     'freeplay' => 'Pick any song and play it your way',
     'online' => 'Play with people from around the world',

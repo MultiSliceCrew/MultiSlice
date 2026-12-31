@@ -137,9 +137,9 @@ class Save implements ConsoleClass implements ISerializable
     try
     {
       final window = FlxG.stage?.window;
-      if (window != null) refreshRate = window.displayMode.refreshRate;
+      if (window != null) refreshRate = Math.round(window.displayMode.refreshRate);
       else
-        refreshRate = lime.system.System.getDisplay(0)?.currentMode?.refreshRate ?? 60;
+        refreshRate = Math.round(lime.system.System.getDisplay(0)?.currentMode?.refreshRate ?? 60);
     }
     catch (e:Dynamic)
     {

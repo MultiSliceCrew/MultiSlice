@@ -33,6 +33,18 @@ class PolymodErrorHandler
     }
   }
 
+  static final REPEAT_AFTER:Float = 60;
+
+  static final lastShown:Map<String, Float> = [];
+
+  static function showOnce(title:String, message:String):Void
+  {
+    final last:Null<Float> = lastShown.get(message);
+    final repeated:Bool = last != null && haxe.Timer.stamp() - last < REPEAT_AFTER;
+    if (!repeated) funkin.util.system.WindowUtil.showError(title, message);
+    lastShown.set(message, haxe.Timer.stamp());
+  }
+
   static final NOTICE_LINES:Int = 4;
 
   static var told:Array<String> = [];
@@ -227,7 +239,7 @@ class PolymodErrorHandler
         if (isLooseScript(error.message)) return;
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Parsing Error', error.message);
+        showOnce('Script Parsing Error', error.message);
 
       case SCRIPT_RUNTIME_EXCEPTION:
         // A runtime error when running a script.
@@ -247,19 +259,19 @@ class PolymodErrorHandler
         }
         #end
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Exception', error.message);
+        showOnce('Script Exception', error.message);
 
       case SCRIPTED_CLASS_NOT_REGISTERED:
         // Polymod attempted to initialize a scripted class, but it wasn't registered.
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Parsing Error', error.message);
+        showOnce('Script Parsing Error', error.message);
 
       case SCRIPTED_CLASS_ALREADY_REGISTERED:
         // Polymod attempted to register a scripted class, but one with the same name and package already exists.
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Parsing Error', error.message);
+        showOnce('Script Parsing Error', error.message);
 
       case SCRIPTED_CLASS_REDUNDANT_IMPORT:
         // A scripted class imported a module that's already imported.
@@ -269,19 +281,19 @@ class PolymodErrorHandler
         // A scripted class tried to import a module that doesn't exist.
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Import Error', error.message);
+        showOnce('Script Import Error', error.message);
 
       case SCRIPTED_CLASS_BLACKLISTED_MODULE:
         // A scripted class tried to import a module that's blacklisted.
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Blacklist Violation', error.message);
+        showOnce('Script Blacklist Violation', error.message);
 
       case SCRIPTED_CLASS_BLACKLISTED_FIELD:
         // A scripted class tried to access a field that's blacklisted.
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
-        funkin.util.system.WindowUtil.showError('Script Blacklist Violation', error.message);
+        showOnce('Script Blacklist Violation', error.message);
 
       case SCRIPT_PATCH:
         // A mod's patch couldn't be applied, or it threw and got disabled.
@@ -289,7 +301,7 @@ class PolymodErrorHandler
         {
           case ERROR:
             trace(' ERROR '.error() + ' ' + error.message);
-            funkin.util.system.WindowUtil.showError('Mod Patch Error', error.message);
+            showOnce('Mod Patch Error', error.message);
           default:
             trace(' WARNING '.warning() + ' ' + error.message);
         }

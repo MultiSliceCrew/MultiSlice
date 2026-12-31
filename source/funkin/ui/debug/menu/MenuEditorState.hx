@@ -1,1003 +1,852 @@
 package funkin.ui.debug.menu;
 
 #if FEATURE_HAXEUI
-import flixel.FlxSprite;
-import flixel.group.FlxGroup.FlxTypedGroup;
-import flixel.math.FlxPoint;
-import flixel.text.FlxText;
-import flixel.text.FlxText.FlxTextFormat;
-import flixel.util.FlxColor;
-import flixel.util.FlxSpriteUtil;
+import flixel.FlxCamera;
+import funkin.audio.FunkinSound;
 import funkin.data.menu.MenuData;
 import funkin.graphics.FunkinCamera;
-import funkin.graphics.FunkinSprite;
 import funkin.input.Cursor;
-import funkin.ui.debug.EditorUI;
+import funkin.ui.debug.menu.MenuParts.MenuField;
+import funkin.ui.debug.menu.MenuParts.MenuPart;
+import funkin.ui.debug.script.ScriptFiles;
+import funkin.ui.transition.Transition;
 import funkin.util.file.FileUtil;
 import haxe.Json;
 import haxe.ui.backend.flixel.UIState;
-import haxe.ui.components.CheckBox;
-import haxe.ui.components.DropDown;
 import haxe.ui.components.Label;
-import haxe.ui.components.NumberStepper;
-import haxe.ui.components.TextField;
 import haxe.ui.containers.HBox;
-import haxe.ui.containers.ScrollView;
-import haxe.ui.containers.VBox;
+import haxe.ui.containers.dialogs.Dialogs;
+import haxe.ui.containers.dialogs.MessageBox.MessageBoxType;
+import haxe.ui.containers.menus.MenuBar;
+import haxe.ui.core.Component;
+import haxe.ui.core.Screen;
 import haxe.ui.focus.FocusManager;
-import haxe.ui.util.UndoStack;
+
+using StringTools;
 
 class MenuEditorState extends UIState
 {
-  static final PANEL_WIDTH:Int = 440;
+  static inline final MENU_HEIGHT:Int = 34;
 
-  static final GAME_WIDTH:Float = 1280;
+  static inline final LEFT_WIDTH:Int = 220;
 
-  static final GAME_HEIGHT:Float = 720;
+  static inline final RIGHT_WIDTH:Int = 300;
 
-  static final GRID_SIZE:Int = 10;
+  static final HELP:String = #if FEATURE_TOUCH_CONTROLS 'Tap a part to choose it and drag it to move it.' #else 'Click a part to choose it and drag it to move it. The wheel zooms and the right button moves the view.' #end;
 
-  var menuId:String = 'title';
+  static var kept:Null<Map<String, {data:Dynamic, document:EditorDocument}>> = null;
 
-  var datas:Map<String, Dynamic> = [];
+  public var menu(default, null):String = 'title';
 
-  var data(get, never):Dynamic;
+  public var part(default, null):String = 'screen';
 
-  var camPreview:FunkinCamera;
+  public var data(get, never):Dynamic;
+
+  inline function get_data():Dynamic return datas.get(menu);
+
+  public var version(get, never):Int;
+
+  inline function get_version():Int return document.version;
+
+  public var selectedItem(default, null):Int = 0;
+
+  public var introBeat(default, null):Int = 1;
+
+  var document(get, never):EditorDocument;
+
+  inline function get_document():EditorDocument return documents.get(menu);
+
+  final datas:Map<String, Dynamic> = [];
+
+  final documents:Map<String, EditorDocument> = [];
+
+  var preview:Null<MenuPreview> = null;
+
+  var strip:Null<MenuIntroStrip> = null;
 
   var camUI:FunkinCamera;
 
-  var previewGroup:FlxTypedGroup<FlxSprite>;
+  var menuBar:MenuBar;
 
-  var draggables:Array<{sprite:FlxSprite, target:Dynamic, x:String, y:String}> = [];
+  var toolbar:EditorToolbar;
 
-  var dragging:Null<{sprite:FlxSprite, target:Dynamic, x:String, y:String}> = null;
-
-  var dragStart:FlxPoint = FlxPoint.get();
-
-  var dragOrigin:FlxPoint = FlxPoint.get();
-
-  var selectedItem:Int = 0;
-
-  var syncing:Bool = false;
-
-  var refreshTimer:Float = -1;
-
-  var menuDropDown:DropDown;
-
-  var fields:VBox;
+  var statusBar:HBox;
 
   var statusLabel:Label;
 
-  var positionFields:Map<String, NumberStepper> = [];
+  var side:MenuPartsPanel;
 
-  var histories:Map<String, UndoStack> = [];
+  var inspector:MenuInspector;
 
-  var snapshot:String = '';
+  var prompt:EditorPrompt;
 
-  var historyTimer:Float = 0;
+  var leftOpen:Bool = true;
+
+  var rightOpen:Bool = true;
+
+  var layoutWidth:Int = -1;
+
+  var layoutHeight:Int = -1;
+
+  var playingIntro:Bool = false;
+
+  var introTime:Float = 0;
+
+  var listening:Bool = false;
+
+  var assetNames:Map<String, Array<String>> = [];
 
   public function new(?initialMenu:String)
   {
     super();
-    if (initialMenu != null && MenuData.MENUS.contains(initialMenu)) menuId = initialMenu;
+    if (initialMenu != null && MenuData.MENUS.contains(initialMenu)) menu = initialMenu;
+    final before = kept;
+    kept = null;
+    for (id in MenuData.MENUS)
+    {
+      datas.set(id, before?.get(id)?.data ?? MenuData.fromFile(id));
+      final own:EditorDocument = new EditorDocument({
+        name: 'menu',
+        location: () -> '${MenuData.PATH_PREFIX}$id.json',
+        serialize: () -> MenuData.serialize(datas.get(id)),
+        restore: text -> restore(id, text),
+        status: setStatus
+      });
+      documents.set(id, own);
+      own.opened(findFile(id));
+      final old:Null<EditorDocument> = before?.get(id)?.document;
+      if (old != null) own.continueFrom(old);
+    }
   }
 
-  function get_data():Dynamic
+  static function findFile(id:String):Null<String>
   {
-    var result:Null<Dynamic> = datas.get(menuId);
-    if (result == null)
+    for (path in ['assets/${MenuData.PATH_PREFIX}$id.json', 'assets/data/${MenuData.PATH_PREFIX}$id.json'])
     {
-      result = MenuData.fromFile(menuId);
-      datas.set(menuId, result);
+      final found:Null<String> = ScriptFiles.pathOf(path);
+      if (found != null) return found;
     }
-    if (!savedSnapshots.exists(menuId)) savedSnapshots.set(menuId, MenuData.serialize(result));
-    return result;
+    return null;
   }
 
   override public function create():Void
   {
+    funkin.util.plugins.ReloadAssetsDebugPlugin.keepKeys(this);
     FlxG.sound.music?.stop();
 
     final camBackground:FunkinCamera = new FunkinCamera('menuEditorBackground');
-    camBackground.bgColor = 0xFF101018;
-    final previewWidth:Int = FlxG.width - PANEL_WIDTH;
-    final zoom:Float = Math.min(previewWidth / GAME_WIDTH, FlxG.height / GAME_HEIGHT);
-    camPreview = new FunkinCamera('menuEditorPreview', PANEL_WIDTH, Std.int((FlxG.height - GAME_HEIGHT * zoom) / 2), previewWidth,
-      Std.int(GAME_HEIGHT * zoom));
-    camPreview.bgColor = 0xFF000000;
-    camPreview.zoom = zoom;
-    camPreview.focusOn(FlxPoint.weak(GAME_WIDTH / 2, GAME_HEIGHT / 2));
+    camBackground.bgColor = 0xFF0E1015;
+    final camView:FunkinCamera = new FunkinCamera('menuEditorView');
+    camView.bgColor = 0xFF14171E;
+    final camCanvas:FlxCamera = new FlxCamera();
+    camCanvas.bgColor = 0x00000000;
     camUI = new FunkinCamera('menuEditorUI');
     camUI.bgColor.alpha = 0;
-
     FlxG.cameras.reset(camBackground);
-    FlxG.cameras.add(camPreview, true);
+    FlxG.cameras.add(camView, false);
+    FlxG.cameras.add(camCanvas, false);
     FlxG.cameras.add(camUI, false);
-    FlxG.cameras.setDefaultDrawTarget(camBackground, false);
-    FlxG.cameras.setDefaultDrawTarget(camPreview, true);
+    FlxG.cameras.setDefaultDrawTarget(camBackground, true);
 
     super.create();
-
     root.cameras = [camUI];
     root.scrollFactor.set();
 
-    previewGroup = new FlxTypedGroup<FlxSprite>();
-    previewGroup.cameras = [camPreview];
-    add(previewGroup);
+    final view:MenuPreview = new MenuPreview(this, camView, camCanvas);
+    preview = view;
+    add(view);
+    final beats:MenuIntroStrip = new MenuIntroStrip(this, camCanvas);
+    strip = beats;
+    add(beats);
 
-    buildPanel();
-    switchMenu(menuId);
-
-    #if FEATURE_TOUCH_CONTROLS
-    addBackButton(FlxG.width - 230, FlxG.height - 160, FlxColor.WHITE, exitEditor, 0.5);
-    #end
+    buildMenuBar();
+    buildToolbar();
+    buildStatusBar();
+    side = new MenuPartsPanel(this, LEFT_WIDTH);
+    inspector = new MenuInspector(this, RIGHT_WIDTH);
+    for (component in [(side.dock : Component), inspector.dock, statusBar, toolbar, menuBar]) place(component);
+    prompt = new EditorPrompt();
+    place(prompt);
+    layout();
 
     Cursor.show();
+    openMenu(menu, true);
+    setStatus(HELP);
   }
 
-  function buildPanel():Void
+  function place(component:Component):Void
   {
-    final scroll:ScrollView = new ScrollView();
-    scroll.width = PANEL_WIDTH;
-    scroll.height = FlxG.height;
-    scroll.percentContentWidth = 100;
-    if (funkin.ui.haxeui.HaxeUITouch.enabled) scroll.scrollMode = haxe.ui.constants.ScrollMode.INERTIAL;
-    scroll.cameras = [camUI];
-    scroll.scrollFactor.set();
-    add(scroll);
-
-    final panel:VBox = new VBox();
-    panel.percentWidth = 100;
-    panel.customStyle.paddingLeft = 8;
-    panel.customStyle.paddingRight = 8;
-    panel.customStyle.paddingTop = 8;
-    panel.customStyle.paddingBottom = 8;
-    scroll.addComponent(panel);
-
-    panel.addComponent(EditorUI.title('Menu Editor'));
-
-    menuDropDown = new DropDown();
-    menuDropDown.percentWidth = 100;
-    for (id in MenuData.MENUS) menuDropDown.dataSource.add({id: id, text: MenuData.MENU_NAMES.get(id) ?? id});
-    funkin.ui.haxeui.HaxeUITouch.applyTouchSize(menuDropDown);
-    menuDropDown.onChange = _ -> if (!syncing) switchMenu(EditorUI.selectedId(menuDropDown, menuId));
-    panel.addComponent(EditorUI.labeled('Menu', menuDropDown));
-
-    final fileRow:HBox = EditorUI.row();
-    fileRow.addComponent(EditorUI.button('Open', openFile));
-    fileRow.addComponent(EditorUI.button('Save', saveFile));
-    fileRow.addComponent(EditorUI.button('Test', testMenu));
-    panel.addComponent(fileRow);
-
-    final resetRow:HBox = EditorUI.row();
-    resetRow.addComponent(EditorUI.button('Undo', undo));
-    resetRow.addComponent(EditorUI.button('Redo', redo));
-    resetRow.addComponent(EditorUI.button('Reload', reloadMenu));
-    resetRow.addComponent(EditorUI.button('Defaults', resetMenu));
-    panel.addComponent(resetRow);
-
-    fields = new VBox();
-    fields.percentWidth = 100;
-    panel.addComponent(fields);
-
-    panel.addComponent(EditorUI.wrapLabel('Drag things in the preview to move them, hold Shift to snap. Arrow keys nudge the selected one. Ctrl+Z undoes, Ctrl+Y redoes, Ctrl+S saves, Ctrl+O opens, Ctrl+T tests, Ctrl+R reloads, Esc leaves.'));
-    statusLabel = EditorUI.wrapLabel('');
-    statusLabel.customStyle.marginTop = 6;
-    panel.addComponent(statusLabel);
+    component.cameras = [camUI];
+    component.scrollFactor.set();
+    EditorUI.releaseKeys(component);
+    EditorUI.withoutFocus(() -> add(component));
   }
 
-  function switchMenu(id:String):Void
+  function layout():Void
   {
-    final sameMenu:Bool = id == menuId && snapshot.length > 0;
-    if (!sameMenu && snapshot.length > 0) commitHistory();
-    menuId = id;
+    layoutWidth = FlxG.width;
+    layoutHeight = FlxG.height;
+    final top:Float = MENU_HEIGHT + EditorToolbar.HEIGHT;
+    final statusHeight:Float = 28;
+    menuBar.width = toolbar.width = FlxG.width;
+    toolbar.top = MENU_HEIGHT;
+    side.dock.hidden = !leftOpen;
+    inspector.dock.hidden = !rightOpen;
+    side.dock.top = inspector.dock.top = top;
+    side.dock.height = inspector.dock.height = FlxG.height - top;
+    inspector.dock.left = FlxG.width - RIGHT_WIDTH;
+
+    final left:Float = leftOpen ? LEFT_WIDTH : 0;
+    final room:Float = FlxG.width - left - (rightOpen ? RIGHT_WIDTH : 0);
+    statusBar.left = left;
+    statusBar.width = room;
+    statusBar.top = FlxG.height - statusHeight;
+    statusBar.height = statusHeight;
+    final withStrip:Bool = menu == 'title' && part == 'intro';
+    if (strip != null)
+    {
+      strip.visible = strip.active = withStrip;
+      strip.setArea(left, statusBar.top - MenuIntroStrip.HEIGHT, room);
+    }
+    preview?.setArea(left, top, room, statusBar.top - top - (withStrip ? MenuIntroStrip.HEIGHT : 0));
+  }
+
+  function buildMenuBar():Void
+  {
+    menuBar = new MenuBar();
+    menuBar.addClass('chartMenubar');
+    menuBar.height = MENU_HEIGHT;
+    menuBar.addComponent(EditorUI.menu('File', [
+      {text: 'Open...', shortcut: 'Ctrl+O', action: open},
+      null,
+      {text: 'Save', shortcut: 'Ctrl+S', action: save},
+      {text: 'Save As...', shortcut: 'Ctrl+Shift+S', action: () -> document.saveAs()},
+      {text: 'Save a Copy in a Mod', items: document.modItems(() -> document)},
+      {text: 'Go Back to the Saved One', action: () -> document.revert()},
+      {text: 'Load It Again', shortcut: 'Ctrl+R', action: reload},
+      {text: 'Use the Original Menu', action: useDefaults},
+      null,
+      {text: 'Exit', shortcut: 'Esc', action: exitEditor}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Edit', [
+      {text: 'Undo', shortcut: 'Ctrl+Z', action: () -> document.undo()},
+      {text: 'Redo', shortcut: 'Ctrl+Y', action: () -> document.redo()},
+      null,
+      {text: 'Show or Hide', shortcut: 'H', action: toggleVisible},
+      {text: 'Center Sideways', shortcut: 'C', action: () -> center(true)},
+      {text: 'Center Up and Down', action: () -> center(false)},
+      {text: 'Back to the Original', action: resetPart},
+      null,
+      {text: 'Add a Button', action: addItem},
+      {text: 'Double the Button', shortcut: 'Ctrl+D', action: duplicateItem},
+      {text: 'Move the Button Up', shortcut: 'Ctrl+Up', action: () -> moveItem(-1)},
+      {text: 'Move the Button Down', shortcut: 'Ctrl+Down', action: () -> moveItem(1)},
+      {text: 'Delete', shortcut: 'Delete', action: deleteItem}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Test', [
+      {text: 'Try in the Game', shortcut: 'Ctrl+T', action: test},
+      {text: 'Play the Intro', shortcut: 'Space', action: toggleIntro},
+      {text: 'Listen to the Music', shortcut: 'M', action: toggleMusic}
+    ]));
+    menuBar.addComponent(EditorUI.menu('View', [
+      {text: 'Zoom In', shortcut: '+', action: () -> preview?.zoomBy(1.25)},
+      {text: 'Zoom Out', shortcut: '-', action: () -> preview?.zoomBy(0.8)},
+      {text: 'The Whole Screen', shortcut: 'F', action: () -> preview?.resetView()},
+      {text: 'Frames Over the Parts', shortcut: 'G', action: toggleGuides},
+      null,
+      {text: 'Left Panel', shortcut: 'Q', action: () -> togglePanel(true)},
+      {text: 'Right Panel', shortcut: 'E', action: () -> togglePanel(false)}
+    ]));
+    menuBar.addComponent(EditorUI.menu('Help', [{text: 'How It Works', action: showHelp}]));
+  }
+
+  function buildToolbar():Void
+  {
+    toolbar = new EditorToolbar();
+    #if FEATURE_TOUCH_CONTROLS
+    toolbar.addButton('back', 'Leave the editor', exitEditor);
+    #end
+    toolbar.addButton('open', 'Open a file (Ctrl+O)', open);
+    toolbar.addButton('save', 'Save (Ctrl+S)', save, () -> document.unsaved);
+    toolbar.addRule();
+    toolbar.addButton('undo', 'Undo (Ctrl+Z)', () -> document.undo(), () -> document.canUndo);
+    toolbar.addButton('redo', 'Redo (Ctrl+Y)', () -> document.redo(), () -> document.canRedo);
+    toolbar.addRule();
+    toolbar.addButton('test', 'Try the menu in the game (Ctrl+T)', test);
+    toolbar.addChanging(() -> playingIntro ? 'pause' : 'play', 'Play the intro (Space)', toggleIntro);
+    toolbar.addToggle('song', 'Listen to the music (M)', () -> listening, _ -> toggleMusic());
+    toolbar.addRule();
+    toolbar.addToggle('box', 'Frames over the parts (G)', () -> preview?.showGuides == true, _ -> toggleGuides());
+    toolbar.addStepper('search', 'Zoom. Click to see the whole screen.', () -> '${Math.round((preview?.zoom ?? 1) * 100)}%', () -> preview?.zoomBy(0.8), () -> preview?.zoomBy(1.25),
+      () -> preview?.resetView());
+    toolbar.addSpace();
+    toolbar.addToggle('panel-left', 'Menus and parts (Q)', () -> leftOpen, _ -> togglePanel(true));
+    toolbar.addToggle('panel-right', 'Values (E)', () -> rightOpen, _ -> togglePanel(false));
+  }
+
+  function buildStatusBar():Void
+  {
+    statusBar = new HBox();
+    statusBar.styleNames = 'chartPlaybar';
+    statusBar.customStyle.paddingLeft = 10;
+    statusLabel = EditorUI.label('');
+    statusLabel.percentWidth = 100;
+    statusLabel.verticalAlign = 'center';
+    statusLabel.customStyle.color = EditorUI.DIM_TEXT_COLOR;
+    statusBar.addComponent(statusLabel);
+  }
+
+  public function canUsePreview(x:Float, y:Float):Bool
+  {
+    return !EditorUI.popupOpen && prompt?.opened != true && !funkin.util.haxeui.HaxeUIUtil.isModalDialogOpen()
+      && !Screen.instance.hasSolidComponentUnderPoint(x, y);
+  }
+
+  public function openMenu(id:String, force:Bool = false):Void
+  {
+    if (id == menu && !force) return;
+    menu = id;
     selectedItem = 0;
-    dragging = null;
-    syncing = true;
-    EditorUI.select(menuDropDown, id);
-    syncing = false;
-    rebuildFields();
-    refreshPreview();
-    if (sameMenu) commitHistory();
-    else
-      snapshot = MenuData.serialize(data);
+    playingIntro = false;
+    if (listening) toggleMusic();
+    inspector.reset();
+    choosePart(id == 'main-menu' ? 'layout' : 'screen');
+    preview?.resetView();
+    preview?.showChanges(true);
     setStatus('Editing ${MenuData.MENU_NAMES.get(id) ?? id}.');
   }
 
-  var rebuildQueued:Bool = false;
-
-  var savedSnapshots:Map<String, String> = [];
-
-  var exitArmed:Bool = false;
-
-  function queueRebuild():Void
+  public function choosePart(id:String):Void
   {
-    rebuildQueued = true;
-  }
-
-  function rebuildFields():Void
-  {
-    rebuildQueued = false;
-    syncing = true;
-    fields.removeAllComponents();
-    positionFields.clear();
-    switch (menuId)
+    if (id == '') return;
+    final item:Int = MenuParts.itemIndex(id);
+    if (item >= 0 && item != selectedItem)
     {
-      case 'title':
-        buildTitleFields();
-      case 'main-menu':
-        buildMainMenuFields();
-      case 'story-menu':
-        buildStoryFields();
-      default:
+      selectedItem = item;
+      preview?.showChanges(true);
     }
-    syncing = false;
+    part = id;
+    playingIntro = false;
+    if (preview != null) preview.introBeat = id == 'intro' ? introBeat : -1;
+    layout();
   }
 
-  function buildTitleFields():Void
+  public function currentPart():Null<MenuPart>
   {
-    fields.addComponent(EditorUI.title('Screen'));
-    textInput(data, 'backgroundColor', 'Background Color', '#000000');
-    textInput(data, 'backgroundImage', 'Background Image', 'menuBG');
-    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu');
+    return MenuParts.of(menu, data).find(entry -> entry.id == part);
+  }
 
-    for (part in [
-      {field: 'logo', name: 'Logo', animated: true},
-      {field: 'girlfriend', name: 'Girlfriend', animated: true},
-      {field: 'enterText', name: 'Enter Text', animated: false}
-    ])
+  public function target():Dynamic
+  {
+    final current:Null<MenuPart> = currentPart();
+    return current == null ? data : MenuParts.target(data, current) ?? data;
+  }
+
+  public function isUnsaved(id:String):Bool
+  {
+    return documents.get(id)?.unsaved == true;
+  }
+
+  public function describeFile():String
+  {
+    return document.path ?? 'It goes in ${MenuData.PATH_PREFIX}$menu.json of a mod.';
+  }
+
+  public function change(key:String, action:Void->Void, dragging:Bool = false):Void
+  {
+    if (document.edit(key, action, dragging)) preview?.showChanges();
+  }
+
+  public function changePart(key:String, action:Dynamic->Void, dragging:Bool = false):Void
+  {
+    change('$part.$key', () -> action(target()), dragging);
+  }
+
+  public function finishDrag():Void
+  {
+    document.finishEdit();
+  }
+
+  function restore(id:String, text:String):Void
+  {
+    datas.set(id, Json.parse(text));
+    if (id != menu) return;
+    final count:Int = MenuData.array(data, 'items').length;
+    selectedItem = Std.int(Math.max(0, Math.min(selectedItem, count - 1)));
+    if (MenuParts.itemIndex(part) >= count) part = count > 0 ? MenuParts.ITEM + selectedItem : 'layout';
+    inspector.reset();
+    preview?.showChanges(true);
+  }
+
+  public function resetPart():Void
+  {
+    final current:Null<MenuPart> = currentPart();
+    if (current == null) return;
+    final original:Dynamic = MenuData.defaults(menu);
+    final from:Dynamic = current.object == '' ? original : MenuData.object(original, current.object);
+    change('', () ->
     {
-      final target:Dynamic = child(data, part.field);
-      fields.addComponent(EditorUI.title(part.name));
-      checkInput(target, 'visible', 'Visible', true);
-      if (part.animated)
-      {
-        textInput(target, 'image', 'Image', '');
-        textInput(target, 'animation', 'Animation Prefix', '');
-      }
-      positionInputs(target, part.field);
-      numberInput(target, 'scale', 'Scale', 1, 0.05, 10, 0.05, 2);
-      if (part.field == 'girlfriend')
-      {
-        listInput(target, 'danceLeft', 'Dance Left Frames');
-        listInput(target, 'danceRight', 'Dance Right Frames');
-      }
-    }
-
-    fields.addComponent(EditorUI.title('Intro'));
-    fields.addComponent(EditorUI.wrapLabel('Each step runs on a beat. Separate lines with |. {random1} and {random2} use the random intro text.'));
-    final intro:Array<Dynamic> = MenuData.array(data, 'intro');
-    for (index => entry in intro)
-    {
-      final row:HBox = EditorUI.row();
-      final beat:NumberStepper = EditorUI.stepper(MenuData.float(entry, 'beat', 1), 0, 999, 1, 0);
-      beat.percentWidth = null;
-      beat.width = 70;
-      beat.onChange = _ -> if (!syncing) entry.beat = Std.int(EditorUI.stepperValue(beat, 1));
-      row.addComponent(beat);
-      final action:DropDown = EditorUI.dropDown(MenuData.INTRO_ACTIONS);
-      action.percentWidth = null;
-      action.width = 120;
-      EditorUI.select(action, MenuData.string(entry, 'action', 'add'));
-      action.onChange = _ -> if (!syncing) entry.action = EditorUI.selectedId(action, 'add');
-      row.addComponent(action);
-      row.addComponent(EditorUI.button('X', () ->
-      {
-        intro.remove(entry);
-        queueRebuild();
-      }));
-      fields.addComponent(row);
-      final text:TextField = EditorUI.textField(MenuData.strings(entry, 'text').join('|'), 'line 1|line 2');
-      text.onChange = _ -> if (!syncing) entry.text = [for (line in text.text.split('|')) if (line.trim().length > 0) line.trim()];
-      fields.addComponent(text);
-    }
-    fields.addComponent(EditorUI.button('Add Intro Step', () ->
-    {
-      var last:Float = 0;
-      for (entry in intro) last = Math.max(last, MenuData.float(entry, 'beat', 0));
-      intro.push({beat: Std.int(last) + 1, action: 'add', text: []});
-      data.intro = intro;
-      queueRebuild();
-    }));
-  }
-
-  function buildMainMenuFields():Void
-  {
-    fields.addComponent(EditorUI.title('Screen'));
-    textInput(data, 'background', 'Background', 'ui/main-menu/menu-bg');
-    textInput(data, 'flashBackground', 'Flash Background', 'ui/main-menu/menu-bg-magenta');
-    checkInput(data, 'flashing', 'Flash On Select', true);
-    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu');
-
-    fields.addComponent(EditorUI.title('Layout'));
-    positionFields.set('x', numberInput(data, 'x', 'Center X', 640, -2000, 4000, 5, 1));
-    numberInput(data, 'spacing', 'Spacing', 160, 0, 1000, 5, 1);
-    numberInput(data, 'scale', 'Item Scale', 1, 0.05, 10, 0.05, 2);
-    numberInput(data, 'scrollY', 'Scroll Y', 0.4, 0, 2, 0.05, 2);
-
-    fields.addComponent(EditorUI.title('Items'));
-    fields.addComponent(EditorUI.wrapLabel('ID is the animation prefix in the item atlas ("ID idle" and "ID selected"). url and state use Value.'));
-    final items:Array<Dynamic> = MenuData.array(data, 'items');
-    for (index => item in items)
-    {
-      final header:HBox = EditorUI.row();
-      final select:CheckBox = EditorUI.check('#${index + 1}', index == selectedItem, value -> if (!syncing && value && index != selectedItem)
-      {
-        selectedItem = index;
-        queueRebuild();
-        queueRefresh();
-      });
-      header.addComponent(select);
-      header.addComponent(EditorUI.button('Up', () -> moveItem(items, index, -1)));
-      header.addComponent(EditorUI.button('Down', () -> moveItem(items, index, 1)));
-      header.addComponent(EditorUI.button('Copy', () ->
-      {
-        final copy:Dynamic = MenuData.copy(item);
-        items.insert(items.indexOf(item) + 1, copy);
-        selectedItem = items.indexOf(copy);
-        queueRebuild();
-        queueRefresh();
-      }));
-      header.addComponent(EditorUI.button('X', () ->
-      {
-        items.remove(item);
-        selectedItem = Std.int(Math.max(0, Math.min(selectedItem, items.length - 1)));
-        queueRebuild();
-        queueRefresh();
-      }));
-      fields.addComponent(header);
-      textInput(item, 'id', 'ID', 'storymode');
-      textInput(item, 'image', 'Image', 'ui/main-menu/items/story-mode');
-      final action:DropDown = EditorUI.dropDown(MenuData.MAIN_MENU_ACTIONS);
-      EditorUI.select(action, MenuData.string(item, 'action', 'none'));
-      action.onChange = _ -> if (!syncing) item.action = EditorUI.selectedId(action, 'none');
-      fields.addComponent(EditorUI.labeled('Action', action));
-      textInput(item, 'value', 'Value', 'https://... or MyState');
-    }
-    fields.addComponent(EditorUI.button('Add Item', () ->
-    {
-      items.push({id: 'credits', image: 'ui/main-menu/items/credits', action: 'none', value: ''});
-      data.items = items;
-      selectedItem = items.length - 1;
-      queueRebuild();
-      queueRefresh();
-    }));
-  }
-
-  function buildStoryFields():Void
-  {
-    fields.addComponent(EditorUI.title('Screen'));
-    textInput(data, 'music', 'Music', 'ui/main-menu/freaky-menu');
-    checkInput(data, 'galaxy', 'Galaxy Background', true);
-    checkInput(data, 'warpTransition', 'Warp Transition', true);
-    numberInput(data, 'consoleAlpha', 'Console Alpha', 0.78, 0, 1, 0.01, 2);
-    numberInput(data, 'backgroundAlpha', 'Week Color Alpha', 0.32, 0, 1, 0.01, 2);
-    checkInput(data, 'pattern', 'Stripe Pattern', false);
-    numberInput(data, 'patternAlpha', 'Pattern Alpha', 0.08, 0, 1, 0.01, 2);
-
-    fields.addComponent(EditorUI.title('Colors'));
-    textInput(data, 'consoleColor', 'Console', '#1A0F33');
-    textInput(data, 'edgeColor', 'Edges', '#9B5CFF');
-    textInput(data, 'glowColor', 'Neon Glow', '#C77DFF');
-    textInput(data, 'plateColor', 'Plates', '#26174A');
-    textInput(data, 'screenColor', 'Screens', '#0D0820');
-    textInput(data, 'tracksColor', 'Tracks Label', '#FF7AD9');
-    textInput(data, 'labelColor', 'Score Label', '#D9C6FF');
-    textInput(data, 'counterColor', 'Week Counter', '#A48BD6');
-
-    fields.addComponent(EditorUI.title('Text'));
-    textInput(data, 'tracksLabel', 'Tracks Label', 'TRACKS:');
-    textInput(data, 'highScoreLabel', 'High Score Label', 'HIGH SCORE');
-  }
-
-  function history():UndoStack
-  {
-    var stack:Null<UndoStack> = histories.get(menuId);
-    if (stack == null)
-    {
-      stack = new UndoStack(200);
-      histories.set(menuId, stack);
-    }
-    return stack;
-  }
-
-  function commitHistory():Void
-  {
-    final current:String = MenuData.serialize(data);
-    if (current == snapshot) return;
-    final before:String = snapshot;
-    final id:String = menuId;
-    snapshot = current;
-    history().record('Edit', () -> restore(id, before), () -> restore(id, current));
-  }
-
-  function restore(id:String, json:String):Void
-  {
-    if (id != menuId) return;
-    datas.set(id, Json.parse(json));
-    snapshot = json;
-    dragging = null;
-    rebuildFields();
-    refreshPreview();
-  }
-
-  function undo():Void
-  {
-    commitHistory();
-    setStatus(history().undo() ? 'Undone.' : 'Nothing to undo.');
-  }
-
-  function redo():Void
-  {
-    commitHistory();
-    setStatus(history().redo() ? 'Redone.' : 'Nothing to redo.');
-  }
-
-  function moveItem(items:Array<Dynamic>, index:Int, step:Int):Void
-  {
-    final target:Int = index + step;
-    if (target < 0 || target >= items.length) return;
-    final item:Dynamic = items[index];
-    items[index] = items[target];
-    items[target] = item;
-    selectedItem = target;
-    queueRebuild();
-    queueRefresh();
-  }
-
-  function child(source:Dynamic, field:String):Dynamic
-  {
-    var value:Dynamic = Reflect.field(source, field);
-    if (value == null || !Reflect.isObject(value))
-    {
-      value = {};
-      Reflect.setField(source, field, value);
-    }
-    return value;
-  }
-
-  function textInput(target:Dynamic, field:String, label:String, placeholder:String):TextField
-  {
-    final input:TextField = EditorUI.textField(MenuData.string(target, field, ''), placeholder);
-    input.onChange = _ -> if (!syncing && MenuData.string(target, field, '') != (input.text ?? ''))
-    {
-      Reflect.setField(target, field, input.text);
-      queueRefresh();
-    };
-    fields.addComponent(EditorUI.labeled(label, input));
-    return input;
-  }
-
-  function checkInput(target:Dynamic, field:String, label:String, fallback:Bool):CheckBox
-  {
-    final input:CheckBox = EditorUI.check(label, MenuData.bool(target, field, fallback), value -> if (!syncing && MenuData.bool(target, field, fallback) != value)
-    {
-      Reflect.setField(target, field, value);
-      queueRefresh();
+      if (part == 'intro') data.intro = MenuData.array(original, 'intro');
+      else if (current.object == MenuParts.ITEM) return;
+      else
+        for (field in current.fields) Reflect.setField(target(), field.id, Reflect.field(from, field.id) ?? field.fallback);
     });
-    fields.addComponent(input);
-    return input;
+    inspector.reset();
+    setStatus('${current.name} is like the original again.');
   }
 
-  function numberInput(target:Dynamic, field:String, label:String, fallback:Float, min:Float, max:Float, step:Float, precision:Int):NumberStepper
+  function toggleVisible():Void
   {
-    final input:NumberStepper = EditorUI.stepper(MenuData.float(target, field, fallback), min, max, step, precision);
-    input.onChange = _ -> if (!syncing && MenuData.float(target, field, fallback) != EditorUI.stepperValue(input, fallback))
+    final current:Null<MenuPart> = currentPart();
+    if (current == null || !current.fields.exists(field -> field.id == 'visible')) return;
+    changePart('', values -> values.visible = !MenuData.bool(values, 'visible', true));
+  }
+
+  function center(sideways:Bool):Void
+  {
+    if (menu == 'main-menu')
     {
-      Reflect.setField(target, field, EditorUI.stepperValue(input, fallback));
-      queueRefresh();
-    };
-    fields.addComponent(EditorUI.labeled(label, input));
-    return input;
-  }
-
-  function positionInputs(target:Dynamic, key:String):Void
-  {
-    final x:NumberStepper = numberInput(target, 'x', 'X', 0, -4000, 4000, 1, 1);
-    final y:NumberStepper = numberInput(target, 'y', 'Y', 0, -4000, 4000, 1, 1);
-    positionFields.set('$key.x', x);
-    positionFields.set('$key.y', y);
-  }
-
-  function listInput(target:Dynamic, field:String, label:String):Void
-  {
-    final input:TextField = EditorUI.textField(MenuData.ints(target, field, []).join(', '), '0, 1, 2');
-    input.onChange = _ -> if (!syncing)
-    {
-      final values:Array<Int> = [];
-      for (part in input.text.split(','))
-      {
-        final parsed:Null<Int> = Std.parseInt(part.trim());
-        if (parsed != null) values.push(parsed);
-      }
-      Reflect.setField(target, field, values);
-    };
-    fields.addComponent(EditorUI.labeled(label, input));
-  }
-
-  function queueRefresh():Void
-  {
-    refreshTimer = 0.2;
-  }
-
-  function clearPreview():Void
-  {
-    for (sprite in previewGroup.members)
-      if (sprite != null) sprite.destroy();
-    previewGroup.clear();
-    draggables = [];
-  }
-
-  function refreshPreview():Void
-  {
-    refreshTimer = -1;
-    clearPreview();
-    switch (menuId)
-    {
-      case 'title':
-        previewTitle();
-      case 'main-menu':
-        previewMainMenu();
-      case 'story-menu':
-        previewStory();
-      default:
+      if (sideways) change('', () -> data.x = MenuPreview.GAME_WIDTH / 2);
+      return;
     }
-  }
-
-  function addPreview(sprite:FlxSprite):FlxSprite
-  {
-    sprite.scrollFactor.set(1, 1);
-    previewGroup.add(sprite);
-    return sprite;
-  }
-
-  function imageExists(key:String):Bool
-  {
-    return key.length > 0 && funkin.assets.Assets.exists(funkin.assets.Paths.image(key, false).toString());
-  }
-
-  function sparrow(key:String, prefix:String, ?indices:Array<Int>):Null<FunkinSprite>
-  {
-    if (!imageExists(key)) return null;
-    final sprite:FunkinSprite = new FunkinSprite();
-    try
-    {
-      sprite.frames = funkin.assets.Assets.getSparrowAtlas(funkin.assets.Paths.image(key));
-    }
-    catch (_:Dynamic)
-    {
-      return null;
-    }
-    if (sprite.frames == null) return null;
-    if (indices != null && indices.length > 0) sprite.animation.addByIndices('idle', prefix, indices, '', 24, true);
+    final size = preview?.sizeOf(part);
+    if (size == null) return;
+    changePart('', values -> if (sideways) values.x = Math.round((MenuPreview.GAME_WIDTH - size.width) / 2);
     else
-      sprite.animation.addByPrefix('idle', prefix, 24, true);
-    if (sprite.animation.getByName('idle') != null) sprite.animation.play('idle');
-    return sprite;
+      values.y = Math.round((MenuPreview.GAME_HEIGHT - size.height) / 2));
   }
 
-  function scaled(sprite:FlxSprite, value:Float):Void
+  function nudge(x:Float, y:Float):Void
   {
-    if (value > 0) sprite.scale.set(value, value);
-    sprite.updateHitbox();
-  }
-
-  function previewTitle():Void
-  {
-    addPreview(new FunkinSprite().makeSolidColor(Std.int(GAME_WIDTH), Std.int(GAME_HEIGHT), MenuData.color(data, 'backgroundColor', FlxColor.BLACK)));
-    final background:String = MenuData.string(data, 'backgroundImage', '');
-    if (imageExists(background))
+    if (part == 'intro')
     {
-      final image:FunkinSprite = new FunkinSprite().loadTexture(background);
-      image.setGraphicSize(Std.int(GAME_WIDTH), Std.int(GAME_HEIGHT));
-      image.updateHitbox();
-      addPreview(image);
+      if (x != 0) showBeat(introBeat + (x > 0 ? 1 : -1));
+      return;
     }
-
-    final logo:Dynamic = child(data, 'logo');
-    final logoSprite:Null<FunkinSprite> = sparrow(MenuData.string(logo, 'image', ''), MenuData.string(logo, 'animation', 'logo bumpin'));
-    if (logoSprite != null) placeDraggable(logoSprite, logo, 'logo');
-
-    final gf:Dynamic = child(data, 'girlfriend');
-    final gfSprite:Null<FunkinSprite> = sparrow(MenuData.string(gf, 'image', ''), MenuData.string(gf, 'animation', 'gfDance'), MenuData.ints(gf, 'danceLeft', []));
-    if (gfSprite != null) placeDraggable(gfSprite, gf, 'girlfriend');
-
-    final enter:Dynamic = child(data, 'enterText');
-    var enterSprite:Null<FunkinSprite> = null;
-    try
+    if (menu == 'main-menu')
     {
-      enterSprite = new FunkinSprite().loadTextureAtlas('ui/title/title-screen-text' #if mobile + '-mobile' #end, {cacheOnLoad: true});
-      enterSprite.anim.addByFrameLabel('idle', 'Idle', 24);
-      enterSprite.animation.play('idle');
+      if (y != 0) choosePart(MenuParts.ITEM + Std.int(Math.max(0, Math.min(MenuData.array(data, 'items').length - 1, selectedItem + (y > 0 ? 1 : -1)))));
+      else
+        change('nudge', () -> data.x = MenuData.float(data, 'x', 640) + x);
+      return;
     }
-    catch (_:Dynamic)
+    if (preview?.sizeOf(part) == null) return;
+    changePart('nudge', values ->
     {
-      enterSprite = null;
-    }
-    if (enterSprite == null)
-    {
-      enterSprite = new FunkinSprite().makeSolidColor(1000, 90, 0x66FFFFFF);
-    }
-    placeDraggable(enterSprite, enter, 'enterText');
-  }
-
-  function placeDraggable(sprite:FlxSprite, target:Dynamic, key:String):Void
-  {
-    scaled(sprite, MenuData.float(target, 'scale', 1));
-    sprite.x = MenuData.float(target, 'x', 0);
-    sprite.y = MenuData.float(target, 'y', 0);
-    sprite.visible = MenuData.bool(target, 'visible', true);
-    if (!sprite.visible) sprite.alpha = 0.25;
-    sprite.visible = true;
-    addPreview(sprite);
-    draggables.push({sprite: sprite, target: target, x: '$key.x', y: '$key.y'});
-  }
-
-  function previewMainMenu():Void
-  {
-    final background:String = MenuData.string(data, 'background', '');
-    final bgKey:String = imageExists(background) ? background : 'ui/main-menu/menu-bg';
-    if (imageExists(bgKey))
-    {
-      final bg:FunkinSprite = new FunkinSprite().loadTexture(bgKey);
-      bg.setGraphicSize(Std.int(GAME_WIDTH * 1.2));
-      bg.updateHitbox();
-      bg.x = (GAME_WIDTH - bg.width) / 2;
-      bg.y = (GAME_HEIGHT - bg.height) / 2;
-      addPreview(bg);
-    }
-
-    final items:Array<Dynamic> = MenuData.array(data, 'items');
-    final spacing:Float = MenuData.float(data, 'spacing', 160);
-    final scale:Float = MenuData.float(data, 'scale', 1);
-    final centerX:Float = MenuData.float(data, 'x', GAME_WIDTH / 2);
-    final top:Float = (GAME_HEIGHT - spacing * (items.length - 1)) / 2;
-    for (index => item in items)
-    {
-      final id:String = MenuData.string(item, 'id', '');
-      final sprite:Null<FunkinSprite> = sparrow(MenuData.string(item, 'image', ''), '$id ${index == selectedItem ? 'selected' : 'idle'}');
-      final centerY:Float = top + spacing * index;
-      if (sprite == null)
-      {
-        final missing:FlxText = new FlxText(0, 0, 0, '$id (missing)', 32);
-        missing.color = FlxColor.RED;
-        missing.x = centerX - missing.width / 2;
-        missing.y = centerY - missing.height / 2;
-        addPreview(missing);
-        continue;
-      }
-      scaled(sprite, scale);
-      sprite.x = centerX - sprite.width / 2;
-      sprite.y = centerY - sprite.height / 2;
-      addPreview(sprite);
-      if (index == selectedItem) draggables.push({sprite: sprite, target: data, x: 'x', y: ''});
-    }
-  }
-
-  function previewStory():Void
-  {
-    final console:FlxColor = MenuData.color(data, 'consoleColor', 0xFF1A0F33);
-    final edge:FlxColor = MenuData.color(data, 'edgeColor', 0xFF9B5CFF);
-    final plate:FlxColor = MenuData.color(data, 'plateColor', 0xFF26174A);
-    final screen:FlxColor = MenuData.color(data, 'screenColor', 0xFF0D0820);
-    final centerX:Float = GAME_WIDTH / 2;
-    final side:Float = 24;
-
-    addPreview(new FunkinSprite(0, 46).makeSolidColor(Std.int(GAME_WIDTH), 424, 0xFFF9CF51));
-    if (MenuData.bool(data, 'pattern', false))
-    {
-      final stripes:FlxSprite = new FlxSprite(0, 46).makeGraphic(Std.int(GAME_WIDTH), 424, FlxColor.TRANSPARENT, true);
-      for (i in 0...Std.int((GAME_WIDTH + 424) / 80) + 1)
-      {
-        final x:Float = i * 80 - 424;
-        FlxSpriteUtil.drawPolygon(stripes, [
-          FlxPoint.get(x, 424),
-          FlxPoint.get(x + 26, 424),
-          FlxPoint.get(x + 26 + 424, 0),
-          FlxPoint.get(x + 424, 0)
-        ], FlxColor.BLACK);
-      }
-      stripes.alpha = MenuData.float(data, 'patternAlpha', 0.08);
-      addPreview(stripes);
-    }
-    addPreview(new FunkinSprite().makeSolidColor(Std.int(GAME_WIDTH), 46, FlxColor.BLACK));
-
-    final body:FlxSprite = new FlxSprite(0, 430).makeGraphic(Std.int(GAME_WIDTH), 290, FlxColor.TRANSPARENT, true);
-    FlxSpriteUtil.drawPolygon(body, [
-      FlxPoint.get(0, 80),
-      FlxPoint.get(centerX - 360, 60),
-      FlxPoint.get(centerX - 300, 46),
-      FlxPoint.get(centerX + 300, 46),
-      FlxPoint.get(centerX + 360, 60),
-      FlxPoint.get(GAME_WIDTH, 80),
-      FlxPoint.get(GAME_WIDTH, 290),
-      FlxPoint.get(0, 290)
-    ], console, {thickness: 8, color: edge});
-    addPreview(body);
-
-    box(side + 14, 534, 310, 168, plate, edge);
-    box(centerX - 280, 500, 560, 206, screen, edge);
-    box(GAME_WIDTH - side - 340, 488, 340, 98, screen, edge);
-    box(GAME_WIDTH - side - 340, 606, 340, 104, plate, edge);
-
-    final tracksLabel:String = MenuData.string(data, 'tracksLabel', 'TRACKS:');
-    final tracks:FlxText = new FlxText(side + 30, 548, 280, '$tracksLabel\nBopeebo\nFresh\nDad Battle', 26);
-    tracks.font = funkin.assets.Paths.font('ui/fonts/VCR OSD Mono');
-    tracks.addFormat(new FlxTextFormat(MenuData.color(data, 'tracksColor', 0xFFE55777)), 0, tracksLabel.length);
-    addPreview(tracks);
-
-    final label:FlxText = new FlxText(GAME_WIDTH - side - 330, 500, 320, MenuData.string(data, 'highScoreLabel', 'HIGH SCORE'), 22);
-    label.font = tracks.font;
-    label.alignment = CENTER;
-    label.color = MenuData.color(data, 'labelColor', 0xFFB8B5D6);
-    addPreview(label);
-
-    final score:FlxText = new FlxText(GAME_WIDTH - side - 330, 530, 320, '123456', 36);
-    score.font = tracks.font;
-    score.alignment = CENTER;
-    addPreview(score);
-
-    final counter:FlxText = new FlxText(centerX - 252, 678, 0, '1 / 7', 18);
-    counter.font = tracks.font;
-    counter.color = MenuData.color(data, 'counterColor', 0xFF8A87AD);
-    addPreview(counter);
-
-    final title:FlxText = new FlxText(centerX - 230, 22, 460, 'LEVEL 1', 40);
-    title.font = tracks.font;
-    title.alignment = CENTER;
-    addPreview(title);
-  }
-
-  function box(x:Float, y:Float, width:Float, height:Float, fill:FlxColor, outline:FlxColor):Void
-  {
-    final sprite:FlxSprite = new FlxSprite(x, y).makeGraphic(Std.int(width), Std.int(height), FlxColor.TRANSPARENT, true);
-    FlxSpriteUtil.drawRoundRect(sprite, 2, 2, width - 4, height - 4, 26, 26, fill, {thickness: 4, color: outline});
-    addPreview(sprite);
-  }
-
-  function handleDrag():Void
-  {
-    final mouse:FlxPoint = FlxG.mouse.getWorldPosition(camPreview);
-    final screenX:Float = FlxG.mouse.viewX;
-    final insidePreview:Bool = screenX >= PANEL_WIDTH;
-    if (FlxG.mouse.justPressed && insidePreview)
-    {
-      dragging = null;
-      var index:Int = draggables.length - 1;
-      while (index >= 0)
-      {
-        final entry = draggables[index];
-        final sprite:FlxSprite = entry.sprite;
-        if (mouse.x >= sprite.x && mouse.x <= sprite.x + sprite.width && mouse.y >= sprite.y && mouse.y <= sprite.y + sprite.height)
-        {
-          dragging = entry;
-          dragStart.set(mouse.x, mouse.y);
-          dragOrigin.set(currentValue(entry.target, entry.x), currentValue(entry.target, entry.y));
-          break;
-        }
-        index--;
-      }
-    }
-    if (dragging != null && FlxG.mouse.pressed)
-    {
-      var targetX:Float = dragOrigin.x + mouse.x - dragStart.x;
-      var targetY:Float = dragOrigin.y + mouse.y - dragStart.y;
-      if (FlxG.keys.pressed.SHIFT)
-      {
-        targetX = Math.round(targetX / GRID_SIZE) * GRID_SIZE;
-        targetY = Math.round(targetY / GRID_SIZE) * GRID_SIZE;
-      }
-      setPosition(dragging, targetX, targetY);
-      setStatus('X ${Math.round(currentValue(dragging.target, dragging.x))}  Y ${Math.round(currentValue(dragging.target, dragging.y))}${FlxG.keys.pressed.SHIFT ? '  (snapped to $GRID_SIZE px)' : '  (hold Shift to snap)'}');
-    }
-    if (FlxG.mouse.justReleased && dragging != null)
-    {
-      dragging = null;
-      refreshPreview();
-    }
-    mouse.put();
-  }
-
-  function fieldName(path:String):String
-  {
-    final dot:Int = path.lastIndexOf('.');
-    return dot >= 0 ? path.substr(dot + 1) : path;
-  }
-
-  function currentValue(target:Dynamic, path:String):Float
-  {
-    if (path.length == 0) return 0;
-    return MenuData.float(target, fieldName(path), 0);
-  }
-
-  function setPosition(entry:{sprite:FlxSprite, target:Dynamic, x:String, y:String}, x:Float, y:Float):Void
-  {
-    final roundedX:Float = Math.round(x);
-    final roundedY:Float = Math.round(y);
-    if (entry.x.length > 0)
-    {
-      final before:Float = currentValue(entry.target, entry.x);
-      Reflect.setField(entry.target, fieldName(entry.x), roundedX);
-      entry.sprite.x += roundedX - before;
-      syncStepper(entry.x, roundedX);
-    }
-    if (entry.y.length > 0)
-    {
-      final before:Float = currentValue(entry.target, entry.y);
-      Reflect.setField(entry.target, fieldName(entry.y), roundedY);
-      entry.sprite.y += roundedY - before;
-      syncStepper(entry.y, roundedY);
-    }
-  }
-
-  function syncStepper(path:String, value:Float):Void
-  {
-    final stepper:Null<NumberStepper> = positionFields.get(path);
-    if (stepper == null) return;
-    syncing = true;
-    stepper.pos = value;
-    syncing = false;
-  }
-
-  function nudge(dx:Float, dy:Float):Void
-  {
-    final entry = draggables.length > 0 ? (dragging ?? draggables[draggables.length - 1]) : null;
-    if (entry == null) return;
-    setPosition(entry, currentValue(entry.target, entry.x) + dx, currentValue(entry.target, entry.y) + dy);
-  }
-
-  override public function update(elapsed:Float):Void
-  {
-    super.update(elapsed);
-
-    if (rebuildQueued) rebuildFields();
-
-    if (refreshTimer >= 0)
-    {
-      refreshTimer -= elapsed;
-      if (refreshTimer < 0) refreshPreview();
-    }
-
-    handleDrag();
-
-    historyTimer -= elapsed;
-    if (historyTimer <= 0 && !FlxG.mouse.pressed)
-    {
-      historyTimer = 0.4;
-      commitHistory();
-    }
-
-    if (FocusManager.instance.focus != null) return;
-    final step:Float = FlxG.keys.pressed.SHIFT ? 10 : 1;
-    if (FlxG.keys.justPressed.LEFT) nudge(-step, 0);
-    if (FlxG.keys.justPressed.RIGHT) nudge(step, 0);
-    if (FlxG.keys.justPressed.UP) nudge(0, -step);
-    if (FlxG.keys.justPressed.DOWN) nudge(0, step);
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S) saveFile();
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.O) openFile();
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.T) testMenu();
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.R) reloadMenu();
-    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.Z && !FlxG.keys.pressed.SHIFT) undo();
-    if (FlxG.keys.pressed.CONTROL && (FlxG.keys.justPressed.Y || (FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.Z))) redo();
-    if (FlxG.keys.justPressed.ESCAPE) exitEditor();
-  }
-
-  function saveFile():Void
-  {
-    final bytes:haxe.io.Bytes = haxe.io.Bytes.ofString(MenuData.serialize(data));
-    final saved:String = MenuData.serialize(data);
-    final id:String = menuId;
-    FileUtil.saveFile('Save Menu', bytes, [FileUtil.FILE_FILTER_JSON], function(path:String):Void {
-      savedSnapshots.set(id, saved);
-      setStatus('Saved to $path. Put it in data/${MenuData.PATH_PREFIX}$menuId.json of your mod.');
-    }, null, '$menuId.json');
-  }
-
-  function openFile():Void
-  {
-    FileUtil.browseForFile('Open Menu', [FileUtil.FILE_FILTER_JSON], function(file:funkin.util.file.FileUtil.SelectedFileData):Void {
-      var parsed:Null<Dynamic> = null;
-      try
-      {
-        parsed = Json.parse(file?.bytes?.toString() ?? '');
-      }
-      catch (_:Dynamic)
-      {
-        parsed = null;
-      }
-      if (parsed == null || !Reflect.isObject(parsed))
-      {
-        setStatus('That file is not a menu.');
-        return;
-      }
-      final name:String = haxe.io.Path.withoutExtension(file.name);
-      final target:String = MenuData.MENUS.contains(name) ? name : menuId;
-      if (target != menuId) switchMenu(target);
-      datas.set(target, MenuData.merge(MenuData.defaults(target), parsed));
-      switchMenu(target);
-      setStatus('Opened ${file.name}.');
+      values.x = MenuData.float(values, 'x', 0) + x;
+      values.y = MenuData.float(values, 'y', 0) + y;
     });
   }
 
-  function reloadMenu():Void
+  public function addItem():Void
   {
-    MenuData.clearCache();
-    datas.set(menuId, MenuData.fromFile(menuId));
-    switchMenu(menuId);
-    setStatus('Reloaded from the game files.');
+    if (menu != 'main-menu') return;
+    final items:Array<Dynamic> = MenuData.array(data, 'items');
+    final at:Int = MenuParts.itemIndex(part) >= 0 ? selectedItem + 1 : items.length;
+    insertItem(at, {id: 'credits', image: 'ui/main-menu/items/credits', action: 'none', value: ''});
   }
 
-  function resetMenu():Void
+  public function duplicateItem():Void
   {
-    datas.set(menuId, MenuData.defaults(menuId));
-    switchMenu(menuId);
-    setStatus('Restored the default ${MenuData.MENU_NAMES.get(menuId) ?? menuId}.');
+    if (MenuParts.itemIndex(part) < 0) return;
+    insertItem(selectedItem + 1, MenuData.copy(MenuData.array(data, 'items')[selectedItem]));
   }
 
-  function testMenu():Void
+  function insertItem(at:Int, item:Dynamic):Void
   {
-    final id:String = menuId;
-    final saved:Map<String, Dynamic> = [for (key => value in datas) key => MenuData.copy(value)];
-    final savedFiles:Map<String, String> = savedSnapshots.copy();
+    final items:Array<Dynamic> = MenuData.array(data, 'items').copy();
+    items.insert(at, item);
+    change('', () -> data.items = items);
+    selectedItem = -1;
+    choosePart(MenuParts.ITEM + at);
+  }
+
+  public function moveItem(step:Int):Void
+  {
+    final index:Int = MenuParts.itemIndex(part);
+    final items:Array<Dynamic> = MenuData.array(data, 'items').copy();
+    final to:Int = index + step;
+    if (index < 0 || to < 0 || to >= items.length) return;
+    final moved:Dynamic = items[index];
+    items[index] = items[to];
+    items[to] = moved;
+    change('', () -> data.items = items);
+    choosePart(MenuParts.ITEM + to);
+  }
+
+  public function deleteItem():Void
+  {
+    if (part == 'intro')
+    {
+      final steps:Array<Dynamic> = stepsAt(introBeat);
+      if (steps.length > 0) removeStep(steps[steps.length - 1]);
+      return;
+    }
+    final index:Int = MenuParts.itemIndex(part);
+    if (index < 0) return;
+    final items:Array<Dynamic> = MenuData.array(data, 'items').copy();
+    items.splice(index, 1);
+    selectedItem = Std.int(Math.max(0, Math.min(index, items.length - 1)));
+    part = items.length > 0 ? MenuParts.ITEM + selectedItem : 'layout';
+    change('', () -> data.items = items);
+    inspector.reset();
+  }
+
+  public function steps():Array<Dynamic>
+  {
+    return MenuData.array(data, 'intro');
+  }
+
+  public function stepsAt(beat:Int):Array<Dynamic>
+  {
+    return steps().filter(step -> Std.int(MenuData.float(step, 'beat', 0)) == beat);
+  }
+
+  public function addStep(action:String):Void
+  {
+    final all:Array<Dynamic> = steps().copy();
+    all.push({beat: introBeat, action: action, text: action == 'add' ? ['Text'] : []});
+    haxe.ds.ArraySort.sort(all, (a, b) -> Std.int(MenuData.float(a, 'beat', 0) - MenuData.float(b, 'beat', 0)));
+    change('', () -> data.intro = all);
+  }
+
+  public function removeStep(step:Dynamic):Void
+  {
+    final all:Array<Dynamic> = steps().filter(other -> other != step);
+    change('', () -> data.intro = all);
+  }
+
+  public function showBeat(beat:Int):Void
+  {
+    introBeat = Std.int(Math.max(1, Math.min(MenuIntroStrip.beats(steps()), beat)));
+    if (preview != null) preview.introBeat = introBeat;
+  }
+
+  function toggleIntro():Void
+  {
+    if (menu != 'title')
+    {
+      setStatus('Only the title screen has an intro.');
+      return;
+    }
+    final start:Bool = !playingIntro;
+    if (part != 'intro') choosePart('intro');
+    playingIntro = start;
+    if (!start)
+    {
+      if (listening) toggleMusic();
+      return;
+    }
+    introTime = 0;
+    showBeat(1);
+    if (listening) toggleMusic();
+    toggleMusic();
+  }
+
+  function updateIntro(elapsed:Float):Void
+  {
+    if (!playingIntro) return;
+    introTime += elapsed;
+    final music = FlxG.sound.music;
+    var beat:Int = Math.floor(introTime / MenuPreview.BEAT);
+    if (listening && music != null && music.playing)
+    {
+      Conductor.instance.update(music.time);
+      beat = Conductor.instance.currentBeat;
+    }
+    if (beat < 1) return;
+    if (MenuPreview.introAt(steps(), beat) == null || beat > MenuIntroStrip.beats(steps()))
+    {
+      playingIntro = false;
+      showBeat(beat);
+      return;
+    }
+    if (beat != introBeat) showBeat(beat);
+  }
+
+  function toggleMusic():Void
+  {
+    listening = !listening;
+    if (!listening)
+    {
+      FlxG.sound.music?.stop();
+      return;
+    }
+    listening = FunkinSound.playMusicTrack(MenuData.music(data), {
+      volume: 0.7,
+      overrideExisting: true,
+      forceRestart: true,
+      stream: true
+    });
+    if (!listening) setStatus('The music ${MenuData.string(data, 'music', '')} was not found.');
+  }
+
+  public function search(field:MenuField):Void
+  {
+    final values:Dynamic = target();
+    final names:Array<String> = field.kind == ANIMATION ? animations(values, field.id == 'id') : assetsOf(field.kind);
+    if (names.length == 0)
+    {
+      setStatus('There is nothing to choose from. Check the picture first.');
+      return;
+    }
+    prompt.choose(switch (field.kind)
+    {
+      case ANIMATION: 'Search an animation...';
+      case MUSIC: 'Search music...';
+      default: 'Search a picture...';
+    }, names, name ->
+    {
+      changePart('', values -> Reflect.setField(values, field.id, name));
+      inspector.reset();
+    });
+  }
+
+  function animations(values:Dynamic, buttons:Bool):Array<String>
+  {
+    final frames = MenuPreview.framesOf(MenuData.string(values, 'image', ''));
+    final result:Array<String> = [];
+    if (frames == null) return result;
+    for (frame in frames.frames)
+    {
+      var name:String = ~/[0-9]+$/.replace(frame.name ?? '', '').rtrim();
+      if (buttons)
+      {
+        if (!name.endsWith(' idle')) continue;
+        name = name.substr(0, name.length - 5);
+      }
+      if (name.length > 0 && !result.contains(name)) result.push(name);
+    }
+    return result;
+  }
+
+  function assetsOf(kind:funkin.ui.debug.menu.MenuParts.MenuFieldKind):Array<String>
+  {
+    final key:String = kind == MUSIC ? 'music' : (kind == ATLAS ? 'atlas' : 'image');
+    final known:Null<Array<String>> = assetNames.get(key);
+    if (known != null) return known;
+    final all:Array<String> = openfl.utils.Assets.list();
+    final described:Map<String, Bool> = [];
+    if (kind == ATLAS) for (id in all) if (id.endsWith('.xml')) described.set(id.substr(0, id.length - 4), true);
+    final extension:String = '.' + (kind == MUSIC ? Constants.EXT_SOUND : 'png');
+    final result:Array<String> = [];
+    for (id in all)
+    {
+      if (!id.endsWith(extension)) continue;
+      final base:String = id.substr(0, id.length - extension.length);
+      if (kind == ATLAS && !described.exists(base)) continue;
+      final name:String = ScriptFiles.relative(base);
+      if (kind == MUSIC)
+      {
+        final parts:Array<String> = name.split('/');
+        if (parts.length < 2 || parts[parts.length - 1] != parts[parts.length - 2]) continue;
+      }
+      result.push(name);
+    }
+    result.sort(Reflect.compare);
+    assetNames.set(key, result);
+    return result;
+  }
+
+  function open():Void
+  {
+    document.unlessUnsaved(() ->
+    {
+      FileUtil.browseForFile('Open a Menu', [FileUtil.FILE_FILTER_JSON], function(file:funkin.util.file.FileUtil.SelectedFileData):Void
+      {
+        final parsed:Dynamic = try Json.parse(file?.bytes?.toString() ?? '') catch (_:Dynamic) null;
+        if (parsed == null || !Reflect.isObject(parsed))
+        {
+          setStatus('That file is not a menu.');
+          return;
+        }
+        final name:String = haxe.io.Path.withoutExtension(file.name);
+        final id:String = MenuData.MENUS.contains(name) ? name : menu;
+        datas.set(id, MenuData.merge(MenuData.defaults(id), parsed));
+        documents.get(id)?.opened(file.fullPath);
+        openMenu(id, true);
+        setStatus('Opened ${file.name}.');
+      });
+    });
+  }
+
+  function save():Void
+  {
+    document.save(60, MENU_HEIGHT + EditorToolbar.HEIGHT);
+  }
+
+  function reload():Void
+  {
+    document.unlessUnsaved(() ->
+    {
+      MenuData.clearCache();
+      assetNames.clear();
+      datas.set(menu, MenuData.fromFile(menu));
+      document.opened(findFile(menu));
+      openMenu(menu, true);
+      setStatus('Loaded the menu again.');
+    });
+  }
+
+  function useDefaults():Void
+  {
+    final original:Dynamic = MenuData.defaults(menu);
+    document.edit('', () -> datas.set(menu, original));
+    openMenu(menu, true);
+    setStatus('This is the original menu. Undo brings yours back.');
+  }
+
+  function test():Void
+  {
+    final id:String = menu;
+    FlxG.sound.music?.stop();
+    final saved:Map<String, {data:Dynamic, document:EditorDocument}> = [for (key => value in datas) key => {data: value, document: documents.get(key)}];
     MenuData.startTest(id, data, () ->
     {
-      funkin.ui.transition.Transition.switchState(() ->
-      {
-        final editor:MenuEditorState = new MenuEditorState(id);
-        editor.datas = saved;
-        editor.savedSnapshots = savedFiles;
-        return editor;
-      }, {
-        assetQuery: funkin.ui.transition.Transition.NO_ASSETS
-      });
+      kept = saved;
+      Transition.switchState(() -> new MenuEditorState(id), {assetQuery: Transition.NO_ASSETS});
     });
     switch (id)
     {
       case 'title':
         funkin.ui.title.TitleState.initialized = false;
-        funkin.ui.transition.Transition.switchState(() -> new funkin.ui.title.TitleState(), {assetQuery: funkin.ui.title.TitleState.queryAssets});
+        Transition.switchState(() -> new funkin.ui.title.TitleState(), {assetQuery: funkin.ui.title.TitleState.queryAssets});
       case 'main-menu':
-        funkin.ui.transition.Transition.switchState(() -> new funkin.ui.mainmenu.MainMenuState(), {assetQuery: funkin.ui.mainmenu.MainMenuState.queryAssets});
-      case 'story-menu':
-        funkin.ui.transition.Transition.switchState(() -> new funkin.ui.story.StoryMenuState(), {assetQuery: funkin.ui.story.StoryMenuState.queryAssets});
+        Transition.switchState(() -> new funkin.ui.mainmenu.MainMenuState(), {assetQuery: funkin.ui.mainmenu.MainMenuState.queryAssets});
       default:
+        Transition.switchState(() -> new funkin.ui.story.StoryMenuState(), {assetQuery: funkin.ui.story.StoryMenuState.queryAssets});
     }
   }
 
-  function hasUnsavedChanges():Bool
+  function toggleGuides():Void
   {
-    commitHistory();
-    for (id => value in datas)
+    if (preview != null) preview.showGuides = !preview.showGuides;
+  }
+
+  function togglePanel(left:Bool):Void
+  {
+    if (left) leftOpen = !leftOpen;
+    else
+      rightOpen = !rightOpen;
+    layout();
+  }
+
+  function showHelp():Void
+  {
+    Dialogs.messageBox([
+      'Choose a menu and one of its parts at the left, or click the part in the preview. Its values are at the right.',
+      '',
+      'Drag a part to move it and its corner to resize it. It sticks to the middle and the sides of the screen and of the other parts: hold Alt to place it freely, or Shift for steps of 10.',
+      '',
+      'In the main menu, dragging a button sideways moves them all, and up or down changes the space between them.',
+      '',
+      'The intro of the title has a strip with its beats: click one to see it, double click to add a text and drag a step to another beat.',
+      '',
+      'Try the menu in the game with Ctrl+T, and press Back there to return here.'
+    ].join('\n'), 'Menu Editor', MessageBoxType.TYPE_INFO);
+  }
+
+  public function setStatus(text:String):Void
+  {
+    if (statusLabel != null) statusLabel.text = text;
+  }
+
+  override public function onResize(width:Int, height:Int):Void
+  {
+    super.onResize(width, height);
+    if (statusBar != null) layout();
+  }
+
+  override public function update(elapsed:Float):Void
+  {
+    Main.debugDisplayInBar(MENU_HEIGHT);
+    menuBar.paddingLeft = Main.debugDisplayPadding(true);
+    if (layoutWidth != FlxG.width || layoutHeight != FlxG.height) layout();
+    updateIntro(elapsed);
+    super.update(elapsed);
+    side.refresh();
+    inspector.refresh();
+    toolbar.sync();
+    handleShortcuts();
+  }
+
+  function handleShortcuts():Void
+  {
+    if (funkin.util.haxeui.HaxeUIUtil.isModalDialogOpen()) return;
+    #if android
+    if (FlxG.android.justReleased.BACK)
     {
-      final saved:Null<String> = savedSnapshots.get(id);
-      if (saved != null && saved != MenuData.serialize(value)) return true;
+      goBack();
+      return;
     }
-    return false;
+    #end
+    final keys = FlxG.keys.justPressed;
+    if (keys.ESCAPE)
+    {
+      goBack();
+      return;
+    }
+    if (prompt.handleKeys()) return;
+    final typing:Bool = FocusManager.instance.focus != null;
+    final control:Bool = FlxG.keys.pressed.CONTROL #if mac || FlxG.keys.pressed.WINDOWS #end;
+    final shift:Bool = FlxG.keys.pressed.SHIFT;
+    if (control)
+    {
+      if (keys.S) shift ? document.saveAs() : save();
+      else if (keys.O) open();
+      else if (keys.T) test();
+      else if (keys.R) reload();
+      else if (!typing)
+      {
+        if (keys.Z) shift ? document.redo() : document.undo();
+        else if (keys.Y) document.redo();
+        else if (keys.D) duplicateItem();
+        else if (keys.UP) moveItem(-1);
+        else if (keys.DOWN) moveItem(1);
+      }
+      return;
+    }
+    if (typing) return;
+
+    final step:Float = shift ? 10 : 1;
+    if (keys.LEFT) nudge(-step, 0);
+    if (keys.RIGHT) nudge(step, 0);
+    if (keys.UP) nudge(0, -step);
+    if (keys.DOWN) nudge(0, step);
+    if (keys.SPACE) toggleIntro();
+    if (keys.M) toggleMusic();
+    if (keys.H) toggleVisible();
+    if (keys.C) center(true);
+    if (keys.G) toggleGuides();
+    if (keys.F) preview?.resetView();
+    if (keys.PLUS || keys.NUMPADPLUS) preview?.zoomBy(1.25);
+    if (keys.MINUS || keys.NUMPADMINUS) preview?.zoomBy(0.8);
+    if (keys.Q) togglePanel(true);
+    if (keys.E) togglePanel(false);
+    if (keys.DELETE || keys.BACKSPACE) deleteItem();
+    for (index => pressed in [keys.ONE, keys.TWO, keys.THREE]) if (pressed) openMenu(MenuData.MENUS[index]);
+  }
+
+  function goBack():Void
+  {
+    if (EditorUI.popupOpen) EditorUI.closePopup();
+    else if (prompt.opened) prompt.close();
+    else if (FocusManager.instance.focus != null) FocusManager.instance.focus = null;
+    else
+      exitEditor();
   }
 
   function exitEditor():Void
   {
-    if (!exitArmed && hasUnsavedChanges())
+    final leave = () ->
     {
-      exitArmed = true;
-      setStatus('You have unsaved changes. Press Esc again to leave without saving, or Ctrl+S to save.');
-      return;
-    }
-    funkin.ui.debug.DebugMenuState.leaveEditor();
-  }
-
-  function setStatus(text:String):Void
-  {
-    if (!StringTools.startsWith(text, 'You have unsaved')) exitArmed = false;
-    if (statusLabel != null) statusLabel.text = text;
-  }
-
-  override public function destroy():Void
-  {
-    dragStart.put();
-    dragOrigin.put();
-    super.destroy();
+      FlxG.sound.music?.stop();
+      funkin.ui.debug.DebugMenuState.leaveEditor();
+    };
+    final changed:Array<String> = [for (id in MenuData.MENUS) if (isUnsaved(id)) MenuData.MENU_NAMES.get(id) ?? id];
+    if (changed.length == 0) leave();
+    else
+      Dialogs.confirm('There are changes that were not saved in ${changed.join(', ')}.\n\nLeave without saving them?', 'Unsaved Changes', leave);
   }
 }
 #end

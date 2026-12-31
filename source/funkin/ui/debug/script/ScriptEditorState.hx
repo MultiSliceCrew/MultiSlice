@@ -13,7 +13,7 @@ import funkin.ui.debug.script.ScriptCompletion.SuggestionList;
 import funkin.ui.debug.script.ScriptFiles.ScriptModTarget;
 import funkin.ui.debug.script.ScriptOutputPanel.OutputPage;
 import funkin.ui.debug.script.ScriptOutputPanel.SearchHit;
-import funkin.ui.debug.script.ScriptPrompt.PromptItem;
+import funkin.ui.debug.EditorPrompt.PromptItem;
 import funkin.ui.debug.script.ScriptTemplates.ScriptLanguage;
 import funkin.ui.haxeui.HaxeUITouch;
 import funkin.ui.haxeui.components.editors.code.CodeArea;
@@ -117,7 +117,7 @@ class ScriptEditorState extends UIState
 
   var languageLabel:Label;
 
-  var prompt:ScriptPrompt;
+  var prompt:EditorPrompt;
 
   var popup:ScriptSuggestionBox;
 
@@ -178,7 +178,7 @@ class ScriptEditorState extends UIState
     keyRow = new ScriptKeyRow(this);
     buildCode();
     buildStatusBar();
-    prompt = new ScriptPrompt(this);
+    prompt = new EditorPrompt(focusCode);
 
     for (component in [codeBox, tabs, findBar, side.dock, info.dock, output, keyRow, statusBar, toolbar, menuBar]) place(component);
     add(popup);
@@ -696,7 +696,7 @@ class ScriptEditorState extends UIState
   {
     final document:ScriptDocument = current;
     final relative:String = document.assetId != null ? ScriptFiles.relative(document.assetId) : document.suggestedPath ?? (document.language == HSCRIPT ? 'scripts/songs/${document.name}' : 'scripts/${document.name}');
-    final path:String = Path.join([mod.path, relative]);
+    final path:String = ScriptFiles.pathIn(mod, relative);
     #if sys
     if (path != document.path && sys.FileSystem.exists(path))
     {

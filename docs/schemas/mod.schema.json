@@ -117,6 +117,13 @@
       "type": "object",
       "description": "The mods it needs, with the versions that work."
     },
+    "ignore": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array",
+      "description": "Files and folders of the mod that the game doesn't use."
+    },
     "incompatible": {
       "items": {
         "type": "string"
