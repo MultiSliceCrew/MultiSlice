@@ -277,6 +277,8 @@ typedef SaveDataOptions =
 
   var ?musicVolume:Int;
 
+  var ?audioPeriod:Int;
+
   var ?volumeButtons:String;
 
   var ?sfxVolume:Int;

@@ -89,6 +89,7 @@ class AudioEngine
   {
     if (initialized) return;
     initialized = true;
+    AudioBuffering.init();
     FlxG.signals.postUpdate.add(update);
     FlxG.signals.preStateSwitch.add(onStateSwitch);
   }
@@ -355,6 +356,7 @@ class AudioEngine
     if (!Math.isFinite(mixGain)) mixGain = 1.0;
     applyVolumes();
 
+    AudioBuffering.update(elapsed);
     if (recoverFromFailures) watchMusic(elapsed);
   }
 
@@ -392,6 +394,7 @@ class AudioEngine
     for (entry in active.copy())
       if (!entry.sound.persist) active.remove(entry);
     lastPlayed.clear();
+    AudioBuffering.apply();
   }
 
   static function fail(message:String):Void

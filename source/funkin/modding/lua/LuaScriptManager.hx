@@ -1054,6 +1054,11 @@ class LuaScriptManager
     }
   }
 
+  public function onSongReset():Void
+  {
+    if (psychHud != null || scripts.length > 0 || hscripts.length > 0) refreshScore(false, false);
+  }
+
   public function refreshScore(miss:Bool, bop:Bool = true):Void
   {
     pushScore();

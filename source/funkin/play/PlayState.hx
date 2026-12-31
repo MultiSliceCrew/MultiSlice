@@ -1608,6 +1608,9 @@ class PlayState extends MusicBeatSubState
       comboBreaks = 0;
       Highscore.tallies.combo = 0;
       versus?.reset();
+      #if FEATURE_LUA
+      luaScripts?.onSongReset();
+      #end
 
       // so the song doesn't start too early :D
       var vwooshDelay:Float = 0.5;

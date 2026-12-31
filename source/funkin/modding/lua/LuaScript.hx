@@ -367,6 +367,7 @@ class LuaScript
   public function callRef(ref:Int, args:Array<Dynamic>, label:String):Dynamic
   {
     if (state == null || closed) return null;
+    hxluajit.wrapper.LuaHandle.collect(handleOwner, state);
     final base:Int = Lua.gettop(state);
     Lua.rawgeti(state, Lua.REGISTRYINDEX, ref);
     if (Lua.type(state, -1) != Lua.TFUNCTION)
@@ -387,9 +388,16 @@ class LuaScript
     return Std.isOfType(result, LuaCallback) ? null : result;
   }
 
-  public function releaseRef(ref:Int):Void
+  final handleOwner:Int = hxluajit.wrapper.LuaHandle.newOwner();
+
+  function keepRef(ref:Int):hxluajit.wrapper.LuaHandle
   {
-    if (state != null && !closed) LuaL.unref(state, Lua.REGISTRYINDEX, ref);
+    return new hxluajit.wrapper.LuaHandle(handleOwner, ref);
+  }
+
+  function dropRef(handle:hxluajit.wrapper.LuaHandle):Void
+  {
+    handle.release(state != null && !closed ? state : null);
   }
 
   function popError():String
@@ -540,6 +548,7 @@ class LuaScript
   {
     final vm:hxluau.LuauState = new hxluau.LuauState(sandboxed, true);
     luau = vm;
+    vm.haxeFunctions = true;
     vm.chunkName = path;
     vm.moduleLoader = function(name:String):Null<String> {
       final found:Null<Array<String>> = findModule(name, ['.luau', '.lua', '/init.luau', '/init.lua']);
@@ -805,6 +814,7 @@ class LuaScript
       Lua.pop(state, 1);
       return callListeners(functionName, list, FUNCTION_CONTINUE);
     }
+    hxluajit.wrapper.LuaHandle.collect(handleOwner, state);
     for (arg in list) LuaNative.pushValue(pointer(), arg, 0);
     final status:Int = GUARDED_CALLBACKS.contains(functionName) ? guardedCall(list.length, 1) : LuaNative.protectedCall(pointer(), list.length, 1);
     if (state == null) return FUNCTION_CONTINUE;
@@ -1002,6 +1012,7 @@ class LuaScript
     state = null;
     cachedPointer = null;
     if (current == null) return;
+    hxluajit.wrapper.LuaHandle.collect(handleOwner, null);
     if (LuaNative.callDepth > 0)
     {
       deferredState = current;
@@ -1176,8 +1187,7 @@ private class LuaNative
     }
     if (type == Lua.TSTRING)
     {
-      final value:cpp.ConstCharStar = Lua.tostring(L, index);
-      return value == null ? '' : value.toString();
+      return hxluajit.wrapper.LuaStrings.read(L, index) ?? '';
     }
     if (type == Lua.TTABLE)
     {
@@ -1210,7 +1220,7 @@ private class LuaNative
       {
         final keyType:Int = Lua.type(L, -2);
         var key:String = '';
-        if (keyType == Lua.TSTRING) key = Lua.tostring(L, -2).toString();
+        if (keyType == Lua.TSTRING) key = hxluajit.wrapper.LuaStrings.read(L, -2) ?? '';
         else if (keyType == Lua.TNUMBER) key = Std.string(Lua.tonumber(L, -2));
         if (key != '') Reflect.setField(object, key, LuaNative.toHaxe(ptr, -1, depth + 1));
         Lua.pop(L, 1);
@@ -1254,7 +1264,7 @@ private class LuaNative
     }
     if (Std.isOfType(value, String))
     {
-      Lua.pushstring(L, (value : String));
+      hxluajit.wrapper.LuaStrings.push(L, value);
       return;
     }
     if (Std.isOfType(value, LuaCallback))
@@ -1320,7 +1330,9 @@ class LuaCallback
 {
   public final scriptId:Int;
 
-  public var ref(default, null):Int;
+  final handle:Null<hxluajit.wrapper.LuaHandle>;
+
+  public var ref(get, never):Int;
 
   public var retained(default, null):Bool = false;
 
@@ -1331,7 +1343,12 @@ class LuaCallback
   public function new(scriptId:Int, ref:Int)
   {
     this.scriptId = scriptId;
-    this.ref = ref;
+    handle = ref == LuaL.NOREF ? null : LuaScript.byId(scriptId)?.keepRef(ref);
+  }
+
+  function get_ref():Int
+  {
+    return handle?.ref ?? LuaL.NOREF;
   }
 
   function get_released():Bool
@@ -1389,8 +1406,7 @@ class LuaCallback
   {
     if (released) return;
     final script:Null<LuaScript> = LuaScript.byId(scriptId);
-    if (script != null) script.releaseRef(ref);
-    ref = LuaL.NOREF;
+    if (script != null && handle != null) script.dropRef(handle);
     retained = false;
   }
 }
@@ -1430,7 +1446,16 @@ class LuaFunctionCallback extends LuaCallback
 
   override public function sameAs(other:LuaCallback):Bool
   {
-    return Std.isOfType(other, LuaFunctionCallback) && (cast other : LuaFunctionCallback).fn == fn;
+    if (!Std.isOfType(other, LuaFunctionCallback)) return false;
+    final otherFn:Dynamic = (cast other : LuaFunctionCallback).fn;
+    if (otherFn == fn) return true;
+    #if FEATURE_LUAU
+    if (hxluau.LuauState.sameFunction(fn, otherFn)) return true;
+    #end
+    #if FEATURE_PYTHON
+    if (extension.python.Python.sameFunction(fn, otherFn)) return true;
+    #end
+    return false;
   }
 
   override public function release():Void

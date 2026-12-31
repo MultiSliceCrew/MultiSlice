@@ -79,6 +79,7 @@ Any function can wait, and the game keeps running.
 | `after(seconds, fn)`, `every(seconds, fn)`, `spawn(fn)` | Runs a function later, again and again, or on its own |
 | `cancel(task)` | Stops what the three above returned |
 | `on("beatHit", fn)`, `off("beatHit", fn)` | Adds or removes a function for a callback |
+| `once("beatHit", fn)` | Runs the function the next time only |
 
 ## Objects of the game
 

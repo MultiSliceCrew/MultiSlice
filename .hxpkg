@@ -35,7 +35,7 @@
 			{
 				"name": "extension-python",
 				"link": "https://github.com/MultiSliceCrew/extension-python",
-				"branch": "01fe7df0d97dde22a175ab9d50fa895835fd535b"
+				"branch": "814a1b8f285e0dfb3dba968d7a586571fa6b81d0"
 			},
 			{
 				"name": "extension-javascript",
@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "ae9405836175c26d6b950c2d7c9795e187425a77"
+				"branch": "97c62d05b01708658142d0b9872201a2b2095631"
 			},
 			{
 				"name": "flixel-addons",
@@ -99,7 +99,7 @@
 			{
 				"name": "flixel-animate",
 				"link": "https://github.com/MultiSliceCrew/flixel-animate",
-				"branch": "e2c47e30decf0c2fb02184d7d0dc28832f192bb5"
+				"branch": "0e53f121775d05b54df98ab7df661474e5ae7188"
 			},
 			{
 				"name": "flixel-retrotools",
@@ -124,17 +124,17 @@
 			{
 				"name": "hxluau",
 				"link": "https://github.com/MultiSliceCrew/hxluau",
-				"branch": "a9e03ee47dd44d917e1c3244a27f483d7a99bdc0"
+				"branch": "f033930effb10bf74e75230f3843c2a85bf50fc7"
 			},
 			{
 				"name": "luaj",
 				"link": "https://github.com/MultiSliceCrew/luaj",
-				"branch": "a2a12d596e5513ffe34d99f1ecbe004e97cbaad9"
+				"branch": "14ad16d53d3691f23d44a7157a21983cf4285cd6"
 			},
 			{
 				"name": "hxluajit",
 				"link": "https://github.com/MultiSliceCrew/hxluajit",
-				"branch": "ebbe0a83d924736e454a0a041e5fd354dd3a835e"
+				"branch": "13d2f2582288e00696488accc274b258e6905a66"
 			},
 			{
 				"name": "format",
@@ -175,7 +175,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "fc3635191ca5cb504b3064348db3cda88dbe0b22"
+				"branch": "daf8e414f707293f1ee8531964b58d433c7ba35b"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -239,7 +239,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "0d3b2640d0dbc4cb1253b3e6560e25923f074cf3"
+				"branch": "d5a026e8c19c3c7a527f042c5b7ec24577869474"
 			},
 			{
 				"name": "multiscript",
@@ -264,7 +264,7 @@
 			{
 				"name": "miniaudio",
 				"link": "https://github.com/MultiSliceCrew/miniaudio",
-				"branch": "360fa08ab8a05beea01111009dae74faa5ff17cf"
+				"branch": "16149f207f93bd92da775750466676f1778a9d2d"
 			},
 			{
 				"name": "moonchart",
@@ -284,7 +284,7 @@
 			{
 				"name": "openfl",
 				"link": "https://github.com/MultiSliceCrew/openfl",
-				"branch": "dc1bd82491677d186033944dbe4816491047ca4c"
+				"branch": "2b202a963eab062a19a72c44cd9344b07dd22b51"
 			},
 			{
 				"name": "polymod",

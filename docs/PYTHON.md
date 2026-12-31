@@ -27,7 +27,8 @@ def onUpdate(elapsed):
 - Callbacks (`onCreate`, `onUpdate`, `onBeatHit`, `goodNoteHit`, `onEvent`, ...) have the same names and arguments.
 - Return `Function_Stop` to cancel an event, like in Lua.
 - `import helper` loads `helper.py` from `scripts/`, `data/scripts/`, `scripts/python/` or the mod root.
-- Values cross as JSON: numbers, strings, booleans, `None`, lists and dicts.
+- Numbers, strings, booleans, `None`, lists, dicts, `bytes` and functions cross to the game and back.
+- Python functions work as callbacks: `setTimeout(2, lambda: playSound("confirmMenu"))`, `every(0.5, tick)`, `on("beatHit", tick)`.
 - Scripts cannot use `os` or open files, and code that runs for more than 3 seconds without returning is stopped.
 - `addLuaScript("name.py")` and `removeLuaScript` work for Python scripts too.
 
