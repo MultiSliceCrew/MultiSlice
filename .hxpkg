@@ -134,7 +134,7 @@
 			{
 				"name": "hxluajit",
 				"link": "https://github.com/MultiSliceCrew/hxluajit",
-				"branch": "13d2f2582288e00696488accc274b258e6905a66"
+				"branch": "67fd185f9e573ec1de0e4e22c41f02bbda49932d"
 			},
 			{
 				"name": "format",
@@ -239,7 +239,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "91b36edf17883f5020be5ce2e7fa7342ec575c60"
+				"branch": "b00f975cec3bc4175496dc88287661b304324896"
 			},
 			{
 				"name": "multiscript",
@@ -264,7 +264,7 @@
 			{
 				"name": "miniaudio",
 				"link": "https://github.com/MultiSliceCrew/miniaudio",
-				"branch": "16149f207f93bd92da775750466676f1778a9d2d"
+				"branch": "86d68e419e591dcdf46c78e335aff6b15537569d"
 			},
 			{
 				"name": "moonchart",

@@ -115,7 +115,9 @@ runs:
         HOMEBREW_NO_AUTO_UPDATE: '1'
         HOMEBREW_NO_INSTALL_CLEANUP: '1'
         HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
-      run: command -v ffmpeg >/dev/null || brew install --quiet ffmpeg
+      run: |
+        command -v ffmpeg >/dev/null || brew install --quiet ffmpeg
+        if ! ffmpeg -hide_banner -encoders 2>/dev/null | grep -q ' libvorbis '; then brew install --quiet vorbis-tools || true; fi
 
     - name: Install FFmpeg
       if: runner.os == 'Linux' && steps.setup-ffmpeg.outcome != 'success'

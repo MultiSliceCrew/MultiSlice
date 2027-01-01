@@ -723,7 +723,7 @@ jobs:
       - name: Generate the Haxe build
         run: |
           haxelib run lime display linux -64 -release -nocffi -DGITHUB_BUILD -Dswitch $SWITCH_FEATURES > switch.hxml
-          sed -i '/^-cmd/d' switch.hxml
+          sed -i '/^-cmd/d; /^--no-output/d; s#^-cpp _$#-cpp export/release/switch/obj#' switch.hxml
           cat switch.hxml | head -n 40
 
       - name: Compile game code for Switch

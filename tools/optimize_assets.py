@@ -1,5 +1,6 @@
 import argparse
 import fnmatch
+import functools
 import hashlib
 import io
 import json
@@ -1038,6 +1039,35 @@ def remux_lossless(path, suffix, extra, dry_run, minimum_saving=1024):
             os.remove(temp_path)
 
 
+@functools.lru_cache(maxsize=None)
+def vorbis_encoder():
+    try:
+        listed = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    except OSError:
+        listed = ""
+    if " libvorbis " in listed:
+        return "ffmpeg"
+    return "oggenc" if shutil.which("oggenc") else ""
+
+
+def encode_vorbis(path, target, mono, rate, quality):
+    source = ["ffmpeg", "-v", "error", "-y", "-i", path, "-map", "0:a:0", "-map_metadata", "-1"]
+    if mono:
+        source += ["-ac", "1"]
+    if rate:
+        source += ["-ar", str(rate)]
+    if vorbis_encoder() == "ffmpeg":
+        subprocess.run(source + ["-c:a", "libvorbis", "-q:a", str(quality), target], check=True)
+        return
+    wave = target + ".wav"
+    try:
+        subprocess.run(source + ["-fflags", "+bitexact", "-c:a", "pcm_s16le", wave], check=True)
+        subprocess.run(["oggenc", "-Q", "-q", str(quality), "-o", target, wave], check=True)
+    finally:
+        if os.path.exists(wave):
+            os.remove(wave)
+
+
 def optimize_audio(path, options):
     before = os.path.getsize(path)
     info = probe_audio(path)
@@ -1056,12 +1086,7 @@ def optimize_audio(path, options):
     handle, temp_path = tempfile.mkstemp(suffix=".ogg", dir=os.path.dirname(path))
     os.close(handle)
     try:
-        command = ["ffmpeg", "-v", "error", "-y", "-i", path, "-map", "0:a:0", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", str(options.audio_quality)]
-        if mono:
-            command += ["-ac", "1"]
-        if resample:
-            command += ["-ar", str(options.audio_rate)]
-        subprocess.run(command + [temp_path], check=True)
+        encode_vorbis(path, temp_path, mono, options.audio_rate if resample else 0, options.audio_quality)
         after = os.path.getsize(temp_path)
         if after >= before * 0.9:
             return before, False, ""
@@ -2093,10 +2118,10 @@ def main():
 
     work = [("sprite", path) for path in collect(options.paths, options.exclude) if path not in rewritten]
     if options.audio:
-        if shutil.which("ffmpeg") and shutil.which("ffprobe"):
+        if shutil.which("ffmpeg") and shutil.which("ffprobe") and vorbis_encoder():
             work += [("audio", path) for path in collect_extension(options.paths, options.exclude, ".ogg")]
         else:
-            print("ffmpeg was not found, skipping audio")
+            print("no ffmpeg with libvorbis and no oggenc, skipping audio")
     if options.video:
         if shutil.which("ffmpeg") and shutil.which("ffprobe"):
             work += [("video", path) for path in collect_extension(options.paths, options.exclude, ".mp4")]

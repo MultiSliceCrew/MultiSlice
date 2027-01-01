@@ -120,7 +120,7 @@ or in `ui/freeplay/song-sounds.json`, which can go in `_merge` to add to the one
 
 Without any of those, the game listens to the preview and picks the sound that suits it, starting from the one of its stage when it has one.
 
-Sounds: `none`, `stage`, `hall`, `club`, `arena`, `haunted`, `street`, `breeze`, `mall`, `pixel`, `glitch`, `battlefield`, `night`, `storm`, `dream`, `vinyl`, `factory`, `radio`, `underwater` and `cave`, and the ones of the game: `bedroom`, `classroom`, `courtyard`, `crypt`, `penthouse`, `highway`, `fireplace`, `alley`, `warehouse` and `bunker`.
+Sounds: `none`, `stage`, `hall`, `club`, `arena`, `haunted`, `street`, `breeze`, `mall`, `pixel`, `glitch`, `battlefield`, `night`, `storm`, `dream`, `vinyl`, `factory`, `radio`, `underwater`, `cave`, `around` (turns around the head, for headphones), `speaker` (bass for small speakers) and `headphones`, and the ones of the game: `bedroom`, `classroom`, `courtyard`, `crypt`, `penthouse`, `highway`, `fireplace`, `alley`, `warehouse` and `bunker`.
 
 Values of a sound (everything is optional, `base` starts from another one):
 
