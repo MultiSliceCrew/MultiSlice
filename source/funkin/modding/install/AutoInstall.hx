@@ -21,6 +21,12 @@ import polymod.mods.ModIntake;
 
 using StringTools;
 
+private typedef FoundNotes =
+{
+  notes:Array<String>,
+  older:Bool
+}
+
 class AutoInstall
 {
   public static final RECENT_DAYS:Int = 7;
@@ -184,7 +190,20 @@ class AutoInstall
   {
     final target:Null<AutoModInstaller> = installer;
     if (target == null) return [];
-    return [for (item in target.waiting) if (item.startsAt < 0 && !postponed.exists(item.id)) item];
+    final simple:Array<FoundMod> = [];
+    var careful:Null<FoundMod> = null;
+    for (item in target.waiting)
+    {
+      if (item.startsAt >= 0 || postponed.exists(item.id)) continue;
+      if (!needsCare(item)) simple.push(item);
+      else if (careful == null) careful = item;
+    }
+    return simple.length > 0 || careful == null ? simple : [careful];
+  }
+
+  public static function needsCare(item:FoundMod):Bool
+  {
+    return item.problem != null || mustAsk(item) || isOlder(item);
   }
 
   public static function counting():Null<FoundMod>
@@ -250,8 +269,19 @@ class AutoInstall
 
   public static function heading(items:Array<FoundMod>):String
   {
-    if (items.length == 1) return '${items[0].updating ? 'Update' : 'Install'} "${items[0].title}"?';
-    return 'Install ${items.length} mods?';
+    if (items.length != 1) return 'Install ${items.length} mods?';
+    return isOlder(items[0]) ? 'Replace "${items[0].title}" with an older version?' : '${verb(items)} "${items[0].title}"?';
+  }
+
+  public static function verb(items:Array<FoundMod>):String
+  {
+    if (items.length != 1) return 'Install all';
+    return isOlder(items[0]) ? 'Replace' : (items[0].updating ? 'Update' : 'Install');
+  }
+
+  static function isOlder(item:FoundMod):Bool
+  {
+    return (item.data : Null<FoundNotes>)?.older == true;
   }
 
   public static function describe(items:Array<FoundMod>):String
@@ -271,9 +301,9 @@ class AutoInstall
         if (mod.authors.length > 0) parts.push('by ${mod.authors.slice(0, 3).join(', ')}');
         lines.push(parts.join('  '));
       }
-      final notes:Array<String> = cast item.data;
-      if (notes != null && items.length < 4)
-        for (note in notes)
+      final found:Null<FoundNotes> = item.data;
+      if (found != null && items.length < 4)
+        for (note in found.notes)
           lines.push(note);
       if (item.programs() > 0) lines.push('It has programs inside. Only install it if you trust who made it.');
       if (item.problem != null) lines.push(item.problem);
@@ -295,6 +325,7 @@ class AutoInstall
     final all:Array<ModMetadata> = PolymodHandler.getAllModsIncludingIncompatible();
     final enabled:Array<String> = PolymodHandler.loadedModIds;
     final notes:Array<String> = [];
+    var older:Bool = false;
     for (mod in item.wanted)
     {
       final name:String = ModInstaller.sanitizeName(mod.folder);
@@ -302,13 +333,14 @@ class AutoInstall
       final report:ModIntakeReport = ModIntake.check(meta, name, all, enabled);
       mod.folder = report.folder;
       mod.replace = report.replace && !item.archive;
+      if (report.relation == OLDER) older = true;
       if (report.installed != null) mod.installedVersion = Std.string(report.installed.modVersion);
       for (path in report.keep)
         if (!item.keep.contains(path)) item.keep.push(path);
       for (line in ModIntake.summary(report))
         notes.push(item.wanted.length > 1 ? '${mod.title}: $line' : line);
     }
-    item.data = notes;
+    item.data = ({notes: notes, older: older} : FoundNotes);
   }
 
   static function metadataOf(mod:ModInfo, folder:String):ModMetadata
@@ -409,7 +441,6 @@ class AutoInstall
     lastResult = null;
     lastFailure = failure;
     lastTime = haxe.Timer.stamp();
-    trace('Could not install ${failure.path}: ${failure.reason} ${failure.file}');
     if (!inModMenus()) AntiCrash.notify('Could not install "${failure.found?.title ?? Path.withoutDirectory(failure.path)}": ${failure.reason}');
   }
 
@@ -459,7 +490,7 @@ class AutoInstall
     final list:Array<ModUpdateInfo> = waitingUpdates;
     waitingUpdates = [];
     for (info in list)
-      funkin.ui.gamebanana.GameBananaInstall.byId(info.id, info.name, reason -> trace('Could not update ${info.name}: $reason'));
+      funkin.ui.gamebanana.GameBananaInstall.byId(info.id, info.name, reason -> AntiCrash.notify('Could not update ${info.name}: $reason'));
   }
 
   public static function favored(mod:funkin.ui.gamebanana.GameBananaAPI.GameBananaMod):Bool

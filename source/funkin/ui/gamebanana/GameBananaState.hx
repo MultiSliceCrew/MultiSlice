@@ -429,13 +429,18 @@ class GameBananaState extends MusicBeatState
     if (AutoInstall.mode == OFF) return;
     final list:Array<FoundMod> = AutoInstall.offers();
     if (list.length == 0) return;
-    openPicker(AutoInstall.heading(list), [list.length == 1 ? (list[0].updating ? 'Update' : 'Install') : 'Install all', 'Always by itself', 'Leave ${list.length == 1 ? 'it' : 'them'}'], -1,
-      index ->
+    final options:Array<String> = [AutoInstall.verb(list)];
+    if (AutoInstall.mode != AUTO && !AutoInstall.needsCare(list[0])) options.push('Always by itself');
+    options.push('Leave ${list.length == 1 ? 'it' : 'them'}');
+    openPicker(AutoInstall.heading(list), options, -1, index ->
       {
+        if (index == options.length - 1)
+        {
+          AutoInstall.refuse(list);
+          return;
+        }
         if (index == 1) AutoInstall.choose(AUTO);
-        if (index == 2) AutoInstall.refuse(list);
-        else
-          AutoInstall.accept(list);
+        AutoInstall.accept(list);
       }, AutoInstall.describe(list), () -> AutoInstall.postpone(list));
   }
   #end
@@ -1265,7 +1270,8 @@ class GameBananaState extends MusicBeatState
 
     if (zone == Buttons)
     {
-      if (direction != null && focus.move(direction)) GameBananaTheme.playMove();
+      if (direction == DOWN && focus.current != null && barButtons().contains(focus.current)) enterList();
+      else if (direction != null && focus.move(direction)) GameBananaTheme.playMove();
       if (controls.ACCEPT_P && focus.current != null) focus.current.press();
       return;
     }

@@ -696,6 +696,7 @@ class AssetEditorCharacterDataHandler
     var onion:Null<BaseCharacter> = state.onionSkinCharacter;
     if (onion == null || onion.characterId != primary.characterId || state.onionSkinStage != parentStage)
     {
+      if (onion != null && onion.characterId != primary.characterId) state.onionSkinFrame = null;
       destroyOnionSkin(state);
 
       onion = instantiateCharacter(state, primary.characterId);
@@ -737,10 +738,23 @@ class AssetEditorCharacterDataHandler
     onion.x = primary.x;
     onion.y = primary.y;
 
-    if (parentStage != null && onion.zIndex != primary.zIndex - 1)
+    var layer:Int = primary.zIndex + (state.onionSkinInFront ? 1 : -1);
+    if (parentStage != null)
     {
-      onion.zIndex = primary.zIndex - 1;
-      parentStage.refresh();
+      if (onion.zIndex != layer)
+      {
+        onion.zIndex = layer;
+        parentStage.refresh();
+      }
+      return;
+    }
+    var place:Int = state.members.indexOf(onion);
+    var objects:Int = state.members.indexOf(state.objectLayer);
+    if (place >= 0 && objects >= 0 && (place > objects) != state.onionSkinInFront)
+    {
+      state.remove(onion, true);
+      objects = state.members.indexOf(state.objectLayer);
+      state.insert(state.onionSkinInFront ? objects + 1 : objects, onion);
     }
   }
 
@@ -762,6 +776,7 @@ class AssetEditorCharacterDataHandler
   public static function setOnionSkinAnimation(state:AssetEditorState, charId:String, animName:String):Void
   {
     state.onionSkinAnimations.set(charId, animName);
+    state.onionSkinFrame = null;
     resetOnionSkin(state);
   }
 
@@ -774,7 +789,13 @@ class AssetEditorCharacterDataHandler
     if (onion == null) return;
 
     var name:Null<String> = getOnionSkinAnimation(state, onion);
-    if (name != null) playCharacterAnimation(onion, name);
+    if (name == null) return;
+    playCharacterAnimation(onion, name);
+    var frame:Null<Int> = state.onionSkinFrame;
+    var animation = onion.animation.curAnim;
+    if (frame == null || animation == null) return;
+    animation.curFrame = Std.int(Math.max(0, Math.min(frame, animation.numFrames - 1)));
+    animation.paused = true;
   }
 
   public static function destroyOnionSkin(state:AssetEditorState):Void
@@ -798,7 +819,7 @@ class AssetEditorCharacterDataHandler
   {
     var name:Null<String> = state.previewAnimationName;
     var charId:Null<String> = state.previewCharacterId;
-    if (name == null || charId == null) return;
+    if (name == null || charId == null || (state.animationDock?.isHeld() ?? false)) return;
 
     var character:Null<BaseCharacter> = state.getSelectedCharacter();
     if (character == null || character.characterId != charId) return;

@@ -313,7 +313,7 @@ class ModMenuItem extends FunkinSpriteGroup
     }
 
     #if sys
-    final key:String = 'mod-icon:${mod.id}:${mod.icon.length}';
+    final key:String = 'mod-icon:${mod.id}:${mod.icon.length}:${haxe.crypto.Crc32.make(mod.icon)}';
     final cached:Null<flixel.graphics.FlxGraphic> = funkin.assets.cache.FunkinBitmapFrontend.instance.exists(key) ? funkin.assets.cache.FunkinBitmapFrontend.instance.get(key) : null;
     final sheetRate:Float = iconSheetRate(mod);
     if (cached != null && !cached.isDestroyed && isUsable(cached.bitmap))

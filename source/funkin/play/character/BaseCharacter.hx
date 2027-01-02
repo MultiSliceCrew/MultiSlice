@@ -64,7 +64,7 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
 
   /**
    * Set to true when the character being used in a special way.
-   * This includes the Chart Editor and the Animation Editor.
+   * This includes the Chart Editor and the Asset Editor.
    *
    * Used by scripts to ensure that they don't try to run code to interact with the stage when the stage doesn't actually exist.
    */

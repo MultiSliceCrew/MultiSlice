@@ -603,7 +603,7 @@ class PlayState extends MusicBeatSubState
 
   /**
    * Whether the inputs should be disabled for whatever reason...
-   * Used after the song ends, and in the Stage Editor.
+   * Used after the song ends, and in the Asset Editor.
    */
   public var disableKeys:Bool = false;
 

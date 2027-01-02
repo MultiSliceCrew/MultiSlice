@@ -705,15 +705,24 @@ class ModMenuState extends MusicBeatState
     if (found.length > 0)
     {
       final one:Bool = found.length == 1;
-      actionSheet.open(AutoInstall.heading(found), [
-        {label: one ? (found[0].updating ? 'Update' : 'Install') : 'Install all', action: () -> AutoInstall.accept(found)},
-        {label: 'Always by itself', detail: 'This one and the next ones', action: () ->
-          {
-            AutoInstall.choose(AUTO);
-            AutoInstall.accept(found);
-          }},
-        {label: one ? 'Leave it' : 'Leave them', detail: 'The game does not ask about ${one ? 'it' : 'them'} again', action: () -> AutoInstall.refuse(found)}
-      ], AutoInstall.describe(found), 'Not now');
+      final options:Array<ModMenuActionSheet.ModMenuSheetOption> = [
+        {label: AutoInstall.verb(found), action: () -> AutoInstall.accept(found)}
+      ];
+      if (AutoInstall.mode != AUTO && !AutoInstall.needsCare(found[0])) options.push({
+        label: 'Always by itself',
+        detail: one ? 'This one and the next ones' : 'These and the next ones',
+        action: () ->
+        {
+          AutoInstall.choose(AUTO);
+          AutoInstall.accept(found);
+        }
+      });
+      options.push({
+        label: one ? 'Leave it' : 'Leave them',
+        detail: 'The game does not ask about ${one ? 'it' : 'them'} again',
+        action: () -> AutoInstall.refuse(found)
+      });
+      actionSheet.open(AutoInstall.heading(found), options, AutoInstall.describe(found), 'Not now');
       AutoInstall.postpone(found);
       return;
     }

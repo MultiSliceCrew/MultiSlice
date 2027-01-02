@@ -1,6 +1,6 @@
-package funkin.ui.debug.anim;
+package funkin.ui.debug.asseteditor.components;
 
-#if FEATURE_ANIMATION_EDITOR
+#if FEATURE_ASSET_EDITOR
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
 import flixel.graphics.frames.FlxAtlasFrames;
@@ -8,18 +8,17 @@ import flixel.graphics.frames.FlxFrame;
 import flixel.group.FlxGroup;
 import flixel.util.FlxColor;
 import funkin.play.character.BaseCharacter;
+import funkin.ui.debug.EditorCanvas;
+import funkin.ui.debug.EditorLabels;
 import funkin.util.file.FileUtil;
 import funkin.util.image.SpritesheetSlicer;
 
-/**
- * Shows the whole sheet of a character with its frames marked, or an image that is being cut into frames.
- */
-class SpriteSheetView extends FlxGroup
+class AssetEditorSheetView extends FlxGroup
 {
   static final FRAME_COLOR:FlxColor = 0x66FFFFFF;
   static final USED_COLOR:FlxColor = 0xFFFFC94D;
 
-  final editor:AnimationEditorState;
+  final editor:AssetEditorAnimationDock;
   final picture:FlxSprite = new FlxSprite();
   final backdrop:FlxSprite = new FlxSprite();
   var character:Null<BaseCharacter> = null;
@@ -28,7 +27,7 @@ class SpriteSheetView extends FlxGroup
   var importedName:String = 'spritesheet.xml';
   var showingImport:Bool = false;
 
-  public function new(editor:AnimationEditorState)
+  public function new(editor:AssetEditorAnimationDock)
   {
     super();
     this.editor = editor;
@@ -51,9 +50,6 @@ class SpriteSheetView extends FlxGroup
     if (value) focusFrames();
   }
 
-  /**
-   * Shows the image that has the frame the character is on now.
-   */
   public function focusFrames():Void
   {
     if (showingImport || character == null) return;
@@ -70,11 +66,6 @@ class SpriteSheetView extends FlxGroup
     picture.updateHitbox();
     backdrop.setGraphicSize(picture.width, picture.height);
     backdrop.updateHitbox();
-  }
-
-  public function fit(width:Float, height:Float):Void
-  {
-    focusFrames();
   }
 
   public function centerX():Float return picture.width / 2;
@@ -112,7 +103,7 @@ class SpriteSheetView extends FlxGroup
 
   public function paint(canvas:EditorCanvas, labels:EditorLabels, x:Float, y:Float):Void
   {
-    final zoom:Float = editor.screenX(1) - editor.screenX(0);
+    final zoom:Float = editor.sheetX(1) - editor.sheetX(0);
     final animation = showingImport ? null : editor.currentPlaying();
     final used:Array<Int> = animation?.frames ?? [];
     final all = character?.frames?.frames;
@@ -120,8 +111,8 @@ class SpriteSheetView extends FlxGroup
     final edge:Float = Math.max(FlxG.width, FlxG.height);
     for (frame in frames)
     {
-      final left:Float = editor.screenX(leftOf(frame));
-      final top:Float = editor.screenY(topOf(frame));
+      final left:Float = editor.sheetX(leftOf(frame));
+      final top:Float = editor.sheetY(topOf(frame));
       final width:Float = widthOf(frame) * zoom;
       final height:Float = heightOf(frame) * zoom;
       if (left > edge || top > edge || left + width < 0 || top + height < 0) continue;
@@ -134,23 +125,20 @@ class SpriteSheetView extends FlxGroup
       {
         final frame:Null<FlxFrame> = all[index];
         if (frame == null || frame.parent != picture.graphic) continue;
-        final left:Float = editor.screenX(leftOf(frame));
-        final top:Float = editor.screenY(topOf(frame));
+        final left:Float = editor.sheetX(leftOf(frame));
+        final top:Float = editor.sheetY(topOf(frame));
         canvas.frame(left, top, widthOf(frame) * zoom, heightOf(frame) * zoom, 2, USED_COLOR);
         if (index == now) canvas.rect(left, top, widthOf(frame) * zoom, heightOf(frame) * zoom, 0x33FFC94D);
       }
     }
     if (hovered == null) return;
     final text:String = '${hovered.name}   ${Math.round(widthOf(hovered))} x ${Math.round(heightOf(hovered))}';
-    final left:Float = editor.screenX(leftOf(hovered));
-    final top:Float = Math.max(90, editor.screenY(topOf(hovered)) - 22);
+    final left:Float = editor.sheetX(leftOf(hovered));
+    final top:Float = Math.max(4, editor.sheetY(topOf(hovered)) - 22);
     canvas.rect(left, top, labels.measure(text, 13) + 12, 20, 0xE612151C);
     labels.put(text, left + 6, top + 2, FlxColor.WHITE, 13);
   }
 
-  /**
-   * Reads an image and finds its frames, with the XML next to it when there is one.
-   */
   public function importImage(done:String->Void):Void
   {
     FileUtil.browseForFile('Import Sheet', [FileUtil.FILE_FILTER_PNG], function(file:funkin.util.file.FileUtil.SelectedFileData):Void
@@ -188,7 +176,7 @@ class SpriteSheetView extends FlxGroup
       final atlas:Null<FlxAtlasFrames> = FlxAtlasFrames.fromSparrow(graphic, xml);
       showingImport = true;
       show(graphic, atlas == null ? [] : atlas.frames);
-      done(made ? 'Found ${frames.length} frames. Save the XML in the File menu.' : '${frames.length} frames, from the XML next to the image.');
+      done(made ? 'Found ${frames.length} frames. Save the XML in the Animation menu.' : '${frames.length} frames, from the XML next to the image.');
     });
   }
 

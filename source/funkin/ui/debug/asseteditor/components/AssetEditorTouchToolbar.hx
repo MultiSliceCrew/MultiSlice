@@ -13,7 +13,7 @@ using funkin.ui.debug.asseteditor.handlers.AssetEditorSaveHandler;
 using funkin.ui.debug.asseteditor.handlers.AssetEditorSelectionHandler;
 
 /**
- * Buttons for the Stage Editor's keyboard shortcuts, for touch screens.
+ * Buttons for the Asset Editor's keyboard shortcuts, for touch screens.
  */
 @:access(funkin.ui.debug.asseteditor.AssetEditorState)
 class AssetEditorTouchToolbar extends VBox

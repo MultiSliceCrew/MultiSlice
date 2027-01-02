@@ -2,6 +2,7 @@ package funkin.ui.debug.asseteditor.components;
 
 #if FEATURE_ASSET_EDITOR
 import flixel.util.FlxTimer;
+import funkin.data.character.CharacterRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.input.Cursor;
 import funkin.play.stage.Stage;
@@ -44,6 +45,8 @@ class AssetEditorWelcomeDialog extends Dialog
   var welcomeRestoreBackup:Link;
   var welcomeStageSearch:TextField;
   var welcomeStageList:VBox;
+  var welcomeCharacterSearch:TextField;
+  var welcomeCharacterList:VBox;
   var welcomeDropBox:Box;
   var assetEditorState:AssetEditorState;
 
@@ -51,6 +54,8 @@ class AssetEditorWelcomeDialog extends Dialog
    * Every stage in the registry, sorted by name.
    */
   var stages:Array<{id:String, name:String}> = [];
+
+  var characters:Array<{id:String, name:String}> = [];
 
   public function new(assetEditorState:AssetEditorState)
   {
@@ -120,6 +125,7 @@ class AssetEditorWelcomeDialog extends Dialog
     });
     #end
     welcomeStageSearch.onChange = (_:UIEvent) -> rebuildStageList();
+    welcomeCharacterSearch.onChange = (_:UIEvent) -> rebuildCharacterList();
 
     for (stageId in StageRegistry.instance.listEntryIds())
     {
@@ -127,9 +133,13 @@ class AssetEditorWelcomeDialog extends Dialog
       stages.push({id: stageId, name: stage?.stageName ?? stageId});
     }
     stages.sort((a, b) -> Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase()));
+    for (charId in CharacterRegistry.instance.listEntryIds())
+      characters.push({id: charId, name: CharacterRegistry.instance.fetchCharacterData(charId)?.name ?? charId});
+    characters.sort((a, b) -> Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase()));
 
     fitToScreen();
     rebuildStageList();
+    rebuildCharacterList();
   }
 
   function onDropFile(file:lime.utils.DroppedFile, state:String, x:Float, y:Float):Void
@@ -156,7 +166,11 @@ class AssetEditorWelcomeDialog extends Dialog
     if (width == newWidth && height == newHeight) return;
     width = newWidth;
     height = newHeight;
-    if (welcomeStageList.numComponents > 0) Toolkit.callLater(rebuildStageList);
+    if (welcomeStageList.numComponents > 0) Toolkit.callLater(() ->
+    {
+      rebuildStageList();
+      rebuildCharacterList();
+    });
   }
 
   /**
@@ -164,44 +178,54 @@ class AssetEditorWelcomeDialog extends Dialog
    */
   function rebuildStageList():Void
   {
-    welcomeStageList.removeAllComponents();
+    fillList(welcomeStageList, stages, welcomeStageSearch.text ?? '', 'stages', id -> assetEditorState.loadStage(id));
+  }
 
-    var query:String = (welcomeStageSearch.text ?? '').trim().toLowerCase();
+  function rebuildCharacterList():Void
+  {
+    fillList(welcomeCharacterList, characters, welcomeCharacterSearch.text ?? '', 'characters', id -> assetEditorState.openCharacter(id));
+  }
+
+  function fillList(list:VBox, entries:Array<{id:String, name:String}>, search:String, kind:String, open:String->Void):Void
+  {
+    list.removeAllComponents();
+
+    var query:String = search.trim().toLowerCase();
     var anyShown:Bool = false;
-    for (stage in stages)
+    for (entry in entries)
     {
-      if (!stage.name.toLowerCase().contains(query) && !stage.id.toLowerCase().contains(query)) continue;
+      if (!entry.name.toLowerCase().contains(query) && !entry.id.toLowerCase().contains(query)) continue;
       anyShown = true;
-      welcomeStageList.addComponent(buildStageRow(stage.id, stage.name));
+      list.addComponent(buildRow(entry.id, entry.name, open));
     }
 
     if (!anyShown)
     {
       var empty:Label = new Label();
-      empty.text = query.length > 0 ? 'No stages match "${welcomeStageSearch.text.trim()}".' : 'No stages found.';
+      empty.text = query.length > 0 ? 'No $kind match "${search.trim()}".' : 'No $kind found.';
       empty.styleString = DIM_STYLE;
-      welcomeStageList.addComponent(empty);
+      list.addComponent(empty);
     }
   }
 
-  function buildStageRow(stageId:String, stageName:String):HBox
+  function buildRow(entryId:String, name:String, open:String->Void):HBox
   {
     var row:HBox = new HBox();
     row.percentWidth = 100;
 
     var link:Link = new Link();
-    link.text = stageName;
+    link.text = name;
     link.percentWidth = 100;
     link.onClick = function(_)
     {
       // Closed first, since loading can open a dialog of its own.
       hideDialog(DialogButton.APPLY);
-      assetEditorState.loadStage(stageId);
+      open(entryId);
     };
     row.addComponent(link);
 
     var id:Label = new Label();
-    id.text = stageId;
+    id.text = entryId;
     id.styleString = DIM_STYLE;
     row.addComponent(id);
 

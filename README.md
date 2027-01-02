@@ -43,7 +43,8 @@ MultiSlice is built with Haxe and the HaxeFlixel ecosystem, following the founda
 
 - **Multi-platform builds:** CI configuration for Windows, Linux, Android, macOS, and iOS.
 - **Mod support:** Polymod-based mod loading.
-- **Modding tools:** Support for features such as chart and stage editors, depending on the build configuration.
+- **Automatic installs:** Downloaded mods can install by themselves, if you turn it on. See [Installing Mods](docs/INSTALLING_MODS.md).
+- **Modding tools:** Chart Editor, Asset Editor (characters, animations and stages) and others, depending on the build configuration.
 - **Discord Rich Presence:** Build feature support.
 - **Video playback:** Build feature support.
 - **Screenshots:** Build feature support.

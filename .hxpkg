@@ -129,7 +129,7 @@
 			{
 				"name": "auto-mod-installer",
 				"link": "https://github.com/MultiSliceCrew/auto-mod-installer",
-				"branch": "main"
+				"branch": "0335dfa003c34a778ed7301bb228052e451a6766"
 			},
 			{
 				"name": "luaj",
@@ -180,7 +180,7 @@
 			{
 				"name": "hxcpp",
 				"link": "https://github.com/MultiSliceCrew/hxcpp",
-				"branch": "f2ea2e53ec0ecd7f2118f3be162126f9a4475853"
+				"branch": "d20a1ecd5ea273760c3bbfcb7f347b013bea2dd7"
 			},
 			{
 				"name": "hxcpp-debug-server",
@@ -294,7 +294,7 @@
 			{
 				"name": "polymod",
 				"link": "https://github.com/MultiSliceCrew/polymod",
-				"branch": "ebba4e7b314f498a98af9207e0c2c202ed105f23"
+				"branch": "ccaf8fb3c83b31c7d8299624249d6a0486531ce5"
 			},
 			{
 				"name": "thx.core",

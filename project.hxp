@@ -654,12 +654,6 @@ class Project extends HXProject
   static final FEATURE_HAXEUI:FeatureFlag = "FEATURE_HAXEUI";
 
   /**
-   * `-FEATURE_ANIMATION_EDITOR`
-   * If this flag is enabled, the Animation Editor will be accessible from the debug menu.
-   */
-  static final FEATURE_ANIMATION_EDITOR:FeatureFlag = "FEATURE_ANIMATION_EDITOR";
-
-  /**
    * `-DFEATURE_CHART_EDITOR`
    * If this flag is enabled, the Chart Editor will be accessible from the debug menu.
    */
@@ -1207,14 +1201,11 @@ class Project extends HXProject
     // Should be true only on desktop builds.
     // Debug editors aren't built to work on web or mobile right now.
     FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
-    FEATURE_ANIMATION_EDITOR.apply(this, !isWeb());
     FEATURE_CHART_EDITOR.apply(this, !isWeb());
     FEATURE_CAMERA_EDITOR.apply(this, !isWeb());
     FEATURE_ASSET_EDITOR.apply(this, !isWeb());
     FEATURE_HAXEUI.apply(
-      this, FEATURE_ANIMATION_EDITOR.isEnabled(
-        this
-      ) || FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this)
+      this, FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this)
         || FEATURE_ASSET_EDITOR.isEnabled(this)
     );
 
@@ -1479,11 +1470,6 @@ class Project extends HXProject
 
     if (FEATURE_HAXEUI.isEnabled(this))
     {
-      if (FEATURE_ANIMATION_EDITOR.isEnabled(this))
-      {
-        addHaxeMacro("include('funkin.ui.debug.anim')");
-      }
-
       if (FEATURE_CHART_EDITOR.isEnabled(this))
       {
         addHaxeMacro("include('funkin.ui.debug.charting')");
@@ -2062,8 +2048,6 @@ class Project extends HXProject
     {
       addAsset("assets/exclude/ui/credits/credits.json", "assets/ui/credits/credits.json", "default", shouldEmbedDefault, "assets");
     }
-
-    if (!FEATURE_ANIMATION_EDITOR.isEnabled(this)) removeAssetPath('assets/ui/editors/animation-editor', "default");
 
     if (!FEATURE_CHART_EDITOR.isEnabled(this)) removeAssetPath('assets/ui/editors/chart-editor', "default");
 

@@ -1,6 +1,7 @@
-package funkin.ui.debug.anim;
+package funkin.ui.debug.asseteditor.components;
 
-#if FEATURE_ANIMATION_EDITOR
+#if FEATURE_ASSET_EDITOR
+import animate.internal.AnimateDrawCommand;
 import flixel.FlxCamera;
 import flixel.FlxObject;
 import flixel.animation.FlxAnimation;
@@ -10,12 +11,10 @@ import flixel.math.FlxMatrix;
 import flixel.math.FlxRect;
 import flixel.util.FlxColor;
 import funkin.play.character.BaseCharacter;
+import funkin.ui.debug.EditorCanvas;
+import funkin.ui.debug.EditorLabels;
 
-/**
- * The frames of an animation in a row, at the bottom of the Animation Editor. A tap goes to a frame, and dragging it goes
- * through all of them.
- */
-class AnimationFrameStrip extends FlxGroup
+class AssetEditorFrameStrip extends FlxGroup
 {
   static inline final CELL:Float = #if FEATURE_TOUCH_CONTROLS 86 #else 78 #end;
   static inline final GAP:Float = 4;
@@ -33,7 +32,7 @@ class AnimationFrameStrip extends FlxGroup
   public var width:Float = 1280;
   public var height:Float = 110;
 
-  final editor:AnimationEditorState;
+  final editor:AssetEditorAnimationDock;
   final canvas:EditorCanvas = new EditorCanvas();
   final marks:EditorCanvas = new EditorCanvas();
   final labels:EditorLabels = new EditorLabels();
@@ -46,7 +45,7 @@ class AnimationFrameStrip extends FlxGroup
   var lastX:Float = 0;
   var lastFrame:Int = -1;
 
-  public function new(editor:AnimationEditorState, camera:FlxCamera)
+  public function new(editor:AssetEditorAnimationDock, camera:FlxCamera)
   {
     super();
     this.editor = editor;
@@ -93,7 +92,7 @@ class AnimationFrameStrip extends FlxGroup
     final count:Int = animation.numFrames;
     final px:Float = FlxG.mouse.gameX;
     final py:Float = FlxG.mouse.gameY;
-    final free:Bool = !pressed && covers(px, py) && !editor.overUI(px, py) && editor.canEdit();
+    final free:Bool = !pressed && covers(px, py) && !editor.busy(px, py) && editor.canEdit();
     #if FLX_MOUSE
     if (free && FlxG.mouse.wheel != 0) scroll -= (FlxG.mouse.wheel > 0 ? 1 : -1) * (CELL + GAP) * 2;
     #end
@@ -158,7 +157,7 @@ class AnimationFrameStrip extends FlxGroup
       if (left > x + width) break;
       final on:Bool = index == current;
       canvas.rect(left, top, CELL, tall, on ? CURRENT_COLOR : CELL_COLOR);
-      pictures.put(editor.character, animation.frames[index], left + 4, top + 4, CELL - 8, tall - 8);
+      pictures.put(editor.character(), animation.frames[index], left + 4, top + 4, CELL - 8, tall - 8);
       marks.rect(left + 3, top + 3, 24, 15, 0xCC12151C);
       labels.put('$index', left + 15, top + 3, on ? FlxColor.WHITE : TEXT, 11, 0.5);
       if (on) marks.frame(left, top, CELL, tall, 2, 0xFF5CC8FF);
@@ -175,15 +174,13 @@ private typedef PlacedPicture =
   height:Float
 }
 
-/**
- * Draws single frames of a character inside boxes.
- */
 @:access(animate.internal.Timeline)
 private class FramePictures extends FlxObject
 {
   final placed:Array<PlacedPicture> = [];
   final matrix:FlxMatrix = new FlxMatrix();
   final bounds:FlxRect = new FlxRect();
+  final command:AnimateDrawCommand = new AnimateDrawCommand();
   var source:Null<BaseCharacter> = null;
 
   public function new()
@@ -236,6 +233,7 @@ private class FramePictures extends FlxObject
     final timeline = character.timeline;
     if (timeline == null) return;
     final before:Int = timeline.currentFrame;
+    command.antialiasing = character.antialiasing;
     for (picture in placed)
     {
       timeline.getBounds(picture.index, false, bounds);
@@ -246,7 +244,7 @@ private class FramePictures extends FlxObject
       matrix.translate(-bounds.x, -bounds.y);
       matrix.scale(scale, scale);
       matrix.translate(picture.x + (picture.width - bounds.width * scale) / 2, picture.y + (picture.height - bounds.height * scale) / 2);
-      timeline.draw(camera, matrix);
+      timeline.draw(camera, matrix, command);
     }
     timeline.currentFrame = before;
   }

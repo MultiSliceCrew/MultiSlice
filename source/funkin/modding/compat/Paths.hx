@@ -400,7 +400,6 @@ class Paths
     'assets/darnellCanCutscene/darnellCanCutscene-metadata.json' => 'assets/gameplay/songs/darnell/cutscene/darnell-can-cutscene/darnell-can-cutscene-metadata.json',
     'assets/darnellCanCutscene/darnellCanCutscene.ogg' => 'assets/gameplay/songs/darnell/cutscene/darnell-can-cutscene/darnell-can-cutscene.ogg',
     'assets/data/introText.txt' => 'assets/ui/title/intro-text.txt',
-    'assets/data/ui/animation-editor/offset-editor-view.xml' => 'assets/ui/editors/animation-editor/offset-editor-view.xml',
     'assets/data/ui/chart-editor/dialogs/add-difficulty.xml' => 'assets/ui/editors/chart-editor/dialogs/add-difficulty.xml',
     'assets/data/ui/chart-editor/dialogs/add-variation.xml' => 'assets/ui/editors/chart-editor/dialogs/add-variation.xml',
     'assets/data/ui/chart-editor/dialogs/backup-available.xml' => 'assets/ui/editors/chart-editor/dialogs/backup-available.xml',

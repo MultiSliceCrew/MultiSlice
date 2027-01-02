@@ -45,7 +45,7 @@ enum abstract AssetEditorArrange(String) to String
 }
 
 /**
- * MultiSlice tools for the Stage Editor: grid snapping, alignment, arrangement, the galaxy background, the 3D panel and touch controls.
+ * MultiSlice tools for the Asset Editor: grid snapping, alignment, arrangement, the galaxy background, the 3D panel and touch controls.
  */
 @:access(funkin.ui.debug.asseteditor.AssetEditorState)
 @:access(funkin.ui.debug.asseteditor.toolboxes.AssetEditorPropertiesToolbox)
@@ -541,7 +541,7 @@ class AssetEditorToolsHandler
   public static function notify(state:AssetEditorState, text:String, type:NotificationType = Info):Void
   {
     NotificationManager.instance.addNotification({
-      title: 'Stage Editor',
+      title: 'Asset Editor',
       body: text,
       type: type,
       expiryMs: 2500

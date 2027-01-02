@@ -45,11 +45,8 @@ class DebugMenuState extends MusicBeatState
     #if FEATURE_CHART_EDITOR
     createItem('CHART EDITOR', () -> openEditor(() -> new funkin.ui.debug.charting.ChartEditorState(), funkin.ui.debug.charting.ChartEditorState.queryAssets.bind(_, null)));
     #end
-    #if FEATURE_ANIMATION_EDITOR
-    createItem('ANIMATION EDITOR', () -> openEditor(() -> new funkin.ui.debug.anim.AnimationEditorState(), queryAnimationEditorAssets));
-    #end
     #if FEATURE_ASSET_EDITOR
-    createItem('STAGE EDITOR', () -> openEditor(() -> new funkin.ui.debug.asseteditor.AssetEditorState(), Transition.NO_ASSETS));
+    createItem('ASSET EDITOR', () -> openEditor(() -> new funkin.ui.debug.asseteditor.AssetEditorState(), Transition.NO_ASSETS));
     #end
     #if FEATURE_HAXEUI
     createItem('SHADER EDITOR', () -> openEditor(() -> new funkin.ui.debug.shader.ShaderEditorState(), funkin.ui.debug.shader.ShaderEditorState.queryAssets));
@@ -108,18 +105,6 @@ class DebugMenuState extends MusicBeatState
   function onMenuChange(selected:TextMenuItem):Void
   {
     camFocusPoint.y = selected.y;
-  }
-
-  static function queryAnimationEditorAssets(type:funkin.assets.Assets.AssetType):Array<funkin.assets.Paths.AssetPath>
-  {
-    try
-    {
-      return funkin.data.stage.StageRegistry.instance.queryAssets(type, 'mainStage', {});
-    }
-    catch (e:Dynamic)
-    {
-      return [];
-    }
   }
 
   function openEditor(state:NextState, assetQuery:(funkin.assets.Assets.AssetType) -> Array<funkin.assets.Paths.AssetPath>):Void

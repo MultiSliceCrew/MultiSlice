@@ -701,6 +701,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
 
     withoutEdits(function()
     {
+      animList.selectedIndex = -1;
       animList.dataSource.clear();
       for (i in 0...animations.length)
       {
@@ -918,6 +919,11 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   // ==============================
   // KEYBINDS
   // ==============================
+
+  public function showAnimationTab():Void
+  {
+    propertiesTabs.pageIndex = ANIMATION_TAB_INDEX;
+  }
 
   /**
    * Whether the Animation tab is open, with a character selected.

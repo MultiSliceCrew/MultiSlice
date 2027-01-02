@@ -1,3 +1,16 @@
+# Without extracting anything
+Works on Windows, macOS, Linux, Android and iOS. It is off until you turn it on.
+
+1. Open the Mods menu and press the **Auto install** button at the top (`I` on a keyboard). You choose between:
+   - **Off**: nothing is installed by itself.
+   - **Ask me**: the game tells you about each new mod, and installs it if you say yes.
+   - **Automatic**: new mods are installed by themselves. A card shows each one for a few seconds first, with a button to stop it, and another to undo it afterwards.
+2. Download a mod as a `.zip`, `.7z`, `.rar` or `.fnfmod`, with the browser or from the GameBanana menu in the game. The game looks at your downloads folder, and at the mods from the last 7 days only.
+
+A mod that is already installed is updated only if the new one is newer, and your settings for it are kept. Mods with programs inside, and mods that would replace one whose scripts you allowed, are never installed without asking.
+
+On Android the game can only see your downloads if you gave it access to your files. Without that, mods from the GameBanana menu still install by themselves.
+
 # HTML5/Web
 1. Nope
 

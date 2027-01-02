@@ -44,15 +44,24 @@ Most of this functionality is only available on debug builds of the game!
 - `CTRL-ALT-SHIFT-N`: ***CHARACTER NOT SEEN***: Marks all characters as not seen and enables BF's new character unlocked animation in Freeplay. Only available on debug builds.
 - `CTRL-ALT-SHIFT-E`: ***DUMP SAVE DATA***: Prompts the user to save their save data as a JSON file, so its contents can be viewed. Only available on debug builds.
 
-## **Animation Editor**
-- `W`/`A`/`S`/`D`: Sing up, left, down and right. Hold SHIFT for the misses.
-- `Q`/`E`: Previous and next animation.
-- `ARROW KEYS`: Move the animation. Hold SHIFT to move it 10 times as much.
-- `SPACE`, `ENTER`, `,` and `.`: Play or pause, play from the start, previous and next frame.
-- `L`: Repeat. `O`: Ghost. `B`: Stage. `G`: Guides. `F`: Flip. `R`: Focus. `TAB`: Panels.
-- `1`/`2`: See the character or the whole sheet.
-- `CTRL-C`/`CTRL-V`: Copy and paste the offset. `CTRL-D`: Duplicate the animation. `DELETE`: Delete it.
-- `CTRL-Z`/`CTRL-Y`: Undo and redo. `CTRL-S`: Save the character.
+## **Asset Editor**
+Characters, their animations and stages are edited in the same place. Choose one in the window that opens, or click it in the list at the left and then where it goes.
+
+With a character selected and its Animation tab open:
+- `W`/`A`/`S`/`D`: Sing up, left, down and right. Hold SHIFT for the misses. `SPACE`: Idle.
+- `Q`/`E`: Previous and next animation. `ENTER`: Play from the start. `P`: Keep playing it.
+- `ARROW KEYS`, or drag the character: Move the animation. Hold SHIFT to move it 10, and CTRL to move it 1.
+- `F`: Onion skin. `G`: Flip.
+
+With the frames below:
+- `K`: Play or pause. `,` and `.`: Previous and next frame.
+- Click a frame to stop there, and right click it (hold it on a touch screen) to repeat it, remove it, move it, start or end there, or keep it as the onion skin.
+- `CTRL-C`/`CTRL-V`: Copy and paste the offset. The Animation menu has the rest: paste it in every animation, give it to the miss, duplicate, rename and order the animations.
+- The button with the sheet shows the whole picture. Double click a frame in it to use those frames in the animation.
+
+Stages:
+- `'`: Snap to the grid. `CTRL-'`: Show the grid. `CTRL-]`/`CTRL-[`: Bring the prop forward or send it backward. `CTRL-D`: Duplicate it.
+- `CTRL-Z`/`CTRL-Y`: Undo and redo. `CTRL-S`: Save. `CTRL-N`: Open another one. `CTRL-R`/`CTRL-G`: Reset the camera.
 
 ## **Modchart Editor**
 - `A`: Add the chosen effect at the playhead.

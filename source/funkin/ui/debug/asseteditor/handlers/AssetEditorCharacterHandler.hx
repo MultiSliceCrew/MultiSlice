@@ -52,6 +52,35 @@ class AssetEditorCharacterHandler
     });
   }
 
+  public static function openCharacter(state:AssetEditorState, charId:String):Void
+  {
+    cancelPlacement(state);
+    var assetPaths:Array<AssetPath> = [];
+    if (!AssetEditorCharacterDataHandler.isCreatedCharacter(state, charId))
+    {
+      for (type in CHARACTER_ASSET_TYPES) assetPaths.append(CharacterRegistry.instance.queryAssets(type, charId));
+    }
+    AssetEditorLoadingHandler.loadAssets(state, assetPaths, function()
+    {
+      var character:Null<BaseCharacter> = buildCharacter(state, charId);
+      if (character == null)
+      {
+        AssetEditorToolsHandler.notify(state, 'Could not open "$charId".', Error);
+        return;
+      }
+      character.cameras = [state.camGame];
+      character.setPosition((state.gameplayWidth - character.width) / 2, (state.gameplayHeight - character.height) / 2);
+      var object:AssetEditorObject = new AssetEditorObject(CHARACTER, charId, character);
+      AssetEditorStageHandler.addLooseCompanions(state, object);
+      AssetEditorCommandHandler.performCommand(state, new PlaceObjectCommand(object));
+      state.setSelection([object]);
+      var toolbox = AssetEditorToolboxHandler.getPropertiesToolbox(state);
+      if (toolbox != null) toolbox.showAnimationTab();
+      state.animationDock?.sync(0);
+      state.fitViewToBounds(AssetEditorState.getWorldBounds(character, null));
+    });
+  }
+
   /**
    * Stop placing a character, and remove its preview.
    * @param clearSelection Whether to deselect the character in the Objects toolbox too.

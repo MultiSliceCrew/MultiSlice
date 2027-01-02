@@ -33,6 +33,7 @@ import funkin.save.Save;
 import funkin.ui.debug.asseteditor.AssetEditorObject.AssetEditorObjectCategory;
 import funkin.ui.debug.asseteditor.commands.AssetEditorCommand;
 import funkin.ui.debug.asseteditor.commands.CreateCharacterCommand;
+import funkin.ui.debug.asseteditor.components.AssetEditorAnimationDock;
 import funkin.ui.debug.asseteditor.components.AssetEditorGameView;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewCharacterDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewPropDialog;
@@ -537,6 +538,12 @@ class AssetEditorState extends UIState
   var onionSkinStage:Null<Stage> = null;
   var onionSkinAnimations:Map<String, String> = [];
 
+  var onionSkinFrame:Null<Int> = null;
+
+  var onionSkinInFront:Bool = false;
+
+  var animationDock:Null<AssetEditorAnimationDock> = null;
+
   // Dialogs
   var userGuideDialog:Null<AssetEditorUserGuideDialog> = null;
   var newCharacterDialog:Null<AssetEditorNewCharacterDialog> = null;
@@ -623,7 +630,7 @@ class AssetEditorState extends UIState
     WindowManager.instance.reset();
 
     FlxG.sound.music?.stop();
-    WindowUtil.setWindowTitle("MultiSlice Stage Editor");
+    WindowUtil.setWindowTitle("MultiSlice Asset Editor");
 
     FlxG.autoPause = false;
 
@@ -686,6 +693,10 @@ class AssetEditorState extends UIState
     this.setupLoadingThrobber();
     this.setupTools();
 
+    final dock:AssetEditorAnimationDock = new AssetEditorAnimationDock(this);
+    insert(Std.int(Math.max(0, members.indexOf(root))), dock);
+    animationDock = dock;
+
     Cursor.show();
     FunkinSound.playMusicTrack(Paths.music('ui/editors/chart-editor/artistic-expression'), {
       volume: 0.0
@@ -738,6 +749,12 @@ class AssetEditorState extends UIState
       // A file opened from outside the game goes first.
       var openPath:Null<String> = params?.openPath;
       if (openPath != null && this.openFile(openPath)) return;
+      var characterId:Null<String> = params?.characterId;
+      if (characterId != null)
+      {
+        this.openCharacter(characterId);
+        return;
+      }
       openWelcomeDialog();
     });
   }
@@ -1302,6 +1319,7 @@ class AssetEditorState extends UIState
     propertiesToolbox?.handleAnimationKeybinds();
     propertiesToolbox?.handleBuildKeybinds();
 
+    animationDock?.sync(elapsed);
     this.updateAnimationPreview();
     this.updateOnionSkin();
     this.updateLoadingThrobber(elapsed);
@@ -1870,7 +1888,7 @@ class AssetEditorState extends UIState
     var propertiesToolbox:Null<Dialog> = activeToolboxes.get(ASSET_EDITOR_TOOLBOX_PROPERTIES);
     if (propertiesToolbox != null && !propertiesToolbox.hidden) right = propertiesToolbox.left;
     var top:Float = menubar.height ?? 0;
-    var bottom:Float = FlxG.height;
+    var bottom:Float = FlxG.height - (animationDock?.takenHeight() ?? 0);
 
     if (bounds.width > 0 && bounds.height > 0 && right > left && bottom > top)
     {
@@ -1993,5 +2011,7 @@ typedef AssetEditorParams =
    * A `.fnfs` or `.fnfchar` to open on start.
    */
   var ?openPath:String;
+
+  var ?characterId:String;
 }
 #end

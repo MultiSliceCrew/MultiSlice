@@ -56,6 +56,9 @@ class MovedModules
       'AtlasMenuItem', 'ButtonStyle', 'MenuListItem', 'MenuTypedItem', 'MenuTypedList', 'NavControls', 'PageName', 'TextMenuItem', 'TextTypedMenuItem', 'WeekType', 'WrapMode'
     ]);
     move('funkin.ui', 'funkin.ui.text', ['AtlasChar', 'AtlasFont', 'Case']);
+
+    for (name in ['DebugBoundingState', 'AnimationEditorState'])
+      Polymod.addModuleRedirect('funkin.ui.debug.anim.$name', 'funkin.ui.debug.asseteditor.AssetEditorState');
   }
 
   static function move(oldPackage:String, newPackage:String, names:Array<String>):Void
