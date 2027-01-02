@@ -1000,6 +1000,11 @@ class FileUtil
       throw 'Path is not a directory: "$src"';
     }
 
+    #if cpp
+    if (!hxcpp.FileTree.copy(src, dest)) throw 'Could not copy everything from "$src" to "$dest"';
+    return;
+    #end
+
     createDirIfNotExists(dest);
 
     for (file in readDir(src))

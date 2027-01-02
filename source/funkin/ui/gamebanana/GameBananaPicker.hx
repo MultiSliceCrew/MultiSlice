@@ -23,7 +23,8 @@ class GameBananaPicker extends FlxSpriteGroup
 
   final onPick:Null<Int>->Void;
 
-  public function new(title:String, names:Array<String>, chosen:Int, accent:FlxColor, onPick:Null<Int>->Void)
+  public function new(title:String, names:Array<String>, chosen:Int, accent:FlxColor, onPick:Null<Int>->Void,
+    message:String = '')
   {
     super();
     this.onPick = onPick;
@@ -31,9 +32,12 @@ class GameBananaPicker extends FlxSpriteGroup
     final maxRows:Int = 10;
     final columns:Int = Std.int(Math.max(1, Math.ceil(names.length / maxRows)));
     final rows:Int = Math.ceil(names.length / columns);
-    final itemWidth:Float = Math.min(columns == 1 ? 360 : 260, (FlxG.width - 100) / columns);
+    final itemWidth:Float = Math.min(columns == 1 ? (message.length > 0 ? 520 : 360) : 260, (FlxG.width - 100) / columns);
     final width:Float = columns * itemWidth + (columns - 1) * 8 + 48;
-    final height:Float = Math.min(FlxG.height - 20, rows * ROW + 92);
+    final note = message.length == 0 ? null : GameBananaTheme.text(0, 0, width - 48, 15, GameBananaTheme.MUTED);
+    if (note != null) note.text = message;
+    final top:Float = note == null ? 66 : 66 + note.height + 12;
+    final height:Float = Math.min(FlxG.height - 20, rows * ROW + top + 26);
     final x:Float = (FlxG.width - width) / 2;
     final y:Float = (FlxG.height - height) / 2;
 
@@ -47,11 +51,16 @@ class GameBananaPicker extends FlxSpriteGroup
     final heading = GameBananaTheme.text(x + 24, y + 20, width - 48, 22, GameBananaTheme.TEXT, true);
     heading.text = title;
     add(heading);
+    if (note != null)
+    {
+      note.setPosition(x + 24, y + 56);
+      add(note);
+    }
 
     for (index in 0...names.length)
     {
       final column:Int = Std.int(index / rows);
-      final button:GameBananaButton = new GameBananaButton(Std.string(index), x + 24 + column * (itemWidth + 8), y + 66 + (index % rows) * ROW, itemWidth, ROW - 8,
+      final button:GameBananaButton = new GameBananaButton(Std.string(index), x + 24 + column * (itemWidth + 8), y + top + (index % rows) * ROW, itemWidth, ROW - 8,
         names[index], null, false, 16, accent);
       button.chosen = index == chosen;
       button.onPress = () -> onPick(index);
@@ -82,6 +91,11 @@ class GameBananaPicker extends FlxSpriteGroup
   public function move(direction:FlxDirection):Void
   {
     if (focus.move(direction)) GameBananaTheme.playMove();
+  }
+
+  public function cancel():Void
+  {
+    onPick(null);
   }
 
   public function accept():Void

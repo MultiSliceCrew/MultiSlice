@@ -44,6 +44,15 @@ import funkin.util.input.SwipeUtil;
 import funkin.touch.input.ControlsHandler;
 #end
 
+#if FEATURE_AUTO_INSTALL
+import automodinstaller.FoundMod;
+import automodinstaller.InstallMode;
+import automodinstaller.InstallResult;
+import funkin.modding.install.AutoInstall;
+import funkin.ui.gamebanana.GameBananaButton;
+import funkin.ui.gamebanana.GameBananaTheme;
+#end
+
 /**
  * The user interface for the mod menu.
  */
@@ -138,6 +147,12 @@ class ModMenuState extends MusicBeatState
   var buttonGameBanana:Null<FlxSprite> = null;
 
   var gameBananaSelected:Bool = false;
+
+  #if FEATURE_AUTO_INSTALL
+  var buttonAuto:Null<GameBananaButton> = null;
+
+  var autoCard:Null<AutoInstallCard> = null;
+  #end
 
   /**
    * Handles the overall state of the menu, and so what can be interacted with.
@@ -447,6 +462,30 @@ class ModMenuState extends MusicBeatState
     buttonGameBanana = gameBanana;
     #end
 
+    #if FEATURE_AUTO_INSTALL
+    if (AutoInstall.installer != null)
+    {
+      final autoWidth:Float = 232;
+      final auto:GameBananaButton = new GameBananaButton('auto', 0, 0, autoWidth, 38, '', 'auto', true, 15);
+      final underBanana:Bool = gameBanana.y < FlxG.height / 2;
+      auto.x = underBanana ? gameBanana.x + (gameBanana.width - autoWidth) / 2 : FlxG.width - FullScreenScaleMode.gameCutoutSize.x / 2.5 - autoWidth - 30;
+      auto.y = underBanana ? gameBanana.y + gameBanana.height + 6 : topText.y + (topText.height - 38) / 2;
+      auto.x = Math.min(auto.x, FlxG.width - autoWidth - 8);
+      auto.camera = camHUD;
+      auto.zIndex = 1000;
+      add(auto);
+      buttonAuto = auto;
+      final card:AutoInstallCard = new AutoInstallCard(FlxG.width - AutoInstallCard.WIDTH - 20 - FullScreenScaleMode.gameCutoutSize.x / 2.5, buttonDone.y - AutoInstallCard.HEIGHT - 14);
+      card.camera = camHUD;
+      card.zIndex = 1200;
+      add(card);
+      autoCard = card;
+      AutoInstall.onChange.add(refreshAuto);
+      AutoInstall.onInstalled.add(onAutoInstalled);
+      refreshAuto();
+    }
+    #end
+
     actionSheet = new ModMenuActionSheet(camSheet);
     actionSheet.zIndex = 5000;
     add(actionSheet);
@@ -569,6 +608,10 @@ class ModMenuState extends MusicBeatState
     #if (FEATURE_ONE_CLICK_INSTALL && sys)
     funkin.modding.install.ModInstallQueue.onInstalled.remove(onQueueInstalled);
     #end
+    #if FEATURE_AUTO_INSTALL
+    AutoInstall.onChange.remove(refreshAuto);
+    AutoInstall.onInstalled.remove(onAutoInstalled);
+    #end
 
     FlxG.autoPause = Preferences.autoPause;
     #if ((sys && !mobile) || (js && html5))
@@ -604,6 +647,86 @@ class ModMenuState extends MusicBeatState
   function onQueueInstalled(_):Void
   {
     highlightNewMod();
+  }
+  #end
+
+  #if FEATURE_AUTO_INSTALL
+  function refreshAuto():Void
+  {
+    final button:Null<GameBananaButton> = buttonAuto;
+    if (button == null) return;
+    button.chosen = AutoInstall.mode != OFF;
+    button.setText('Auto install: ${AutoInstall.modeName()}');
+  }
+
+  function onAutoInstalled(result:Null<InstallResult>):Void
+  {
+    if (result == null) refreshModList();
+    else
+      highlightNewMod();
+  }
+
+  function openAutoInstall():Void
+  {
+    if (actionSheet == null || !uiState.canInteract()) return;
+    AutoInstall.markAsked();
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
+    final pick = (label:String, detail:String, mode:InstallMode) -> ({
+      label: AutoInstall.chosen && AutoInstall.mode == mode ? '$label (now)' : label,
+      detail: detail,
+      action: () -> AutoInstall.choose(mode)
+    } : ModMenuActionSheet.ModMenuSheetOption);
+    final options:Array<ModMenuActionSheet.ModMenuSheetOption> = [
+      pick('Yes, by itself', 'You can stop or undo each one', AUTO),
+      pick('Ask me first', 'Nothing is installed without your answer', ASK),
+      pick('No', 'Only what you choose here or on GameBanana', OFF)
+    ];
+    #if android
+    if (AutoInstall.mode != OFF && !AutoInstall.readable) options.unshift({
+      label: 'Allow access to your downloads',
+      detail: 'Without it the game can not see them',
+      action: AutoInstall.askForAccess
+    });
+    #end
+    actionSheet.open('Install mods by itself?', options,
+      'The game finds the mods that you download in your Downloads folder and puts them here, and keeps the ones from GameBanana updated.', 'Close');
+  }
+
+  function offerMods():Void
+  {
+    if (actionSheet == null || actionSheet.isOpen || !uiState.canInteract() || lists.hasTransitions || installer.isInstalling()) return;
+    if (!AutoInstall.wasAsked())
+    {
+      openAutoInstall();
+      return;
+    }
+    if (AutoInstall.mode == OFF) return;
+    final found:Array<FoundMod> = AutoInstall.offers();
+    if (found.length > 0)
+    {
+      final one:Bool = found.length == 1;
+      actionSheet.open(AutoInstall.heading(found), [
+        {label: one ? (found[0].updating ? 'Update' : 'Install') : 'Install all', action: () -> AutoInstall.accept(found)},
+        {label: 'Always by itself', detail: 'This one and the next ones', action: () ->
+          {
+            AutoInstall.choose(AUTO);
+            AutoInstall.accept(found);
+          }},
+        {label: one ? 'Leave it' : 'Leave them', detail: 'The game does not ask about ${one ? 'it' : 'them'} again', action: () -> AutoInstall.refuse(found)}
+      ], AutoInstall.describe(found), 'Not now');
+      AutoInstall.postpone(found);
+      return;
+    }
+    final updates = AutoInstall.updates;
+    if (updates.length == 0) return;
+    actionSheet.open(updates.length == 1 ? 'Update "${updates[0].name}"?' : 'Update ${updates.length} mods?', [
+      {label: updates.length == 1 ? 'Update' : 'Update all', action: () -> AutoInstall.queueUpdates(updates)},
+      {label: 'Always by itself', action: () ->
+        {
+          AutoInstall.choose(AUTO);
+        }}
+    ], updates.length == 1 ? 'There is a new version on GameBanana.' : [for (info in updates) info.name].join('\n'), 'Not now');
+    AutoInstall.skipUpdates();
   }
   #end
 
@@ -720,6 +843,9 @@ class ModMenuState extends MusicBeatState
     #end
 
     installer.update(elapsed);
+    #if FEATURE_AUTO_INSTALL
+    if (buttonAuto != null) offerMods();
+    #end
   }
 
   override public function onFocus():Void
@@ -764,6 +890,14 @@ class ModMenuState extends MusicBeatState
 
     if (uiState.canInteract())
     {
+      #if FEATURE_AUTO_INSTALL
+      if (autoCard != null && autoCard.overPointer())
+      {
+        handleKeyboard(elapsed);
+        return;
+      }
+      #end
+
       #if FEATURE_TOUCH_CONTROLS
       if (ControlsHandler.lastInputTouch)
       {
@@ -828,6 +962,9 @@ class ModMenuState extends MusicBeatState
     if (mouseOver(buttonDone)) return Done;
     if (mouseOver(buttonBackToMenu)) return BackToMenu;
     if (buttonGameBanana != null && buttonGameBanana.visible && mouseOver(buttonGameBanana, camHUD)) return GameBanana;
+    #if FEATURE_AUTO_INSTALL
+    if (buttonAuto != null && buttonAuto.contains(FlxG.mouse.viewX, FlxG.mouse.viewY)) return AutoInstalls;
+    #end
     return null;
   }
 
@@ -899,6 +1036,8 @@ class ModMenuState extends MusicBeatState
         };
       case GameBanana:
         openGameBanana();
+      case AutoInstalls:
+        openAutoInstalls();
       case Done:
         FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {volume: 0.4});
         playElectrocutionSequence();
@@ -1090,10 +1229,19 @@ class ModMenuState extends MusicBeatState
       case [GameBanana, FlxDirection.UP]:
         [EnabledModList, DisabledModList, BackToMenu];
       case [GameBanana, FlxDirection.DOWN]:
-        [BackToMenu];
+        [AutoInstalls, BackToMenu];
       case [GameBanana, FlxDirection.LEFT]:
         [OpenModsFolder];
       case [GameBanana, FlxDirection.RIGHT]:
+        [Done];
+
+      case [AutoInstalls, FlxDirection.UP]:
+        [GameBanana, BackToMenu];
+      case [AutoInstalls, FlxDirection.DOWN]:
+        [Done];
+      case [AutoInstalls, FlxDirection.LEFT]:
+        [EnabledModList, BackToMenu];
+      case [AutoInstalls, FlxDirection.RIGHT]:
         [Done];
 
       case [Done, FlxDirection.UP]:
@@ -1108,6 +1256,8 @@ class ModMenuState extends MusicBeatState
       // The back button remembers which column you came from, so its jiffy
       case [BackToMenu, FlxDirection.DOWN]:
         lastColumnLeft ? [DisabledModList, EnabledModList] : [EnabledModList, DisabledModList];
+      case [BackToMenu, FlxDirection.RIGHT]:
+        [AutoInstalls, GameBanana];
       case [BackToMenu, FlxDirection.UP]:
         lastColumnLeft ? [OpenModsFolder, Done] : [Done, OpenModsFolder];
       default:
@@ -1128,6 +1278,10 @@ class ModMenuState extends MusicBeatState
         disabledModItems.modItems.length > 0;
       case EnabledModList:
         enabledModItems.modItems.length > 0;
+      case GameBanana:
+        buttonGameBanana != null;
+      case AutoInstalls:
+        #if FEATURE_AUTO_INSTALL buttonAuto != null #else false #end;
       default:
         true;
     }
@@ -1322,6 +1476,8 @@ class ModMenuState extends MusicBeatState
           openFolderAnimator.onFinish = openModsFolder;
         case GameBanana:
           openGameBanana();
+        case AutoInstalls:
+          openAutoInstalls();
         case Done:
           playElectrocutionSequence();
         case BackToMenu:
@@ -1335,6 +1491,7 @@ class ModMenuState extends MusicBeatState
 
     if (FlxG.keys.justPressed.T) toggleSelectedTrust();
     if (FlxG.keys.justPressed.G) openGameBanana();
+    if (FlxG.keys.justPressed.I) openAutoInstalls();
 
     if (acceptDelay > 0) acceptDelay -= elapsed;
     if (oldSelection != selection) handleSelection();
@@ -1645,6 +1802,10 @@ class ModMenuState extends MusicBeatState
       openGameBanana();
     }
 
+    #if FEATURE_AUTO_INSTALL
+    if (buttonAuto != null && TouchUtil.pressAction(buttonAuto)) openAutoInstall();
+    #end
+
     if (TouchUtil.pressAction(buttonDone))
     {
       FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
@@ -1711,6 +1872,9 @@ class ModMenuState extends MusicBeatState
 
     if (openFolderAnimator.curAnim == 'select' && selection != OpenModsFolder) openFolderAnimator.playAnimation('deselect');
     if (selection != GameBanana) setGameBananaSelected(false);
+    #if FEATURE_AUTO_INSTALL
+    if (buttonAuto != null) buttonAuto.focused = selection == AutoInstalls;
+    #end
     if (doneButtonAnimator.curAnim == 'select' && selection != Done) doneButtonAnimator.playAnimation('deselect');
 
     if (disabledModItems.modItems.length == 0 && selection == DisabledModList) selection = EnabledModList;
@@ -1758,6 +1922,7 @@ class ModMenuState extends MusicBeatState
         openFolderAnimator.playAnimation('select');
       case GameBanana:
         setGameBananaSelected(true);
+      case AutoInstalls:
       case Done:
         doneButtonAnimator.playAnimation('select');
       case BackToMenu:
@@ -1960,6 +2125,13 @@ class ModMenuState extends MusicBeatState
     button.updateHitbox();
     button.x = centerX - button.width / 2;
     button.y = centerY - button.height / 2;
+  }
+
+  function openAutoInstalls():Void
+  {
+    #if FEATURE_AUTO_INSTALL
+    openAutoInstall();
+    #end
   }
 
   function openGameBanana():Void
@@ -2244,5 +2416,6 @@ enum ModMenuSelection
   BackToMenu;
   OpenModsFolder;
   GameBanana;
+  AutoInstalls;
   Done;
 }

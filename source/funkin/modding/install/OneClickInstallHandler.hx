@@ -49,6 +49,10 @@ class OneClickInstallHandler
 
     if (!ProtocolRegistrar.isRegistered()) ProtocolRegistrar.register();
 
+    #if FEATURE_AUTO_INSTALL
+    AutoInstall.init();
+    #end
+
     FlxG.stage.addEventListener(openfl.events.Event.ENTER_FRAME, onEnterFrame);
 
     #if ((windows || linux) && !mobile)
@@ -190,6 +194,9 @@ class OneClickInstallHandler
     // Moves a running download's progress and result off its thread and onto this one.
     ModInstaller.pump();
     ModInstallQueue.update();
+    #if FEATURE_AUTO_INSTALL
+    AutoInstall.update();
+    #end
 
     #if ((windows || linux) && !mobile)
     for (request in OneClickBridge.update()) handleRequest(request);

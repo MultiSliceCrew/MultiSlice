@@ -20,8 +20,13 @@ import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.input.Cursor;
 import funkin.input.gamepad.GamepadSupport;
+#if FEATURE_AUTO_INSTALL
+import automodinstaller.FoundMod;
+import automodinstaller.InstallMode;
+import funkin.modding.install.AutoInstall;
+import funkin.ui.modmenu.AutoInstallCard;
+#end
 import funkin.modding.install.ModInstallQueue;
-import funkin.modding.install.ModInstaller.OneClickRequest;
 import funkin.ui.MusicBeatState;
 import funkin.ui.gamebanana.GameBananaAPI;
 import funkin.ui.gamebanana.GameBananaGallery.GameBananaGalleryItem;
@@ -100,6 +105,14 @@ class GameBananaState extends MusicBeatState
   var matureButton:GameBananaButton;
 
   var queueButtons:Array<GameBananaButton> = [];
+
+  var allButton:GameBananaButton;
+
+  #if FEATURE_AUTO_INSTALL
+  var autoButton:GameBananaButton;
+
+  var autoCard:AutoInstallCard;
+  #end
 
   var titleText:FlxText;
 
@@ -237,11 +250,17 @@ class GameBananaState extends MusicBeatState
     burst = new FlxBurst(120);
     burst.cameras = [topCamera];
     add(burst);
+    #if FEATURE_AUTO_INSTALL
+    autoCard = new AutoInstallCard(contentX + contentWidth - AutoInstallCard.WIDTH - 12, listBottom - AutoInstallCard.HEIGHT - 14);
+    autoCard.cameras = [topCamera];
+    add(autoCard);
+    AutoInstall.onChange.add(autoChanged);
+    #end
 
     for (button in sidebar.tabs)
       focus.add(button);
     focus.add(sidebar.backButton);
-    for (button in [searchButton, clearButton, sortButton, categoryButton, matureButton].concat(queueButtons))
+    for (button in barButtons())
       focus.add(button);
     focus.filter = button -> button.exists && button.visible && button.enabled;
     focus.onEdge.add(direction -> if (direction == RIGHT || direction == DOWN) enterList());
@@ -279,7 +298,7 @@ class GameBananaState extends MusicBeatState
     final height:Float = 46;
     final matureWidth:Float = 84;
     final optionWidth:Float = 196;
-    final searchWidth:Float = contentWidth - matureWidth - optionWidth * 2 - 30;
+    final searchWidth:Float = contentWidth - matureWidth - optionWidth * 2 - 30 #if FEATURE_AUTO_INSTALL - 56 #end;
     searchButton = new GameBananaButton('search', contentX, TOP, searchWidth, height, 'Search mods', 'search', false, 17);
     searchButton.onPress = openSearch;
     clearButton = new GameBananaButton('clear', contentX + searchWidth - 42, TOP + 6, 34, height - 12, '', 'close');
@@ -303,7 +322,14 @@ class GameBananaState extends MusicBeatState
       queueButtons.push(button);
       x += 214;
     }
-    for (button in [searchButton, clearButton, sortButton, categoryButton, matureButton].concat(queueButtons))
+    allButton = new GameBananaButton('all', contentX, TOP, 230, height, '', 'download', true, 15, GameBananaTheme.GREEN);
+    allButton.onPress = installAll;
+    #if FEATURE_AUTO_INSTALL
+    autoButton = new GameBananaButton('auto', contentX + contentWidth - 46, TOP, 46, height, '', 'auto', true, 15);
+    autoButton.onPress = pickAuto;
+    matureButton.x -= 56;
+    #end
+    for (button in barButtons())
     {
       button.scrollFactor.set();
       add(button);
@@ -317,6 +343,103 @@ class GameBananaState extends MusicBeatState
     add(hintText);
   }
 
+  function barButtons():Array<GameBananaButton>
+  {
+    final result:Array<GameBananaButton> = [searchButton, clearButton, sortButton, categoryButton, allButton].concat(queueButtons);
+    result.push(matureButton);
+    #if FEATURE_AUTO_INSTALL
+    result.push(autoButton);
+    #end
+    return result;
+  }
+
+  function installable():Array<GameBananaMod>
+  {
+    if (tab == UPDATES) return allowed(loaded);
+    if (tab != FAVORITES) return [];
+    return [for (mod in allowed(loaded)) if (!GameBananaLibrary.isInstalled(mod.id)) mod];
+  }
+
+  function refreshAll():Void
+  {
+    final list:Array<GameBananaMod> = detailOpen ? [] : [for (mod in installable()) if (ModInstallQueue.forGameBanana(mod.id)?.finished ?? true) mod];
+    allButton.visible = list.length > 0;
+    if (list.length > 0) allButton.setText('${tab == UPDATES ? 'Update' : 'Install'} ${list.length == 1 ? '' : 'all '}(${list.length})');
+  }
+
+  function installAll():Void
+  {
+    final list:Array<GameBananaMod> = installable();
+    if (list.length == 0) return;
+    GameBananaTheme.playConfirm(1);
+    DeviceSupport.haptic(CONFIRM);
+    for (mod in list)
+      GameBananaInstall.byId(mod.id, mod.name, reason -> if (!destroyed) popText('${GameBananaTheme.shorten(mod.name, 24)}: $reason', GameBananaTheme.RED), _ -> queueDirty = true);
+    sidebar.bump();
+  }
+
+  function installHere(mod:GameBananaMod):Void
+  {
+    final known:Null<ModInstallTask> = ModInstallQueue.forGameBanana(mod.id);
+    if (known != null && !known.finished) return;
+    if (GameBananaLibrary.isInstalled(mod.id) && !GameBananaLibrary.hasUpdate(mod))
+    {
+      popText('${GameBananaTheme.shorten(mod.name, 30)} is already installed', GameBananaTheme.MUTED);
+      return;
+    }
+    GameBananaTheme.playConfirm(0.6);
+    GameBananaInstall.byId(mod.id, mod.name, reason -> if (!destroyed) popText('${GameBananaTheme.shorten(mod.name, 24)}: $reason', GameBananaTheme.RED), _ -> queueDirty = true);
+    sidebar.bump();
+  }
+
+  #if FEATURE_AUTO_INSTALL
+  function pickAuto():Void
+  {
+    final modes:Array<{name:String, mode:InstallMode, favorites:Bool}> = [
+      {name: 'Off', mode: OFF, favorites: false},
+      {name: 'Ask me first', mode: ASK, favorites: false},
+      {name: 'Automatic: my downloads and updates', mode: AUTO, favorites: false},
+      {name: 'Automatic, and every mod I favorite', mode: AUTO, favorites: true}
+    ];
+    var chosen:Int = 0;
+    for (index in 0...modes.length)
+      if (modes[index].mode == AutoInstall.mode && (modes[index].mode != AUTO || modes[index].favorites == AutoInstall.favorites)) chosen = index;
+    AutoInstall.markAsked();
+    openPicker('Install mods by itself', [for (entry in modes) entry.name], AutoInstall.chosen ? chosen : -1, index ->
+    {
+      AutoInstall.choose(modes[index].mode, modes[index].favorites);
+      refreshBar();
+    }, 'The game looks for mods in your Downloads folder, and keeps the ones from GameBanana updated.');
+  }
+
+  function autoChanged():Void
+  {
+    if (destroyed) return;
+    refreshBar();
+  }
+
+  function offerMods():Void
+  {
+    if (picker != null || gallery != null || typing || subState != null || detailOpen) return;
+    if (!AutoInstall.wasAsked())
+    {
+      pickAuto();
+      return;
+    }
+    if (AutoInstall.mode == OFF) return;
+    final list:Array<FoundMod> = AutoInstall.offers();
+    if (list.length == 0) return;
+    openPicker(AutoInstall.heading(list), [list.length == 1 ? (list[0].updating ? 'Update' : 'Install') : 'Install all', 'Always by itself', 'Leave ${list.length == 1 ? 'it' : 'them'}'], -1,
+      index ->
+      {
+        if (index == 1) AutoInstall.choose(AUTO);
+        if (index == 2) AutoInstall.refuse(list);
+        else
+          AutoInstall.accept(list);
+      }, AutoInstall.describe(list), () -> AutoInstall.postpone(list));
+  }
+  #end
+
   function refreshBar():Void
   {
     final browsing:Bool = tab == BROWSE && !detailOpen;
@@ -327,6 +450,15 @@ class GameBananaState extends MusicBeatState
     matureButton.visible = listing;
     for (button in queueButtons)
       button.visible = queueing;
+    refreshAll();
+    #if FEATURE_AUTO_INSTALL
+    autoButton.visible = !detailOpen;
+    autoButton.chosen = AutoInstall.mode != OFF;
+    autoButton.resize(browsing ? 46 : 230, 46);
+    autoButton.setText(browsing ? '' : 'By itself: ${AutoInstall.modeName()}');
+    autoButton.x = contentX + contentWidth - autoButton.width;
+    matureButton.x = autoButton.x - 10 - matureButton.width;
+    #end
     titleText.visible = statusText.visible = !detailOpen;
 
     searchButton.setText(query.length > 0 ? query : 'Search mods');
@@ -363,6 +495,7 @@ class GameBananaState extends MusicBeatState
 
   function setStatus(text:String):Void
   {
+    refreshAll();
     if (statusText.text != text) statusText.text = text;
   }
 
@@ -380,7 +513,7 @@ class GameBananaState extends MusicBeatState
     hintText.text = detailOpen ? 'Swipe the picture to see more' : (tab == DOWNLOADS ? '' : 'Tap a mod to open it, hold it to favorite');
     #else
     hintText.text = if (detailOpen) 'ARROWS choose   ENTER confirm   Q/E pictures   PAGE UP/DOWN read   ESC back'; else if (tab == DOWNLOADS)
-      'ARROWS choose   ENTER confirm   Q/E lists   ESC back'; else 'ARROWS choose   ENTER open   Q/E lists   / search   TAB order   C category   F favorite   ESC back';
+      'ARROWS choose   ENTER confirm   Q/E lists   ESC back'; else 'ARROWS choose   ENTER open   Q/E lists   / search   TAB order   C category   F favorite   I install   ESC back';
     #end
   }
 
@@ -394,7 +527,7 @@ class GameBananaState extends MusicBeatState
     if (detailOpen) return '$accept confirm   $shoulders pictures   RIGHT STICK read   ${pad.buttonName(X)} favorite   $back back';
     if (tab == DOWNLOADS) return '$accept confirm   $shoulders lists   $back back';
     final search:String = tab == BROWSE ? '   ${pad.buttonName(Y)} search' : '';
-    return '$accept open   $shoulders lists$search   ${pad.buttonName(X)} favorite   RIGHT STICK pages   $back back';
+    return '$accept open   $shoulders lists$search   ${pad.buttonName(X)} favorite   ${pad.buttonName(START)} install   RIGHT STICK pages   $back back';
   }
 
   function switchTab(next:Int, initial:Bool = false):Void
@@ -580,20 +713,24 @@ class GameBananaState extends MusicBeatState
     });
   }
 
-  function openPicker(title:String, names:Array<String>, chosen:Int, onPick:Int->Void):Void
+  function openPicker(title:String, names:Array<String>, chosen:Int, onPick:Int->Void, message:String = '', ?onCancel:Void->Void):Void
   {
     if (picker != null) return;
     GameBananaTheme.playConfirm(0.4);
     final window:GameBananaPicker = new GameBananaPicker(title, names, chosen, TABS[tab].color, index ->
     {
       closePicker();
-      if (index == null) GameBananaTheme.playCancel(0.4);
+      if (index == null)
+      {
+        GameBananaTheme.playCancel(0.4);
+        if (onCancel != null) onCancel();
+      }
       else
       {
         GameBananaTheme.playConfirm(0.5);
         if (index != chosen) onPick(index);
       }
-    });
+    }, message);
     window.cameras = [topCamera];
     picker = window;
     add(window);
@@ -626,6 +763,9 @@ class GameBananaState extends MusicBeatState
     if (added) GameBananaTheme.playConfirm(0.5);
     else
       GameBananaTheme.playCancel(0.5);
+    #if FEATURE_AUTO_INSTALL
+    if (added) AutoInstall.favored(mod);
+    #end
     grid.refreshStatus();
     refreshCounters();
     if (detailOpen) detailsView.refreshInstall();
@@ -703,18 +843,8 @@ class GameBananaState extends MusicBeatState
     final file:Null<GameBananaFile> = detailsView.selectedFile();
     final details:Null<GameBananaDetails> = detailsView.details;
     if (file == null || !file.installable) return;
-    final request:OneClickRequest = {
-      downloadUrl: file.downloadUrl,
-      modelName: 'Mod',
-      itemId: Std.string(mod.id),
-      fileId: Std.string(file.id),
-      enforceCategory: false
-    };
-    final latest:Float = details != null ? details.latestFile : 0;
-    final current:GameBananaMod = details != null ? details.mod : mod;
-    final fileId:Int = file.id;
-    final task:ModInstallTask = ModInstallQueue.add(request, mod.name);
-    task.onDone = done -> GameBananaLibrary.markInstalled(current, fileId, latest);
+    if (details == null) return;
+    GameBananaInstall.queue(details, file);
     DeviceSupport.haptic(CONFIRM);
     GameBananaTheme.playConfirm(1);
     flyToDownloads();
@@ -871,6 +1001,7 @@ class GameBananaState extends MusicBeatState
     queueWait = 0.1;
     sidebar.refreshTask();
     refreshCounters();
+    refreshAll();
     grid.refreshStatus();
     if (tab == DOWNLOADS)
     {
@@ -891,8 +1022,12 @@ class GameBananaState extends MusicBeatState
 
   function firstBarButton():Null<GameBananaButton>
   {
-    for (button in [searchButton, matureButton].concat(queueButtons))
+    for (button in [searchButton, allButton].concat(queueButtons))
       if (button.visible) return button;
+    #if FEATURE_AUTO_INSTALL
+    if (autoButton.visible) return autoButton;
+    #end
+    if (matureButton.visible) return matureButton;
     return null;
   }
 
@@ -905,11 +1040,7 @@ class GameBananaState extends MusicBeatState
   function goBack():Void
   {
     if (gallery != null) closeGallery();
-    else if (picker != null)
-    {
-      closePicker();
-      GameBananaTheme.playCancel(0.4);
-    }
+    else if (picker != null) picker.cancel();
     else if (detailOpen) closeDetails();
     else if (query.length > 0 && tab == BROWSE)
     {
@@ -980,9 +1111,14 @@ class GameBananaState extends MusicBeatState
     for (button in focus.items)
       button.focused = zone == Buttons && !detailOpen && focus.current == button || detailOpen && button == hoveredSide;
     if (blocked) return;
+    #if FEATURE_AUTO_INSTALL
+    if (!covered) offerMods();
+    final onCard:Bool = autoCard.overPointer();
+    #else
+    final onCard:Bool = false;
+    #end
     if (justOpened) justOpened = false;
-    else
-      handlePointer();
+    else if (!onCard) handlePointer();
     handleKeys();
   }
 
@@ -1150,17 +1286,19 @@ class GameBananaState extends MusicBeatState
         loadMore();
       return;
     }
-    if (FlxG.keys.justPressed.F || padPressed(X))
-    {
-      final mod:Null<GameBananaMod> = grid.current();
-      if (mod != null) toggleFavorite(mod);
-    }
+    final mod:Null<GameBananaMod> = grid.current();
+    if (mod == null) return;
+    if (FlxG.keys.justPressed.F || padPressed(X)) toggleFavorite(mod);
+    if (FlxG.keys.justPressed.I || padPressed(START)) installHere(mod);
   }
 
   override public function destroy():Void
   {
     ModInstallQueue.onChange.remove(onQueueChange);
     ModInstallQueue.onInstalled.remove(onQueueInstalled);
+    #if FEATURE_AUTO_INSTALL
+    AutoInstall.onChange.remove(autoChanged);
+    #end
     requestId++;
     super.destroy();
     focus.destroy();

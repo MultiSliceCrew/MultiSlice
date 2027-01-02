@@ -280,12 +280,8 @@ class GameBananaDetailsView extends FlxGroup
     details = result;
     GameBananaLibrary.refresh(result);
     pictures = (mod.thumbnail != null && result.screenshots.length == 0 ? [mod.thumbnail] : []).concat(result.screenshots);
-    for (index in 0...result.files.length)
-    {
-      if (!result.files[index].installable || result.files[index].archived) continue;
-      fileIndex = index;
-      break;
-    }
+    final best:Null<GameBananaFile> = GameBananaInstall.bestFile(result.files);
+    if (best != null) fileIndex = result.files.indexOf(best);
     var text:String = result.description.length > 0 ? result.description : 'No description.';
     if (result.requirements.length > 0) text = 'Needs: ${result.requirements.join(', ')}\n\n$text';
     if (result.credits.length > 0) text += '\n\nCredits\n${result.credits.join('\n')}';

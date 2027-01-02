@@ -168,7 +168,13 @@ class ModUpdates
     final target:FlxSave = store();
     Reflect.setField(target.data, 'lastCheck', Date.now().getTime() / 1000);
     target.flush();
-    if (found.length > 0) AntiCrash.notify(found.length == 1 ? 'Update available: ${found[0].name}' : '${found.length} mod updates available');
+    #if FEATURE_AUTO_INSTALL
+    final automatic:Bool = funkin.modding.install.AutoInstall.updatesFound(found);
+    #else
+    final automatic:Bool = false;
+    #end
+    if (automatic) AntiCrash.notify(found.length == 1 ? 'Updating ${found[0].name}' : 'Updating ${found.length} mods');
+    else if (found.length > 0) AntiCrash.notify(found.length == 1 ? 'Update available: ${found[0].name}' : '${found.length} mod updates available');
     else if (!quiet) AntiCrash.notify('All mods are up to date');
     if (onDone != null) onDone(found);
   }

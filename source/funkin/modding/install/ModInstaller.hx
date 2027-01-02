@@ -1173,6 +1173,10 @@ class ModInstaller
   #if sys
   static function removeTree(path:String):Void
   {
+    #if cpp
+    hxcpp.FileTree.remove(path);
+    return;
+    #end
     try
     {
       if (!sys.FileSystem.exists(path)) return;
@@ -1847,7 +1851,7 @@ class ModInstaller
   /**
    * The mods folder as an absolute path.
    */
-  static function getModFolder():String
+  public static function getModFolder():String
   {
     try
     {
@@ -1888,7 +1892,7 @@ class ModInstaller
   /**
    * Strips anything from a mod name that can't safely become a file name.
    */
-  static function sanitizeName(name:String):String
+  public static function sanitizeName(name:String):String
   {
     var result:String = ~/[^A-Za-z0-9 _.-]/g.replace(name, '');
 

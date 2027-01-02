@@ -412,6 +412,9 @@ class PolymodHandler
     polymod.hscript._internal.Interp.defaultMaxLoopSeconds = 5;
     polymod.hscript._internal.PolymodScriptClass.allowFieldShadowing = true;
     polymod.mods.ModStorage.directory = modDataDirectory();
+    #if cpp
+    polymod.fs.SysFileSystem.listTree = hxcpp.FileTree.files;
+    #end
     polymod.mods.ModPermissions.file = haxe.io.Path.join([modDataDirectory(), 'mod-permissions.json']);
     polymod.hscript._internal.Interp.maxCallDepth = 2000;
 

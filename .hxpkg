@@ -127,6 +127,11 @@
 				"branch": "f033930effb10bf74e75230f3843c2a85bf50fc7"
 			},
 			{
+				"name": "auto-mod-installer",
+				"link": "https://github.com/MultiSliceCrew/auto-mod-installer",
+				"branch": "main"
+			},
+			{
 				"name": "luaj",
 				"link": "https://github.com/MultiSliceCrew/luaj",
 				"branch": "14ad16d53d3691f23d44a7157a21983cf4285cd6"
