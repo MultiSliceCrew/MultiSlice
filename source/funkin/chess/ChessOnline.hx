@@ -5,6 +5,7 @@ import funkin.chess.ChessGame.ChessRecord;
 import funkin.chess.ChessGame.ChessResult;
 import network.Client;
 import network.Room;
+import network.RoomBrowser;
 import network.Types.NetworkError;
 import network.Types.PlayerInfo;
 import network.Types.RoomSummary;
@@ -93,9 +94,16 @@ class ChessOnline
 
   var vacated:Bool = false;
 
+  var seeking:Bool = false;
+
+  var quickName:Null<String> = null;
+
+  final browser:RoomBrowser;
+
   public function new(network:Client)
   {
     this.network = network;
+    browser = new RoomBrowser(network);
   }
 
   public static function isChess(meta:Dynamic):Bool
@@ -153,23 +161,28 @@ class ChessOnline
 
   public function join(id:String, ?password:String, spectate:Bool = false, ?done:Null<String>->Void):Void
   {
+    quickName = null;
     network.joinRoom(StringTools.trim(id).toUpperCase(), password != null && password.length > 0 ? password : null, (_, error) -> finish(error, done), spectate);
   }
 
   public function quick(name:String, ?done:Null<String>->Void):Void
   {
-    list(rooms -> {
-      for (entry in rooms)
+    network.listRooms(rooms ->
+    {
+      final open:Array<RoomSummary> = [for (entry in rooms ?? []) if (isChess(entry.meta) && RoomBrowser.isOpen(entry) && entry.players == 1) entry];
+      seeking = true;
+      browser.joinBest(found ->
       {
-        if (entry.locked || entry.players != 1) continue;
-        join(entry.id, null, false, error -> {
-          if (error == null) finish(null, done);
-          else
-            create(name, false, null, done);
-        });
-        return;
-      }
-      create(name, false, null, done);
+        seeking = false;
+        quickName = name;
+        if (found == null)
+        {
+          create(name, false, null, done);
+          return;
+        }
+        joined(found);
+        finish(null, done);
+      }, open);
     });
   }
 
@@ -196,6 +209,7 @@ class ChessOnline
 
   public function leave():Void
   {
+    quickName = null;
     network.leaveRoom();
     clear();
   }
@@ -225,6 +239,7 @@ class ChessOnline
 
   function roomChanged():Void
   {
+    if (seeking) return;
     if (onRoom != null) onRoom();
   }
 
@@ -235,7 +250,7 @@ class ChessOnline
 
   function joined(room:Room):Void
   {
-    if (!isChess(room.meta)) return;
+    if (seeking || !isChess(room.meta)) return;
     if (game != null && !game.over) sendSync();
     if (!network.isHost || game != null) network.send(EVENT, {k: 'ask'});
     startIfReady();
@@ -273,6 +288,14 @@ class ChessOnline
 
   function peerAway(peer:PlayerInfo, away:Bool):Void
   {
+    final again:Null<String> = quickName;
+    if (away && again != null && inRoom && game == null && players().length == 2)
+    {
+      notice('${peer.name} is not there, looking for another player');
+      network.leaveRoom();
+      quick(again);
+      return;
+    }
     if (!inRoom || seats.indexOf(peer.id) < 0) return;
     opponentAway = away;
     notice(away ? '${peer.name} lost the connection, waiting...' : '${peer.name} is back');

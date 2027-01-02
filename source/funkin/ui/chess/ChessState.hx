@@ -1110,6 +1110,7 @@ class ChessState extends MusicBeatState
     final active:Null<OnlineClient> = client;
     if (active == null) return '';
     if (active.connected) return 'Connected as ${active.name}';
+    if (active.waking) return 'The server is waking up, ${Std.int(active.wakingFor)}s...';
     if (active.status == Connecting) return 'Connecting...';
     if (active.reconnecting) return 'Connection lost, trying again...';
     if (wantedConnection) return active.servers.checking ? 'Looking for a server...' : 'No server found. Set one in the Online menu.';

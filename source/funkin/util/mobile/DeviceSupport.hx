@@ -12,6 +12,9 @@ import androidmanager.widget.Toast;
 #if mobile
 import lime.system.DeviceMonitor;
 #end
+#if (desktop || ios)
+import lime.net.Connectivity;
+#end
 
 enum abstract UIHaptic(Int)
 {
@@ -30,6 +33,10 @@ class DeviceSupport
   public static final onKeyboardChange:FlxTypedSignal<(Bool, Int) -> Void> = new FlxTypedSignal<(Bool, Int) -> Void>();
 
   public static var online(default, null):Bool = true;
+
+  public static var networkAvailable(default, null):Bool = true;
+
+  public static final onNetworkAvailable:FlxTypedSignal<Bool->Void> = new FlxTypedSignal<Bool->Void>();
 
   public static var connectionType(default, null):String = 'unknown';
 
@@ -125,13 +132,12 @@ class DeviceSupport
       online = status.connected;
       connectionType = status.type;
       metered = status.metered;
+      networkAvailable = status.available;
       Network.onChange.add(status ->
       {
-        final changed:Bool = status.connected != online;
-        online = status.connected;
         connectionType = status.type;
         metered = status.metered;
-        if (changed) onNetworkChange.dispatch(online);
+        setNetwork(status.connected, status.available);
       });
       Network.startListening();
     }
@@ -157,13 +163,12 @@ class DeviceSupport
       online = ios.net.Network.isConnected;
       connectionType = iosNetworkType();
       metered = ios.net.Network.isExpensive;
+      networkAvailable = online || Connectivity.online;
       ios.net.Network.onChange.add(connected ->
       {
-        final changed:Bool = connected != online;
-        online = connected;
         connectionType = iosNetworkType();
         metered = ios.net.Network.isExpensive;
-        if (changed) onNetworkChange.dispatch(online);
+        setNetwork(connected, connected || Connectivity.online);
       });
     }
     catch (e:Dynamic)
@@ -181,8 +186,31 @@ class DeviceSupport
       ios.ui.Keyboard.startMonitoring();
     }
     catch (e:Dynamic) {}
+    #elseif desktop
+    if (Connectivity.supported)
+    {
+      online = networkAvailable = Connectivity.online;
+      connectionType = Connectivity.type.toString();
+      Connectivity.pollInterval = 3;
+      Connectivity.onChange.add((connected, type) ->
+      {
+        connectionType = type.toString();
+        setNetwork(connected, connected);
+      });
+      Connectivity.startMonitoring();
+    }
     #end
     startMonitor();
+  }
+
+  static function setNetwork(connected:Bool, available:Bool):Void
+  {
+    final onlineChanged:Bool = connected != online;
+    final availableChanged:Bool = available != networkAvailable;
+    online = connected;
+    networkAvailable = available;
+    if (availableChanged) onNetworkAvailable.dispatch(available);
+    if (onlineChanged) onNetworkChange.dispatch(connected);
   }
 
   public static function haptic(kind:UIHaptic):Void

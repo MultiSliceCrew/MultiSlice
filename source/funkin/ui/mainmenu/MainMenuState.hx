@@ -806,7 +806,11 @@ class MainMenuState extends MusicBeatState
   function selectOnline():Void
   {
     #if (FEATURE_HAXEUI && sys)
-    finishWarp(0.3, () -> FlxG.switchState(() -> new funkin.ui.online.OnlineState()));
+    finishWarp(0.3, () -> Transition.switchState(() -> new funkin.ui.online.OnlineState(true), {
+      assetQuery: funkin.ui.online.OnlineState.queryAssets,
+      transition: Throbber,
+      shouldPurgeCache: false
+    }));
     #else
     uiStateMachine.transition(Idle);
     #end

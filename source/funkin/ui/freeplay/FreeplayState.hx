@@ -17,10 +17,7 @@ import flixel.util.FlxTimer;
 import funkin.audio.FunkinSound;
 import funkin.data.freeplay.player.PlayerRegistry;
 import funkin.ui.freeplay.dj.BaseFreeplayDJ;
-import funkin.ui.freeplay.dj.AnimateAtlasFreeplayDJ;
-import funkin.ui.freeplay.dj.SparrowFreeplayDJ;
-import funkin.ui.freeplay.dj.MultiSparrowFreeplayDJ;
-import funkin.ui.freeplay.dj.PackerFreeplayDJ;
+import funkin.ui.freeplay.dj.FreeplayDJBuilder;
 import funkin.data.freeplay.style.FreeplayStyleRegistry;
 import funkin.data.song.SongRegistry;
 import funkin.data.story.level.LevelRegistry;
@@ -472,42 +469,7 @@ class FreeplayState extends MusicBeatSubState
 
   private function initializeBackingCard():Void
   {
-    var selectedCard:Null<BackingCard> = null;
-
-    if (PlayerRegistry.instance.hasNewCharacter())
-    {
-      selectedCard = new NewCharacterCard(currentCharacterId);
-    }
-    else
-    {
-      var allScriptedCards:Array<String> = BackingCard.listScriptClasses();
-      for (cardClass in allScriptedCards)
-      {
-        var card:Null<BackingCard> = null;
-        try
-        {
-          card = BackingCard.scriptInit(cardClass, 'unknown');
-        }
-        catch (e:Dynamic)
-        {
-          trace('[FREEPLAY] Failed to construct scripted backing card $cardClass: $e');
-          continue;
-        }
-
-        if (card == null) continue;
-        if (card.currentCharacter == currentCharacterId)
-        {
-          selectedCard = card;
-          break;
-        }
-      }
-    }
-
-    if (selectedCard != null)
-    {
-      backingCardInstance = selectedCard;
-    }
-
+    backingCardInstance = PlayerRegistry.instance.hasNewCharacter() ? new NewCharacterCard(currentCharacterId) : BackingCard.build(currentCharacterId);
     backingImage.x = backingCard.pinkBack.width * 0.74;
     backingImage.loadTexture(styleData == null ? 'ui/freeplay/backgrounds/bf/week1' : styleData.getBgAssetKey());
   }
@@ -1184,26 +1146,8 @@ class FreeplayState extends MusicBeatSubState
   @:privateAccess
   public function createFreeplayDJ(x:Float, y:Float, characterId:String):Void
   {
-    var renderType:String = (currentCharacter?.getFreeplayDJData()?.renderType ?? 'animateatlas').trim().toLowerCase();
-    var scriptClass:String = (currentCharacter?.getFreeplayDJData()?.scriptClass ?? '').trim();
-
-    switch (renderType)
-    {
-      case 'animateatlas':
-        dj = (scriptClass != '') ? (AnimateAtlasFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new AnimateAtlasFreeplayDJ(x, y, characterId));
-      case 'sparrow':
-        dj = (scriptClass != '') ? (SparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new SparrowFreeplayDJ(x, y, characterId));
-      case 'multisparrow':
-        dj = (scriptClass != '') ? (MultiSparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new MultiSparrowFreeplayDJ(x, y, characterId));
-      case 'packer':
-        dj = (scriptClass != '') ? (PackerFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new PackerFreeplayDJ(x, y, characterId));
-      case 'custom':
-        dj = (scriptClass != '') ? (BaseFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : {
-          // force-skip intro only in fallback, since you can specify onIntroDone.dispatch in ScriptedBaseFreeplayDJ, and this is goddamn fallback
-          forceSkipIntro = true;
-          new BaseFreeplayDJ(x, y, characterId);
-        }; // We can't fallback on any other types, since the assets may be unspecified
-    }
+    dj = FreeplayDJBuilder.build(currentCharacter, x, y);
+    if (!FreeplayDJBuilder.canPlayIntro(currentCharacter)) forceSkipIntro = true;
   }
 
   var currentFilter:Null<SongFilter> = null;

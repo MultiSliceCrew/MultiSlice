@@ -10,11 +10,13 @@ import network.Discovery;
 import network.Probe;
 import network.Probe.ProbeResult;
 import network.Http as NetHttp;
+import network.RoomBrowser;
 import network.ServerList;
 import network.WebSocket;
 import network.ServerList.ServerListEntry;
 import network.Types.DiscoveredServer;
 import network.Types.NetworkError;
+import network.Types.RoomSummary;
 
 using StringTools;
 
@@ -102,7 +104,8 @@ typedef OnlineRoomSummary =
   state:String,
   locked:Bool,
   ?song:String,
-  ?host:String
+  ?host:String,
+  ?mode:String
 }
 
 typedef OnlineRanking =
@@ -148,6 +151,8 @@ class OnlineClient
    * Seconds before the public servers are checked again.
    */
   static final SERVER_CHECK_AGE:Float = 45;
+
+  static final WAKE_TIMEOUT:Float = 90;
 
   static final GAME_TYPES:Map<String, String> = [
     'ready' => 'ms_ready',
@@ -208,9 +213,31 @@ class OnlineClient
   function get_status():OnlineStatus
   {
     if (network.connected) return Connected;
-    if (network.connecting) return Connecting;
+    if (network.connecting || network.waking) return Connecting;
     return Disconnected;
   }
+
+  public var waking(get, never):Bool;
+
+  function get_waking():Bool
+  {
+    return network.waking;
+  }
+
+  public var wakingFor(get, never):Float;
+
+  function get_wakingFor():Float
+  {
+    return network.wakingFor;
+  }
+
+  public final browser:RoomBrowser;
+
+  public var seeking(default, null):Bool = false;
+
+  final held:Array<Dynamic> = [];
+
+  var ignoredLeaves:Int = 0;
 
   public var id(get, never):Int;
 
@@ -392,7 +419,15 @@ class OnlineClient
     network.timeout = 12;
     network.queueWhileOffline = true;
     network.firstReconnectDelay = 0.25;
-    network.onRaw = handle;
+    network.wakeTimeout = WAKE_TIMEOUT;
+    network.onWaking = () -> onMessage.dispatch({type: 'waking'});
+    network.onRaw = receive;
+    browser = new RoomBrowser(network);
+    browser.onChange = () ->
+    {
+      rooms = [for (entry in browser.rooms) summarize(entry)];
+      onMessage.dispatch({type: 'rooms', rooms: rooms});
+    };
     network.onConnect = onConnected;
     network.onDisconnect = onDisconnected;
     network.onReconnecting = onReconnecting;
@@ -405,18 +440,20 @@ class OnlineClient
     servers.defaultPort = DEFAULT_PORT;
     servers.onChange = () -> onMessage.dispatch({type: 'servers'});
     FlxG.signals.preUpdate.add(poll);
-    DeviceSupport.onNetworkChange.add(online ->
+    DeviceSupport.onNetworkChange.add(online -> if (online) comeBack());
+    DeviceSupport.onNetworkAvailable.add(available ->
     {
-      if (online)
-      {
-        if (!userClosed && network.reconnecting) network.reconnectNow();
-        else if (status == Disconnected && !userClosed && autoConnect && targetHost().length > 0) tryAutoConnect();
-      }
-      else if (status != Disconnected && network.socket != null)
-      {
-        network.socket.close(4002, 'No internet connection.');
-      }
+      if (available) comeBack();
+      else if (network.socket != null && (network.connected || network.connecting)) network.socket.close(4002, 'No internet connection.');
     });
+    lime.app.Application.current.onExit.add(_ -> network.disconnect('The game was closed'));
+  }
+
+  function comeBack():Void
+  {
+    if (userClosed) return;
+    if (network.reconnecting) network.reconnectNow();
+    else if (status == Disconnected && autoConnect && targetHost().length > 0) tryAutoConnect();
   }
 
   function setting(key:String, fallback:String):String
@@ -466,7 +503,7 @@ class OnlineClient
 
   function tryAutoConnect():Void
   {
-    if (status != Disconnected || !DeviceSupport.online) return;
+    if (status != Disconnected || !DeviceSupport.networkAvailable) return;
     userClosed = false;
     lastHost = savedHost;
     lastPort = savedPort;
@@ -537,6 +574,9 @@ class OnlineClient
     account = null;
     accountBusy = false;
     users = [];
+    seeking = false;
+    ignoredLeaves = 0;
+    held.resize(0);
     onMessage.dispatch({type: 'disconnected', message: reason.length > 0 ? reason : 'Connection lost.'});
   }
 
@@ -736,19 +776,73 @@ class OnlineClient
 
   public function quickJoin():Void
   {
-    network.listRooms(list -> {
-      final open:Array<network.Types.RoomSummary> = [
-        for (entry in list ?? [])
-          if (!entry.locked && !entry.started && entry.players < entry.maxPlayers && entry.meta?.mode == null && (entry.meta?.state ?? 'lobby') == 'lobby') entry
+    if (seeking) return;
+    network.listRooms(list ->
+    {
+      final open:Array<RoomSummary> = [
+        for (entry in list ?? []) if (RoomBrowser.isOpen(entry) && entry.meta?.mode == null && (entry.meta?.state ?? 'lobby') == 'lobby') entry
       ];
-      open.sort((a, b) -> b.players - a.players);
-      if (open.length == 0)
-      {
-        createRoom('$name\'s room');
-        return;
-      }
-      network.joinRoom(open[0].id, null, (joined, error) -> if (error != null) createRoom('$name\'s room'));
+      seek(open, found -> if (!found) createRoom('$name\'s room'));
     });
+  }
+
+  public function seek(list:Array<RoomSummary>, done:Bool->Void):Void
+  {
+    list.sort((a, b) -> RoomBrowser.activeOf(b) - RoomBrowser.activeOf(a));
+    seeking = true;
+    held.resize(0);
+    browser.joinBest(joined ->
+    {
+      seeking = false;
+      final messages:Array<Dynamic> = held.copy();
+      held.resize(0);
+      ignoredLeaves = 0;
+      if (joined == null)
+      {
+        for (message in messages)
+        {
+          if (message.t == 'joined') ignoredLeaves++;
+          else if (message.t == 'left') ignoredLeaves--;
+        }
+      }
+      else
+      {
+        var start:Int = messages.length;
+        while (start > 0 && messages[start - 1].t != 'joined') start--;
+        for (index => message in messages)
+          if (index >= start - 1 || message.t == 'ms_room' && message.room?.code == joined.id) handle(message);
+      }
+      done(joined != null);
+    }, list);
+  }
+
+  public function stopBrowsing():Void
+  {
+    browser.stop();
+    if (!seeking) return;
+    seeking = false;
+    held.resize(0);
+    network.leaveRoom();
+  }
+
+  function receive(message:Dynamic):Void
+  {
+    if (seeking)
+    {
+      switch (Std.string(message.t))
+      {
+        case 'joined' | 'left' | 'ms_room' | 'chat' | 'peer_away' | 'peer_back' | 'pings':
+          held.push(message);
+          return;
+        default:
+      }
+    }
+    else if (ignoredLeaves > 0 && message.t == 'left')
+    {
+      ignoredLeaves--;
+      return;
+    }
+    handle(message);
   }
 
   public function leaveRoom():Void
@@ -948,7 +1042,8 @@ class OnlineClient
       state: meta.state ?? (data.started == true ? 'playing' : 'lobby'),
       locked: data.locked == true,
       song: meta.mode == 'chess' ? 'Chess' : meta.song,
-      host: data.host
+      host: data.host,
+      mode: meta.mode
     };
   }
 
@@ -957,7 +1052,7 @@ class OnlineClient
     final type:String = Std.string(message.t);
     switch (type)
     {
-      case 'rooms':
+      case 'rooms' if (!browser.active):
         final list:Array<Dynamic> = message.rooms ?? [];
         rooms = [for (entry in list) summarize(entry)];
         dispatch({type: 'rooms', rooms: rooms});

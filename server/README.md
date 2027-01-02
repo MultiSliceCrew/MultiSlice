@@ -28,7 +28,7 @@ node index.js
 
 `npm install` gets the network server. Inside the game folder, after `hxpkg install`, the server also finds it in `.haxelib/network`, and `NETWORK_SERVER=/path/to/network/server/src/server.js` points it somewhere else.
 
-In the game, open **Online** in the main menu. Type the address or press **Find Servers on this Network**, pick a name and press **Connect**. The address can be `host`, `host:port`, `ws://host:port/` or `wss://host/`. With **Connect automatically** on, the game connects to the last server by itself when there is internet, and reconnects after a drop.
+In the game, open **Online** in the main menu. Pick a public server, type the address in **Server** or use **Find LAN**, pick a name and press **Connect**. The address can be `host`, `host:port`, `ws://host:port/` or `wss://host/`. With **Auto connect** on, the game connects to the last server by itself when there is internet, and reconnects after a drop.
 
 | Variable | Default | Description |
 | --- | --- | --- |

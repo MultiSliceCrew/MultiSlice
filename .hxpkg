@@ -25,7 +25,7 @@
 			{
 				"name": "android-manager",
 				"link": "https://github.com/MultiSliceCrew/android-manager",
-				"branch": "0dde62999f8769000c8e1b240980ffce894b3706"
+				"branch": "faf795edb1d68f11cacd6e6fa0b7cf30a2b014a1"
 			},
 			{
 				"name": "extension-bluetooth",
@@ -89,7 +89,7 @@
 			{
 				"name": "flixel",
 				"link": "https://github.com/MultiSliceCrew/flixel",
-				"branch": "97c62d05b01708658142d0b9872201a2b2095631"
+				"branch": "e853355db3d4b5b3ef85466c2919d2c33b27b2c5"
 			},
 			{
 				"name": "flixel-addons",
@@ -244,7 +244,7 @@
 			{
 				"name": "lime",
 				"link": "https://github.com/MultiSliceCrew/lime",
-				"branch": "b00f975cec3bc4175496dc88287661b304324896"
+				"branch": "d502be0eb48cec85a3a8c59842211ff757ad2584"
 			},
 			{
 				"name": "multiscript",
@@ -284,12 +284,12 @@
 			{
 				"name": "network",
 				"link": "https://github.com/MultiSliceCrew/network",
-				"branch": "f2a506a2a478d536dcd4476ba471bb49f3437c02"
+				"branch": "77af2993ba62fae8e26bc5cc2c2245d861546869"
 			},
 			{
 				"name": "openfl",
 				"link": "https://github.com/MultiSliceCrew/openfl",
-				"branch": "aa2107834ff298faf4f6a62e6724e8677ba958c6"
+				"branch": "d0c56f8b6b74aa26a77ab6c5875b3f50a5f8ba60"
 			},
 			{
 				"name": "polymod",

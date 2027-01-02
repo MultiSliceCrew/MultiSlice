@@ -143,6 +143,26 @@ class BackingCard extends FlxSpriteGroup implements IBPMSyncedScriptedClass impl
     return resultClass;
   }
 
+  public static function build(characterId:String):BackingCard
+  {
+    for (script in BackingCard.listScriptClasses())
+    {
+      var card:Null<BackingCard> = null;
+      try
+      {
+        card = BackingCard.scriptInit(script, 'unknown');
+      }
+      catch (e:Dynamic)
+      {
+        FlxG.log.warn('The backing card $script does not work: $e');
+      }
+      if (card == null) continue;
+      if (card.currentCharacter == characterId) return card;
+      card.destroy();
+    }
+    return new BackingCard(characterId);
+  }
+
   /*public static function getCharacterId():String
     {
     return 'bf';
